@@ -52,7 +52,7 @@ export const sampleVisibleEdit = async (
           (event) => {
             if (
               event.target instanceof Element &&
-              event.target.closest("button")?.textContent?.includes("Save resource")
+              event.target.closest("button")?.textContent?.includes("Edit resource")
             )
               state.submitted = performance.now();
           },
@@ -89,7 +89,7 @@ export const sampleVisibleEdit = async (
     const queryOffset = replies.length;
     const response = page.waitForResponse((reply) => reply.url().includes(".command.save-edit/execute"));
     const running = background?.(runtime);
-    await page.getByRole("button", { name: "Save resource", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Edit resource", exact: true }).click();
     const saved = await (await response).json();
     assert.equal(saved.outcome.value.outcome.status, "saved-locally");
     const expectedValues = expected.map((row) => ({

@@ -10,7 +10,7 @@ A page-owned content navigation tree starts a sidenav level. Its sections replac
 
 This extension adds a Recipes row to the project navigation. The row opens the Recipes page. That page owns the `recipe-list` tree, so the recipes replace the project navigation. Opening a recipe keeps the level, because the Recipe page declares Recipes as its parent.
 
-```ts
+```tsx
 import {
   defineExtension,
   defineNavigationItem,
@@ -20,6 +20,7 @@ import {
   defineView,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { Controls, Tree } from "@pstdio/sdk/extensions/components";
 
 const recipe = defineResourceKind({ id: "recipe", label: "Recipe", icon: "chef-hat" });
 const recipes = [
@@ -30,7 +31,7 @@ const recipes = [
 const recipeView = defineView({
   id: "recipe",
   title: "Recipe",
-  body: { kind: "controls", query: async () => ({ values: {} }) },
+  body: { kind: "composed", render: () => <Controls query={async () => ({ values: {} })} /> },
 });
 
 // Opening this page starts the Recipes level.
@@ -59,24 +60,28 @@ const recipeList = defineView({
   id: "recipe-list",
   title: "Recipes",
   body: {
-    kind: "tree",
-    body: async () => [
-      {
-        id: "recipes",
-        label: "Recipes",
-        collapsible: false,
-        nodes: recipes.map(({ id, title }) => {
-          const resource = { type: recipe.id, id, label: title };
-          return {
-            id,
-            label: title,
-            icon: "chef-hat",
-            resource,
-            target: { kind: "page", page: recipePage.ref, resource },
-          };
-        }),
-      },
-    ],
+    kind: "composed",
+    render: () => (
+      <Tree
+        body={async () => [
+          {
+            id: "recipes",
+            label: "Recipes",
+            collapsible: false,
+            nodes: recipes.map(({ id, title }) => {
+              const resource = { type: recipe.id, id, label: title };
+              return {
+                id,
+                label: title,
+                icon: "chef-hat",
+                resource,
+                target: { kind: "page", page: recipePage.ref, resource },
+              };
+            }),
+          },
+        ]}
+      />
+    ),
   },
 });
 
@@ -151,73 +156,48 @@ public resource or command APIs to read their data.
 Subscribe to the store to update the widget in place as people switch pages or tabs. On hosts that
 omit the status-bar context, use the widget’s normal fallback.
 
-## Native action bars
+## Action bars
 
-A view can declare `body.kind: "actionBar"`. Use it for tool rails and
-compact command bars whose labels and menus must remain readable beside isolated
-webviews. The workbench renders the buttons, tooltips and menus in its document.
-Canvas, inspector and other custom content keep their iframe isolation.
+`ActionBar` is a rail of tools, such as the tools of a drawing app. Its labels and menus stay readable beside a webview, because Prompt Studio draws them outside the frame.
 
-An action bar in the activity region follows its dock: top and bottom use a
-horizontal row and left and right use a vertical rail. Tooltips, menu placement
-and arrow-key navigation follow that axis. Other placements use the view body's
-optional `orientation`.
+In the activity region, an action bar follows its dock: top and bottom use a horizontal row, and left and right use a vertical rail. Tooltips, menu placement and arrow keys follow that axis. Everywhere else, `orientation` decides.
 
-```ts
+```tsx
 const tools = defineView({
   id: "tools",
   title: "Tools",
   body: {
-    kind: "actionBar",
-    refreshEvents: [documentChanged],
-    query: async (ctx, { renderer }) => {
-      const state = await readDocument(ctx, renderer.resource);
-      const move = {
-        id: "move",
-        label: "Move tool",
-        icon: "Move",
-        selected: state.tool === "move",
-        action: { kind: "command" as const, target: {
-          command: selectTool.ref, params: { tool: "move" },
-        } },
-      };
-      return { items: [
-        move,
-        { id: "document", label: "Document actions", icon: "Ellipsis",
-          items: [{ ...move, selected: false }] },
-      ] };
-    },
+    kind: "composed",
+    render: () => (
+      <ActionBar refreshEvents={[documentChanged]}>
+        {async (ctx, { renderer }) => {
+          const { tool } = await readDocument(ctx, renderer.resource);
+          return (
+            <>
+              <Action
+                id="move"
+                label="Move tool"
+                icon="Move"
+                selected={tool === "move"}
+                command={selectTool.ref}
+                params={{ tool: "move" }}
+              />
+              <Action id="duplicate" label="Duplicate document" icon="Copy" command={duplicate.ref} />
+            </>
+          );
+        }}
+      </ActionBar>
+    ),
   },
 });
 ```
 
-Set `mode.chrome.activity` to the view's ref for a native rail. The same view can
-be placed in a page or panel. Outside the activity region, orientation defaults
-to `vertical`; use `horizontal` for a command row. Snapshot order sets the
-default order. People can drag top-level buttons or reorder the focused button
-with Alt and the arrow keys along the bar. The host saves their order per
-project and view using the item IDs. Menu actions can declare `group` to separate
-related commands.
+The function runs again when an event in `refreshEvents` arrives and when the resource changes. Return only the actions that are available now, and keep their IDs stable.
 
-Queries return actions with stable IDs, labels, icons, navigation targets and
-optional `selected` and `disabled` state. A menu has an `items` array of actions
-instead of an `action`. Return only actions available in the current context.
-Set a menu's `includeResourceActions: true` to append the current primary resource's
-actions, including live `registerWebviewResourceAction` callbacks. The host uses
-that resource's exact placement, project and lifecycle. It refreshes registered
-actions as they change, retains shared menu focus handling, and drops stale
-callbacks when their view disconnects. This needs API 0.5.1 or later.
-The host resolves local command refs against the contributing extension and
-shows hints from the shared keybinding system. Bound command parameters stay
-the same for people and agents.
+Set `mode.chrome.activity` to the view's ref to use the bar as the mode's rail. The same view can be placed in a page or panel. Outside the activity region, orientation defaults to `vertical`; use `horizontal` for a command row.
 
-Chrome follows the active page's primary resource. A resource-bound placement
-uses its own resource. Declared refresh events update the snapshot; changing the
-resource releases the old read and closes its menus. Disabling or removing the
-contribution disposes its view. Arrow keys, Home and End move through enabled
-buttons. Escape, outside click and clicking the open trigger dismiss a menu.
+People can drag the buttons, or move the focused button with Alt and the arrow keys. Prompt Studio saves their order per project and view with the action IDs. Arrow keys, Home and End move between enabled buttons. Tooltips show the keyboard shortcut of the command, if it has one.
 
-Action bars need API 0.5.0 or later. The host advertises the
-`view.actionBar.v1` capability. Older view kinds and activity items stay supported.
+The bar follows the resource of the active page. A bar that is placed with a resource of its own uses that one.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

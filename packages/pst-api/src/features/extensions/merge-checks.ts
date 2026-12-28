@@ -117,6 +117,10 @@ export const mergeCheck = (target: ExtensionsCheckResponse, source: ExtensionsCh
   target.viewMenus.push(...source.viewMenus);
   target.placements.push(...source.placements);
   target.resourceKinds.push(...source.resourceKinds);
+  if (source.resourceActions?.length) {
+    target.resourceActions ??= [];
+    target.resourceActions.push(...source.resourceActions);
+  }
   target.resourceHierarchyProviders?.push(...(source.resourceHierarchyProviders ?? []));
   target.navigationItems.push(...source.navigationItems);
   target.navigationTrees.push(...source.navigationTrees);

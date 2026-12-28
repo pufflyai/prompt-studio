@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { defineView } from "@pstdio/sdk/extensions";
+import { defineView } from "../../test-utils/host-format";
 import { validateCollectionQueryResult } from "./collection-query";
 import { createCommandRunner } from "./runner";
 import { buildRuntime, makeStorage, stubEnvironment } from "./runner.test-fixture";

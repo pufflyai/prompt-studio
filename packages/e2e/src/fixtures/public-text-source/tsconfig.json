@@ -6,8 +6,9 @@
     "moduleResolution": "Bundler",
     "target": "ESNext",
     "lib": ["ESNext", "DOM"],
+    "jsx": "react-jsx",
     "types": ["bun"],
     "typeRoots": ["./node_modules/@types"]
   },
-  "include": ["*.ts"]
+  "include": ["*.ts", "*.tsx"]
 }

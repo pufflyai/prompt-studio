@@ -53,6 +53,7 @@ export const createWorkbenchLocationActions = (
 export const useWorkbenchResourceActionResolver = (workbench: WorkbenchCoreContributionContext) => {
   useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   const kinds = useWorkbenchStore(workbench.resources.store, (state) => state.kinds);
+  useWorkbenchStore(workbench.resources.store, (state) => state.actions);
   const [, refresh] = useState(0);
   useEffect(() => subscribeResourceKinds(Object.values(kinds), () => refresh((revision) => revision + 1)), [kinds]);
   useWorkbenchStore(workbench.commands.store, (state) => state.commands);

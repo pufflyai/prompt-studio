@@ -29,9 +29,9 @@ export const verifyProviderPackageConsumer = (root: string, sdkArchive: string, 
   );
   writeFileSync(
     join(provider, "extension.ts"),
-    `import { defineCommand, defineExtension, definePage, defineView, defineWorkspaceType, params, workbenchModes, type WorkspaceProviderDirectory, type WorkspaceProviderResult } from "@pstdio/sdk/extensions";
+    `import { defineCommand, defineExtension, definePage, defineView, defineWorkspaceType, packageAsset, params, workbenchModes, type WorkspaceProviderDirectory, type WorkspaceProviderResult } from "@pstdio/sdk/extensions";
 export const save = defineCommand({ id: "save", title: "Save", params: { text: params.text({ required: true }) }, run: async (_ctx, input) => ({ text: input.text }) });
-const view = defineView({ id: "content", title: "Content", body: { kind: "controls", query: async () => ({ params: [] }) } });
+const view = defineView({ id: "content", title: "Content", body: { kind: "webview", entry: packageAsset("./view.ts", import.meta.url) } });
 export const page = definePage({ id: "notes", title: "Notes", path: "notes", mode: workbenchModes.project, main: { kind: "view", view: view.ref, cardinality: "one" }, slots: [{ id: "inspector", region: "side", item: { kind: "view", view: view.ref, presence: "closed" } }] });
 export const form = definePage({ id: "edit", title: "Edit note", path: "edit", mode: workbenchModes.project, main: { kind: "view", view: view.ref, cardinality: "one" }, slots: [] });
 const localResult = (directory: WorkspaceProviderDirectory): WorkspaceProviderResult => ({
@@ -82,8 +82,8 @@ export const saveNote = qualifyRef("verify.review-provider", save.ref);\n`,
   writeFileSync(
     join(consumer, "consumer.ts"),
     `import { notes, editNote, inspector, saveNote } from "review-provider/contracts";
-import { defineExtension, defineNavigationItem, defineView, workbenchModes, type CommandRef, type NavigationTarget } from "@pstdio/sdk/extensions";
-const terminal = defineView({ id: "shell", title: "Shell", body: { kind: "terminal", session: async (ctx) => ({ workspaceId: ctx.workspaceId, env: { TOOL: "provider" } }) } });
+import { defineExtension, defineNavigationItem, defineView, packageAsset, workbenchModes, type CommandRef, type NavigationTarget } from "@pstdio/sdk/extensions";
+const terminal = defineView({ id: "shell", title: "Shell", body: { kind: "webview", entry: packageAsset("./view.ts", import.meta.url) } });
 const modal: NavigationTarget = { kind: "dialog", page: editNote };
 if (modal.page.extensionId !== "verify.review-provider") throw new Error("Dialog lost provider ownership");
 export const saved: CommandRef<{ text: string }, { text: string }> = saveNote;

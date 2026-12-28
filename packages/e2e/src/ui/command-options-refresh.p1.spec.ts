@@ -17,7 +17,7 @@ test("dependent choice refresh preserves the open picker and focus when six choi
   const sourcePath = mkdtempSync(join(parent, "command-options-refresh-"));
   execFileSync("bun", [
     "build",
-    join(import.meta.dirname, "../fixtures/command-options-refresh/extension.ts"),
+    join(import.meta.dirname, "../fixtures/command-options-refresh/extension.tsx"),
     "--target=bun",
     "--outfile",
     join(sourcePath, "extension.ts"),
@@ -98,7 +98,7 @@ test("dependent choice refresh preserves the open picker and focus when six choi
       const search = popup.getByPlaceholder("Search options…");
       await expect(search).toBeFocused();
       const originalInput = await search.elementHandle();
-      await expect(dialog.getByRole("button", { name: "Run", exact: true })).toBeDisabled();
+      await expect(dialog.getByRole("button", { name: "Choose locale", exact: true })).toBeDisabled();
       release();
       await expect(popup.locator('[data-part="item"]')).toHaveCount(1);
       await expect(popup).toBeVisible();
@@ -113,7 +113,7 @@ test("dependent choice refresh preserves the open picker and focus when six choi
       const submitted = page.waitForResponse((response) =>
         response.url().endsWith("/e2e.command-options-refresh.command.choose/execute"),
       );
-      await dialog.getByRole("button", { name: "Run", exact: true }).click();
+      await dialog.getByRole("button", { name: "Choose locale", exact: true }).click();
       const response = await submitted;
       expect(response.ok()).toBe(true);
       expect(response.request().postDataJSON().params).toEqual({ search: "Ger", locale: "German" });

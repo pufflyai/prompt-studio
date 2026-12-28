@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { defineExtension, defineView } from "@pstdio/sdk/extensions";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import type { LoadedExtensionSource } from "../../runtime/loader";
 import { normalizeExtensionSources } from "../../runtime/normalize";
+import { defineExtension, defineView } from "../../test-utils/host-format";
 import { createWorkbenchExtensionMetadata } from "./workbench-extension-metadata";
 
 test("tree structure survives normalization, metadata serialization, and schema parsing", () => {

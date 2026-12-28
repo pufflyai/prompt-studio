@@ -20,8 +20,6 @@ import type {
   PageSlotRef,
   PlacementContribution,
   ResourceHierarchyProvider,
-  ResourceKindDefinition,
-  ResourceKindRef,
   RestOAuthExtensionConnection,
   ScheduleContribution,
   SettingsPanelContribution,
@@ -31,12 +29,10 @@ import type {
   TemplateContribution,
   TemplateTypeContribution,
   ThemeContribution,
-  ViewContribution,
-  ViewMenuContribution,
   WorkspaceTypeProvider,
 } from "pst-api-contracts/extension-kernel";
-import { defineSlot, validatePageParamDefinitions } from "pst-api-contracts/extension-kernel";
-import { collectionQueryIndex } from "./collection-view";
+import { validatePageParamDefinitions } from "pst-api-contracts/extension-kernel";
+import type { AuthoredResourceKind } from "./resource-actions";
 
 const defineContribution =
   <Kind extends ContributionKind>(_kind: Kind) =>
@@ -70,68 +66,17 @@ type ExactOptions<Definition, Contract> = unknown extends Contract
       : never;
 export type NoExtraFields<Definition, Contract> = Definition & ExactOptions<Definition, Contract>;
 
-type ViewDefinition = Omit<ViewContribution, "ref">;
-
-export const createView = (definition: ViewDefinition) => {
-  const body = definition.body;
-  if (body.kind !== "kanban" && body.kind !== "resourceList" && body.kind !== "dataTable")
-    return defineContribution("view")(definition);
-  if (body.queryMode === "static" && (!Number.isInteger(body.maxRows) || body.maxRows! < 1 || body.maxRows! > 500))
-    throw new Error("Static collection views require maxRows between 1 and 500");
-  const queryMode = body.queryMode ?? (collectionQueryIndex(body.query) ? "paged" : undefined);
-  return defineContribution("view")({ ...definition, body: { ...body, ...(queryMode ? { queryMode } : {}) } });
-};
-export const defineView = createView as <const Definition extends ViewDefinition>(
-  definition: NoExtraFields<Definition, ViewDefinition>,
-) => Definition &
-  ContributionDefinition<"view"> &
-  (Definition["body"] extends { kind: "kanban" | "resourceList" | "dataTable" }
-    ? { body: Definition["body"] & { queryMode?: "paged" | "static" } }
-    : unknown);
-
-type ReactViewDefinition = Omit<ViewDefinition, "body"> &
-  Pick<Extract<ViewDefinition["body"], { kind: "webview" }>, "entry" | "capabilities">;
-
-/** React entries use the normal isolated asset and capability checks. No React import in extension services. */
-export const defineReactView = <const Definition extends ReactViewDefinition>(
-  definition: NoExtraFields<Definition, ReactViewDefinition>,
-) => {
-  const { entry, capabilities, ...view } = definition;
-  return defineContribution("view")({
-    ...view,
-    body: { kind: "webview" as const, entry, ...(capabilities ? { capabilities } : {}) },
-  });
-};
-
-type ViewMenuDefinition = Omit<ViewMenuContribution, "ref">;
-/** @deprecated Compose the controls inside renderView. */
-export const defineViewMenu = defineContribution("view-menu") as <const Definition extends ViewMenuDefinition>(
-  definition: NoExtraFields<Definition, ViewMenuDefinition>,
-) => Definition & ContributionDefinition<"view-menu">;
-
 type PlacementDefinition = Omit<PlacementContribution, "ref">;
 export const definePlacement = defineContribution("placement") as <const Definition extends PlacementDefinition>(
   definition: NoExtraFields<Definition, PlacementDefinition>,
 ) => Definition & ContributionDefinition<"placement">;
 
-type ResourceKindDefinitionInput = Omit<ResourceKindDefinition, "ref">;
+type ResourceKindDefinitionInput = Omit<AuthoredResourceKind, "ref">;
 export const defineResourceKind = defineContribution("resource-kind") as <
   const Definition extends ResourceKindDefinitionInput,
 >(
   definition: NoExtraFields<Definition, ResourceKindDefinitionInput>,
 ) => Definition & ContributionDefinition<"resource-kind">;
-
-/**
- * @deprecated For a resource kind of this extension, a session or a workspace, compose Action inside renderView
- * with the resource as its subject. Projects and public slots of other extensions still need this reference.
- */
-export const resourceMenuSlotRef = (resourceKind: ResourceKindRef, id: string) =>
-  defineSlot(
-    resourceKind.extensionId
-      ? `${resourceKind.extensionId}.resource-kind.${resourceKind.id}.${id}`
-      : `${resourceKind.id}.${id}`,
-    { kind: "menu" },
-  );
 
 type NavigationItemDefinition = Omit<NavigationItemContribution, "ref">;
 export const defineNavigationItem = defineContribution("navigation-item") as <
