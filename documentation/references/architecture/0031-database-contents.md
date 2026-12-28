@@ -84,9 +84,24 @@ numbers, competing offline allocations and renumbering still require the
 Queries still read each returned record for its revision. A sparse filter
 can scan many positions. Measure both costs before adding indexes.
 
+### Local application metadata
+
+The isolated host opens an explicitly created `core.sqlite`. It checks the
+application and schema versions before admitting a home. The application
+stores projects by ID and preferences by scope, owner ID, extension and
+key. Environment identity and global settings use the existing preference
+keys. A partial settings change commits in one transaction. The normal
+settings routes publish the resulting row only after it commits.
+
+The project service can create, rename and delete an empty local project.
+Deleting a project also removes its preferences. An installed extension
+blocks deletion because its journal lives in a separate file. Removing the
+registry row alone could orphan tickets and their numbers. Membership,
+project setup and extension lifecycle still need a coordinator.
+
 The normal application and packaged server still use PGlite. This experiment
-does not cover project mutations, rendering, general resource allocation, attachments,
-text, custom views, background sync or upgrades. The B6 browser journey
+does not cover the full project endpoints, rendering, general resource allocation,
+attachments, document text, arbitrary views, background sync or upgrades. The B6 browser journey
 and B1 and B2 startup checks remain separate requirements.
 
 ### Local save decisions

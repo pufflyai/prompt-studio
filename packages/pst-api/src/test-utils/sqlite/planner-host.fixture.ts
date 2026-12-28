@@ -3,23 +3,16 @@
 // One generated current-schema project. Only the project shell is immutable.
 // This harness calls the host's storage boundary and the extension's real page
 // reader in process. Project routes run without a listener, renderer or worker.
-import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readTicketViewPage, ticketViewIndex } from "planner/testing/records";
-import {
-  createProjectTable,
-  openRecordStore,
-  openReservations,
-  projectExtensionId,
-  sqliteProjects,
-} from "pst-db/test-fixtures";
+import { openCore, openRecordStore, openReservations, projectExtensionId } from "pst-db/test-fixtures";
 import { type GroupCommit, storageRecordId, typedFieldValue } from "pst-sync/records";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import { createResourcesApi } from "../../features/extensions/command-environment/resources";
 import { createStorageApi } from "../../features/extensions/command-environment/storage";
 import { publishedOwner } from "../../features/extensions/publication/catalog";
-import { projectReadApi } from "../project-reads";
+import { coreServices } from "./core-services.fixture";
 import { checkMetadata, seedMetadata, statusAddress, summary, unpublished, validateMetadata } from "./metadata.fixture";
 import { boardQueries } from "./queries.fixture";
 
@@ -121,10 +114,9 @@ async function initialize(root: string, count: number | undefined, authority: Au
     existsSync(join(root, "records.sqlite"))
   )
     throw Error("Fixture already exists");
-  using core = new Database(join(root, "core.sqlite"), { create: true, strict: true });
-  createProjectTable(core);
-  core.exec(`CREATE TABLE installed(project TEXT,extension TEXT,PRIMARY KEY(project,extension)) WITHOUT ROWID;
- CREATE TABLE manifest(singleton INTEGER PRIMARY KEY CHECK(singleton=1),owners TEXT NOT NULL);
+  using home = openCore(root, "create");
+  const core = home.db;
+  core.exec(` CREATE TABLE manifest(singleton INTEGER PRIMARY KEY CHECK(singleton=1),owners TEXT NOT NULL);
  CREATE TABLE migrations(type TEXT,id TEXT,version INTEGER,PRIMARY KEY(type,id)) WITHOUT ROWID`);
   core.transaction(() => {
     core.run("INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES(?,?,?,?,?)", [
@@ -180,14 +172,15 @@ const supportedMove = (group: GroupCommit) => {
 export function openProject(root: string, authority: Authority = "relay") {
   if (!existsSync(join(root, "records.sqlite"))) throw Error("Missing records");
   if (!existsSync(numbersPath(root))) throw Error("Missing numbers");
-  const core = new Database(join(root, "core.sqlite"), { readonly: true, strict: true });
+  const home = openCore(root, "existing");
+  const core = home.db;
   const manifest = (() => {
     try {
       const row = core.query<{ value: string }, []>("SELECT owners AS value FROM manifest WHERE singleton=1").get();
       if (!row) throw Error("Incomplete project");
       return row.value;
     } catch (error) {
-      core.close();
+      home[Symbol.dispose]();
       throw error;
     }
   })();
@@ -195,7 +188,7 @@ export function openProject(root: string, authority: Authority = "relay") {
     try {
       return allocations(root, authority);
     } catch (error) {
-      core.close();
+      home[Symbol.dispose]();
       throw error;
     }
   })();
@@ -209,11 +202,12 @@ export function openProject(root: string, authority: Authority = "relay") {
       return owner;
     } catch (err) {
       numbers.close();
-      core.close();
+      home[Symbol.dispose]();
       throw err;
     }
   })();
-  const { api, work } = projectReadApi(sqliteProjects(core));
+  const services = coreServices(home);
+  const { work } = services;
   const installed = (id: string, extension: string) =>
     work.canRead(id) &&
     Boolean(
@@ -331,8 +325,7 @@ export function openProject(root: string, authority: Authority = "relay") {
     },
   };
   return {
-    api,
-    work,
+    ...services,
     connect(id: string, extension: string) {
       if (id !== projectId || extension !== extensionId || !installed(id, extension)) throw Error("Unknown owner");
       const access = board(deps);
@@ -366,7 +359,7 @@ export function openProject(root: string, authority: Authority = "relay") {
     [Symbol.dispose]() {
       db.close();
       numbers.close();
-      core.close();
+      home[Symbol.dispose]();
     },
   };
 }

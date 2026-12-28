@@ -34,7 +34,7 @@ export const createProjectsDBService = (db: DbClient) => {
     return queryPage(rows, limit, "projects");
   };
 
-  const get = async (id: string) => {
+  const get = async (id: string): Promise<ProjectRecord | null> => {
     const [project] = await db
       .select()
       .from(projects)

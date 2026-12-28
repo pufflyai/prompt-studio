@@ -20,11 +20,11 @@ export const preferenceOwnerWhere = (owner: PreferenceOwner) =>
 export const createPreferencesDBService = (db: Pick<DbClient, "select" | "insert" | "delete">) => {
   const whereKey = (input: PreferenceKey) => and(preferenceOwnerWhere(input), eq(preferences.key, input.key));
   return {
-    async get(input: PreferenceKey) {
+    async get(input: PreferenceKey): Promise<typeof preferences.$inferSelect | null> {
       const [row] = await db.select().from(preferences).where(whereKey(input));
       return row ?? null;
     },
-    list: (owner: PreferenceOwner) =>
+    list: async (owner: PreferenceOwner) =>
       db.select().from(preferences).where(preferenceOwnerWhere(owner)).orderBy(preferences.key),
     async set(input: PreferenceInput) {
       const row = { ...input, updated_at: input.updated_at ?? new Date().toISOString() };
