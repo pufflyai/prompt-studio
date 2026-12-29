@@ -105,8 +105,11 @@ export const exerciseBoardPeers = async (page: Page, title: string) => {
     await expect(follower.getByRole("button", { name: "Return to my view" })).toBeVisible();
     await follower.getByRole("button", { name: "Return to my view" }).click();
     if (title === "Shared board") {
-      await presenter.getByRole("button", { name: "Highlight selection" }).click();
-      await expect(follower.getByText("Alex highlighted")).toBeVisible();
+      await Promise.all([
+        expect(follower.getByText("Alex highlighted")).toBeVisible(),
+        presenter.getByRole("button", { name: "Highlight selection" }).press("Enter"),
+      ]);
+      await expect(presenter.getByText("Highlight sent")).toBeVisible();
       await expect(follower.getByText("Alex highlighted")).toHaveCount(0);
     }
     await page.keyboard.press("Escape");

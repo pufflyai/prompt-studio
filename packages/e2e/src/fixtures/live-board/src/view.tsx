@@ -28,9 +28,10 @@ const Board = ({ host }: { host: GuestHost }) => {
   const observed = useRef(0);
   const [notice, announce] = useState("");
   const [camera, move] = useState({ x: 0, y: 0, zoom: 1 });
-  const gesture = useRef<(CanvasPoint & { zoom: number }) | undefined>(undefined);
-  const current = useRef({ saved, draft, camera });
-  current.current = { saved, draft, camera };
+  const gesture = useRef<(CanvasPoint & { zoom: number; pointerId: number }) | undefined>(undefined);
+  const point = draft ?? pending ?? saved;
+  const current = useRef({ point, draft, camera });
+  current.current = { point, draft, camera };
   const listeners = useRef(new Set<() => void>());
   const board = useMemo<LiveBoardAdapter>(
     () => ({
@@ -45,7 +46,7 @@ const Board = ({ host }: { host: GuestHost }) => {
         };
       },
       bounds(id) {
-        const point = current.current.saved;
+        const point = current.current.point;
         return id === "card" && point ? { ...point, ...size } : undefined;
       },
       subscribe(listener) {
@@ -143,7 +144,9 @@ const Board = ({ host }: { host: GuestHost }) => {
       .finally(() => hold((value) => (value === position ? undefined : value)));
     const completion = writes.current;
   };
-  const point = draft ?? pending ?? saved;
+  const cancel = (event: { pointerId: number }) => {
+    if (gesture.current?.pointerId === event.pointerId) board.cancelDrag();
+  };
   return (
     <Canvas
       ref={viewport}
@@ -152,8 +155,14 @@ const Board = ({ host }: { host: GuestHost }) => {
       height="100vh"
       zoom={camera.zoom}
       maxZoom={4}
-      onZoom={(change) => move(zoomCanvas(camera, change, { minZoom: 0.25, maxZoom: 4 }))}
-      onPan={(delta) => move({ ...camera, x: camera.x + delta.x, y: camera.y + delta.y })}
+      onZoom={(change) => {
+        board.cancelDrag();
+        move(zoomCanvas(camera, change, { minZoom: 0.25, maxZoom: 4 }));
+      }}
+      onPan={(delta) => {
+        board.cancelDrag();
+        move({ ...camera, x: camera.x + delta.x, y: camera.y + delta.y });
+      }}
     >
       {point && (
         <Button
@@ -168,9 +177,10 @@ const Board = ({ host }: { host: GuestHost }) => {
           touchAction="none"
           transition="none"
           onPointerDown={(e) => {
-            if (e.button !== 0) return;
+            if (e.button !== 0 || gesture.current) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             gesture.current = {
+              pointerId: e.pointerId,
               zoom: camera.zoom,
               x: e.clientX - point.x * camera.zoom,
               y: e.clientY - point.y * camera.zoom,
@@ -178,13 +188,14 @@ const Board = ({ host }: { host: GuestHost }) => {
           }}
           onPointerMove={(e) => {
             const start = gesture.current;
-            if (start) preview({ x: (e.clientX - start.x) / start.zoom, y: (e.clientY - start.y) / start.zoom });
+            if (start?.pointerId === e.pointerId)
+              preview({ x: (e.clientX - start.x) / start.zoom, y: (e.clientY - start.y) / start.zoom });
           }}
-          onPointerCancel={board.cancelDrag}
-          onLostPointerCapture={board.cancelDrag}
+          onPointerCancel={cancel}
+          onLostPointerCapture={cancel}
           onPointerUp={(event) => {
             const start = gesture.current;
-            if (!start || !draft) return;
+            if (start?.pointerId !== event.pointerId || !draft) return;
             drop({ x: (event.clientX - start.x) / start.zoom, y: (event.clientY - start.y) / start.zoom });
           }}
         >
