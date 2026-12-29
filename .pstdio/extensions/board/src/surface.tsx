@@ -155,7 +155,10 @@ export function Surface(props: Props) {
         board.cancelDrag();
         move({ ...camera, x: camera.x + delta.x, y: camera.y + delta.y });
       }}
-      onReset={() => move({ x: 0, y: 0, zoom: 1 })}
+      onReset={() => {
+        board.cancelDrag();
+        move({ x: 0, y: 0, zoom: 1 });
+      }}
       onClick={(e) => {
         if (
           e.target instanceof Element &&
