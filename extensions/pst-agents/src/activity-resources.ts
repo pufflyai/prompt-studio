@@ -26,15 +26,28 @@ const labelOf = ({ shorthand, label }: ResourceRef) => {
   return label ?? shorthand;
 };
 
+async function relatedRefs(ctx: ExtensionContextBase, session: ResourceRef) {
+  const refs: ResourceRef[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.resources.queryRelated({
+      resources: [session],
+      direction: "both",
+      limit: resolveLimit,
+      cursor,
+    });
+    refs.push(...page.items);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return refs;
+}
+
 /** Links saved on the session, then the tickets it changed. Supervisor's own records stay out. */
 async function linkedRefs(ctx: ExtensionContextBase, sessionId: string) {
   const session = { type: "session", id: sessionId, extensionId: "pstdio", projectId: ctx.projectId };
-  const [links, tickets] = await Promise.all([
-    ctx.resources.queryRelated({ resources: [session], direction: "both", limit: resolveLimit }),
-    readSessionTickets(ctx, sessionId),
-  ]);
+  const [links, tickets] = await Promise.all([relatedRefs(ctx, session), readSessionTickets(ctx, sessionId)]);
   const refs = new Map<string, ResourceRef>();
-  for (const ref of [...links.items, ...tickets]) {
+  for (const ref of [...links, ...tickets]) {
     if (ref.extensionId !== ctx.extensionId && !refs.has(resourceKey(ref))) refs.set(resourceKey(ref), ref);
   }
   refs.delete(resourceKey(session));
