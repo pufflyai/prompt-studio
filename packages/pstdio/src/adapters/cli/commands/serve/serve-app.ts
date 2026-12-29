@@ -218,7 +218,7 @@ export const createServeApp = (overrides: Partial<ServeAppDeps> = {}) => {
 
       fatalExitStarted = true;
       // The listeners stay until exit: an unhandled error during close would otherwise end the
-      // process while PGlite is still closing.
+      // process while the database worker is still closing.
       void closeBeforeFatalExit(closeApp, deps.fatalCloseTimeoutMs).then(() => {
         removeShutdownListeners();
         deps.exit(1);

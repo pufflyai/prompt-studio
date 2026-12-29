@@ -201,7 +201,6 @@ export const createRuntimeRoutes = (deps: RuntimeRouteDeps) => {
   return routes;
 };
 
-export * from "../../lib/pglite-recovery-hint";
 export * from "../extensions/extension-request-timeout";
 
 /** Publication preparation is a local runtime operation; load it only on the explicit CLI path. */

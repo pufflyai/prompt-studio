@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { isPgliteCheckpointFailure, pgliteRecoverySteps } from "pst-api/runtime";
 import { createLogger, resolveDefaultLogPath } from "pst-logging";
 import { resolvePstRuntimeDescriptorPath } from "pst-paths";
 import { runApi as defaultRunApi, shouldAutoStartApi } from "@/adapters/cli/dashboard/api";
@@ -7,7 +6,6 @@ import {
   isHealthy as defaultIsHealthy,
   waitForHealthy as defaultWaitForHealthy,
 } from "@/adapters/cli/dashboard/health-check";
-import { resolveDefaultDbPath } from "@/adapters/cli/dashboard/state-paths";
 import { readStartupDiagnostics, resolveStartupLogOffset } from "./api-startup-diagnostics";
 import { warnAboutBlockedFolders } from "./runtime/blocked-folder-warning";
 import {
@@ -87,15 +85,8 @@ const monitorApiChild = (child: ApiChild, controller: AbortController) => {
   return { dispose, failure: () => failure, promise };
 };
 
-const checkpointRecoveryHint = (output: string) => {
-  if (!isPgliteCheckpointFailure(output)) return "";
-
-  const dbPath = process.env.PSTDIO_DB_PATH ?? resolveDefaultDbPath();
-  return `\nDetected a PGlite checkpoint/WAL startup failure at ${dbPath}. ${pgliteRecoverySteps(dbPath)}.`;
-};
-
 const formatStartupDiagnostics = (diagnostics: string) =>
-  diagnostics ? `\nAPI startup diagnostics:\n${diagnostics}${checkpointRecoveryHint(diagnostics)}` : "";
+  diagnostics ? `\nAPI startup diagnostics:\n${diagnostics}` : "";
 
 const apiStartupError = (detail: string, data: Record<string, unknown> = {}) => {
   const error = new Error(`Could not start the pst API. ${detail} Logs: ${resolveDefaultLogPath()}`);

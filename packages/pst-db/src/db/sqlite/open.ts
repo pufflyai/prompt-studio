@@ -16,8 +16,12 @@ import { applicationId, initialize, verifySchema, version } from "./schema";
 
 function regularFile(path: string) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat?.isDirectory())
+    throw Error(
+      "SQLite requires a private file. Keep this directory intact. For a PGlite home, use the previous release or convert a separate, closed backup offline.",
+    );
   if (stat && (!stat.isFile() || stat.nlink !== 1))
-    throw Error("SQLite requires a private file. Refusing directory, link or PGlite home.");
+    throw Error("SQLite requires a private file. Refusing linked or special file.");
   return stat !== undefined;
 }
 

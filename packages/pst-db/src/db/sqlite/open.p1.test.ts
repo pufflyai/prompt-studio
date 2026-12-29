@@ -59,7 +59,7 @@ test("file ownership, integrity, maintenance and shutdown belong to the same run
 test("refuse existing directories, foreign files, symlinks and unrecognized format versions", () => {
   const path = temporaryPath();
   mkdirSync(path);
-  expect(() => open(path)).toThrow("private");
+  expect(() => open(path)).toThrow("convert a separate, closed backup offline");
   const file = temporaryPath();
   writeFileSync(file, "unrelated");
   expect(() => open(file)).toThrow("Unrecognized");

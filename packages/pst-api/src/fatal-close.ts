@@ -6,8 +6,7 @@ const FATAL_CLOSE_TIMEOUT_MS = 5_000;
 // A statement already running in the database thread may finish first; exit would stop it mid-write.
 const FATAL_STATEMENT_WAIT_MS = 60_000;
 
-// Exiting while PGlite is open can corrupt its WAL (lessons 0002 and 0014), so a fatal exit waits
-// for close. The deadline keeps a close that hangs from keeping a broken process alive.
+// Give the database worker a chance to drain and close. A deadline bounds a stalled shutdown.
 export const closeBeforeFatalExit = async (close: () => Promise<void>, timeoutMs = FATAL_CLOSE_TIMEOUT_MS) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<void>((resolve) => {
