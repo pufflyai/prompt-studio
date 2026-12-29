@@ -15,6 +15,9 @@ function tab() {
   return async (href: string, status = href === callback ? 204 : 401) => {
     let next: string | undefined;
     const location = Object.assign(new URL(href), {
+      reload: () => {
+        next = href;
+      },
       replace: (target: string) => {
         next = target;
       },
@@ -42,10 +45,18 @@ test("a failed cookie check keeps the deep link and a deliberate reload can sign
   expect(await visit(page)).toBe(`${entry}board`);
 });
 
+test("a session restored by another tab retries the page once without another sign-in", async () => {
+  const visit = tab();
+  expect(await visit(page, 204)).toBe(page);
+  expect(await visit(page, 204)).toBeUndefined();
+  expect(await visit(page, 401)).toBe(`${entry}board`);
+});
+
 test("a rejected automatic return cannot loop or prevent another page from recovering", async () => {
   const visit = tab();
   expect(await visit(page)).toBe(`${entry}board`);
   expect(await visit(callback)).toBe(page);
+  expect(await visit(page, 204)).toBe(page);
   expect(await visit(page, 204)).toBeUndefined();
   expect(await visit(page)).toBe(`${entry}board`);
   expect(await visit(callback)).toBe(page);

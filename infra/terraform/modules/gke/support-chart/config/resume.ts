@@ -4,9 +4,17 @@ async function resumePreview() {
   const page = "pstdio.preview.page";
   const check = await fetch("/.pc/check", { cache: "no-store", redirect: "error" });
   if (location.pathname !== "/.pc/return") {
-    // A valid cookie plus a refused document must not trigger another sign-in.
-    // Recheck on each refusal so a genuine session loss can recover immediately.
+    // Another tab can finish signing in between the refusal and the check.
+    // Retry once, even if a valid cookie still cannot open the document.
+    const retry = "pstdio.preview.retry";
+    if (check.status === 204) {
+      if (Date.now() - Number(sessionStorage.getItem(retry)) < 10000) return;
+      sessionStorage.setItem(retry, String(Date.now()));
+      location.reload();
+      return;
+    }
     if (check.status !== 401) return;
+    sessionStorage.removeItem(retry);
     sessionStorage.setItem(page, location.href);
     const entry = document.body.dataset.entry;
     if (entry) location.replace(entry + location.hostname.split(".")[0]);
