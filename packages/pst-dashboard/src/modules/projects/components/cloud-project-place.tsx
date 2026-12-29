@@ -201,7 +201,6 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
       )}
       {invitedTeam && (
         <InviteDialog
-          key={invitedTeam.accountId}
           login={login}
           team={{ id: invitedTeam.accountId, name: invitedTeam.name }}
           projectId={projectId}

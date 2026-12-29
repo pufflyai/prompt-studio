@@ -87,6 +87,7 @@ test("a project moves to all devices, to a new team and back", async ({ page, re
   await expect(invite).toHaveCount(0);
   await expect(place).toHaveText("Studio");
   await expect(cloudItem(page)).toHaveText("Synced · Studio");
+  await expect(widget.getByRole("button", { name: "Invite", exact: true })).toHaveCount(1);
   expect(cloud.state.calls).toContainEqual(
     expect.objectContaining({ path: "/teams", body: expect.objectContaining({ name: "Studio" }) }),
   );
