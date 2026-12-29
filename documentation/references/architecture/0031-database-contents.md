@@ -16,6 +16,8 @@ The worker syncs the new file and a receipt before moving the old directory to `
 
 If conversion stops, close the app and preserve the whole home, including sidecars and any conversion folders. Free space if needed and retry. A restart can finish the interrupted switch when the candidate matches its receipt and the retained source exists. If verification fails, keep both copies and restore a complete backup into a separate directory. Do not initialize a new database over the failed home. To carry later edits back, use the reverse conversion below. Windows supports retry after process interruption. Power-loss durability across the directory moves has not been verified.
 
+An interrupted conversion can leave an empty `postmaster.pid`. While holding the exclusive home lock, Prompt Studio can move that empty file into its previous conversion folder if the PostgreSQL control file still records a clean shutdown and matches the checksum saved before conversion. If verification fails, preserve the home and restore a closed backup. Never remove lock or PID files by hand.
+
 ### Test a private home
 
 ```sh
@@ -43,6 +45,10 @@ One worker owns the connection, foreign keys and write-ahead log. A transaction 
 ### Rehearse an offline conversion
 
 Use a separate, complete, private backup taken after clean shutdown on the same platform. Never copy a running PGlite database. Leave the installed home and the original backup alone. Project recovery exports omit parts of the home. A successful conversion cannot prove all external data was included.
+
+Include the extension revision cache. Published extensions can share files within one release. The converter verifies those links and copies the files independently. It updates the copied release receipts, runtime paths and webviews for the new home. Missing receipts or files can block conversion.
+
+Some project folders contain installed extensions under `.pstdio/extensions/`. Include those sources from the same closed snapshot in the private backup under `extensions/<folder-name>` before converting. If two sources need the same folder, stop. The converter cannot combine them. Keep the original home and project folders inaccessible throughout the trial. A reachable project folder can register the same extension again and prevent reversal.
 
 From the repository root with development dependencies installed, give the converter absolute paths. Each output must be new and its parent must exist.
 

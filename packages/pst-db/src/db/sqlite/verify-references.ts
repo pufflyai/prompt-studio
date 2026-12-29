@@ -78,13 +78,14 @@ type Upload = { id: string; project_id: string; storage_path: string; size_bytes
 // Managed uploads use absolute paths. Never follow the source row to read or
 // write bytes: it can still name the original installation.
 export async function relocateHomeFiles(db: Database, stage: string, ready: string, storage: HomeStorage) {
-  await relocateExtensions(db, stage, ready, storage);
+  const releases = await relocateExtensions(db, stage, ready, storage);
   const update = db.query("UPDATE files SET storage_path=? WHERE id=?");
   const uploads = db.query<Upload, []>("SELECT id,project_id,storage_path,size_bytes,hash FROM files");
   for (const row of uploads.iterate()) {
     const relative = await verifiedUpload(row, stage, storage);
     update.run(join(ready, relative), row.id);
   }
+  return releases;
 }
 
 async function verifiedUpload(row: Upload, stage: string, storage: HomeStorage) {
@@ -234,11 +235,22 @@ async function verifyAssets(db: Database, path: string, storage: HomeStorage) {
   }
 }
 
+export type InstalledRelease = {
+  source_path: string;
+  source_ref: string | null;
+  source_hash: string;
+  extension_id: string;
+  version: string | null;
+};
+
 // Only rebind installations shipped inside this home. Never resolve a
 // missing package through the original installation or an external checkout.
 async function relocateExtensions(db: Database, stage: string, ready: string, storage: HomeStorage) {
-  type Source = { id: string; extension_id: string; source_path: string; source_hash: string | null };
-  const sources = db.query<Source, []>("SELECT id,extension_id,source_path,source_hash FROM extensions");
+  type Source = InstalledRelease & { id: string; source_kind: string };
+  const sources = db.query<Source, []>(
+    "SELECT id,extension_id,source_path,source_hash,source_kind,source_ref,version FROM extensions",
+  );
+  const releases = [];
   const update = db.query("UPDATE extensions SET source_path=? WHERE id=?");
   for (const row of sources.all()) {
     const name = basename(row.source_path);
@@ -262,6 +274,9 @@ async function relocateExtensions(db: Database, stage: string, ready: string, st
     // adopt an edited working tree in place of its last accepted source.
     if (!row.source_hash || storage.extensionHash(join(stage, relative)) !== row.source_hash)
       throw Error("Extension contents differ from the installed revision");
-    update.run(join(ready, relative), row.id);
+    const destination = join(ready, relative);
+    if (row.source_kind === "registry") releases.push({ source: row, destination });
+    update.run(destination, row.id);
   }
+  return releases;
 }

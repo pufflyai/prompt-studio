@@ -12,7 +12,13 @@ import { openFile } from "./open";
 import { restoreLegacy } from "./restore-legacy";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
-import { type HomeStorage, prepareUploadPaths, relocateHomeFiles, verifyReferences } from "./verify-references";
+import {
+  type HomeStorage,
+  type InstalledRelease,
+  prepareUploadPaths,
+  relocateHomeFiles,
+  verifyReferences,
+} from "./verify-references";
 
 async function upgrade(source: string, destination: string, ready: string, storage: HomeStorage) {
   const legacy = await openPglite(source, pgliteIdentity);
@@ -24,7 +30,7 @@ async function upgrade(source: string, destination: string, ready: string, stora
       initialize(target);
       await copySnapshot(legacy, target);
       await verifyReferences(target, destination, storage);
-      await relocateHomeFiles(target, dirname(destination), ready, storage);
+      return await relocateHomeFiles(target, dirname(destination), ready, storage);
     } finally {
       target.close(true);
     }
@@ -42,10 +48,11 @@ async function rollback(source: string, destination: string, ready: string, stor
     )
       throw Error("Invalid SQLite backup");
     await verifyReferences(sqlite, destination, storage);
-    await relocateHomeFiles(sqlite, dirname(destination), ready, storage);
+    const releases = await relocateHomeFiles(sqlite, dirname(destination), ready, storage);
     const legacy = await openLegacy({ path: destination, deferCleanup: true });
     try {
       await restoreLegacy(sqlite, legacy.pglite);
+      return releases;
     } finally {
       await legacy.close();
     }
@@ -60,7 +67,9 @@ export async function migrateBackup(
   direction: "upgrade" | "rollback",
   input: string,
   output: string,
-  storage: HomeStorage,
+  storage: HomeStorage & {
+    relocateRelease(stage: string, ready: string, source: InstalledRelease, destination: string): Promise<void>;
+  },
 ) {
   // System temporary directories may be aliases (e.g. /var on macOS).
   // Canonicalize ancestors but reject a linked backup itself.
@@ -88,12 +97,15 @@ export async function migrateBackup(
     await rename(file, previous);
     for (const suffix of ["-wal", "-shm"])
       if (original.has(`pstdio.db${suffix}`)) await rename(file + suffix, previous + suffix);
-    if (direction === "upgrade") await upgrade(previous, file, ready, storage);
-    else await rollback(previous, file, ready, storage);
+    const releases =
+      direction === "upgrade"
+        ? await upgrade(previous, file, ready, storage)
+        : await rollback(previous, file, ready, storage);
     const check = await inventory(backup);
     if (!isDeepStrictEqual(original, check)) throw Error("Backup changed during migration");
-    // The converter may create a lock, but must never edit other home files.
+    // Verify the exact copy before rebinding path-dependent release metadata on the clone.
     await checkExternalFiles(stage, original);
+    for (const { source, destination } of releases) await storage.relocateRelease(stage, ready, source, destination);
     // The returned PGlite home may be upgraded again. Preserve the previous
     // switch receipt and database outside the next switch's reserved slot.
     if (direction === "rollback" && original.has(`pstdio.db.before-sqlite${sep}`)) {
