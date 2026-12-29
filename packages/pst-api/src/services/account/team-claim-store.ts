@@ -12,25 +12,27 @@ type TeamClaim = z.infer<typeof claimSchema>;
 export const createTeamClaimStore = (accountFile: string) => {
   const path = `${accountFile}.team-claims.json`;
   const read = () => readPrivateFile(path, z.array(claimSchema), []);
-  const withdraw = (projectId: string) =>
+  const same = (left: TeamClaim, right: TeamClaim) =>
+    left.projectId === right.projectId &&
+    left.accountId === right.accountId &&
+    left.managerOrigin === right.managerOrigin;
+  /** Without a team, every claim on the project ends. */
+  const withdraw = (projectId: string, accountId?: string) =>
     serializeNativeWrite(path, async () => {
       const claims = await read();
-      const kept = claims.filter((claim) => claim.projectId !== projectId);
+      const kept = claims.filter(
+        (claim) => claim.projectId !== projectId || (accountId !== undefined && claim.accountId !== accountId),
+      );
       if (kept.length !== claims.length) await writePrivateFile(path, kept);
     });
   return {
+    /** Keeps claims of teams that were asked before. One of them can have the project if this team refuses it. */
     claim: (claim: TeamClaim) =>
       serializeNativeWrite(path, async () => {
-        const others = (await read()).filter(({ projectId }) => projectId !== claim.projectId);
+        const others = (await read()).filter((row) => !same(row, claim));
         await writePrivateFile(path, [...others, claimSchema.parse(claim)]);
       }),
     withdraw,
-    has: (claim: TeamClaim) =>
-      serializeNativeWrite(path, async () =>
-        (await read()).some(
-          ({ projectId, accountId, managerOrigin }) =>
-            projectId === claim.projectId && accountId === claim.accountId && managerOrigin === claim.managerOrigin,
-        ),
-      ),
+    has: (claim: TeamClaim) => serializeNativeWrite(path, async () => (await read()).some((row) => same(row, claim))),
   };
 };

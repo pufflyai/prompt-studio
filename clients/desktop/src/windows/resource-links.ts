@@ -25,7 +25,8 @@ export const connectResourceLinks = (
 
   app.on("open-url", (event, url) => {
     event.preventDefault();
-    receive(url);
+    // A web page can also ask for the app without naming anything in it.
+    if (!receive(url)) focusPrimaryWindow(primary()?.window ?? null);
   });
   app.on("second-instance", (_event, args) => {
     if (!args.some(receive)) focusPrimaryWindow(primary()?.window ?? null);

@@ -9,7 +9,7 @@ import type { DeviceLogin } from "./native-store";
 import type { createProjectCopyStore } from "./project-copy-store";
 import type { createTeamClaimStore } from "./team-claim-store";
 
-type Copies = Pick<ReturnType<typeof createProjectCopyStore>, "teamProjects" | "forDevice" | "changePlace">;
+type Copies = Pick<ReturnType<typeof createProjectCopyStore>, "teamProjects" | "changePlace">;
 
 const ownerOnly = "Only the team owner can add a project to the team";
 const noAccess = (team: boolean) => `Cloud access is not enabled for this ${team ? "team" : "account"} yet`;
@@ -26,13 +26,9 @@ const refusals: Record<number, string> = {
  * Follows projects that changed place, for example from the person's own devices to a team. Cloud kept the data
  * and this device's part of it, so sync continues in the new place without treating the copy as an old one.
  */
-export const createProjectFollower = async (copies: Copies, login: DeviceLogin) => {
-  // Read first: the roster of the old place forgets a download that was running there.
-  const held = await copies.forDevice(login.deviceId);
-  return async (
-    accountId: string,
-    roster: { movedFrom?: Record<string, string[]>; grantIds?: Record<string, string> },
-  ) => {
+export const createProjectFollower =
+  (copies: Copies, login: DeviceLogin) =>
+  async (accountId: string, roster: { movedFrom?: Record<string, string[]>; grantIds?: Record<string, string> }) => {
     const moved = Object.entries(roster.movedFrom ?? {});
     if (!moved.length) return;
     const places = new Map((await copies.teamProjects()).map((row) => [row.projectId, row]));
@@ -41,10 +37,9 @@ export const createProjectFollower = async (copies: Copies, login: DeviceLogin) 
       if (place && place.managerOrigin !== login.managerOrigin) continue;
       const from = place?.accountId ?? login.accountId;
       if (from === accountId || !earlier.includes(from)) continue;
-      await copies.changePlace(login, { projectId, from, to: accountId, grantId: roster.grantIds?.[projectId], held });
+      await copies.changePlace(login, { projectId, from, to: accountId, grantId: roster.grantIds?.[projectId] });
     }
   };
-};
 
 interface MoverInput {
   current: () => Promise<DeviceLogin>;
@@ -91,7 +86,7 @@ export const createProjectMover =
           const refusal = error.status === 403 ? noAccess(Boolean(team)) : refusals[error.status];
           if (!refusal) throw error;
           // A refusal for another place says nothing about a team that was asked before.
-          if (team) await input.claims.withdraw(projectId);
+          if (team) await input.claims.withdraw(projectId, team);
           await undo();
           throw new AccountRequestError(refusal);
         }),

@@ -118,6 +118,29 @@ test("a project that is still moving keeps syncing when the person wants it only
   expect(host.synced()).toMatchObject([{ accountId: "person", workbenchId: id }]);
 });
 
+test("a team that refuses a project leaves it with the team that took it without an answer", async () => {
+  teams.push({ accountId: "design", name: "Design", role: "owner", features: { relay: true } });
+  rosters.design = [];
+  const { id } = await host.projects.create({ name: "Plans" });
+  move = () => new Response("", { status: 504 });
+  await expect(host.account.moveProject(id, "studio")).rejects.toThrow();
+  move = () => new Response("", { status: 503 });
+  await expect(host.account.moveProject(id, "design")).rejects.toThrow("cannot move projects");
+  rosters.studio = [{ workbenchId: id, grantId: "grant" }];
+  await host.account.refresh();
+  expect(host.synced()).toMatchObject([{ accountId: "studio", workbenchId: id }]);
+});
+
+test("stopping sync also ends a share whose answer was lost, when the team has the project already", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  move = () => new Response("", { status: 504 });
+  await expect(host.account.moveProject(id, "studio")).rejects.toThrow();
+  rosters.studio = [{ workbenchId: id, grantId: "grant" }];
+  await host.account.stopProjectSync(id);
+  await host.account.refresh();
+  expect(host.synced()).toEqual([]);
+});
+
 test("a share that failed leaves the project local, also when Cloud did not say why", async () => {
   const { id } = await host.projects.create({ name: "Plans" });
   await expect(host.account.canApproveSession(id, true)).resolves.toBe(true);
