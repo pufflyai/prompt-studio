@@ -185,5 +185,7 @@ test("the command palette opens Sessions in the widget when enabled and on the p
   const sidenav = page.locator('[data-workbench-region="sidenav"]');
   await expect(sidenav.getByRole("option", { name: "Sessions", exact: true })).toBeVisible();
   await chooseSessions();
-  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/compose$/);
+  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations$/);
+  const main = page.locator('[data-workbench-panel="main"]');
+  await expect(main.getByRole("textbox")).toBeEditable();
 });
