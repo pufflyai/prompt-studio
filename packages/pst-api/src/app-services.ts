@@ -17,7 +17,6 @@ import {
 } from "./app-runtime";
 import { createRuntimeRouteDeps } from "./app-runtime-control";
 import { createAppSessions } from "./app-sessions";
-import { registerBenchmarkCounters } from "./benchmark-counters";
 import { createAutomationService } from "./features/automation/automation-service";
 import type { RouteDeps } from "./features/deps";
 import { createArtifactMountWriteLedger } from "./features/extensions/artifact-mount-watch/write-ledger";
@@ -45,6 +44,7 @@ import { createProjectWork } from "./services/project-work";
 import { createSessionQueueService } from "./services/session-queue-service";
 import { createSkillService } from "./services/skill-service";
 import { createTextEditingService } from "./services/text-editing/service";
+import { registerSqliteBenchmarkCounters } from "./sqlite-benchmark-counters";
 import type { AppBindings } from "./types";
 
 // A runtime accepts its token and its own browser session secret as bearer credentials.
@@ -303,7 +303,7 @@ export const buildApp = async (
   let stopDeadRowCleanup = async () => {};
 
   try {
-    registerBenchmarkCounters(app, runtimeHost);
+    registerSqliteBenchmarkCounters(app, runtimeHost);
     registerAppRuntime(app, deps, input, {
       admission,
       extensionScheduler,

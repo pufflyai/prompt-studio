@@ -10,9 +10,9 @@ Prompt Studio stores local state in a SQLite file. The installed worker converts
 | Existing SQLite file | Check the database identity and schema before opening it. |
 | Supported PGlite marker for 0.46 or 0.49 | Run the previous release’s admission steps, verify the SQLite copy and keep the admitted directory at `pstdio.db.before-sqlite/pglite`. |
 | Unmarked PostgreSQL 17 directory with the released 0.45 journal | Export the old home, retain its directory in `backups` and start with empty SQLite storage. |
-| Unrecognized release, failed export or inconsistent recovery files | Stop and preserve the home for investigation. |
+| Unrecognized release, fatal export error or inconsistent recovery files | Stop and preserve the home for investigation. |
 
-For a pre-0.46 retirement, look in `backups/pre-0.46-<time>-<folder>/`. The original folder is in `database/`. The export contains one JSON row per line in `export/tables/<schema>.<table>.jsonl` and decoded extension records in `export/extension-records/<project id>/<extension id>.jsonl`. Follow `export/README.md` to recreate the data you need. This path requires manual recovery.
+For a pre-0.46 retirement, look in `backups/pre-0.46-<time>-<folder>/`. The original folder is in `database/`. The export contains one JSON row per line in `export/tables/<schema>.<table>.jsonl` and decoded extension records in `export/extension-records/<project id>/<extension id>.jsonl`. The exporter can skip damaged tables or documents. Check `export/errors.txt` for omissions and keep the original database. Follow `export/README.md` to recreate the data you need. This path requires manual recovery.
 
 ## The legacy PGlite baseline
 
