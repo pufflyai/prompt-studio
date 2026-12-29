@@ -62,6 +62,8 @@ Use these three lines in order. Keep the comment to 80 words, excluding evidence
 2. **Status** — State what is ready and what still blocks progress. Call out failed or blocked checks that affect the handoff.
 3. **Evidence** — Link the relevant PR, report, or CI run. Keep full revisions, test logs, and failure details in those sources.
 
+For a visual review, [update the gallery](../../.pstdio/extensions/pstdio-dev/README.md#hand-off-a-visual-review) first (004.1.14). Point the reviewer to **Visual reviews** and the PR number. Mention **Open preview** and the deadline when available. Otherwise, describe what the screenshots cover and any interaction that still needs a live check. Keep private preview URLs out of comments and PRs.
+
 Before posting, read the action and status on their own. The recipient should know what to do and why without opening a link.
 
 ### Example release handoff
