@@ -71,6 +71,35 @@ const checkDownloadMembership = (rosters: ProjectRoster[], copy: ProjectCopy) =>
     throw new AccountRequestError("This project is no longer available to download");
 };
 
+/** Downloads after a new roster. Ones whose project left wait, and ones whose project is back continue. */
+const settleDownloads = (
+  current: z.infer<typeof copyFileSchema>,
+  next: ProjectRoster,
+  previous: ProjectRoster | undefined,
+  canConfirmDeparture: boolean,
+) => {
+  // A personal project that left a known roster stopped syncing on another device.
+  // A missing team grant or a never-confirmed partial download has a different lifecycle.
+  const departed = new Set(next.userId ? [] : previous?.ids);
+  for (const id of next.ids) departed.delete(id);
+  for (const deletion of next.deletions) departed.delete(deletion.workbenchId);
+  const returned = new Set(next.ids);
+  const isBack = (copy: ProjectCopy) => matches(copy, next) && returned.has(copy.projectId);
+  const left = current.departed.filter((copy) => !isBack(copy));
+  const back = current.departed.filter((copy) => isBack(copy) && !current.copies.some((row) => isCopy(row, copy)));
+  const copies = current.copies.filter((copy) => {
+    if (copy.phase !== "downloading" || !matches(copy, next) || !departed.has(copy.projectId)) return true;
+    if (canConfirmDeparture) {
+      left.push(copy);
+      return false;
+    }
+    // Keep the last confirmed membership until Relay access and deletion receipts can both be read.
+    next.ids.push(copy.projectId);
+    return true;
+  });
+  return { copies: [...copies, ...back], departed: left };
+};
+
 // The catalog survives logout without putting the choice or device credential into synced content.
 export const createProjectCopyStore = (accountFile: string) => {
   const path = `${accountFile}.project-copies.json`;
@@ -207,31 +236,19 @@ export const createProjectCopyStore = (accountFile: string) => {
         const next = rosterSchema.parse({ managerOrigin, accountId, userId, deviceId, ...roster });
         const previous = current.rosters.find((row) => matches(row, identity));
 
-        // A personal project that left a known roster stopped syncing on another device.
-        // A missing team grant or a never-confirmed partial download has a different lifecycle.
-        const departed = new Set(identity.userId ? [] : previous?.ids);
-        for (const id of next.ids) departed.delete(id);
-        for (const deletion of next.deletions) departed.delete(deletion.workbenchId);
-        const returned = new Set(next.ids);
-        const left = current.departed.filter((copy) => !matches(copy, identity) || !returned.has(copy.projectId));
-        const copies = current.copies.filter((copy) => {
-          if (copy.phase !== "downloading" || !matches(copy, identity) || !departed.has(copy.projectId)) return true;
-          if (canConfirmDeparture) {
-            left.push(copy);
-            return false;
-          }
-          // Keep the last confirmed membership until Relay access and deletion receipts can both be read.
-          next.ids.push(copy.projectId);
-          return true;
-        });
+        const settled = settleDownloads(current, next, previous, canConfirmDeparture);
         if (JSON.stringify(previous) === JSON.stringify(next)) return;
         const otherDevices = current.rosters.filter((row) => !matches(row, identity));
-        await writePrivateFile(path, { ...current, copies, departed: left, rosters: [...otherDevices, next] });
+        await writePrivateFile(path, {
+          ...current,
+          ...settled,
+          rosters: [...otherDevices, next],
+        });
       }),
-    forgetDeparted: (deviceId: string) =>
+    forgetDeparted: (identity: AccountDevice) =>
       serializeNativeWrite(path, async () => {
         const current = await read();
-        const departed = current.departed.filter((row) => row.deviceId !== deviceId);
+        const departed = current.departed.filter((row) => !matches(row, identity));
         if (departed.length !== current.departed.length) await writePrivateFile(path, { ...current, departed });
       }),
     /** The project can have changed place while its files were removed, so this finds it wherever it is now. */

@@ -7,7 +7,7 @@ import { ChevronDown, Plus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
-import { getDashboardScopedQueries } from "@/lib/scoped-queries";
+import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { SubscribeDialog, type SubscribeGoal } from "@/shared/cloud/subscribe-dialog";
 import { useBilling } from "@/shared/cloud/use-billing";
@@ -17,6 +17,7 @@ import {
   isTeamPlace,
   ownedTeams,
   type ProjectPlace,
+  projectPlace,
   useChangePlace,
   useProjectPlace,
 } from "../data/project-place";
@@ -142,10 +143,10 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const { account, place, pending, movingTo, error, dismissError } = useProjectPlace(projectId);
   const change = useChangePlace();
   const placeName = usePlaceName(account);
-  const [leaving, setLeaving] = useState<{ to: ProjectPlace; invite?: boolean }>();
+  const [leaving, setLeaving] = useState<{ from: ProjectPlace; to: ProjectPlace; invite?: boolean }>();
   const [creatingTeam, setCreatingTeam] = useState(false);
   const [inviting, setInviting] = useState<string>();
-  const [subscribing, setSubscribing] = useState<{ goal: SubscribeGoal; confirmed: boolean }>();
+  const [subscribing, setSubscribing] = useState<{ goal: SubscribeGoal; confirmed?: ProjectPlace }>();
   const billing = useBilling(login);
   if (!account) return null;
   const Icon = placeIcon(place);
@@ -153,17 +154,27 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const owned = ownedTeams(account);
   const plan = billing.data;
   const canSubscribe = plan?.state === "none" || plan?.state === "ended";
-  const subscribeFor = (goal: SubscribeGoal, confirmed = false) => setSubscribing({ goal, confirmed });
+  // Another device can have shared the project since the last render, for example during a payment.
+  const placeNow = () => projectPlace(getDashboardAccountStatusQuery().getSnapshot().data, projectId);
+  /** `confirmed` is the place that the person already agreed to leave. */
+  const subscribeFor = (goal: SubscribeGoal, confirmed?: ProjectPlace) => setSubscribing({ goal, confirmed });
   const move = (to: ProjectPlace, onSuccess?: () => void) => change.mutate({ projectId, to }, { onSuccess });
   const moveAndInvite = (teamId: string) => move(teamId, () => setInviting(teamId));
-  const shareWith = (to: string) => (shared ? setLeaving({ to, invite: true }) : moveAndInvite(to));
+  const shareWith = (to: string) => {
+    const from = placeNow();
+    if (isTeamPlace(from)) setLeaving({ from, to, invite: true });
+    else moveAndInvite(to);
+  };
   const moveTo = (to: ProjectPlace) => {
     const withoutCloud = owned.some((team) => team.accountId === to && !team.features.relay);
-    return withoutCloud ? subscribeFor({ kind: "team", teamId: to }, true) : move(to);
+    return withoutCloud ? subscribeFor({ kind: "team", teamId: to }, placeNow()) : move(to);
   };
   // Everybody else stops getting changes, so this asks first.
-  const asksFirst = (to: ProjectPlace) => to !== place && (shared || to === "device");
-  const choose = (to: ProjectPlace) => (asksFirst(to) ? setLeaving({ to }) : moveTo(to));
+  const choose = (to: ProjectPlace) => {
+    const from = placeNow();
+    if (to !== from && (isTeamPlace(from) || to === "device")) setLeaving({ from, to });
+    else moveTo(to);
+  };
   const canInvite = owned.some((team) => team.accountId === place) && !isPlacePaused(account, projectId);
   const invitedTeam = owned.find((team) => team.accountId === inviting);
 
@@ -221,7 +232,7 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           onClose={() => setInviting(undefined)}
         />
       )}
-      {leaving && (
+      {leaving?.from === place && (
         <LeavePlace
           projectName={projectName}
           from={place}
@@ -245,9 +256,9 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           goal={subscribing.goal}
           onClose={() => setSubscribing(undefined)}
           onSubscribed={(done) => {
-            if (done.kind === "devices") return shared ? setLeaving({ to: "you" }) : move("you");
+            if (done.kind === "devices") return choose("you");
             if (done.kind !== "team" || !done.teamId) return;
-            if (subscribing.confirmed) moveAndInvite(done.teamId);
+            if (subscribing.confirmed === placeNow()) moveAndInvite(done.teamId);
             else shareWith(done.teamId);
           }}
         />

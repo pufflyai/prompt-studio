@@ -96,24 +96,27 @@ export const createProjectMover =
         }),
       );
     const deadline = Date.now() + (input.waitMs ?? 15_000);
-    let { state } = await move();
-    while (state === "moving" && Date.now() < deadline) {
+    const arrived = () =>
+      request("/v1/workbenches")
+        .then((rows) => managerWorkbenchesSchema.parse(rows).find((row) => row.workbenchId === projectId))
+        .catch(() => undefined);
+    const { state } = await move();
+    // Asking to move again could undo what the person chose on another device meanwhile, so this only looks.
+    let project = await arrived();
+    while (state === "moving" && !project && Date.now() < deadline) {
       await wait(input.pollMs ?? 1000, undefined, { signal: input.signal });
-      ({ state } = await move());
+      project = await arrived();
     }
     // The device keeps syncing in the old place and follows when Cloud has finished.
-    if (state === "moving") return { state };
+    if (state === "moving" && !project) return { state };
 
-    // Without this read the project still syncs; the device then settles it like a new grant.
-    const grantId = await request("/v1/workbenches")
-      .then((rows) => managerWorkbenchesSchema.parse(rows).find((row) => row.workbenchId === projectId)?.grantId)
-      .catch(() => undefined);
     await input.copies.changePlace(login, {
       projectId,
       from: place?.accountId ?? login.accountId,
       to: accountId,
-      grantId,
+      // Without it the project still syncs; the device then settles it like a new grant.
+      grantId: project?.grantId,
     });
     await input.claims.withdraw(projectId);
-    return { state };
+    return { state: "moved" };
   };
