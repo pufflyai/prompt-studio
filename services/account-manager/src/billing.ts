@@ -94,14 +94,14 @@ export const createBilling = (
   const status = async (accountId: string): Promise<BillingStatus> => {
     const { found } = await readAccount(accountId);
     const paying = found !== undefined && found.state !== "ended";
-    const { productId: _productId, seat, ...terms } = paying ? found.price : await provider.seatPrice();
+    const { productId: _productId, amount, ...terms } = paying ? found.price : await provider.seatPrice();
     const count = paying ? found.seats : await countPeople(db, accountId);
-    const total = count * seat.amount;
+    const total = count * amount;
     const pausesOn = found?.state === "late" ? (await stored(accountId)).pausesOn : null;
     return {
       ...terms,
       state: found?.state ?? "none",
-      lines: [{ kind: "seat", count, amount: seat.amount, total }],
+      lines: [{ kind: "seat", count, amount, total }],
       total,
       ...(paying && (found.endsOn ? { endsOn: found.endsOn.toISOString() } : {})),
       ...(paying && !found.endsOn && { nextPayment: found.paidUntil.toISOString() }),
@@ -110,10 +110,6 @@ export const createBilling = (
   };
 
   return {
-    async prices() {
-      const { productId: _productId, ...prices } = await provider.seatPrice();
-      return prices;
-    },
     status,
     /** Opens the payment page. A subscription with a failed payment is repaired instead of bought again. */
     async checkout(accountId: string) {

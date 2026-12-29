@@ -190,23 +190,24 @@ test("amounts come from the provider, and a new price does not change what a sub
   try {
     const alex = await person();
     const terms = { currency: "eur", interval: "month", taxIncluded: true } as const;
-    expect((await alex.app("GET", "/v1/billing/prices")).body).toEqual({ ...terms, seat: { amount: 700 } });
+    const lines = [{ kind: "seat", count: 1, amount: 700, total: 700 }];
+    expect(await alex.status()).toEqual({ ...terms, state: "none", lines, total: 700 });
     await subscribe(alex);
     expect(await alex.status()).toEqual({
       ...terms,
       state: "active",
-      lines: [{ kind: "seat", count: 1, amount: 700, total: 700 }],
+      lines,
       total: 700,
       nextPayment: "2030-05-17T00:00:00.000Z",
     });
     stripe.state.amount = 900;
     expect((await alex.status()).total).toBe(700);
 
-    const canceled = await alex.app("PUT", "/v1/billing/cancellation", { cancel: true });
+    const canceled = await alex.app("POST", "/v1/billing/cancellation", { cancel: true });
     expect(canceled.body).toMatchObject({ state: "active", endsOn: "2030-05-17T00:00:00.000Z" });
     expect(canceled.body.nextPayment).toBeUndefined();
     expect(await alex.hasCloud()).toBe(true);
-    expect((await alex.app("PUT", "/v1/billing/cancellation", { cancel: false })).body.endsOn).toBeUndefined();
+    expect((await alex.app("POST", "/v1/billing/cancellation", { cancel: false })).body.endsOn).toBeUndefined();
   } finally {
     await close();
   }
@@ -218,7 +219,7 @@ test("a person cannot start two subscriptions, or manage one that does not exist
     const alex = await person();
     for (const [method, path, body] of [
       ["POST", "/v1/billing/portal", {}],
-      ["PUT", "/v1/billing/cancellation", { cancel: true }],
+      ["POST", "/v1/billing/cancellation", { cancel: true }],
     ] as const)
       expect(await alex.app(method, path, body)).toEqual({
         status: 409,
@@ -270,16 +271,18 @@ test("a service without a provider has no payments, and an unavailable provider 
   const { stripe, person, close } = open();
   try {
     const casey = await without.person();
-    for (const path of ["/v1/billing", "/v1/billing/prices"])
-      expect(await casey.app("GET", path)).toEqual({ status: 404, body: { error: "This service has no payments" } });
+    expect(await casey.app("GET", "/v1/billing")).toEqual({
+      status: 404,
+      body: { error: "This service has no payments" },
+    });
     const alex = await person();
     stripe.state.down = true;
-    expect(await alex.app("GET", "/v1/billing/prices")).toEqual({
+    expect(await alex.app("GET", "/v1/billing")).toEqual({
       status: 503,
       body: { error: "The payment service is not available. Try again later." },
     });
     stripe.state.down = false;
-    expect((await alex.app("GET", "/v1/billing/prices")).status).toBe(200);
+    expect((await alex.app("GET", "/v1/billing")).status).toBe(200);
   } finally {
     await Promise.all([close(), without.close()]);
   }

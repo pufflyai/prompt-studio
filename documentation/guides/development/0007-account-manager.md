@@ -76,11 +76,10 @@ All requests except the last two carry a device credential and act for its perso
 
 | Request | Result |
 | --- | --- |
-| `GET /v1/billing/prices` | Amount for one person, currency, interval, and whether tax is included |
-| `GET /v1/billing` | State, lines, total, and the date of the next payment, the end or the pause. Without a subscription, the lines show what one costs now. |
+| `GET /v1/billing` | State, currency, interval, whether tax is included, lines, total, and the date of the next payment, the end or the pause. Without a subscription, the lines show what one costs now. |
 | `POST /v1/billing/checkout` | `{ url }` of the payment page. After a failed payment, it is the page that repairs the payment. |
 | `POST /v1/billing/portal` | `{ url }` of the page for the payment method and invoices |
-| `PUT /v1/billing/cancellation` `{ cancel }` | Ends the subscription after the paid month, or keeps it |
+| `POST /v1/billing/cancellation` `{ cancel }` | Ends the subscription after the paid month, or keeps it |
 | `POST /v1/billing/events` | Receives signed events from the provider |
 | `GET /v1/billing/return` | The page that the browser shows after paying |
 
