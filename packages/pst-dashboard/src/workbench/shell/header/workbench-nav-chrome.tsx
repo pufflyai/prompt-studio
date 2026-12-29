@@ -8,9 +8,9 @@ import { workbenchTopHeaderLeadingMenuPath, workbenchTopHeaderTrailingMenuPath }
 import { isSingleViewPage } from "../../model/registries/pages/page-main";
 import { WorkbenchBreadcrumbView } from "../breadcrumb/breadcrumb-view";
 import { useFloatingMenu } from "../panel-menu/floating-menu-context";
-import { useModeChrome } from "../region/mode-chrome";
 import { PanelDragHeader, usePanelPositionActions } from "../region/panel-position-controls";
 import { WorkbenchRegion } from "../region/region";
+import { useModeChrome } from "../region/use-mode-chrome";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
