@@ -10,6 +10,7 @@ export const statusLabel = (decision: Decision | null) => {
 export interface FeedbackDraft {
   comment: string;
   revision: string;
+  fingerprint: string;
 }
 
 interface Props {
@@ -17,15 +18,17 @@ interface Props {
   onDraftChange: (draft: FeedbackDraft | null) => void;
   decision: Decision | null;
   revision: string;
+  fingerprint: string;
   canApprove: boolean;
   saving: boolean;
   onSave: (decision: Decision) => Promise<void>;
 }
 
 export const DecisionForm = (props: Props) => {
-  const { decision, saving, onSave, revision, canApprove, draft, onDraftChange } = props;
+  const { decision, saving, onSave, revision, fingerprint, canApprove, draft, onDraftChange } = props;
   const prior = decision?.status === "rejected" ? decision.comment : "";
-  const changed = revision !== draft?.revision;
+  const evidenceChanged = fingerprint !== draft?.fingerprint;
+  const changed = evidenceChanged || revision !== draft?.revision;
   const [error, setError] = useState("");
   const save = async (choice: Decision) => {
     setError("");
@@ -49,14 +52,16 @@ export const DecisionForm = (props: Props) => {
           {changed && (
             <Stack gap="xs">
               <Text role="alert">
-                This review changed to {statusLabel(decision)}. Check the latest decision before replacing it.
+                {evidenceChanged
+                  ? "This demo changed. Check the new screenshots before using your draft."
+                  : `This review changed to ${statusLabel(decision)}. Check the latest decision before replacing it.`}
               </Text>
               {prior && <Text overflowWrap="anywhere">{prior}</Text>}
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  onDraftChange({ ...draft, revision });
+                  onDraftChange({ ...draft, revision, fingerprint });
                   setError("");
                 }}
               >
@@ -97,7 +102,7 @@ export const DecisionForm = (props: Props) => {
             variant="outline"
             disabled={saving}
             onClick={() => {
-              onDraftChange({ revision, comment: prior });
+              onDraftChange({ revision, fingerprint, comment: prior });
               setError("");
             }}
           >

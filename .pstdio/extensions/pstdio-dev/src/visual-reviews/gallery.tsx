@@ -18,36 +18,42 @@ interface Props {
   onRefresh?: () => void;
 }
 
+const selection = (row?: Review, index = 0) => ({
+  pr: row?.pr,
+  fingerprint: row?.fingerprint,
+  index,
+  browse: !!row?.decision,
+});
+
 export const Gallery = (props: Props) => {
   const { reviews, saving, Screenshot, onSave, onOpen, onRefresh, onPreview } = props;
   const [dismissed, setDismissed] = useState<Error | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, FeedbackDraft | null>>({});
+  const [drafts, setDrafts] = useState<Record<number, FeedbackDraft | null>>({});
   const [loaded, setLoaded] = useState("");
   const pending = reviews.filter((row) => !row.decision);
-  const [selected, setSelected] = useState({
-    pr: undefined as number | undefined,
-    fingerprint: "",
-    index: 0,
-    browse: false,
-  });
+  const [selected, setSelected] = useState(() => selection(pending[0]));
   const [expanded, setExpanded] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const review =
-    reviews.find((row) => row.pr === selected.pr && (selected.browse || !row.decision || drafts[row.fingerprint])) ??
-    pending[0];
+    reviews.find((row) => row.pr === selected.pr && (selected.browse || !row.decision || drafts[row.pr])) ?? pending[0];
+  // Keep the open PR stable when a background handoff changes queue order.
+  if (review?.fingerprint !== selected.fingerprint) {
+    setSelected(selection(review));
+    setExpanded(false);
+  }
   const group = review ? reviews.filter((row) => groupOf(row) === groupOf(review)) : [];
   const position = review ? group.indexOf(review) : -1;
   const index = review?.fingerprint === selected.fingerprint ? selected.index : 0;
   const image = review?.images[index];
   const select = (row: Review, offset = 0) => {
-    setSelected({ pr: row.pr, fingerprint: row.fingerprint, index: offset, browse: !!row.decision });
+    setSelected(selection(row, offset));
   };
   const save = async (choice: Decision) => {
     if (!review) return;
     await onSave(review, choice);
     if (!review.decision) {
       const next = pending[position + 1] ?? pending.find((row) => row.pr !== review.pr);
-      setSelected({ pr: next?.pr, fingerprint: "", index: 0, browse: false });
+      setSelected(selection(next));
     }
   };
   const move = (delta: number) => {
@@ -112,7 +118,7 @@ export const Gallery = (props: Props) => {
             </Box>
           ) : (
             <>
-              <ScrollArea key={review.fingerprint} flex="1" minW="0">
+              <ScrollArea key={review.pr} flex="1" minW="0">
                 <Stack p="md" gap="sm">
                   <HStack wrap="wrap">
                     <Text flex="1" minW="32" overflowWrap="anywhere" textStyle="heading/S">
@@ -185,10 +191,10 @@ export const Gallery = (props: Props) => {
                     </Button>
                   </HStack>
                   <DecisionForm
-                    draft={drafts[review.fingerprint]}
+                    fingerprint={review.fingerprint}
+                    draft={drafts[review.pr]}
                     onDraftChange={(draft) => {
-                      if (draft) select(review, index);
-                      setDrafts((current) => ({ ...current, [review.fingerprint]: draft }));
+                      setDrafts((current) => ({ ...current, [review.pr]: draft }));
                     }}
                     revision={review.revision}
                     canApprove={loaded === image.hash}
