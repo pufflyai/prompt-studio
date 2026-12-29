@@ -63,9 +63,15 @@ export function openFile(options: { path: string; onLocked?: () => void }) {
   }
   const release = memory ? () => {} : acquireHomeLock(path);
   let database: Database | undefined;
+  let checkpoint = false;
   function dispose() {
     try {
-      database?.close(true);
+      try {
+        if (checkpoint && database?.query("PRAGMA wal_checkpoint(TRUNCATE)").values()[0]?.[0] !== 0)
+          throw Error("SQLite checkpoint busy");
+      } finally {
+        database?.close(true);
+      }
     } finally {
       release();
     }
@@ -114,6 +120,7 @@ export function openFile(options: { path: string; onLocked?: () => void }) {
     sqlite.function("starts_with", (value, prefix) =>
       value === null || prefix === null ? null : Number(String(value).startsWith(String(prefix))),
     );
+    checkpoint = !memory;
     return { sqlite, dispose, path };
   } catch (error) {
     dispose();

@@ -6,11 +6,13 @@ import { createDb as openLegacy } from "../open-database";
 import { openPglite } from "../open-pglite";
 import { engineFile, engineIdentity, flushDirectory } from "../pglite-home-recovery";
 import { pgliteIdentity } from "../pglite-identity";
+import { hasUpgradeSnapshots } from "../upgrade-snapshot";
 import { assertClosed, inventory, lockBackup } from "./backup";
 import { openFile } from "./open";
 import { restoreLegacy } from "./restore-legacy";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
+import { verifyReferences } from "./verify-references";
 
 async function upgrade(source: string, destination: string) {
   const legacy = await openPglite(source, pgliteIdentity);
@@ -21,6 +23,7 @@ async function upgrade(source: string, destination: string) {
       target.exec("PRAGMA foreign_keys=ON");
       initialize(target);
       await copySnapshot(legacy, target);
+      await verifyReferences(target, destination);
     } finally {
       target.close(true);
     }
@@ -37,6 +40,7 @@ async function rollback(source: string, destination: string) {
       !isDeepStrictEqual(sqlite.query("PRAGMA integrity_check").values(), [["ok"]])
     )
       throw Error("Invalid SQLite backup");
+    await verifyReferences(sqlite, destination);
     const legacy = await openLegacy({ path: destination, deferCleanup: true });
     try {
       await restoreLegacy(sqlite, legacy.pglite);
@@ -98,6 +102,8 @@ export async function migrateBackup(direction: "upgrade" | "rollback", input: st
 }
 
 async function prepareLegacy(file: string, stage: string) {
+  if (await hasUpgradeSnapshots(file))
+    throw Error("Resume pending upgrade snapshots with the previous release before conversion");
   const identity = JSON.parse(await readFile(join(file, engineFile), "utf8"));
   if (!isDeepStrictEqual(identity, engineIdentity)) {
     if (!isDeepStrictEqual(identity, { ...engineIdentity, baseline: "0.46" }))

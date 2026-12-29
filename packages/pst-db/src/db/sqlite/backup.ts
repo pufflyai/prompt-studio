@@ -19,10 +19,16 @@ export async function assertClosed(root: string, direction: "upgrade" | "rollbac
     throw Error("Unexpected SQLite sidecars in a legacy backup");
   if (direction === "rollback") {
     if (!stat.isFile() || stat.nlink !== 1) throw Error("Expected a closed SQLite file");
+    if (wal && (await lstat(`${file}-wal`)).size !== 0)
+      throw Error("Close SQLite and take a checkpointed backup before rollback");
     return;
   }
   if (!stat.isDirectory() || (await readdir(file)).includes("postmaster.pid"))
     throw Error("Expected a closed PGlite backup");
+  await verifyControl(root);
+}
+
+async function verifyControl(root: string) {
   const path = join(root, control);
   if ((await realpath(path)) !== path || !(await lstat(path)).isFile()) throw Error("Unsafe control file");
   const handle = await open(path, "r");
@@ -55,6 +61,8 @@ export async function inventory(root: string, copy?: string) {
     const names = (await readdir(folder)).sort();
     for (const name of names) {
       const id = join(relative, name);
+      // Closing another descriptor on the lock inode can drop POSIX process locks.
+      if (id === "pstdio.db.lock.sqlite") continue;
       const file = join(root, id);
       const stat = await lstat(file);
       if (stat.isDirectory()) {
@@ -63,11 +71,10 @@ export async function inventory(root: string, copy?: string) {
         await visit(id);
         continue;
       }
-      if (!stat.isFile() || stat.nlink !== 1) throw Error("Backup contains links or special files");
+      requireRegularFile(stat);
       const hash = await digest(file);
       entries.set(id, hash);
-      if (!copy) continue;
-      await copyVerified(file, join(copy, id), hash);
+      if (copy) await copyVerified(file, join(copy, id), hash);
     }
     if (copy) await flushDirectory(join(copy, relative));
   }
@@ -75,8 +82,8 @@ export async function inventory(root: string, copy?: string) {
   return entries;
 }
 
-// A clean shutdown on macOS can leave both WAL sidecars. Preserve both, and
-// hold the existing home fence throughout the copy. Never create it on input.
+// A clean shutdown on macOS can leave an empty WAL and shared memory.
+// Hold the existing home fence throughout the copy. Never create it on input.
 export async function lockBackup(root: string) {
   const path = join(root, `${database}.lock.sqlite`);
   if (!(await readdir(root)).includes(`${database}.lock.sqlite`)) return () => {};
@@ -101,4 +108,8 @@ async function copyVerified(file: string, target: string, hash: string) {
   } finally {
     await out.close();
   }
+}
+
+function requireRegularFile(stat: { isFile: () => boolean; nlink: number }) {
+  if (!stat.isFile() || stat.nlink !== 1) throw Error("Backup contains links or special files");
 }

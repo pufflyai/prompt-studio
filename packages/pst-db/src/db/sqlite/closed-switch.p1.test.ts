@@ -227,3 +227,33 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     await rm(root, { recursive: true, force: true });
   }
 }, 60000);
+
+test("neither missing external data nor uncheckpointed WAL can publish a rollback", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ps-broken-"));
+  try {
+    const source = join(root, "source");
+    const path = join(source, "pstdio.db");
+    const db = createSqliteDb({ path });
+    try {
+      await sqliteRead(db.db, (sqlite) => {
+        sqlite.run(
+          "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','Before','P','2026-01-02T03:04:05Z','2026-01-02T03:04:05Z')",
+        );
+        sqlite.run("INSERT INTO owners(project_id,extension_id) VALUES('p','example.records')");
+        sqlite.run(
+          "INSERT INTO documents(owner_id,key,kind,state_sha256,state_bytes) SELECT id,'broken','local',?,100 FROM owners",
+          ["a".repeat(64)],
+        );
+      });
+    } finally {
+      await db.close();
+    }
+    const output = join(root, "missing");
+    await rejects(migrateBackup("rollback", source, output), /missing|document|ENOENT/i);
+    await rejects(stat(join(output, "ready")), /ENOENT/);
+    await writeFile(`${path}-wal`, "truncated");
+    await rejects(migrateBackup("rollback", source, join(root, "bad-wal")), /checkpointed backup/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30000);

@@ -89,17 +89,30 @@ export async function restoreLegacy(db: Database, target: PGlite) {
       await restoreTable(tx, db, next);
       pending.delete(next);
     }
-    const sequences = await tx.query<{
-      name: string;
-      sequence: string;
-    }>(`SELECT c.relname AS name,pg_get_serial_sequence(quote_ident(c.relname),a.attname) AS sequence
- FROM pg_class c JOIN pg_attribute a ON c.oid=a.attrelid WHERE c.relnamespace='public'::regnamespace AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped AND pg_get_serial_sequence(quote_ident(c.relname),a.attname) IS NOT NULL`);
-    for (const { name, sequence } of sequences.rows) {
-      const row = db.query("SELECT seq FROM sqlite_sequence WHERE name=?").values(name)[0];
-      if (!row) continue;
-      const position = Number(row[0]);
-      if (!Number.isSafeInteger(position) || position < 0) throw Error("Invalid sequence position");
-      if (position) await tx.query("SELECT setval($1::regclass,$2::bigint,true)", [sequence, position]);
-    }
+    await restoreSequences(tx, db);
   });
+}
+
+async function restoreSequences(tx: Transaction, db: Database) {
+  const sequences = await tx.query<{
+    name: string;
+    field: string;
+    sequence: string;
+  }>(`SELECT c.relname AS name,a.attname AS field,pg_get_serial_sequence(quote_ident(c.relname),a.attname) AS sequence
+ FROM pg_class c JOIN pg_attribute a ON c.oid=a.attrelid WHERE c.relnamespace='public'::regnamespace AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped AND pg_get_serial_sequence(quote_ident(c.relname),a.attname) IS NOT NULL`);
+  const expected = db
+    .query("SELECT name FROM sqlite_schema WHERE type='table' AND sql LIKE '%AUTOINCREMENT%'")
+    .values()
+    .flat()
+    .sort();
+  if (!isDeepStrictEqual(expected, sequences.rows.map((row) => row.name).sort())) throw Error("Missing sequence");
+  for (const { name, sequence, field } of sequences.rows) {
+    const rows = db.query("SELECT seq FROM sqlite_sequence WHERE name=?").values(name);
+    const maximum = db.query(`SELECT max(${quote(field)}) FROM ${quote(name)}`).values()[0]![0];
+    if (rows.length === 0 && maximum === null) continue;
+    const position = Number(rows[0]?.[0]);
+    if (rows.length !== 1 || !Number.isSafeInteger(position) || position < 0 || position < Number(maximum))
+      throw Error("Invalid sequence position");
+    if (position) await tx.query("SELECT setval($1::regclass,$2::bigint,true)", [sequence, position]);
+  }
 }
