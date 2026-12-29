@@ -296,7 +296,11 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     catalog,
     current,
     status,
+    call,
+    teams: teams.read,
+    signal: shutdown.signal,
     sealPrivateData: privateData.seal,
+    refresh,
   });
   return {
     ...catalog,

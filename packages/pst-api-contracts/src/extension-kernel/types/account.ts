@@ -14,7 +14,7 @@ import type {
   TeamMembershipWriteResult,
 } from "../../account";
 import type { CloudWorkspaceRequest, CloudWorkspaceResponse, CloudWorkspaceSession } from "../../cloud-workspaces";
-import type { ProjectReturnAction, ProjectSyncStatus } from "../../project-sync";
+import type { ProjectPlaceResult, ProjectReturnAction, ProjectSyncStatus } from "../../project-sync";
 
 export type {
   AccountDevice,
@@ -44,6 +44,7 @@ export type {
   TeamProjectAccess,
 } from "../../account";
 export type {
+  ProjectPlaceResult,
   ProjectReturnAction,
   ProjectReturnRecord,
   ProjectSyncFile,
@@ -108,6 +109,11 @@ export interface ExtensionAccountApi {
   retryProjectSyncSource(sourceId: string, projectId?: string): Promise<void>;
   /** Syncs the project on every device of the account that has it. */
   syncProject(projectId?: string): Promise<void>;
+  /**
+   * Puts the project in a team the person owns, or without a team on their own devices. It starts syncing if it was
+   * local, and keeps its history if it synced somewhere else. Everyone who has it follows by themselves.
+   */
+  moveProject(to: { teamAccountId?: string }, projectId?: string): Promise<ProjectPlaceResult>;
   /**
    * Makes the project local on every device. Each device keeps its copy and the encrypted
    * Cloud data stays, so syncing again merges the copies.

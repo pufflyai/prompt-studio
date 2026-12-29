@@ -51,6 +51,7 @@ export const createAccountApi = (
     syncProject: async (id = projectId) => {
       await safe(() => account.syncProject(id));
     },
+    moveProject: ({ teamAccountId }, id = projectId) => safe(() => account.moveProject(id, teamAccountId)),
     stopProjectSync: async (id = projectId) => {
       await safe(() => account.stopProjectSync(id));
     },

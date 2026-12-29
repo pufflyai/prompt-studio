@@ -170,6 +170,7 @@ export const createCommandContextDefaults = (input: {
       projectSyncStatus: async () => ({ state: "local", offlineReady: false }),
       retryProjectSyncSource: unavailable,
       syncProject: unavailable,
+      moveProject: unavailable,
       stopProjectSync: unavailable,
       resolveReturnedChanges: unavailable,
     },

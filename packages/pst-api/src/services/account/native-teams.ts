@@ -7,6 +7,7 @@ import { type DeviceReadIdentity, matchesDeviceAccount } from "./native-device-r
 import type { createNativeManagerCall } from "./native-manager-call";
 import { type DeviceLogin, type ScopedDeviceLogin, scopeDeviceLogin } from "./native-store";
 import type { createProjectCopyStore } from "./project-copy-store";
+import { createProjectFollower } from "./project-place";
 
 type Project = { id: string; name: string };
 export const createNativeTeams = (input: {
@@ -39,9 +40,10 @@ export const createNativeTeams = (input: {
 
   const acceptDiscovery = async (login: DeviceLogin, connection: RelayWorkbench) => {
     const { accountId, workbenchId: projectId, managerOrigin } = connection;
-    if (accountId === login.accountId)
-      return !(await input.copies.teamProjects()).some((row) => row.projectId === projectId);
-    if ((await input.personalProjects(login))?.includes(projectId)) return false;
+    const inTeam = (await input.copies.teamProjects()).some((row) => row.projectId === projectId);
+    if (accountId === login.accountId) return !inTeam;
+    // The personal list can be older than a move into the team that this device already followed.
+    if (!inTeam && (await input.personalProjects(login))?.includes(projectId)) return false;
     return input.copies.bindTeamProject(
       { accountId, managerOrigin, projectId },
       async () => !(await input.project(projectId)),
@@ -85,6 +87,7 @@ export const createNativeTeams = (input: {
   return {
     read,
     owner,
+    follower: (login: DeviceLogin) => createProjectFollower(input.copies, login),
     acceptDiscovery,
     prepareProject,
     async localProjectNames(managerOrigin: string, accountId: string) {

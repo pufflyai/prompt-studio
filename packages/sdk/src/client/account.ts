@@ -16,6 +16,7 @@ import {
   type LocalRemovalPreflight,
   localRemovalConflictSchema,
   type ProjectCopyDevice,
+  type ProjectPlaceResult,
   type ProjectReturnAction,
   type ProjectSyncStatus,
   type RemoveLocalProjectInput,
@@ -205,6 +206,12 @@ export const createAccountClient = (request: RequestFn) => {
     removeDevice: (id: string) => request<Ok>(`${device(id)}/remove`, { method: "POST" }),
     /** Makes a local project a cloud project of the logged-in account. */
     syncProject: (projectId: string) => request<Ok>(project(projectId), { method: "PUT" }),
+    /**
+     * Puts a project in a team you own, or without a team on your own devices. It starts syncing if it was local, and
+     * keeps its history if it synced somewhere else.
+     */
+    moveProject: (projectId: string, to: { teamAccountId?: string } = {}) =>
+      request<ProjectPlaceResult>(`${project(projectId)}/place`, { method: "PUT", body: to }),
     /** Stops syncing a cloud project. Every device keeps its local copy. */
     stopProjectSync: (projectId: string) => request<Ok>(project(projectId), { method: "DELETE" }),
     /** Applies or discards a held return, or clears the replaced-changes list, on this device. */

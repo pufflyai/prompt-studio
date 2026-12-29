@@ -54,6 +54,7 @@ export const createAccountAdapter = (
     syncProject: async (id = projectId) => {
       await client.account.syncProject(requiredProject(id));
     },
+    moveProject: (to, id = projectId) => client.account.moveProject(requiredProject(id), to),
     stopProjectSync: async (id = projectId) => {
       await client.account.stopProjectSync(requiredProject(id));
     },

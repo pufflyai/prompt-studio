@@ -46,6 +46,8 @@ const runAccountOperation = (
       return account.removeDevice(request.id);
     case "syncProject":
       return account.syncProject(request.projectId);
+    case "moveProject":
+      return account.moveProject({ teamAccountId: request.teamAccountId }, request.projectId);
     case "retryProjectSyncSource":
       return account.retryProjectSyncSource(request.sourceId, request.projectId);
     case "stopProjectSync":

@@ -42,11 +42,13 @@ export const createNativeCloudState = () => {
     team: TeamAccount,
     catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "readCloud">,
     accept: ReturnType<typeof createNativeTeams>["acceptDiscovery"],
+    follow: Awaited<ReturnType<ReturnType<typeof createNativeTeams>["follower"]>>,
     signal: AbortSignal,
   ) => {
     try {
       const scoped = scopeDeviceLogin(login, team.accountId);
       const snapshot = await catalog.readCloud(scoped, signal);
+      await follow(team.accountId, snapshot);
       const ids: string[] = [];
       for (const id of snapshot.ids) {
         if (await accept(login, connectionFor(scoped, id, snapshot.grantIds?.[id]))) ids.push(id);
@@ -89,7 +91,7 @@ export const createNativeCloudState = () => {
       current: () => Promise<DeviceLogin | null>;
       reject: (login: DeviceLogin) => Promise<unknown>;
       catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "readCloud">;
-      teams: Pick<ReturnType<typeof createNativeTeams>, "read" | "acceptDiscovery">;
+      teams: Pick<ReturnType<typeof createNativeTeams>, "read" | "acceptDiscovery" | "follower">;
       signal: AbortSignal;
     }) {
       const { login, catalog, signal } = input;
@@ -99,8 +101,10 @@ export const createNativeCloudState = () => {
         return;
       }
       if (!matchesManagerLogin(personal, login)) clear();
+      const follow = await input.teams.follower(login);
       try {
         personal = await catalog.readCloud(login, signal);
+        await follow(login.accountId, personal);
         online = true;
       } catch (error) {
         if (denied(error)) {
@@ -114,7 +118,7 @@ export const createNativeCloudState = () => {
       const listed = await input.teams.read(login, signal).catch(() => undefined);
       if (!listed) return;
       const snapshots = await Promise.all(
-        listed.map((team) => readTeam(login, team, catalog, input.teams.acceptDiscovery, signal)),
+        listed.map((team) => readTeam(login, team, catalog, input.teams.acceptDiscovery, follow, signal)),
       );
       if (!matchesManagerLogin(personal, await input.current())) return;
       teams = new Map(snapshots.flatMap((snapshot) => (snapshot ? [[snapshot.accountId, snapshot]] : [])));

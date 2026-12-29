@@ -116,6 +116,7 @@ export const serviceSurfaces: Members = {
       "projectSyncStatus",
       "retryProjectSyncSource",
       "syncProject",
+      "moveProject",
       "stopProjectSync",
       "resolveReturnedChanges",
     ),

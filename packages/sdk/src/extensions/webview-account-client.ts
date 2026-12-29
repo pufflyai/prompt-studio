@@ -49,6 +49,12 @@ export const createWebviewAccountClient = (host: GuestHost) =>
     renameDevice: (id, name) => host.call("account.manage", { op: "renameDevice", id, name }),
     removeDevice: (id) => host.call("account.manage", { op: "removeDevice", id }),
     syncProject: (projectId) => host.call("account.manage", { op: "syncProject", ...(projectId ? { projectId } : {}) }),
+    moveProject: ({ teamAccountId }, projectId) =>
+      host.call("account.manage", {
+        op: "moveProject",
+        ...(teamAccountId ? { teamAccountId } : {}),
+        ...(projectId ? { projectId } : {}),
+      }),
     stopProjectSync: (projectId) =>
       host.call("account.manage", { op: "stopProjectSync", ...(projectId ? { projectId } : {}) }),
     resolveReturnedChanges: (action, projectId) =>

@@ -141,6 +141,44 @@ export const createProjectCopyStore = (accountFile: string) => {
         });
         return true;
       }),
+    /**
+     * The project's Cloud account changed and its data came along. This device's choices and its admitted access
+     * move with it in one write, so the copy continues instead of returning as an old one.
+     */
+    changePlace: (
+      login: Pick<ScopedDeviceLogin, "managerOrigin" | "accountId" | "deviceId">,
+      move: { projectId: string; from: string; to: string; grantId?: string; held?: ProjectCopy[] },
+    ) =>
+      serializeNativeWrite(path, async () => {
+        const current = await read();
+        const { projectId, from, to, grantId, held = [] } = move;
+        const { managerOrigin, deviceId, accountId: person } = login;
+        const scope = (accountId: string) => ({
+          managerOrigin,
+          deviceId,
+          projectId,
+          accountId,
+          ...(accountId !== person && { userId: person }),
+        });
+        const isFrom = (row: ProjectCopy) => isCopy(row, scope(from));
+        const copy = current.copies.find(isFrom) ?? held.find(isFrom);
+        const others = current.copies.filter((row) => !isFrom(row) && !isCopy(row, scope(to)));
+        const { userId: _, ...choice } = copy ?? {};
+        await writePrivateFile(path, {
+          ...current,
+          copies: copy ? [...others, copySchema.parse({ ...choice, ...scope(to) })] : others,
+          teamProjects: [
+            ...current.teamProjects.filter((row) => row.projectId !== projectId),
+            ...(to === person ? [] : [{ projectId, accountId: to, managerOrigin }]),
+          ],
+          teamAdmissions: [
+            ...current.teamAdmissions.filter(
+              (row) => row.projectId !== projectId || (!matches(row, scope(from)) && !matches(row, scope(to))),
+            ),
+            ...(to !== person && grantId ? [teamAdmissionSchema.parse({ ...scope(to), grantId })] : []),
+          ],
+        });
+      }),
     forAccount: (identity: AccountDevice) =>
       serializeNativeWrite(path, async () => (await read()).copies.filter((row) => matches(row, identity))),
     forDevice: (deviceId: string) =>

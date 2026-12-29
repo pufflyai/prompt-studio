@@ -1,5 +1,5 @@
 import type { AccountStatus } from "pst-api-contracts";
-import { accountScopedPath, identitySchema } from "pst-sync-contracts";
+import { accountScopedPath, identitySchema, type TeamAccount } from "pst-sync-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "./account-errors";
@@ -10,6 +10,7 @@ import { type DeviceLogin, type ScopedDeviceLogin, scopedAccountId, signedInIden
 import { serializeNativeWrite } from "./private-file";
 import type { createProjectCloudCatalog } from "./project-cloud-catalog";
 import type { createProjectCopyStore } from "./project-copy-store";
+import { createProjectMover } from "./project-place";
 
 export const writeProjectMembership = (
   call: ReturnType<typeof createNativeManagerCall>,
@@ -37,8 +38,13 @@ export const createProjectMembership = (input: {
   current: () => Promise<DeviceLogin>;
   status: () => Promise<AccountStatus>;
   sealPrivateData: (projectId: string) => Promise<void>;
+  call: ReturnType<typeof createNativeManagerCall>;
+  teams: (login: DeviceLogin) => Promise<TeamAccount[]>;
+  signal: AbortSignal;
+  refresh: () => Promise<void>;
 }) => {
   const store = createLocalProjectStore(input.file);
+  const move = createProjectMover(input);
   const environmentId = async () => (await input.environment.get()).environmentId;
   const localProjectIds = async () => {
     const deviceId = await environmentId();
@@ -85,6 +91,18 @@ export const createProjectMembership = (input: {
         // An enrollment may succeed even when the response never reaches this device.
         await forgetLocalProject(id);
         return input.catalog.changeMembership(id);
+      }),
+    /** Without an account it syncs to the person's own devices. */
+    moveProject: (id: string, accountId?: string) =>
+      withProjectMembership(id, async () => {
+        if (!(await input.projects.get(id))) throw new AccountRequestError("Unknown project");
+        await input.current();
+        await input.sealPrivateData(id);
+        // A move may start even when its response never reaches this device.
+        await forgetLocalProject(id);
+        const result = await move(id, accountId);
+        await input.refresh();
+        return result;
       }),
     stopProjectSync: (id: string) => withProjectMembership(id, () => input.catalog.changeMembership(id, true)),
   };

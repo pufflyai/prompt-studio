@@ -37,7 +37,13 @@ beforeAll(async () => {
     ...authenticationConfig(fixture.databaseUrl, { origin, audience: "https://relay.fixture.test" }),
     microsoft: fixtureMicrosoftClient,
     github: { clientId: "github-client", clientSecret: "github-secret" },
+    projectDeletionRelayToken: "disposable-relay-deletion-credential-fixture",
   });
+  // No relay runs here. This does its part of a move, which is only to agree with it.
+  const relayWork = setInterval(async () => {
+    for (const { operationId } of await auth.projectMoves.jobs().catch(() => []))
+      if (await auth.projectMoves.start(operationId)) await auth.projectMoves.finish(operationId);
+  }, 100);
   const oauth = await createOAuthCodeFixture();
   const upstream = globalThis.fetch;
   globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
@@ -51,6 +57,7 @@ beforeAll(async () => {
   }, upstream);
   let server: ReturnType<typeof Bun.serve> | undefined;
   cleanup = async () => {
+    clearInterval(relayWork);
     await server?.stop(true);
     oauth.close();
     await auth.close();

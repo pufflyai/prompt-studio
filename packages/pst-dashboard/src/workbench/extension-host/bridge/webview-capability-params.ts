@@ -260,6 +260,7 @@ const schemas = {
     z.object({ op: z.literal("renameDevice"), id: identifier, name: z.string() }),
     z.object({ op: z.literal("removeDevice"), id: identifier }),
     z.object({ op: z.literal("syncProject"), ...projectId }),
+    z.object({ op: z.literal("moveProject"), teamAccountId: identifier.optional(), ...projectId }),
     z.object({ op: z.literal("stopProjectSync"), ...projectId }),
     z.object({
       op: z.literal("resolveReturnedChanges"),

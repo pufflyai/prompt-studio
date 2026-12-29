@@ -200,6 +200,17 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
     async (c) => c.json(await service.syncProject(c.req.valid("param").id), 200),
   );
   routes.openapi(
+    createRoute({
+      method: "put",
+      path: "/account/projects/{id}/place",
+      description: "Put a project in a team the signed-in person owns, or on their own devices.",
+      tags,
+      request: { params, body: json(z.strictObject({ teamAccountId: z.string().min(1).optional() })) },
+      responses,
+    }),
+    async (c) => c.json(await service.moveProject(c.req.valid("param").id, c.req.valid("json").teamAccountId), 200),
+  );
+  routes.openapi(
     createRoute({ method: "delete", path: "/account/projects/{id}", tags, request: { params }, responses }),
     async (c) => c.json(await service.stopProjectSync(c.req.valid("param").id), 200),
   );

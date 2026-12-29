@@ -11,6 +11,7 @@ import * as localCommand from "./local";
 import * as recoveryPointsCommand from "./recovery-points";
 import * as restoreCommand from "./restore";
 import * as returnedChangesCommand from "./returned-changes";
+import * as shareCommand from "./share";
 import * as viewCommand from "./view";
 
 export const { command, describe, subcommands, builder, handler } = defineCommandGroup(
@@ -20,6 +21,7 @@ export const { command, describe, subcommands, builder, handler } = defineComman
   cloudCommand,
   compositionCommand,
   localCommand,
+  shareCommand,
   environmentCommand,
   deleteCommand,
   ...projectCloudCommands,
