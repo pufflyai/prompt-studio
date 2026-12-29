@@ -7,7 +7,7 @@ import { ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
-import { getDashboardScopedQueries } from "@/lib/scoped-queries";
+import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import {
   canChangePlace,
@@ -15,6 +15,7 @@ import {
   isTeamPlace,
   ownedTeams,
   type ProjectPlace,
+  projectPlace,
   useChangePlace,
   useProjectPlace,
 } from "../data/project-place";
@@ -128,14 +129,19 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const { account, place, pending, movingTo, error, dismissError } = useProjectPlace(projectId);
   const change = useChangePlace();
   const placeName = usePlaceName(account);
-  const [leaving, setLeaving] = useState<ProjectPlace>();
+  const [leaving, setLeaving] = useState<{ from: ProjectPlace; to: ProjectPlace }>();
   const [creatingTeam, setCreatingTeam] = useState(false);
   if (!account) return null;
   const Icon = placeIcon(place);
   const shared = isTeamPlace(place);
   const moveTo = (to: ProjectPlace) => change.mutate({ projectId, to });
-  // Everybody else stops getting changes, so this asks first.
-  const choose = (to: ProjectPlace) => (to !== place && (shared || to === "device") ? setLeaving(to) : moveTo(to));
+  // Everybody else stops getting changes, so this asks first. Another device can have shared the project since the
+  // last render, for example while a new team was created.
+  const choose = (to: ProjectPlace) => {
+    const from = projectPlace(getDashboardAccountStatusQuery().getSnapshot().data, projectId);
+    if (to !== from && (isTeamPlace(from) || to === "device")) setLeaving({ from, to });
+    else moveTo(to);
+  };
 
   return (
     <Stack gap="xs" w="full">
@@ -171,13 +177,13 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
       )}
       {error && <AlertMessage compact status="error" title={error.message} onClose={dismissError} />}
       {shared && <TeamPeople key={place} teamId={place} login={login} />}
-      {leaving && (
+      {leaving?.from === place && (
         <LeavePlace
           projectName={projectName}
           from={place}
-          to={leaving}
+          to={leaving.to}
           placeName={placeName}
-          onConfirm={() => moveTo(leaving)}
+          onConfirm={() => moveTo(leaving.to)}
           onClose={() => setLeaving(undefined)}
         />
       )}
