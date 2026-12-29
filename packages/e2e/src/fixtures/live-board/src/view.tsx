@@ -25,9 +25,10 @@ const Board = ({ host }: { host: GuestHost }) => {
   const [draft, preview] = useState<CanvasPoint>();
   const [pending, hold] = useState<CanvasPoint>();
   const writes = useRef(Promise.resolve());
+  const observed = useRef(0);
   const [notice, announce] = useState("");
   const [camera, move] = useState({ x: 0, y: 0, zoom: 1 });
-  const gesture = useRef<CanvasPoint | undefined>(undefined);
+  const gesture = useRef<(CanvasPoint & { zoom: number }) | undefined>(undefined);
   const current = useRef({ saved, draft, camera });
   current.current = { saved, draft, camera };
   const listeners = useRef(new Set<() => void>());
@@ -74,6 +75,7 @@ const Board = ({ host }: { host: GuestHost }) => {
       stream = client.streams.watch();
       for await (const card of stream)
         if (active) {
+          observed.current++;
           accept(card);
           announce((value) => (value === "Reconnecting to saved card" ? "" : value));
         }
@@ -123,11 +125,15 @@ const Board = ({ host }: { host: GuestHost }) => {
     board.cancelDrag();
     hold(position);
     announce("Saving");
-    const write = writes.current.then(() => client.commands.save(position));
+    const write = writes.current.then(async () => {
+      const before = observed.current;
+      await client.commands.save(position);
+      // A newer synchronized position may already have arrived before the acknowledgement.
+      if (observed.current === before) accept(position);
+    });
     writes.current = write
       .then(
         () => {
-          accept(position);
           if (writes.current === completion) announce("Saved");
         },
         () => {
@@ -164,18 +170,22 @@ const Board = ({ host }: { host: GuestHost }) => {
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
-            gesture.current = { x: e.clientX - point.x * camera.zoom, y: e.clientY - point.y * camera.zoom };
+            gesture.current = {
+              zoom: camera.zoom,
+              x: e.clientX - point.x * camera.zoom,
+              y: e.clientY - point.y * camera.zoom,
+            };
           }}
           onPointerMove={(e) => {
             const start = gesture.current;
-            if (start) preview({ x: (e.clientX - start.x) / camera.zoom, y: (e.clientY - start.y) / camera.zoom });
+            if (start) preview({ x: (e.clientX - start.x) / start.zoom, y: (e.clientY - start.y) / start.zoom });
           }}
           onPointerCancel={board.cancelDrag}
           onLostPointerCapture={board.cancelDrag}
           onPointerUp={(event) => {
             const start = gesture.current;
             if (!start || !draft) return;
-            drop({ x: (event.clientX - start.x) / camera.zoom, y: (event.clientY - start.y) / camera.zoom });
+            drop({ x: (event.clientX - start.x) / start.zoom, y: (event.clientY - start.y) / start.zoom });
           }}
         >
           Review card

@@ -226,3 +226,67 @@ test("a refused socket upgrade keeps authorized HTTP state and never replays to 
     await server.stop(true);
   }
 });
+
+test("losing an established socket retires the subscription before HTTP fallback", async () => {
+  const lost = Promise.withResolvers<void>();
+  const ready = Promise.withResolvers<void>();
+  const received: unknown[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req, host) {
+      if (!host.upgrade(req, { headers: { "sec-websocket-protocol": "pstdio" } }))
+        return new Response(null, { status: 403 });
+    },
+    websocket: {
+      message(ws, data) {
+        const frame = JSON.parse(String(data));
+        received.push(frame.message.value);
+        if (received.length === 1) ws.send(JSON.stringify({ id: frame.id, result: "sent" }));
+        else ws.close();
+      },
+    },
+  });
+  const close = mock(() => {});
+  const listeners: ((event: string, data: unknown) => void)[] = [];
+  const posts: unknown[] = [];
+  const client = createResourceLiveClient(
+    (async (_: string, { body }: { body: unknown }) => {
+      posts.push(body);
+      return "sent";
+    }) as never,
+    {
+      subscribe: (_: unknown, listener: { onEvent(event: string, data: unknown): void }) => {
+        listeners.push(listener.onEvent);
+        return { close };
+      },
+    } as never,
+    { baseUrl: server.url.origin },
+  );
+  const view = client.open({
+    visible: true,
+    resource: { projectId: "project", type: "board", id: "board", extensionId: "tools.board" },
+    onUpdate: (update) => {
+      if (update.kind === "ready") ready.resolve();
+      if (update.kind === "unavailable") lost.resolve();
+    },
+  });
+  try {
+    listeners[0]!("live_ready", { token: "old", viewId: "a", stateSocket: true });
+    await ready.promise;
+    expect(await view.state({ x: 1 })).toBe("sent");
+    expect(await view.state({ x: 2 })).toBe("unavailable");
+    await lost.promise;
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(view.viewId).toBeUndefined();
+    expect(await view.state({ x: 3 })).toBe("unavailable");
+    await Bun.sleep(5100);
+    listeners[1]!("live_ready", { token: "new", viewId: "b", stateSocket: true });
+    expect(await view.state({ x: 4 })).toBe("sent");
+    expect(posts).toEqual([{ token: "new", message: { kind: "state", value: { x: 4 } } }]);
+    expect(received).toEqual([{ x: 1 }, { x: 2 }]);
+  } finally {
+    view.close();
+    await server.stop(true);
+  }
+}, 10000);

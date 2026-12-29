@@ -25,14 +25,18 @@ interface LiveBoardProps {
     close(): void;
   };
 }
-const useFollow = (board: LiveBoardAdapter, people: People) => {
+const useFollow = (board: LiveBoardAdapter, people: People, viewport: LiveBoardProps["viewport"]) => {
   const [following, follow] = useState<string>();
   const [previous, remember] = useState<CanvasCamera>();
   const update = useRef(followSession());
+  const applied = useRef<CanvasCamera | undefined>(undefined);
   const restore = useRef<CanvasCamera | undefined>(undefined);
   useEffect(
     () => () => {
-      if (restore.current) board.previewCamera(restore.current);
+      const last = applied.current;
+      const camera = board.read().camera;
+      if (restore.current && last && camera.x === last.x && camera.y === last.y && camera.zoom === last.zoom)
+        board.previewCamera(restore.current);
     },
     [board],
   );
@@ -40,6 +44,7 @@ const useFollow = (board: LiveBoardAdapter, people: People) => {
   const current = useRef(target);
   const apply = useEffectEvent((state: typeof target) => {
     const status = update.current(board, state);
+    if (status === "following") applied.current = board.read().camera;
     if (status === "navigated") restore.current = undefined;
     if (status !== "following") follow(undefined);
   });
@@ -55,17 +60,24 @@ const useFollow = (board: LiveBoardAdapter, people: People) => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") stop();
     };
+    const element = viewport.current;
+    const manipulate = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest("[data-board-revision]")) return;
+      stop();
+    };
+    element?.addEventListener("pointerdown", manipulate, true);
     const unsubscribe = board.subscribe(() => apply(current.current));
     const off = board.onFrameInput?.((input) => {
       if (input === "escape") stop();
     });
     window.addEventListener("keydown", key, true);
     return () => {
+      element?.removeEventListener("pointerdown", manipulate, true);
       off?.();
       unsubscribe();
       window.removeEventListener("keydown", key, true);
     };
-  }, [following, board]);
+  }, [following, board, viewport]);
   return {
     following,
     onFollow: (id?: string) => {
@@ -97,7 +109,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
   const [notice, announce] = useState("");
   const live = useRef<ReturnType<typeof open> | undefined>(undefined);
   const displayed = useBoardMotion(people);
-  const follow = useFollow(board, displayed);
+  const follow = useFollow(board, displayed, viewport);
   useEffect(() => {
     if (!visible) return;
     let online = false;
