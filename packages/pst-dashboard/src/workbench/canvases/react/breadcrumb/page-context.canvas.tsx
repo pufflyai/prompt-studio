@@ -12,6 +12,16 @@ const createPageContextWorkbench = (routed = false, contextView = false) => {
     title: "Editor",
     body: { kind: "react", render: () => null },
   });
+  const tab = (id: string) => ({
+    getSnapshot: () => ({
+      ...(contextView ? { label: `${id} files` } : {}),
+      menu: [{ id: "note", rows: [{ id, label: `${id} document action` }] }],
+    }),
+  });
+  const note = (id: string) => ({ type: "note", id, label: `${id} document` });
+  const kinds = [{ kind: "resource-kind" as const, id: "note" }];
+  const view = { kind: "view" as const, id: "editor" };
+  const panel = { kind: "placement" as const, extensionId: "preview", id: "side" };
   workbench.pages.registerPage({
     id: page.id,
     ref: page,
@@ -19,46 +29,34 @@ const createPageContextWorkbench = (routed = false, contextView = false) => {
     path: "documents",
     modeId: "project",
     ...(routed ? { resource: { kinds: [{ kind: "resource-kind" as const, id: "workspace" }] } } : {}),
-    main: { kind: "panels", empty: { kind: "view", id: "editor" } },
-    slots: (["main", "side"] as const).map((region) => ({
-      id: region,
-      region,
-      item: contextView
-        ? {
-            kind: "view" as const,
-            view: { kind: "view" as const, id: "editor" },
-            presence: "open" as const,
-          }
-        : {
-            kind: "binding" as const,
-            binding: {
-              kinds: [{ kind: "resource-kind" as const, id: "note" }],
-              view: { kind: "view" as const, id: "editor" },
-              cardinality: "many" as const,
-            },
-          },
-      tab: {
-        getSnapshot: () => ({
-          ...(contextView ? { label: `${region} files` } : {}),
-          menu: [{ id: "note", rows: [{ id: region, label: `${region} document action` }] }],
-        }),
-      },
-    })),
+    view,
+    ...(contextView ? { tab: tab("main") } : {}),
+  });
+  workbench.pages.registerPage({
+    id: "document",
+    ref: { ...page, id: "document" },
+    path: "document",
+    modeId: "project",
+    parentId: page.id,
+    resource: { kinds },
+    view,
+    tab: tab("main"),
+  });
+  workbench.modePlacements.registerPlacement({
+    id: panel.id,
+    ref: panel,
+    modeId: "project",
+    region: "side",
+    item: contextView ? { kind: "view", view, presence: "open" } : { kind: "binding", binding: { kinds, view } },
+    tab: tab("side"),
   });
   workbench.pageLocations.setProject("preview-context");
-  workbench.pageLocations.navigate({
-    kind: "page",
-    page,
-    ...(routed ? { resource: { type: "workspace", id: "workspace", label: "My workspace" } } : {}),
-  });
-  for (const region of ["main", "side"] as const) {
-    if (contextView) continue;
-    workbench.pages.openSlot({
-      pageId: page.id,
-      slotId: region,
-      resource: { type: "note", id: region, label: `${region} document` },
-    });
-  }
+  workbench.pageLocations.navigate(
+    routed
+      ? { kind: "page", page, resource: { type: "workspace", id: "workspace", label: "My workspace" } }
+      : { kind: "page", page: { ...page, id: "document" }, resource: note("main") },
+  );
+  if (!contextView) workbench.modePlacements.openPlacement({ panel, resource: note("side") });
   return workbench;
 };
 const meta = {
@@ -91,38 +89,32 @@ const createComposerWorkbench = () => {
     title: "Messages",
     path: "messages",
     modeId: "project",
-    main: {
-      kind: "view",
-      presentation: "page",
-      cardinality: "one",
-      view: { kind: "view", id: "compose" },
-      tab: {
-        getSnapshot: () => ({
-          label: "New message",
-          menu: [
-            {
-              id: "compose",
-              rows: [
-                {
-                  id: "open",
-                  label: "Open message",
-                  action: {
-                    kind: "navigation",
-                    target: {
-                      kind: "viewer",
-                      operation: "switch",
-                      page: { ...page, id: "message" },
-                      resource: { type: "message", id: "one", label: "Message one" },
-                    },
+    view: { kind: "view", id: "compose" },
+    tab: {
+      getSnapshot: () => ({
+        label: "New message",
+        menu: [
+          {
+            id: "compose",
+            rows: [
+              {
+                id: "open",
+                label: "Open message",
+                action: {
+                  kind: "navigation",
+                  target: {
+                    kind: "viewer",
+                    operation: "switch",
+                    page: { ...page, id: "message" },
+                    resource: { type: "message", id: "one", label: "Message one" },
                   },
                 },
-              ],
-            },
-          ],
-        }),
-      },
+              },
+            ],
+          },
+        ],
+      }),
     },
-    slots: [],
   });
   workbench.pages.registerPage({
     id: "message",
@@ -132,8 +124,7 @@ const createComposerWorkbench = () => {
     modeId: "project",
     parentId: "compose",
     resource: { kinds: [{ kind: "resource-kind", id: "message" }] },
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "compose" } },
-    slots: [],
+    view: { kind: "view", id: "compose" },
   });
   workbench.pageLocations.setProject("preview-composer");
   workbench.pageLocations.navigate({ kind: "page", page });
@@ -155,8 +146,7 @@ const createSessionWorkbench = () => {
     title: "Sessions",
     path: "sessions",
     modeId: "project",
-    main: { kind: "group", default: page },
-    slots: [],
+    defaultPage: page,
   });
   workbench.pages.registerPage({
     id: page.id,
@@ -166,13 +156,7 @@ const createSessionWorkbench = () => {
     modeId: "project",
     parentId: "sessions",
     resource: { kinds: [{ kind: "resource-kind", id: "session" }] },
-    main: {
-      kind: "view",
-      presentation: "page",
-      cardinality: "one",
-      view: { kind: "view", id: page.id },
-    },
-    slots: [],
+    view: { kind: "view", id: page.id },
   });
   workbench.pageLocations.setProject("preview-session");
   workbench.pageLocations.navigate({

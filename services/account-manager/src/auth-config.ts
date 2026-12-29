@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { admissionList } from "./admission-policy";
+import { cloudAccessSchema } from "./database";
 import { githubId } from "./github-id";
 
 // A service address may include a path, such as https://base.prompt.studio/accounts.
@@ -29,6 +30,7 @@ const schema = z
     previewServiceToken: serviceToken.optional(),
     directoryAccounts: z.array(z.string().min(1)).optional(),
     secret: z.string().min(32),
+    cloudAccess: cloudAccessSchema,
     projectDeletionRelayToken: serviceToken.optional(),
     googleClientId: z.string().trim().min(1).optional(),
     googleClientSecret: z.string().trim().min(1).optional(),

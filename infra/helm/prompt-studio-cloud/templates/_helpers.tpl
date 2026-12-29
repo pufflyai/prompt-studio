@@ -25,6 +25,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   value: {{ printf "%s/relay" $origin | quote }}
 - name: WORKSPACES_API_BASE_URL
   value: {{ printf "%s/workspaces" $origin | quote }}
+- name: CLOUD_ACCESS
+  value: {{ .root.Values.manager.cloudAccess | quote }}
 {{- if .root.Values.manager.restrictSignIn }}
 - name: SIGN_IN_ALLOWLIST
   valueFrom:

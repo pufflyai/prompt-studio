@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
 import { resourceContextMenuPath } from "../../model";
-import { createMemoryWorkbenchPageLocationBrowser } from "../../model/controllers/page-location/page-location-memory";
 import {
   createResourceViewerFixture,
   viewerPage,
@@ -64,40 +63,6 @@ test.each(["extension", "native"])("an inactive tab can replace its own resource
   }
 });
 
-test("an inactive Main replacement preserves the selected tab, focus, and Back history", async () => {
-  const browser = createMemoryWorkbenchPageLocationBrowser();
-  const { w, openMain, openSide, side } = createResourceViewerFixture({ tabs: true, browser });
-  try {
-    await openMain("first");
-    const firstUrl = browser.current().url;
-    const capabilities = createWorkbenchWebviewHostCapabilities({
-      workbench: w,
-      placement: w.layout.getActivePanel("main")!,
-      extensionId: "example.readers",
-      projectId: "project",
-    });
-    await openMain("second");
-    await openSide("focused");
-    w.focus.setActiveRegion("side");
-    const secondUrl = browser.current().url;
-    const gate = createHostCapabilityGate({ capabilities, declaredCapabilities: ["navigation.open"] });
-    await gate.call({
-      method: "navigation.open",
-      params: { target: { ...target("first", "saved"), operation: "replace" } },
-    });
-    expect(w.layout.listPanelInstances("main").map((panel) => panel.resource?.id)).toEqual(["saved", "second"]);
-    expect(w.layout.getActivePanel("main")?.resource?.id).toBe("second");
-    expect(w.pages.store.getState().location?.resource?.id).toBe("second");
-    expect(w.layout.getLayout().activeWidgetId).toBe(side().instanceId);
-    expect(w.focus.getActiveRegion()).toBe("side");
-    expect(browser.current().url).toBe(secondUrl);
-    browser.back();
-    expect(browser.current().url).toBe(firstUrl);
-  } finally {
-    await w.dispose();
-  }
-});
-
 test("guest navigation follows fullscreen and workbench activation", async () => {
   const { w, gate, side } = await setup();
   const identity = side().placementIdentity!;
@@ -121,40 +86,6 @@ test("guest navigation follows fullscreen and workbench activation", async () =>
       params: { target: { kind: "page", page: viewerPage("home") } },
     });
     expect(w.pages.store.getState().location).toBe(location);
-  } finally {
-    await w.dispose();
-  }
-});
-
-test("an optimistically removed Main viewer cannot replace itself in the background", async () => {
-  const browser = createMemoryWorkbenchPageLocationBrowser();
-  const { w, openMain } = createResourceViewerFixture({ tabs: true, browser });
-  try {
-    await openMain("second");
-    const sibling = w.layout.getActivePanel("main")!;
-    await openMain("first");
-    const caller = w.layout.getActivePanel("main")!;
-    const capabilities = createWorkbenchWebviewHostCapabilities({
-      workbench: w,
-      placement: caller,
-      extensionId: "example.readers",
-      projectId: "project",
-    });
-    const gate = createHostCapabilityGate({ capabilities, declaredCapabilities: ["navigation.open"] });
-    const url = browser.current().url;
-    const removing = w.resources.preview.begin(caller.resource!, { removed: true });
-    try {
-      expect(w.viewers.isViewerPresented(sibling.placementIdentity!)).toBe(true);
-      await gate.call({
-        method: "navigation.open",
-        params: { target: { ...target("first", "saved"), operation: "replace" } },
-      });
-      expect(w.viewers.isViewerPresented(sibling.placementIdentity!)).toBe(true);
-      expect(w.layout.listPanelInstances("main").map((panel) => panel.resource?.id)).toEqual(["second", "first"]);
-      expect(browser.current().url).toBe(url);
-    } finally {
-      removing.rollback();
-    }
   } finally {
     await w.dispose();
   }

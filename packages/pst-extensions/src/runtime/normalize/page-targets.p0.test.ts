@@ -92,87 +92,6 @@ test("returned resource targets require available pages, panels, parents, and ev
   ).toBe(false);
   expect(runtime.diagnostics).toEqual([]);
 });
-test.each(["pin", "preview"] as const)("collection resource viewers accept %s page navigation", (open) => {
-  const viewer = definePlacement({
-    id: "viewer",
-    mode: workbenchModes.project,
-    region: "main",
-    item: { kind: "binding", binding: { kinds: [ticketKind.ref], view: resourceView.ref } },
-  });
-  const page = definePage({
-    id: "resource",
-    title: "Resource",
-    path: "resource",
-    mode: workbenchModes.project,
-    parent: landing.ref,
-    resource: { kinds: [ticketKind.ref] },
-    main: { kind: "panels", landing: viewer.ref },
-    slots: [],
-  });
-  const navigation = defineNavigationItem({
-    id: "open",
-    owner: workbenchModes.project,
-    label: "Open",
-    action: { kind: "page", page: page.ref, resource: { type: "ticket", id: "one" }, open },
-  });
-  expect(
-    diagnosticsFor(
-      defineExtension({
-        views: [resourceView],
-        resourceKinds: [ticketKind],
-        pages: [page],
-        placements: [viewer],
-        navigationItems: [navigation],
-      }),
-    ),
-  ).toEqual([]);
-});
-test("declarative links keep accepting page slots replaced by independent placements", () => {
-  const page = definePage({
-    id: "library",
-    title: "Library",
-    path: "library",
-    mode: workbenchModes.project,
-    main: { kind: "panels" },
-    slots: [],
-  });
-  const legacy = { kind: "page-slot" as const, page: page.ref, id: "list" };
-  const placement = definePlacement({
-    id: "list",
-    mode: workbenchModes.project,
-    region: "side",
-    replaces: [legacy],
-    item: { kind: "view", view: pageView.ref, presence: "closed" },
-  });
-  const diagnostics = diagnosticsFor(
-    defineExtension({
-      views: [pageView],
-      pages: [page],
-      placements: [placement],
-      navigationItems: [
-        defineNavigationItem({
-          id: "direct",
-          owner: workbenchModes.project,
-          label: "List",
-          action: { kind: "panel", panel: legacy },
-        }),
-        defineNavigationItem({
-          id: "compound",
-          owner: workbenchModes.project,
-          label: "Library",
-          action: {
-            kind: "compound",
-            targets: [
-              { kind: "page", page: page.ref },
-              { kind: "panel", panel: legacy },
-            ],
-          },
-        }),
-      ],
-    }),
-  );
-  expect(diagnostics.filter((diagnostic) => diagnostic.severity === "error")).toEqual([]);
-});
 describe("page target validation", () => {
   test("validates page and panel targets against their exact destination", () => {
     const page = definePage({
@@ -189,17 +108,13 @@ describe("page target validation", () => {
         view: resourceView.ref,
         cardinality: "one",
       },
-      slots: [
-        {
-          id: "files",
-          region: "side",
-          item: {
-            kind: "view",
-            view: pageView.ref,
-            presence: "open",
-          },
-        },
-      ],
+      slots: [],
+    });
+    const files = definePlacement({
+      id: "files",
+      mode: workbenchModes.project,
+      region: "side",
+      item: { kind: "view", view: pageView.ref, presence: "open" },
     });
     const navigationItems = [
       defineNavigationItem({
@@ -214,11 +129,17 @@ describe("page target validation", () => {
         owner: workbenchModes.project,
         slot: "content",
         label: "Bad panel",
-        action: { kind: "panel", panel: page.panels.files, resource: { type: "ticket", id: "PS-1" } },
+        action: { kind: "panel", panel: files.ref, resource: { type: "ticket", id: "PS-1" } },
       }),
     ];
     const diagnostics = diagnosticsFor(
-      defineExtension({ views: [pageView, resourceView], resourceKinds: [ticketKind], pages: [page], navigationItems }),
+      defineExtension({
+        views: [pageView, resourceView],
+        resourceKinds: [ticketKind],
+        pages: [page],
+        placements: [files],
+        navigationItems,
+      }),
     );
     expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_target_invalid")).toHaveLength(1);
     expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_panel_target_invalid")).toHaveLength(1);
@@ -243,92 +164,4 @@ describe("page target validation", () => {
     const diagnostics = diagnosticsFor(defineExtension({ navigationItems }));
     expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_target_invalid")).toHaveLength(1);
   });
-  test("accepts compound page and panel targets in declaration order", () => {
-    const page = definePage({
-      id: "tickets",
-      title: "Tickets",
-      path: "tickets",
-      mode: workbenchModes.project,
-      main: {
-        kind: "view",
-        view: pageView.ref,
-        cardinality: "one",
-      },
-      slots: [
-        {
-          id: "files",
-          region: "side",
-          item: {
-            kind: "view",
-            view: pageView.ref,
-            presence: "open",
-          },
-        },
-      ],
-    });
-    const navigationItem = defineNavigationItem({
-      id: "bad-order",
-      owner: workbenchModes.project,
-      slot: "content",
-      label: "Bad order",
-      action: {
-        kind: "compound",
-        targets: [
-          { kind: "panel", panel: page.panels.files },
-          { kind: "page", page: page.ref },
-        ],
-      },
-    });
-    const diagnostics = diagnosticsFor(
-      defineExtension({ views: [pageView], pages: [page], navigationItems: [navigationItem] }),
-    );
-    expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_navigation_target_invalid")).toHaveLength(
-      0,
-    );
-  });
-});
-
-test("a foreign replacement cannot validate another extension's missing page slot", () => {
-  const page = definePage({
-    id: "library",
-    title: "Library",
-    path: "library",
-    mode: workbenchModes.project,
-    main: { kind: "panels" },
-    slots: [],
-  });
-  const legacy = { kind: "page-slot" as const, page: { ...page.ref, extensionId: "pstdio.lab" }, id: "list" };
-  const owner = source(
-    defineExtension({
-      pages: [page],
-      navigationItems: [
-        defineNavigationItem({
-          id: "list",
-          owner: workbenchModes.project,
-          label: "List",
-          action: { kind: "panel", panel: legacy },
-        }),
-      ],
-    }),
-  );
-  const foreign = source(
-    defineExtension({
-      views: [pageView],
-      placements: [
-        definePlacement({
-          id: "foreign",
-          mode: workbenchModes.project,
-          region: "side",
-          replaces: [legacy],
-          item: { kind: "view", view: pageView.ref, presence: "closed" },
-        }),
-      ],
-    }),
-  );
-  foreign.manifest = { ...foreign.manifest, id: "pstdio.foreign", name: "foreign" };
-  expect(
-    normalizeExtensionSources([owner, foreign]).diagnostics.some(
-      (entry) => entry.code === "extension_panel_target_invalid",
-    ),
-  ).toBe(true);
 });

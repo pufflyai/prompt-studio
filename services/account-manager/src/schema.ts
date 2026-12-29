@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -44,6 +45,8 @@ export const teams = pgTable("manager_teams", {
     .primaryKey()
     .references(() => accounts.id),
   name: text().notNull(),
+  // Every member can open every project. Older teams keep an access list per project.
+  membersOpenAllProjects: boolean().notNull().default(false),
 });
 // Personal account IDs identify people. Team accounts have no Google identity of their own.
 export const teamMembers = pgTable(
@@ -186,6 +189,29 @@ export const projectDeletions = pgTable(
     index("manager_project_deletions_pending")
       .on(table.startedAt, table.operationId)
       .where(sql`${table.state} = 'deleting'`),
+  ],
+);
+// One row for each account that a project moved away from, or is about to. A finished row points at the account that has
+// the project now, so a device that knows it in the old place can follow it.
+export const projectMoves = pgTable(
+  "manager_project_moves",
+  {
+    fromAccountId: text()
+      .notNull()
+      .references(() => accounts.id),
+    workbenchId: text().notNull(),
+    toAccountId: text()
+      .notNull()
+      .references(() => accounts.id),
+    operationId: text().notNull().unique(),
+    requestedBy: text().notNull(),
+    // A requested move can still be cancelled. A started one always finishes, because the relay can have moved the data.
+    state: text({ enum: ["requested", "started", "finished"] }).notNull(),
+    requestedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.fromAccountId, table.workbenchId] }),
+    index("manager_project_moves_destination").on(table.toAccountId, table.workbenchId),
   ],
 );
 // Encryption keys for a cloud project's shared space and the owner's personal space. A new generation

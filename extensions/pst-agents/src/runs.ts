@@ -58,7 +58,7 @@ import {
   UnresolvedRun,
 } from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
-import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { hash, runKey, StaleRevision, saveRecords, stageMarkdown, wakeRunId } from "./storage";
 import { planOpening } from "./supervisor-defaults";
 
 export const runKind = "persistent-agent-run";
@@ -68,7 +68,6 @@ export { type AgentRun, loadRun, loadTask } from "./run-schema";
 
 export { hash } from "./storage";
 
-export const wakeRunId = (agentId: string, key: string) => hash(JSON.stringify([agentId, key]));
 export const scheduledWakeRunId = (agentId: string, key: string) => hash(JSON.stringify(["scheduled", agentId, key]));
 
 const flightId = (projectId: string, id: string) => `${projectId}/${id}`;

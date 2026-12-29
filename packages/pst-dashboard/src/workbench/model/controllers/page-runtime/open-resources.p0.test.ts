@@ -37,17 +37,14 @@ test("removing a resource clears an unvisited persisted tab after reload", () =>
   expect(reloaded.w.getOpenResources().map((resource) => resource.id)).not.toContain("removed-session");
 });
 
-test("open resources include inactive tabs and tabs in another page or mode", () => {
+test("open resources include inactive tabs and tabs in another mode", () => {
   const s = modePanelFixture();
   s.open("first", "side", "pin");
   s.open("second", "side", "pin");
-  s.navigate("document", "main");
-  s.w.pages.pinPlacement(s.w.layout.getLayout().regions.main.widgets[0].placementIdentity!);
   s.navigate("beta");
   const ids = s.w.getOpenResources?.().map((resource) => resource.id) ?? [];
   expect(ids).toContain("first");
   expect(ids).toContain("second");
-  expect(ids).toContain("main");
 });
 
 test("closing a tab removes its resource even after another page is restored", () => {

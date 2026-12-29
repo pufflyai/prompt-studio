@@ -48,8 +48,7 @@ const fixture = async (withPage = false) => {
     ref: dashboardHomePage,
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "home" },
   });
   workbench.modes.registerMode({ id: "project", label: "Project", activate: () => {} });
   workbench.registerModule(createWorkbenchSettingsModule());

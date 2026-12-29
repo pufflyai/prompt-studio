@@ -185,15 +185,10 @@ export { createWorkbenchOverlayRegistry } from "../registries/overlays/overlay-r
 export type {
   CreateWorkbenchPageRegistryInput,
   WorkbenchPageContribution,
-  WorkbenchPageMain,
   WorkbenchPagePlacementInput,
   WorkbenchPageRegistry,
   WorkbenchPageRegistryStoreState,
   WorkbenchPageResourceCodec,
-  WorkbenchPageRuntimeState,
-  WorkbenchPageSlot,
-  WorkbenchPageSlotInstance,
-  WorkbenchPageSlotOpenInput,
 } from "../registries/pages/page-registry";
 export { createWorkbenchPageRegistry } from "../registries/pages/page-registry";
 export type {

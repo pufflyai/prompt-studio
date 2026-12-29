@@ -307,16 +307,10 @@ export const createBoomboxWorkbench = () => {
     path: "boombox",
     params: { selection: { type: "string" } },
     modeId: "boombox",
-    main: {
+    view: {
       kind: "view",
-      presentation: "page",
-      view: {
-        kind: "view",
-        id: "boombox.playlist",
-      },
-      cardinality: "one",
+      id: "boombox.playlist",
     },
-    slots: [],
   });
   workbench.pageLocations.switchProject("preview-boombox");
   workbench.pageLocations.navigate({ kind: "page", page: homePage });

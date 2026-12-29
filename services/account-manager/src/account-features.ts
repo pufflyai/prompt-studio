@@ -2,27 +2,29 @@ import { and, eq, exists, type SQLWrapper, sql } from "drizzle-orm";
 import { z } from "zod";
 import { account, user } from "./auth-schema";
 import { accountFeatureSchema } from "./contracts";
-import type { ManagerDatabase, ManagerTransaction } from "./database";
+import { cloudAccessSetting, type ManagerDatabase, type ManagerTransaction } from "./database";
 import { googleIssuer } from "./provider-identity";
 import { accountFeatures, accounts } from "./schema";
 import { withAccountTransaction } from "./transactions";
 
 type Reader = Pick<ManagerDatabase, "select">;
 
-export const relayEnabled = (db: Reader, accountId: string | SQLWrapper) =>
-  exists(
+export const relayEnabled = (db: Reader, accountId: string | SQLWrapper) => {
+  const granted = exists(
     db
       .select()
       .from(accountFeatures)
       .where(and(eq(accountFeatures.accountId, accountId), eq(accountFeatures.feature, "relay"))),
   );
+  return sql<boolean>`(coalesce(current_setting(${cloudAccessSetting}, true), '') = 'everyone' or ${granted})`;
+};
 
 export const readAccountFeatures = async (db: Reader, accountId: string) => {
-  const [grant] = await db
-    .select({ feature: accountFeatures.feature })
-    .from(accountFeatures)
-    .where(and(eq(accountFeatures.accountId, accountId), eq(accountFeatures.feature, "relay")));
-  return { relay: !!grant };
+  const [account] = await db
+    .select({ relay: relayEnabled(db, accountId) })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  return { relay: account?.relay ?? false };
 };
 
 export class AccountFeatureDenied extends Error {}

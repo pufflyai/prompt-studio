@@ -62,8 +62,7 @@ const createFixture = (pageOwned: boolean, composed: boolean) => {
       title: id,
       path: id,
       modeId: pageOwned ? "first" : id,
-      main: { kind: "view", view: { kind: "view", id: "navigation-guide" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "navigation-guide" },
     });
   }
   if (pageOwned) {

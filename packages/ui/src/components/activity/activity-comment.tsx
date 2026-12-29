@@ -29,6 +29,8 @@ export interface ActivityCommentProps extends Omit<ActivityCommentRootProps, "ti
   iconBackground?: string;
   timestamp?: ReactNode;
   actions?: ReactNode;
+  /** Linked resources shown between the message and its replies. */
+  resources?: ReactNode;
   replies?: ReactNode;
   composer?: ReactNode;
   children: ReactNode;
@@ -84,8 +86,19 @@ export const ActivityReply = (props: ActivityReplyProps) => {
 };
 
 export const ActivityComment = (props: ActivityCommentProps) => {
-  const { actor, icon, iconColor, iconBackground, timestamp, actions, replies, composer, children, ...rootProps } =
-    props;
+  const {
+    actor,
+    icon,
+    iconColor,
+    iconBackground,
+    timestamp,
+    actions,
+    resources,
+    replies,
+    composer,
+    children,
+    ...rootProps
+  } = props;
   const hasReplies = Children.count(replies) > 0;
 
   return (
@@ -102,6 +115,7 @@ export const ActivityComment = (props: ActivityCommentProps) => {
         <ActivityCommentContent>
           {typeof children === "string" ? <LazyRichMessage defaultState={children} fullWidth /> : children}
         </ActivityCommentContent>
+        {resources}
       </ActivityCommentBody>
       {hasReplies ? (
         <Box borderTopWidth="1px" borderColor="border.subtle">

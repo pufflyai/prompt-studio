@@ -31,11 +31,11 @@ const page = definePage({
   resource: { kinds: [parcel.ref] },
   view: view.ref,
 });
-const panel = (id: string, region: "main" | "side" | "secondary" = "side") =>
+const panel = (id: string) =>
   definePlacement({
     id,
     mode,
-    region,
+    region: "side",
     item: { kind: "binding", binding: { kinds: [parcel.ref], view: view.ref } },
   });
 const metadataOf = (input: { pages: (typeof page)[]; placements: object[] }) => {
@@ -75,10 +75,9 @@ test("a page is linked to the only panel that shows its kind of resource", () =>
   ]);
 });
 
-test("a page is not linked when the panel is unclear, in Main, or named by another page", () => {
+test("a page is not linked when the panel is unclear or named by another page", () => {
   const unlinked = ["parcel", undefined];
   expect(panelViews({ pages: [page], placements: [panel("details"), panel("notes")] })).toContainEqual(unlinked);
-  expect(panelViews({ pages: [page], placements: [panel("details", "main")] })).toContainEqual(unlinked);
   const details = panel("details");
   const named = { ...page, id: "named", path: "named", ref: { ...page.ref, id: "named" }, panelView: details.ref };
   expect(panelViews({ pages: [page, named], placements: [details] })).toEqual([

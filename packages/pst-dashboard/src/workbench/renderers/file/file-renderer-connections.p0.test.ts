@@ -10,7 +10,7 @@ test("a legacy Markdown declaration selects the public presentation without losi
   const workbench = harness();
   workbench.navigation.openTarget(navigate("workspace"));
   workbench.navigation.openTarget(openFile("document"));
-  const placement = workbench.layout.getActivePanel("main")!;
+  const placement = workbench.layout.getActivePanel("side")!;
   const input = { workbench, panel: workbench.layout.getPanel(placement.panelId)!, instance: placement, refresh() {} };
   const pageParams = { section: "body" };
   const captured: unknown[] = [];

@@ -5,36 +5,13 @@ import {
   defineNavigationTree,
   definePage,
   defineResourceKind,
-  defineView,
   l10n,
-  packageAsset,
-  viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { defineComponentView } from "@pstdio/sdk/extensions/components";
-import { filePresentation, treePresentation } from "./presentations";
-import { renderSkill } from "./rich-views";
 import { readSkill, selectedSkillFile } from "./skill-content";
-import { skillNavigation } from "./skill-navigation";
+import { details, list, refreshEvents, title, viewer } from "./views";
 
-const title = l10n("skills.title", "Skills");
 const skill = defineResourceKind({ id: "skill", label: l10n("skill.title", "Skill"), icon: "sparkles" });
-const viewer = defineComponentView({
-  id: "skill",
-  title,
-  icon: "sparkles",
-  presentation: filePresentation,
-  source: {
-    refreshEvents: [viewDataEvents.extensionCatalogChanged, viewDataEvents.resourcesChanged],
-    load: async (ctx, { renderer }) => {
-      const item = await readSkill(ctx, renderer.resource?.id);
-      const file = item && selectedSkillFile(item, renderer.pageParams?.file);
-      if (!file) return { emptyState: { title: "No skill content" } };
-      return { fileName: file.path, filePath: file.path, content: file.content, editable: false };
-    },
-  },
-});
-const main = { kind: "view" as const, view: viewer.ref, cardinality: "one" as const, presentation: "page" as const };
 const skills = definePage({
   id: "skills",
   title,
@@ -42,8 +19,7 @@ const skills = definePage({
   path: "skills",
   mode: workbenchModes.project,
   params: { file: { type: "string", default: "SKILL.md" } },
-  main,
-  slots: [],
+  view: viewer.ref,
 });
 const detail = definePage({
   id: "skill",
@@ -54,48 +30,14 @@ const detail = definePage({
   parent: skills.ref,
   resource: { kinds: [skill.ref] },
   params: { file: { type: "string", default: "SKILL.md" } },
-  main: {
-    ...main,
-    tab: {
-      query: async (ctx, { renderer }) => {
-        const item = await readSkill(ctx, renderer.resource?.id);
-        const file = item && selectedSkillFile(item, renderer.pageParams?.file);
-        return { label: file?.path ?? l10n("skill.title", "Skill"), icon: "file-text" };
-      },
-      refreshEvents: [viewDataEvents.extensionCatalogChanged, viewDataEvents.resourcesChanged],
+  view: viewer.ref,
+  tab: {
+    query: async (ctx, { renderer }) => {
+      const item = await readSkill(ctx, renderer.resource?.id);
+      const file = item && selectedSkillFile(item, renderer.pageParams?.file);
+      return { label: file?.path ?? l10n("skill.title", "Skill"), icon: "file-text" };
     },
-  },
-  slots: [],
-});
-const details = defineView({
-  id: "skill-details",
-  title: l10n("skill.details", "Skill details"),
-  icon: "info",
-  body: {
-    kind: "webview",
-    entry: packageAsset("./view.tsx", import.meta.url),
-    capabilities: ["commands.query", "navigation.open"],
-  },
-});
-const list = defineComponentView({
-  id: "skill-list",
-  title,
-  presentation: treePresentation,
-  source: {
-    refreshEvents: [viewDataEvents.extensionCatalogChanged, viewDataEvents.resourcesChanged],
-    body: async (ctx) => {
-      const [items, catalog] = await Promise.all([ctx.skills?.list(), ctx.extensions?.list()]);
-      return skillNavigation(items ?? [], catalog?.extensions ?? [], (item) => {
-        const resource = {
-          type: skill.id,
-          id: item.id,
-          label: item.title || item.name,
-          extensionId: ctx.extensionId,
-          projectId: ctx.projectId,
-        };
-        return { resource, target: { kind: "page" as const, page: detail.ref, resource } };
-      });
-    },
+    refreshEvents,
   },
 });
 export const commands = {
@@ -139,7 +81,7 @@ export const commands = {
 export const browser = {
   resourceKinds: [skill],
   commands: Object.values(commands),
-  views: [renderSkill(viewer, details.ref), list, details],
+  views: [viewer, list, details],
   pages: [skills, detail],
   navigationItems: [
     defineNavigationItem({

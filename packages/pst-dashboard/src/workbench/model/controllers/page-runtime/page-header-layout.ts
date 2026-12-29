@@ -1,7 +1,7 @@
 import { createDefaultWorkbenchLayout, type WorkbenchLayout } from "../../registries/layout/layout-types";
 import type { WorkbenchPagePersistenceScopeInput } from "../../workbench-core-types";
 
-const panelRegions = ["main", "side", "secondary"] as const;
+const panelRegions = ["side", "secondary"] as const;
 const headerScope = (context: WorkbenchPagePersistenceScopeInput, identityId: (id: string) => string) =>
   `workbench-page-headers:${JSON.stringify([context.projectId, context.pageId && identityId(context.pageId)])}`;
 
@@ -24,9 +24,3 @@ export const createPageHeaderCache = (input: {
     else input.clear(scope, snapshot);
   },
 });
-
-export const restorePageHeaders = (layout: WorkbenchLayout, headers: WorkbenchLayout | undefined) => {
-  const regions = { ...layout.regions };
-  for (const id of panelRegions) regions[id] = { ...regions[id], headerVisible: headers?.regions[id].headerVisible };
-  return { ...layout, regions };
-};

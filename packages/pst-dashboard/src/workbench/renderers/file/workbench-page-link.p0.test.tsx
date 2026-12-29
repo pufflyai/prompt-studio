@@ -21,7 +21,7 @@ const setup = async (
 ) => {
   const w = createWorkbench({ defaultPage: homePage, pageLocationBrowser: createMemoryWorkbenchPageLocationBrowser() });
   w.modes.registerMode({ id: "project", activate() {} });
-  w.pages.registerPage({ id: "home", ref: homePage, path: "", modeId: "project", main: { kind: "panels" }, slots: [] });
+  w.pages.registerPage({ id: "home", ref: homePage, path: "", modeId: "project" });
   for (const [ref, path, kind] of [
     [ticketPage, "tickets", "ticket"],
     [canvasPage, "canvases/design", "canvas"],
@@ -35,8 +35,7 @@ const setup = async (
       modeId: "project",
       resource: { kinds: [{ kind: "resource-kind", extensionId: ref.extensionId, id: kind }] },
       params: { comparison: { type: "string", default: "base" } },
-      main: { kind: "view", view: { kind: "view", id: ref.id }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id: ref.id },
     });
   }
   registerBefore?.(w);

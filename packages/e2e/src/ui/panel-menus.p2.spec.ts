@@ -81,8 +81,6 @@ test("preserves other Session tabs when selecting from New session", async ({ pa
   const menu = page.getByRole("menu", { name: "New session context menu" });
   await expect(menu.getByRole("menuitem", { name: "Unpin tab", exact: true })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Reset layout", exact: true })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "New session", exact: true })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Switch session", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await sessionTabs.first().click();
   await switchSession(page, "First context session");

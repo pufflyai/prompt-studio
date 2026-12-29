@@ -305,6 +305,7 @@ export {
   type NativeDocumentSessionInput,
   type NativeDocumentSessionSnapshot,
 } from "../model/native-documents/native-document-session";
+export type { PlacementIdentity } from "../model/registries/layout/placement-identity";
 export { editorSelectionMenuPath } from "../model/registries/menus/workbench-menu-paths";
 export { classifyApiWrite } from "../model/registries/mutations/operation-failures";
 export type { OperationRecovery, OperationSourceCommand } from "../model/registries/mutations/operation-types";

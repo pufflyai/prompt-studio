@@ -13,8 +13,6 @@ test("navigating to an empty page clears the departed tab's active resource", ()
     ref: home,
     path: "",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pages.registerPage({
     id: "document",
@@ -23,21 +21,18 @@ test("navigating to an empty page clears the departed tab's active resource", ()
     path: "document",
     modeId: "project",
     resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
-    main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "editor" },
   });
   workbench.pages.registerPage({
     id: "empty",
     ref: empty,
     path: "empty",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page: home });
   workbench.pageLocations.navigate({ kind: "page", page: document, resource: { type: "document", id: "first" } });
-  expect(workbench.layout.getActivePanel("main")?.resource?.id).toBe("first");
+  expect(workbench.pages.getContent()?.resource?.id).toBe("first");
   expect(workbench.pageLocations.navigate({ kind: "page", page: empty }).ok).toBe(true);
   expect(workbench.layout.getLayout().regions.main.widgets).toHaveLength(0);
   expect(workbench.layout.getLayout().activeResourceKey).toBeUndefined();

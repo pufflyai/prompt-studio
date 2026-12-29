@@ -118,7 +118,7 @@ for (const action of ["Delete workspace"]) {
     const workspaceRow = page
       .getByRole("option")
       .filter({ has: page.getByText(workspace.workspace_shorthand, { exact: true }) });
-    // A ticket's linked workspace previews its Files landing in Side, so the ticket stays open in Main.
+    // A ticket's linked workspace opens on Files in Side, so the ticket stays open in Main.
     // Its file tree reads exactly this workspace, and deleting from the Files view removes it from the ticket.
     const workspaceTree = page.waitForRequest(
       (sent) => sent.url().includes("file-tree.tree.body/execute") && (sent.postData() ?? "").includes(workspace.id),
@@ -126,7 +126,7 @@ for (const action of ["Delete workspace"]) {
     await workspaceRow.click();
     const workspaceTab = page
       .locator('[data-workbench-panel-header="side"]')
-      .getByRole("tab", { name: "Files", exact: true });
+      .getByRole("tab", { name: workspace.workspace_shorthand, exact: true });
     await expect(workspaceTab).toHaveAttribute("aria-selected", "true");
     await workspaceTree;
     await expect(page).toHaveURL(/\/ticket\?resource=/);

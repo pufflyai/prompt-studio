@@ -3,22 +3,15 @@ import {
   defineNavigationItem,
   defineNavigationTree,
   defineSkill,
-  defineView,
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { buildMount } from "./src/build-mount";
 import { commands } from "./src/commands";
 import { canvasPage, canvasPanel, canvasResource, canvasView, homePage } from "./src/navigation";
-import { treePresentation } from "./src/presentations";
 import { canvasResources } from "./src/resources";
+import { tree } from "./src/tree";
 
-const tree = defineView({
-  id: "canvases",
-  title: "UI Canvas",
-  icon: canvasResource.icon,
-  body: { kind: "composed", render: treePresentation },
-});
 export default defineExtension({
   translations: {
     es: packageAsset("./l10n/es.json", import.meta.url),

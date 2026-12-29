@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import type { WorkbenchInput } from "./contracts";
 import type { ManagerTransaction } from "./database";
-import { accounts, projectMembers, teamMembers, workbenches } from "./schema";
+import { accounts, projectMembers, teamMembers, teams, workbenches } from "./schema";
 import { rotateProjectSharedKeys } from "./space-keys";
 import { canUseTeamProject, TeamMembershipDenied } from "./teams";
 
@@ -26,6 +27,45 @@ export const teamProjectGrant = async (
     .from(projectMembers)
     .where(and(teamProject(accountId, workbenchId), eq(projectMembers.userId, userId)));
   return grant?.grantId;
+};
+
+const opensAllProjects = async (transaction: ManagerTransaction, accountId: string) => {
+  const [team] = await transaction
+    .select({ all: teams.membersOpenAllProjects })
+    .from(teams)
+    .where(eq(teams.accountId, accountId));
+  return Boolean(team?.all);
+};
+
+/** Who can open a project that was just added: the whole team, or in older teams only the person who added it. */
+export const grantNewTeamProject = async (
+  transaction: ManagerTransaction,
+  { accountId, workbenchId }: WorkbenchInput,
+  userId: string,
+) => {
+  const everyone = await opensAllProjects(transaction, accountId);
+  const members = await transaction
+    .select({ userId: teamMembers.userId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.accountId, accountId), everyone ? undefined : eq(teamMembers.userId, userId)));
+  await transaction
+    .insert(projectMembers)
+    .values(members.map((member) => ({ accountId, workbenchId, userId: member.userId })))
+    .onConflictDoNothing();
+};
+
+/** A new member of a team that shares every project opens all of them. */
+export const grantTeamProjectsToMember = async (transaction: ManagerTransaction, accountId: string, userId: string) => {
+  if (!(await opensAllProjects(transaction, accountId))) return;
+  const projects = await transaction
+    .select({ workbenchId: workbenches.id })
+    .from(workbenches)
+    .where(eq(workbenches.accountId, accountId));
+  if (projects.length)
+    await transaction
+      .insert(projectMembers)
+      .values(projects.map(({ workbenchId }) => ({ accountId, workbenchId, userId })))
+      .onConflictDoNothing();
 };
 
 // Owners can manage grant metadata even after removing their own content access.
@@ -65,6 +105,8 @@ export const updateTeamProjectGrant = async (
     .from(workbenches)
     .where(and(eq(workbenches.accountId, accountId), eq(workbenches.id, workbenchId)));
   if (!project) return false;
+  if (await opensAllProjects(transaction, accountId))
+    throw new TeamMembershipDenied("Everyone in this team can open every project");
 
   if (granted) {
     const [member] = await transaction

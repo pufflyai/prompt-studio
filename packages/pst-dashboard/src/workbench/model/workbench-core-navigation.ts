@@ -3,7 +3,6 @@ import { prepareWorkbenchNavigation } from "./controllers/navigation/compound-na
 import { openPageDialog } from "./controllers/navigation/page-dialog";
 import { canOpenCorePanel } from "./controllers/navigation/panel-target";
 import { resolveResourceTabTarget } from "./controllers/navigation/resource-page-tab";
-import { activeMainTrayScope } from "./controllers/page-runtime/page-main-scope";
 import { currentViewerSource } from "./controllers/resource-viewers/viewer-source";
 import type { CommandParamSchema } from "./registries/commands/command-registry";
 import type { WorkbenchRegion } from "./registries/layout/layout-model";
@@ -51,9 +50,6 @@ export const createCoreNavigationRegistry = (
       return {
         prepareNavigation: (targets, context) =>
           prepareWorkbenchNavigation(core, targets, {
-            insertInMainTabs: Boolean(context?.trayAction),
-            mainTabScope: context?.trayAction ? activeMainTrayScope(core.pages.store.getState()) : undefined,
-            targetMainTray: Boolean(context?.trayAction) && context?.trayRegion === "main",
             previewSource: sidePreviewSource(core, context),
             onCommit: context?.onNavigationCommit,
           }),
@@ -71,9 +67,7 @@ export const createCoreNavigationRegistry = (
         openDialogTarget: (target) => openPageDialog(core, target),
         openStatusTarget: (target) => core.statusBar.openItem(contributionRefId(target.item)),
         openPageTarget: (target, context) => {
-          const resolved = resolveResourceTabTarget(core, target, core.pages.store.getState(), {
-            insertInMainTabs: Boolean(context?.trayAction),
-          });
+          const resolved = resolveResourceTabTarget(core, target, core.pages.store.getState());
           if (resolved.target.kind === "panel" || context?.onNavigationCommit)
             return prepareWorkbenchNavigation(core, [resolved.target], {
               location: resolved.location,
@@ -89,12 +83,11 @@ export const createCoreNavigationRegistry = (
         executeCommand: (commandId, args, region, context) => {
           const commandContext = {
             ...(region ? { region } : {}),
-            ...(context?.trayAction === "panel-add" ? { source: context.trayAction } : {}),
+            ...(context?.source ? { source: context.source } : {}),
             ...(context?.viewer ? { placement: context.viewer } : {}),
             ...(context?.projectId ? { projectId: context.projectId } : {}),
             removalVersion: context?.removalVersion,
             isViewerCurrent: context?.isViewerCurrent,
-            mainAdd: context?.mainAdd,
           };
           const record = core.commands.getCommand(commandId);
           if (!record || !lacksRequiredParams(record.command.params, args))

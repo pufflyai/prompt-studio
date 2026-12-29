@@ -4,16 +4,7 @@ import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 
 export const writeSmokeExtension = (
   root: string,
-  behavior:
-    | "pass"
-    | "throw"
-    | "denied"
-    | "commands"
-    | "invalid"
-    | "repo"
-    | "malformed"
-    | "panels"
-    | "empty-panels" = "pass",
+  behavior: "pass" | "throw" | "denied" | "commands" | "invalid" | "repo" | "malformed" | "sections" = "pass",
 ) => {
   const source = join(root, "extension");
   mkdirSync(join(source, "dependency"), { recursive: true });
@@ -36,16 +27,7 @@ export const writeSmokeExtension = (
   );
   writeFileSync(join(source, "dependency/index.ts"), 'export const label="Smoke page";');
   const hostMode = behavior === "invalid" ? "missing" : "project";
-  const main =
-    behavior === "panels" || behavior === "empty-panels"
-      ? { kind: "panels", empty: { kind: "view", id: "empty" } }
-      : { kind: "view", view: { kind: "view", id: "overview" }, cardinality: "one" };
-  const fixedPanels = behavior === "panels" ? ["overview", "details"] : [];
-  const slots = fixedPanels.map((id) => ({
-    id,
-    region: "main",
-    item: { kind: "view", view: { kind: "view", id }, presence: "fixed" },
-  }));
+  const view = { kind: "view", id: behavior === "sections" ? "sections" : "overview" };
   writeFileSync(
     join(source, "extension.ts"),
     behavior === "commands"
@@ -54,8 +36,9 @@ export const writeSmokeExtension = (
 import { label } from "smoke-dependency";
 console.log("Extension import output belongs on stderr");
 export default {
- views:["overview","details","empty"].map(id=>({id,ref:{kind:"view",id},title:label,body:{kind:"webview",entry:{kind:"package-asset",path:"./view.ts",baseUrl:import.meta.url}}})),
- pages:[{id:"overview",ref:{kind:"page",id:"overview"},title:label,path:"overview",mode:{extensionId:"pstdio",kind:"mode",id:${JSON.stringify(hostMode)}},main:${JSON.stringify(main)},slots:${JSON.stringify(slots)},panels:{}}]
+ views:[...["overview","details"].map(id=>({id,ref:{kind:"view",id},title:label,body:{kind:"webview",entry:{kind:"package-asset",path:"./view.ts",baseUrl:import.meta.url}}})),
+  {id:"sections",ref:{kind:"view",id:"sections"},title:label,body:{kind:"tabs",tabs:["overview","details"].map(id=>({id,title:id,view:{kind:"view",id}}))}}],
+ pages:[{id:"overview",ref:{kind:"page",id:"overview"},title:label,path:"overview",mode:{extensionId:"pstdio",kind:"mode",id:${JSON.stringify(hostMode)}},main:{kind:"view",view:${JSON.stringify(view)},cardinality:"one"},slots:[],panels:{}}]
 };`,
   );
   let startup = "";

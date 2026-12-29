@@ -43,7 +43,7 @@ test("command-backed singleton Add can create a tab again after it closes", asyn
   expect(w.shell.getRegionState("side").open).toBe(false);
 });
 
-for (const owner of ["shell", "mode", "page"] as const) {
+for (const owner of ["shell", "mode"] as const) {
   for (const kind of ["view", "binding"] as const) {
     test(`Add creates a ${owner} ${kind} directly in the chosen panel and keeps later moves`, async () => {
       const w = createWorkbench();
@@ -61,7 +61,6 @@ for (const owner of ["shell", "mode", "page"] as const) {
                 panel: { kind: "placement", extensionId: "test", id: "tool" },
                 open: "pin",
               });
-            if (owner === "page") w.pages.openSlot({ ...target, pageId: "home", slotId: "tool", open: "pin" });
           },
         },
       );
@@ -91,8 +90,7 @@ for (const owner of ["shell", "mode", "page"] as const) {
         ref: page,
         path: "",
         modeId: "project",
-        main: { kind: "view", view: { kind: "view", id: "tool" }, cardinality: "one" },
-        slots: owner === "page" ? [placement] : [],
+        view: { kind: "view", id: "tool" },
       });
       w.pageLocations.setProject("project");
       w.pageLocations.navigate({ kind: "page", page });

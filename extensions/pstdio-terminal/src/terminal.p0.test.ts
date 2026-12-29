@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { openTerminal, openWorkspaceTerminal, terminal, terminalPlacement } from "./terminal";
+import extension from "../extension";
+import { openTerminal, openWorkspaceTerminal, terminalPlacement } from "./terminal";
 
 const fixture = () => {
   const workspaces = [
@@ -63,6 +64,8 @@ test("the default terminal starts in the project folder and validates the backin
   await openTerminal.run(ctx, {});
   const target = opened[0] as { resource: { metadata: { workspaceId: string } } };
   expect(target.resource.metadata.workspaceId).toBe("root");
+  const terminal = extension.views[0];
+  if (terminal?.body.kind !== "terminal") throw new Error("Expected a terminal view");
   expect(
     await terminal.body.session(ctx, {
       renderer: {

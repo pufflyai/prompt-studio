@@ -60,8 +60,7 @@ const createProjectSwitchWorkbench = () => {
     title: "Home",
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "home" },
   });
   workbench.pageLocations.switchProject(projects[0].id);
   return workbench;

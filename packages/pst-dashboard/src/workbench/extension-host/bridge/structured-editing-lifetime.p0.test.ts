@@ -3,6 +3,7 @@ import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
 import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench } from "../../model";
 import { harness, navigate, openFile } from "../../model/controllers/composition/placement-lifecycle-test-support";
+import { toPanelInstance } from "../../model/registries/layout/panel-api";
 import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";
 
 test("core retirement drains accepted structured edits before releasing their command owner", async () => {
@@ -80,7 +81,7 @@ test.each(["core", "placement"])("accepted structured edits can retry after thei
   const core = harness();
   await core.navigation.openTarget(navigate("workspace"));
   await core.navigation.openTarget(openFile("document"));
-  const placement = core.layout.getActivePanel("main")!;
+  const placement = toPanelInstance(core.layout.getLayout().regions.side.widgets[0]!);
   let attempts = 0;
   core.commands.registerCommand(
     { id: "example.editor.command.save", label: "Save" },

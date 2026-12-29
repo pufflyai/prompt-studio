@@ -18,15 +18,10 @@ const page = (id: string, extensionId: string, path: string): WorkbenchPageContr
   ref: { extensionId, kind: "page", id },
   path,
   modeId: "project",
-  main: {
+  view: {
     kind: "view",
-    view: {
-      kind: "view",
-      id: id,
-    },
-    cardinality: "one",
+    id: id,
   },
-  slots: [],
 });
 const pages = [
   page("start", "pstdio", ""),

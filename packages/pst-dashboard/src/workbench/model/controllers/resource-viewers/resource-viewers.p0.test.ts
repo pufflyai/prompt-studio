@@ -68,23 +68,13 @@ test("opening an inactive auxiliary resource brings it to Main and preserves its
   expect(w.layout.listPanelInstances("side").map((panel) => panel.instanceId)).toContain(second.instanceId);
 });
 
-test("selecting an inactive Main resource tab updates Main's routed resource", async () => {
-  const { w, openMain } = createResourceViewerFixture({ tabs: true });
-  await openMain("x");
-  const first = w.layout.getActivePanel("main")!;
-  await openMain("y");
-  w.layout.activatePanel(first.instanceId);
-  expect(w.getPrimaryResource()?.id).toBe("x");
-  expect(w.pages.store.getState().location?.resource?.id).toBe("x");
-});
-
 test("opening an inactive Main resource selects its tab and resource context", async () => {
-  const { w, openMain } = createResourceViewerFixture({ tabs: true });
+  const { w, openMain } = createResourceViewerFixture();
   await openMain("x");
-  const first = w.layout.getActivePanel("main")!;
+  const first = w.pages.getContent()!;
   await openMain("y");
   await openMain("x");
-  expect(w.layout.getActivePanel("main")?.instanceId).toBe(first.instanceId);
+  expect(w.pages.getContent()?.widgetId).toBe(first.widgetId);
   expect(w.getPrimaryResource()?.id).toBe("x");
 });
 
