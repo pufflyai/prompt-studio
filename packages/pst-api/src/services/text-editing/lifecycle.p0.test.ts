@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createTextEditingClient, type GuestHost } from "@pstdio/sdk/extensions";
-import type { TextEditingRequest } from "pst-api-contracts/extension-kernel";
+import type { TextEditingEvent, TextEditingRequest } from "pst-api-contracts/extension-kernel";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { editorView, selected, textEditingFixture } from "./text-editing.test-fixture";
 
@@ -10,7 +10,8 @@ const fixtures: Awaited<ReturnType<typeof textEditingFixture>>[] = [];
 afterEach(async () => {
   for (const f of fixtures.splice(0)) await f.cleanup();
 });
-const setup = async () => {
+type SnapshotEvent = Extract<TextEditingEvent, { type: "snapshot" }>;
+const setup = async (onSnapshot?: (event: SnapshotEvent, deliver: () => void) => void) => {
   const f = await textEditingFixture();
   fixtures.push(f);
   const address = {
@@ -26,7 +27,11 @@ const setup = async () => {
       await hold?.(input);
       return result;
     },
-    onEvent: (_scope: string, listener: (payload: unknown) => void) => f.text.listen(address, listener),
+    onEvent: (_scope: string, listener: (payload: unknown) => void) =>
+      f.text.listen(address, (event) => {
+        if (event.type === "snapshot" && onSnapshot) onSnapshot(event, () => listener(event));
+        else listener(event);
+      }),
   } as GuestHost;
   const client = createTextEditingClient(host);
   return {
@@ -129,8 +134,17 @@ test("a draft refused as read only can be explicitly cancelled before ordinary c
 });
 
 test("an admitted draft with a lost acknowledgement cannot be cancelled and replays exactly once", async () => {
-  const f = await setup();
+  const initial = Promise.withResolvers<SnapshotEvent>();
+  const delayed = Promise.withResolvers<() => void>();
+  let hold: SnapshotEvent | undefined;
+  const f = await setup((event, deliver) => {
+    initial.resolve(event);
+    if (hold && event.memberId === hold.memberId && event.snapshot.revision > hold.snapshot.revision)
+      delayed.resolve(deliver);
+    else deliver();
+  });
   const session = await f.open();
+  hold = await initial.promise;
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   let opens = 0;
@@ -147,18 +161,34 @@ test("an admitted draft with a lost acknowledgement cannot be cancelled and repl
   await entered.promise;
   draft.cancel();
   expect(session.getSnapshot().pending).toBe(true);
+  // Hold a real writable observation of the admitted edit across the read-only replay.
+  const deliverEarlierSnapshot = await delayed.promise;
+  await writeFile(join(f.root, "read-only"), "");
   release.resolve();
   await expectRejection(committing).toThrow("Connection lost");
   draft.cancel();
   expect(session.getSnapshot().pending).toBe(true);
-  await writeFile(join(f.root, "read-only"), "");
   await draft.commit();
   expect(opens).toBe(2);
   expect(session.getSnapshot().text.toString()).toBe("once selected folder");
   expect(session.getSnapshot().pending).toBe(false);
   expect(session.getSnapshot().editable).toBe(false);
+  deliverEarlierSnapshot();
+  expect(session.getSnapshot().editable).toBe(false);
+  hold = undefined;
   draft.cancel();
   expect(session.getSnapshot().text.toString()).toBe("once selected folder");
+  // A later grant can restore editing without a new text revision.
+  await rm(join(f.root, "read-only"));
+  const restored = Promise.withResolvers<void>();
+  const unsubscribe = session.subscribe(() => {
+    if (session.getSnapshot().editable) restored.resolve();
+  });
+  const stop = f.text.listen(f.address, () => {});
+  await restored.promise;
+  stop();
+  unsubscribe();
+  expect(session.getSnapshot().editable).toBe(true);
   await session.close();
 });
 

@@ -204,7 +204,9 @@ test("a lost durable acknowledgement can settle after write permission is withdr
     const receipt = await f.text.request(connection, request);
     await f.text.request(connection, { operation: "project", handle: original.handle, revision: receipt.revision });
     await writeFile(join(f.root, "read-only"), "");
-    expect(await f.text.request(connection, request)).toEqual({ ...receipt, editable: false });
+    const replay = await f.text.request(connection, request);
+    expect(replay.accessVersion!).toBeGreaterThan(receipt.accessVersion!);
+    expect(replay).toEqual({ ...receipt, editable: false, accessVersion: replay.accessVersion });
     await expectRejection(f.text.request(connection, { ...request, sequence: 2 })).toMatchObject({
       code: "source_read_only",
     });
@@ -239,9 +241,11 @@ test("a recovery receipt settles the same frozen draft after write permission is
       revision: receipt.snapshot.revision,
     });
     await writeFile(join(f.root, "read-only"), "");
-    expect(await f.text.request(connection, request)).toEqual({
+    const replay = await f.text.request(connection, request);
+    expect(replay.snapshot.accessVersion!).toBeGreaterThan(receipt.snapshot.accessVersion!);
+    expect(replay).toEqual({
       ...receipt,
-      snapshot: { ...receipt.snapshot, editable: false },
+      snapshot: { ...receipt.snapshot, editable: false, accessVersion: replay.snapshot.accessVersion },
     });
   } finally {
     document.destroy();

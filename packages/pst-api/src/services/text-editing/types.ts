@@ -15,6 +15,7 @@ export interface TextGrant {
   documentKey: string;
   generation?: string;
   ownerId: string;
+  accessVersion: number;
   editable: boolean;
 }
 export interface TextMember {

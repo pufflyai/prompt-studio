@@ -27,7 +27,7 @@ export const runTextMember = <T>(member: TextMember, run: () => Promise<T>) => {
 export const wireTextSnapshot = (
   member: TextMember,
   snapshot: Awaited<ReturnType<TextEditingDeps["documents"]["snapshot"]>>,
-  editable = true,
+  access: Awaited<ReturnType<typeof validateTextGrant>>,
 ): TextWireSnapshot => ({
   state: Buffer.from(snapshot.state).toString("base64"),
   seedId: snapshot.seedId,
@@ -35,7 +35,8 @@ export const wireTextSnapshot = (
   generation: snapshot.generation,
   sourceState: snapshot.sourceState ? Buffer.from(snapshot.sourceState).toString("base64") : undefined,
   revision: snapshot.revision,
-  editable: editable && member.grant!.editable && member.room?.content.editable !== false,
+  accessVersion: access.accessVersion,
+  editable: access.editable && member.room?.content.editable !== false,
 });
 export const submitTextMember = (
   deps: TextEditingDeps,
@@ -44,12 +45,11 @@ export const submitTextMember = (
   request: Extract<TextEditingRequest, { operation: "submit" }>,
 ) =>
   runTextMember(member, async () => {
-    const loaded = await validateTextGrant(deps, connection, member.grant!);
+    const access = await validateTextGrant(deps, connection, member.grant!);
     if (member.ready) throw textFailure("session_closed", "This member has completed close preparation");
     if (request.sequence === member.sequence && request.update === member.lastFrame && member.lastAck)
-      return { ...member.lastAck, editable: member.grant!.editable && loaded.content.editable !== false };
-    if (!member.grant!.editable || loaded.content.editable === false)
-      throw textFailure("source_read_only", "The text source is read only");
+      return { ...member.lastAck, ...access };
+    if (!access.editable) throw textFailure("source_read_only", "The text source is read only");
     if (request.sequence !== member.sequence + 1)
       throw textFailure("invalid_frame", "Text submissions must keep their member sequence");
     const history = await deps.documents.snapshot(roomAddress(connection, member));
@@ -60,7 +60,7 @@ export const submitTextMember = (
     });
     member.sequence = request.sequence;
     member.lastFrame = request.update;
-    member.lastAck = wireTextSnapshot(member, snapshot);
+    member.lastAck = wireTextSnapshot(member, snapshot, access);
     return member.lastAck;
   });
 
