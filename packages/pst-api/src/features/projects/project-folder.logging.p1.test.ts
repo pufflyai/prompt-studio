@@ -51,7 +51,8 @@ test("project logs retain the failed setup step when the workspace records its e
   );
   // The logger writes in the background.
   const deadline = Date.now() + 2000;
-  while (Date.now() < deadline && !setupEntries(project.id).some(({ state }) => state === "failed")) await Bun.sleep(10);
+  while (Date.now() < deadline && !setupEntries(project.id).some(({ state }) => state === "failed"))
+    await Bun.sleep(10);
   expect(setupEntries(project.id)).toContainEqual(
     expect.objectContaining({ phase: "project.extensions", state: "failed" }),
   );
