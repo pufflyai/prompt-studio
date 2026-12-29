@@ -107,7 +107,7 @@ export const exerciseBoardPeers = async (page: Page, title: string) => {
     if (title === "Shared board") {
       await Promise.all([
         expect(follower.getByText("Alex highlighted")).toBeVisible(),
-        presenter.getByRole("button", { name: "Highlight selection" }).press("Enter"),
+        presenter.getByRole("button", { name: "Highlight selection" }).click(),
       ]);
       await expect(presenter.getByText("Highlight sent")).toBeVisible();
       await expect(follower.getByText("Alex highlighted")).toHaveCount(0);
@@ -153,6 +153,22 @@ export const exerciseBoardPeers = async (page: Page, title: string) => {
     await page.keyboard.press("Escape");
     await region.hover({ position: { x: 255, y: 170 } });
     await expect(follower.locator("[data-live-pointer]")).toBeVisible();
+    if (title === "Shared board") {
+      // Fitting a larger presenter's minimum zoom must not count as local navigation.
+      await page.setViewportSize({ width: 1210, height: 855 });
+      await other.setViewportSize({ width: 650, height: 590 });
+      const out = presenter.getByRole("button", { name: "Zoom out" });
+      for (let step = 0; step < 8; step++) await out.click();
+      await expect(out).toBeDisabled();
+      await people.click();
+      await presenter.getByRole("button", { name: "Share my view" }).click();
+      await other.keyboard.press("Escape");
+      await follower.getByRole("button", { name: /2 people here/ }).click();
+      await follower.getByRole("button", { name: "Follow Alex" }).click();
+      const card = follower.getByRole("button", { name: "Review card" });
+      await expect.poll(async () => (await card.boundingBox())?.width).toBeLessThan(40);
+      await expect(follower.getByText("Following Alex")).toBeVisible();
+    }
   } finally {
     await other.close();
   }
