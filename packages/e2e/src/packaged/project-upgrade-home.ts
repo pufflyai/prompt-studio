@@ -332,7 +332,31 @@ export const assertHomeConflict = async (api: StackApi, project: string) => {
   }>(path);
   const home = extensions.find((tool) => tool.enabled && [historical, canonical].includes(tool.extensionId));
   assert(home, "The original Home instance is missing");
-  if (home.lastError?.code !== "extension_identity_conflict") {
-    await assert.rejects(api.post(`${path}/${home.id}/upgrade`, {}), /extension.identity.conflict/i);
-  }
+  if (home.lastError?.code === "extension_identity_conflict") return;
+
+  const upgrade = `${path}/${home.id}/upgrade`;
+  const failure = await api.post(upgrade, {}).catch((error: unknown) => error);
+  assert(failure instanceof Error, "Home upgraded despite conflicting histories");
+  const conflict = /extension.identity.conflict/i;
+  if (conflict.test(failure.message)) return;
+
+  // A local Home installation requires choosing the published provider before identity migration runs.
+  const prefix = `POST ${upgrade}: HTTP 409 `;
+  assert(failure.message.startsWith(prefix), failure.message);
+  assert.equal(JSON.parse(failure.message.slice(prefix.length)).code, "extension_upgrade_needs_review");
+  const { review } = await api.post<{ review: { id: string; revision: string; separateLocalProvider: boolean } }>(
+    `${upgrade}-review`,
+    { action: "begin" },
+  );
+  assert.equal(review.separateLocalProvider, true);
+  await assert.rejects(
+    api.post(`${upgrade}-review`, {
+      action: "apply",
+      id: review.id,
+      revision: review.revision,
+      resolutions: [],
+      usePublished: true,
+    }),
+    conflict,
+  );
 };

@@ -50,6 +50,22 @@ const observeQueries = (page: Page) => {
   return { requests, drain, responseErrors };
 };
 
+// The list keeps offscreen rows mounted for smooth scrolling. Its first DOM
+// node can be evicted during a refresh even when the visible page stays put.
+const firstVisibleTicket = async (rows: Locator) => {
+  const title = await rows.evaluateAll((elements) => {
+    const viewport = elements[0]?.closest('[aria-label="Collection list"]')?.getBoundingClientRect();
+    if (!viewport) return null;
+    const visible = elements.find((element) => {
+      const row = element.getBoundingClientRect();
+      return row.height > 0 && row.top >= viewport.top && row.bottom <= viewport.bottom;
+    });
+    return visible?.getAttribute("aria-label");
+  });
+  assert(title, "Expected a fully visible ticket in the collection viewport");
+  return title;
+};
+
 const actionable = async (page: Page, rows: Locator) => {
   await expect(rows.first()).toContainText("Planner stress");
   await expect(
@@ -190,7 +206,7 @@ await runScenario("B6", async (capture) => {
       });
       capture.record("page", performance.now() - paging);
       const mounted = await rows.count();
-      const title = (await rows.first().innerText()).match(
+      const title = (await firstVisibleTicket(rows)).match(
         /Planner stress background \d{4}(?: with a longer title that wraps across several lines of the shared card)?/,
       )?.[0];
       assert(title, "Expected generated ticket title missing");
