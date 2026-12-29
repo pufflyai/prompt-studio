@@ -14,13 +14,22 @@ interface Handoff {
 
 type Renewal = Pick<Handoff, "pr" | "previewWorkspaceId"> & { fingerprint: string };
 
-// Linked worktrees have their own working directories, but the project has just one gallery.
+interface Workspace {
+  id: string;
+  is_default: boolean;
+  root_path: string | null;
+  device?: unknown;
+}
+
+// A project's default workspace can itself be a linked checkout.
 const projectStorage = async () => {
-  const common = (await Bun.$`git rev-parse --path-format=absolute --git-common-dir`.text()).trim();
-  const root = dirname(common);
+  const workspaces: Workspace[] = await Bun.$`pst workspaces list --json`.quiet().json();
+  const workspace = workspaces.find((item) => item.is_default && !item.device && item.root_path);
+  const root = workspace?.root_path;
+  if (!root) throw new Error("Open this project on this device before publishing a review.");
   const local = await Bun.file(".pstdio/config.json").json();
   const project = await Bun.file(join(root, ".pstdio/config.json")).json();
-  if (!local.project_id || project.project_id !== local.project_id)
+  if (!local.project_id || project.project_id !== local.project_id || project.workspace_id !== workspace.id)
     throw new Error("Run the handoff from a worktree linked to the review project.");
   return join(root, ".pstdio/extension-storage/pstdio.dev");
 };
