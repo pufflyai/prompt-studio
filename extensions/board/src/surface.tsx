@@ -134,6 +134,8 @@ export function Surface({ items, open, active, status, change }: Props) {
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   }, [active, editing, focus, change, board]);
+  // A smaller follower may need to fit a wider area than local zoom controls allow.
+  const minZoom = Math.min(0.25, camera.zoom);
   return (
     <Canvas
       ref={viewport}
@@ -141,11 +143,12 @@ export function Surface({ items, open, active, status, change }: Props) {
       position="relative"
       width="full"
       height="100vh"
+      minZoom={minZoom}
       maxZoom={4}
       zoom={camera.zoom}
       onZoom={(delta) => {
         board.cancelDrag();
-        move(zoomCanvas(camera, delta, { minZoom: 0.25, maxZoom: 4 }));
+        move(zoomCanvas(camera, delta, { minZoom, maxZoom: 4 }));
       }}
       onPan={(delta) => {
         board.cancelDrag();
