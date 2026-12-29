@@ -1,6 +1,7 @@
 import type { ReportFailure } from "pst-service-telemetry";
 import { identitySchema, managedExtensionHostHeader, managedExtensionHostVersion } from "pst-sync-contracts";
 import { z } from "zod";
+import { billingHttp } from "./billing-http";
 import { deviceHttp } from "./device-http";
 import type { createManagerAuthentication } from "./manager-authentication";
 import { nativeLogin } from "./native-login";
@@ -89,10 +90,11 @@ export const createManagerHandler = (
       return nativeLogin(auth, managerAddress, request);
     if (path === "/v1/team-invitation" || path.startsWith("/v1/team-invitation/"))
       return teamInvitationWeb(auth, managerAddress, request, path);
-    const projectDeletionResponse = await projectDeletionServiceHttp(auth, request, path);
-    if (projectDeletionResponse) return projectDeletionResponse;
-    const deviceResponse = await deviceHttp(auth, managerAddress, request);
-    if (deviceResponse) return deviceResponse;
+    const response =
+      (await projectDeletionServiceHttp(auth, request, path)) ??
+      (await billingHttp(auth, request, path)) ??
+      (await deviceHttp(auth, managerAddress, request));
+    if (response) return response;
     if (path === "/v1/sign-in-providers" && request.method === "GET") return json(signInProviders(auth));
     if (path === "/health") return json({ ok: true });
     if (path === "/v1/environment-access") return renewAccess(auth, request, log, report);

@@ -26,6 +26,7 @@
     "pst-logging": "workspace:*",
     "pst-service-telemetry": "workspace:*",
     "pst-sync-contracts": "workspace:*",
+    "stripe": "23.4.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {

@@ -25,7 +25,7 @@ Renewal prepares its signed token before opening the account transaction. Signin
 
 ## Cloud early access
 
-Signing in and managing devices work for every active account. Cloud projects, encryption keys and new relay access require the account's `relay` feature. `manager_account_features` stores one row per account and feature, with `grantedAt`. With the default setting there is no grant, including for existing accounts after migration. Plans and billing are separate future work.
+Signing in and managing devices work for every active account. Cloud projects, encryption keys and new relay access require the account's `relay` feature. `manager_account_features` stores one row per account and feature, with `grantedAt`. With the default setting there is no grant, including for existing accounts after migration. A [subscription](#payments) turns Cloud on without a grant.
 
 To skip grants, set `CLOUD_ACCESS=everyone`. Every active account and team then has the `relay` feature. This is the usual choice for a [self-hosted service](0012-portable-cloud-deployment.md#who-gets-cloud). The default is `granted`; any other value stops the manager from starting. Helm uses `manager.cloudAccess`, and the Terraform app module uses `cloud_access`.
 
@@ -43,6 +43,56 @@ The production manager image includes the same command at `bun dist/account-feat
 Without the feature, `GET /v1/workbenches` returns an empty list, adding a cloud project returns 403, key requests return 404 and access renewal returns 401. Revoking keeps project membership and keys so a later grant resumes access. It does not remove devices. Tokens already issued remain valid until their existing expiry. The relay continues to verify only the manager's tokens and never reads feature grants.
 
 `GET /v1/account` with a device credential returns `{ features: { relay: boolean } }`. The host refreshes this with project discovery. Its account status exposes the last loaded grants, or `null` before discovery or when signed out. The manager checks the current grant for every new Cloud request; cached host status is never authorization.
+
+## Payments
+
+The hosted service can sell Cloud per person. A service without a payment provider has no payments: every `/v1/billing` request returns 404, and grants or `CLOUD_ACCESS` decide who has Cloud.
+
+One subscription belongs to the personal account of the person who pays. It covers that person, every team they own and everyone in those teams. The number of seats is the number of different people in those teams. The payer counts too. While a subscription is paid, `relay` is on for all these accounts. Operator grants keep working next to it.
+
+### Turn payments on
+
+Payments work only in Stripe's test mode until Teams launches. The manager refuses to start with a live key.
+
+1. In Stripe's test mode, create a product with a monthly price for one person. Set whether the price includes tax. Turn on Stripe Tax, because the payment page calculates it.
+2. In the customer portal settings, allow changing the payment method and reading invoices. Turn off changing quantities and plans, because the manager sets the number of people.
+3. Add a webhook for `https://<manager address>/v1/billing/events` with the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`.
+4. Set these values with the manager's other secrets. Helm reads them from `manager.runtimeSecret`, Terraform from `manager_secrets`.
+
+| Setting | Value |
+| --- | --- |
+| `BILLING_PROVIDER` | `stripe` |
+| `BILLING_SECRET` | The secret or restricted test key |
+| `BILLING_EVENT_SECRET` | The signing secret of the webhook |
+| `BILLING_SEAT_PRICE_ID` | The ID of the price for one person |
+
+A missing value, or a provider together with `CLOUD_ACCESS=everyone`, stops the manager from starting.
+
+To change the price, create a new price on the same product and set its ID. People who subscribed before keep paying their old price. Amounts exist only at the provider. Do not write them in code, documentation or tests.
+
+### Requests
+
+All requests except the last two carry a device credential and act for its personal account.
+
+| Request | Result |
+| --- | --- |
+| `GET /v1/billing/prices` | Amount for one person, currency, interval, and whether tax is included |
+| `GET /v1/billing` | State, lines, total, and the date of the next payment, the end or the pause. Without a subscription, the lines show what one costs now. |
+| `POST /v1/billing/checkout` | `{ url }` of the payment page. After a failed payment, it is the page that repairs the payment. |
+| `POST /v1/billing/portal` | `{ url }` of the page for the payment method and invoices |
+| `PUT /v1/billing/cancellation` `{ cancel }` | Ends the subscription after the paid month, or keeps it |
+| `POST /v1/billing/events` | Receives signed events from the provider |
+| `GET /v1/billing/return` | The page that the browser shows after paying |
+
+### How the state stays correct
+
+`manager_subscriptions` stores what the provider said last. An event only names the customer to read again, so events may arrive late, twice or in another order.
+
+- After a failed payment, the state is `late` and Cloud stays on for 14 days. Later failures do not extend this. When the 14 days are over or the subscription has ended, new Cloud access is refused. Projects, memberships and keys stay, and paying resumes sync.
+- Joining and leaving never wait for the provider. Every minute, the manager sends the number of people for subscriptions where it changed. Someone who joins is charged for the rest of the month. Someone who leaves is not refunded.
+- Every hour and at each start, the manager reads all subscriptions. This repairs missed events, and finds subscriptions again after a [restore](#recovery), because snapshots do not include them.
+
+Several services can share one Stripe account. Each customer stores the address of its service, and other services ignore it. To end a subscription by hand, cancel it in Stripe. Do not delete the customer.
 
 ## Internal operations
 

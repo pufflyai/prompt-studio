@@ -215,7 +215,7 @@ window.addEventListener("hashchange", loadInvitation);
 loadInvitation();
 `;
 
-const style = `
+export const pageStyle = `
 :root { color-scheme: light dark; --text: #1a1a1a; --muted: #6b6b6b; --page: #fff; --line: #dcdcdc; --hover: #f4f4f4; }
 @media (prefers-color-scheme: dark) {
   :root { --text: #ededed; --muted: #a0a0a0; --page: #161616; --line: #3a3a3a; --hover: #242424; }
@@ -258,14 +258,14 @@ const icons = [
   ),
 ];
 
-const hash = (text: string) => `'sha256-${new Bun.CryptoHasher("sha256").update(text).digest("base64")}'`;
+export const contentHash = (text: string) => `'sha256-${new Bun.CryptoHasher("sha256").update(text).digest("base64")}'`;
 
 export const invitationPage = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prompt Studio team invitation</title>
-<style>${style}</style>
+<style>${pageStyle}</style>
 <main>
   <h1>Team invitation</h1>
   <p id="identity"></p>
@@ -279,5 +279,5 @@ ${icons.join("\n")}
 export const invitationHeaders = {
   "cache-control": "no-store",
   "referrer-policy": "no-referrer",
-  "content-security-policy": `default-src 'none'; script-src ${hash(script)}; style-src ${hash(style)}; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'`,
+  "content-security-policy": `default-src 'none'; script-src ${contentHash(script)}; style-src ${contentHash(pageStyle)}; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'`,
 };

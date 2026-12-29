@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseManagerAuthConfig } from "./auth-config";
+import { billingConfigFromEnvironment } from "./billing-stripe";
 import { readCloudAccess } from "./database";
 import { authenticationConfig } from "./manager-authentication.fixture";
 import { fixtureMicrosoftClient } from "./oauth-code.fixture";
@@ -28,4 +29,26 @@ test("each provider can stand alone and partial credentials or unpinned organiza
   ]) {
     expect(() => parseManagerAuthConfig(config)).toThrow("Invalid authentication configuration");
   }
+});
+
+test("payments accept only complete test mode settings", () => {
+  const env = {
+    BILLING_PROVIDER: "stripe",
+    BILLING_SECRET: "sk_test_fixture",
+    BILLING_EVENT_SECRET: "whsec_fixture",
+    BILLING_SEAT_PRICE_ID: "price_fixture",
+  };
+  expect(billingConfigFromEnvironment({})).toBeUndefined();
+  expect(billingConfigFromEnvironment(env)).toEqual({
+    secret: "sk_test_fixture",
+    eventSecret: "whsec_fixture",
+    seatPriceId: "price_fixture",
+  });
+  for (const [change, message] of [
+    [{ BILLING_PROVIDER: "other" }, "BILLING_PROVIDER must be stripe"],
+    [{ BILLING_EVENT_SECRET: "" }, "BILLING_PROVIDER requires BILLING_EVENT_SECRET"],
+    [{ BILLING_SECRET: "sk_live_fixture" }, "BILLING_SECRET must be a test mode key"],
+    [{ CLOUD_ACCESS: "everyone" }, "BILLING_PROVIDER cannot be used with CLOUD_ACCESS=everyone"],
+  ] as const)
+    expect(() => billingConfigFromEnvironment({ ...env, ...change })).toThrow(message);
 });

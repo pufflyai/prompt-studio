@@ -1,4 +1,6 @@
 import { createServiceMonitoring, createServiceTelemetry, type ServiceFailure } from "pst-service-telemetry";
+import { startBillingSync } from "./billing";
+import { billingConfigFromEnvironment } from "./billing-stripe";
 import { readCloudAccess } from "./database";
 import { managedPackageObjectsFromEnvironment } from "./managed-package-objects";
 import { createManagerAuthentication } from "./manager-authentication";
@@ -29,6 +31,7 @@ const auth = createManagerAuthentication(
     workspaceApiBaseUrl: process.env.WORKSPACES_API_BASE_URL || undefined,
     secret: process.env.BETTER_AUTH_SECRET ?? "",
     cloudAccess: readCloudAccess(process.env.CLOUD_ACCESS),
+    billing: billingConfigFromEnvironment(process.env),
     projectDeletionRelayToken: process.env.PROJECT_DELETION_RELAY_TOKEN || undefined,
     googleClientId: process.env.GOOGLE_CLIENT_ID,
     googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
@@ -82,11 +85,13 @@ const server = Bun.serve({
     return handle(request);
   },
 });
+const stopBillingSync = auth.billing && startBillingSync(auth.billing, () => report("billing_sync_failed"));
 let closing: Promise<void> | undefined;
 const close = () =>
   (closing ??= (async () => {
     try {
       await server.stop();
+      await stopBillingSync?.();
       await auth.close();
     } finally {
       telemetry.close();

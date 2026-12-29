@@ -139,6 +139,23 @@ export const accountFeatures = pgTable(
   },
   (table) => [primaryKey({ columns: [table.accountId, table.feature] })],
 );
+// What the payment provider last said about the person who pays. The provider stays the source of truth.
+export const subscriptions = pgTable("manager_subscriptions", {
+  accountId: text()
+    .primaryKey()
+    .references(() => accounts.id),
+  customerId: text().notNull().unique(),
+  subscriptionId: text(),
+  state: text({ enum: ["none", "active", "late", "ended"] })
+    .notNull()
+    .default("none"),
+  // The number of people that the provider charges for.
+  seats: integer().notNull().default(0),
+  // Cloud stays on until then after a failed payment.
+  pausesOn: timestamp({ withTimezone: true }),
+  // When the read of the provider started. An older read never replaces a newer one.
+  readAt: timestamp({ withTimezone: true }),
+});
 export const restoreRequests = pgTable("manager_restore_requests", {
   id: text().primaryKey(),
   fingerprint: text().notNull(),
