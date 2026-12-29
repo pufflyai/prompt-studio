@@ -1,6 +1,6 @@
 import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, ListRow, SearchModalContent } from "@pstdio/ui";
-import { Cloud, Folder, Plus, Search, Settings } from "lucide-react";
+import { EmptyState, ListRow, ScopedMenu as Menu, Portal, ScrollArea, SearchModalContent } from "@pstdio/ui";
+import { ChevronDown, Cloud, Folder, Plus, Search, Settings } from "lucide-react";
 import { type KeyboardEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
@@ -156,11 +156,9 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
     });
   };
 
-  const selectAccount = (accountId?: string) => {
-    setSelectedTeamId(accountId);
-    setHighlightedProjectId(undefined);
-  };
-
+  const showAccounts = teamsEnabled && (catalog.teamAccounts.length > 0 || teamUnavailable);
+  const accountLabel = teamUnavailable ? "Unavailable" : (team?.name ?? "Personal");
+  const characters = Array.from(accountLabel);
   const handleCreateProject = () => {
     void input.workbench.commands.executeCommand(
       dashboardCommandIds.createProject,
@@ -184,16 +182,72 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
         "aria-activedescendant": highlightedProject ? projectOptionId(listId, highlightedProject.id) : undefined,
       }}
       footerStart={
-        !selectedProjectId ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID)}
-          >
-            <Icon as={Settings} />
-            {t("list.settings")}
-          </Button>
-        ) : undefined
+        <HStack gap="xs" flexWrap="wrap">
+          {!selectedProjectId && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID)}
+            >
+              <Icon as={Settings} />
+              {t("list.settings")}
+            </Button>
+          )}
+          {showAccounts && (
+            <Menu.Root positioning={{ placement: "top-start" }}>
+              <Menu.Trigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  maxW="full"
+                  h="auto"
+                  minH="8"
+                  aria-label={`Cloud account, ${accountLabel}`}
+                >
+                  <Text as="span" whiteSpace="normal" overflowWrap="anywhere" title={accountLabel}>
+                    {characters.length > 32
+                      ? `${characters.slice(0, 17).join("")}…${characters.slice(-13).join("")}`
+                      : accountLabel}
+                  </Text>
+                  <Icon as={ChevronDown} />
+                </Button>
+              </Menu.Trigger>
+              <Portal>
+                <Menu.Positioner>
+                  <Menu.Content maxH="var(--available-height)" p="0">
+                    <ScrollArea
+                      flex="1"
+                      minH="0"
+                      viewportProps={{ overscrollBehavior: "contain", tabIndex: -1 }}
+                      contentProps={{ p: "2xs" }}
+                    >
+                      <Menu.RadioItemGroup
+                        value={selectedTeamId ? `team:${selectedTeamId}` : "personal"}
+                        onValueChange={({ value }) => {
+                          setSelectedTeamId(value === "personal" ? undefined : value.slice("team:".length));
+                          setHighlightedProjectId(undefined);
+                        }}
+                      >
+                        <Menu.RadioItem value="personal">
+                          Personal
+                          <Menu.ItemIndicator />
+                        </Menu.RadioItem>
+                        {catalog.teamAccounts.map(({ accountId, name }) => (
+                          <Menu.RadioItem key={accountId} value={`team:${accountId}`}>
+                            <Menu.ItemText whiteSpace="normal" overflowWrap="anywhere">
+                              {name}
+                            </Menu.ItemText>
+                            <Menu.ItemIndicator />
+                          </Menu.RadioItem>
+                        ))}
+                      </Menu.RadioItemGroup>
+                    </ScrollArea>
+                  </Menu.Content>
+                </Menu.Positioner>
+              </Portal>
+            </Menu.Root>
+          )}
+        </HStack>
       }
       footerEnd={
         <Button variant="outline" size="sm" onClick={handleCreateProject} disabled={!canCreateProject}>
@@ -208,24 +262,6 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
       }}
       onSearchKeyDown={handleSearchKeyDown}
     >
-      {teamsEnabled && (catalog.teamAccounts.length > 0 || selectedTeamId !== undefined) && (
-        <HStack gap="xs" px="sm" py="xs" aria-label="Cloud account" role="group" flexWrap="wrap">
-          <Button size="xs" variant="ghost" aria-pressed={!selectedTeamId} onClick={() => selectAccount()}>
-            Personal
-          </Button>
-          {catalog.teamAccounts.map(({ accountId, name }) => (
-            <Button
-              key={accountId}
-              size="xs"
-              variant="ghost"
-              aria-pressed={selectedTeamId === accountId}
-              onClick={() => selectAccount(accountId)}
-            >
-              {name}
-            </Button>
-          ))}
-        </HStack>
-      )}
       {teamUnavailable ? (
         <Text role="status" px="sm" py="md" textStyle="paragraph/S/regular" color="fg.muted">
           This team is unavailable.

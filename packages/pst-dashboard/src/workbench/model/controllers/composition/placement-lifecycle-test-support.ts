@@ -10,7 +10,7 @@ export const navigate = (id: string) => ({
 });
 export const openFile = (id: string) => ({
   kind: "panel" as const,
-  panel: { kind: "page-slot" as const, page: page("workspace"), id: "files" },
+  panel: { kind: "placement" as const, extensionId: "test", id: "files" },
   resource: resource(id),
   open: "preview" as const,
 });
@@ -28,21 +28,20 @@ export function harness(saved = new Map<string | undefined, WorkbenchLayout>()) 
     path: "workspace",
     modeId: "edit",
     resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
-    main: { kind: "panels", empty: { kind: "view", id: "empty" } },
-    slots: [
-      {
-        id: "files",
-        region: "main",
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [{ kind: "resource-kind", id: "file" }],
-            view: { kind: "view", id: "editor" },
-            cardinality: "many",
-          },
-        },
+    view: { kind: "view", id: "empty" },
+  });
+  w.modePlacements.registerPlacement({
+    id: "files",
+    ref: { kind: "placement", extensionId: "test", id: "files" },
+    modeId: "edit",
+    region: "side",
+    item: {
+      kind: "binding",
+      binding: {
+        kinds: [{ kind: "resource-kind", id: "file" }],
+        view: { kind: "view", id: "editor" },
       },
-    ],
+    },
   });
   w.modePlacements.registerPlacement({
     id: "shared",

@@ -25,9 +25,10 @@ import {
 } from "./devices";
 import { admitsManagedHost } from "./managed-host-admission";
 import { listOutstandingProjectDeletions, readProjectDeletion, startProjectDeletion } from "./project-deletion";
+import { moveProject } from "./project-move";
 import { readProviderIdentity } from "./provider-identity";
 import { DeviceAccessDenied } from "./renewal-errors";
-import { accounts, projectMembers, teams } from "./schema";
+import { accounts, teams } from "./schema";
 import { hasProjectKeyHistory, spaceKeysInTransaction } from "./space-keys";
 import { resolveTeamCapabilities } from "./team-capabilities";
 import {
@@ -41,7 +42,12 @@ import {
 } from "./team-invitations";
 import { createTeamInviteCode, listTeamInviteCodes } from "./team-invite-codes";
 import { createOwnershipOffer, finishOwnershipOffer, readOwnershipOffer } from "./team-ownership";
-import { listTeamProjectAccess, teamProjectGrant, updateTeamProjectGrant } from "./team-project-access";
+import {
+  grantNewTeamProject,
+  listTeamProjectAccess,
+  teamProjectGrant,
+  updateTeamProjectGrant,
+} from "./team-project-access";
 import { createTeam, listTeams, requireTeamMember, TeamMembershipDenied } from "./teams";
 import { lockAccount, withAccountTransaction } from "./transactions";
 
@@ -90,6 +96,17 @@ export const createDeviceLogin =
       provider,
     );
   };
+
+type ApplyAsDevice = <T>(
+  token: string,
+  action: (transaction: ManagerTransaction, device: Device) => Promise<T>,
+) => Promise<T>;
+
+const createProjectMove =
+  (apply: ApplyAsDevice) => (token: string, workbenchId: string, destination: string | undefined, canClear: boolean) =>
+    apply(token, (transaction, { accountId: userId }) =>
+      moveProject(transaction, userId, { accountId: destination ?? userId, workbenchId }, canClear),
+    );
 
 // Every other native request carries the device credential. Devices of one account manage each other.
 export const createDeviceAccess = (
@@ -208,8 +225,8 @@ export const createDeviceAccess = (
     acceptInvitation: (token: string, secret: unknown) =>
       apply(token, (transaction, { accountId }) => acceptTeamInvitation(transaction, accountId, secret)),
     teams: (token: string) => apply(token, (transaction, { accountId }) => listTeams(transaction, accountId)),
-    createTeam: (token: string, name: unknown) =>
-      apply(token, (transaction, { accountId }) => createTeam(transaction, accountId, name)),
+    createTeam: (token: string, name: unknown, membersOpenAllProjects?: boolean) =>
+      apply(token, (transaction, { accountId }) => createTeam(transaction, accountId, name, membersOpenAllProjects)),
     registerSigningKey: (token: string, publicKey: unknown) =>
       apply(token, (transaction, device) => registerDeviceSigningKey(transaction, device, publicKey)),
     signingKey: (token: string, deviceId: string) =>
@@ -289,8 +306,9 @@ export const createDeviceAccess = (
         const newProject = created && !(await hasProjectKeyHistory(transaction, accountId, workbenchId));
         if (!newProject && !grantSelf)
           throw new TeamMembershipDenied("Grant yourself access before opening this team project");
-        await transaction.insert(projectMembers).values({ accountId, workbenchId, userId });
+        await grantNewTeamProject(transaction, { accountId, workbenchId }, userId);
       }),
+    moveWorkbench: createProjectMove(apply),
     removeWorkbench: (token: string, workbenchId: string, selected?: string) =>
       scoped(token, selected, async (transaction, accountId, userId) => {
         const id = identitySchema.parse(workbenchId);

@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import type { AccountDevice, ExtensionWorkspace } from "@pstdio/sdk/extensions";
+import extension from "../extension";
 import { queryWorkspaces } from "./query";
-import { workspacesView } from "./views";
+
+const list = extension.views.find((view) => view.id === "workspaces")?.body;
+if (list?.kind !== "resourceList") throw new Error("Expected the workspaces view");
+const grouping = list.defaultSettings?.columnGrouping ?? "";
 
 const macName = "MacBook-Pro.local";
 const localDevice = { id: "local", name: macName, online: true, current: true, lastSeenAt: "2026-12-01" };
@@ -47,7 +51,6 @@ test("By device collects workspace history and distinguishes registered devices 
     foreignFolder("serenity", "Serenity"),
   ];
   const { rows, attributes } = await query([localDevice, otherMac], workspaces);
-  const grouping = workspacesView.body.defaultSettings?.columnGrouping ?? "";
   const groupField = attributes.find((field) => field.id === grouping);
   const deviceField = attributes.find((field) => field.id === "device");
   if (groupField?.type.kind !== "enum" || deviceField?.type.kind !== "enum") throw new Error("Missing device options");
@@ -87,7 +90,6 @@ test("By device collects workspace history and distinguishes registered devices 
 test("a device gets its own group when it rejoins the account, even while offline", async () => {
   const offline = { ...otherMac, id: "mac-past-a", online: false };
   const workspaces = [projectFolder, foreignFolder(offline.id), foreignFolder("mac-past-b")];
-  const grouping = workspacesView.body.defaultSettings?.columnGrouping ?? "";
   const from = (rows: Awaited<ReturnType<typeof query>>["rows"], id: string) =>
     rows.find((row) => row.id === id)?.attributes[grouping];
 
@@ -102,6 +104,5 @@ test("a device gets its own group when it rejoins the account, even while offlin
 test("device groups stay separate when the device list is unavailable", async () => {
   const workspaces = [projectFolder, ...olderMacs.map((id) => foreignFolder(id))];
   const { rows } = await query(undefined, workspaces);
-  const grouping = workspacesView.body.defaultSettings?.columnGrouping ?? "";
   expect(rows.map((row) => row.attributes[grouping])).toEqual([localDevice.id, ...olderMacs]);
 });

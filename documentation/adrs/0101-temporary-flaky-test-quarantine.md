@@ -337,3 +337,21 @@ PS-1699 owns this signature on Darwin arm64. Restore after repairing the dismiss
 The floating Side Panel case [passed in 7.2 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/52273434095/job/161655944273) and [timed out at 30 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/52273417529/job/161656030839) on Linux x64 for PR head `390a775bba`. The passing job used the head directly. The failing job used merge commit `88d02cb1e` with the identical tree `15cc06b5dc`. Tickets opened, but the frame moved right and Reattach Side Panel was outside the viewport. Shifting the frame by 650 pixels after opening Tickets reproduced the timeout locally. The trace does not show why the frame moved.
 
 PS-1699 owns this Linux x64 signature. Keep the menu navigation assertion blocking. Restore after fixing the frame displacement and verifying the full first-attempt Chromium journey with the original gestures, geometry assertions, deadlines and cleanup.
+
+### 2026-12-29 — First visible terminal output in Side
+
+The [earlier dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52401283844/job/162099272043) passed in 16.5 seconds. The [next dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52487269974/job/162385397805) reached the first two-second terminal output deadline with the same test and terminal code. The report contained only the predicate timeout. Replaying it reproduced the rejection by the existing pattern mismatch entry. The log does not establish why output was late.
+
+PS-1735 owns this second signature for the same Linux x64 Chromium case. Require the first poll diagnostic alongside the timeout so later predicate timeouts still block. Run the journey once. Remove the diagnostic and restore stable coverage after repairing the missing output and verifying both tabs, switching, panel reopening, shell checks and cleanup on the first attempt with the original deadlines.
+
+### 2026-12-29 — Creating a workspace from view actions on Apple Silicon
+
+The [earlier dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52401283844/job/162099272043) passed in 15.7 seconds. The [next dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52487269974/job/162385397805) and local Apple Silicon Chromium at `add31b4373` matched both the inline button and menu item after navigation. The test and covered view actions were unchanged.
+
+Extend PS-1644's exact two-match signature to Darwin arm64. Restore after fixing the ambiguity and verifying Files navigation, view modes, keyboard cancellation, focus return, workspace creation and cleanup on the first attempt with the original deadlines.
+
+### 2026-12-29 — Restoring a held job while both workers are busy
+
+The busy case passed in [1.54 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/52401283844/job/162100641603) and [1.35 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/52487269974/job/162386935681). Linux Cloud review `22eba8ff-359a-4a69-9a20-d4c5735df435` reported held instead of dispatched at the 1,550 ms restart deadline with unchanged tests and preparation code. Delaying the second worker notification by 1,650 ms reproduced the assertion. The Cloud log does not identify the delay.
+
+PS-1325 is archived and no active ticket owns this case. PS-1735 removes the two-worker variant with ordinary edit admission. This loses direct coverage that a restoration waiter can restart the interrupted job while another restoration occupies the edit's slot. The urgent continuation variant and the four single-worker and queue head controls remain. Restore with an active owner, a timing repair and first-attempt Linux evidence for the original admission, restart deadline, worker loss assertion and cleanup.

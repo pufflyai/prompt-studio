@@ -1,7 +1,6 @@
 import type { PageLocation, ResourceConstraint, ResourceRef } from "@pstdio/sdk/extensions";
 import { workbenchPageRefKey } from "../../controllers/page-location/page-location-normalization";
-import { pageSlots } from "./page-main";
-import type { WorkbenchPageContribution, WorkbenchPageRuntimeState } from "./page-registry-types";
+import type { WorkbenchPageContentState, WorkbenchPageContribution } from "./page-registry-types";
 
 type ResourceReferenceKey = (resource: ResourceRef, context?: ResourceConstraint) => string;
 
@@ -29,34 +28,15 @@ export const refreshResourceLocation = (
   };
 };
 export const refreshPageResources = (
-  states: Readonly<Record<string, WorkbenchPageRuntimeState>>,
+  states: Readonly<Record<string, WorkbenchPageContentState>>,
   resource: ResourceRef,
   referenceKey: ResourceReferenceKey,
   pages: readonly WorkbenchPageContribution[] = [],
 ) =>
   Object.fromEntries(
-    Object.entries(states).map(([key, state]) => {
-      const page = pages.find((page) => key === page.id || key.startsWith(`${page.id}|`));
-      const slots = page ? pageSlots(page) : [];
-      return [
-        key,
-        {
-          ...state,
-          resourceInstances: Object.fromEntries(
-            Object.entries(state.resourceInstances).map(([slot, instances]) => {
-              const item = slots.find((candidate) => candidate.id === slot)?.item;
-              const context = item?.kind === "binding" ? item.binding : undefined;
-              return [
-                slot,
-                instances.map((instance) =>
-                  referenceKey(instance.resource, context) === referenceKey(resource, context)
-                    ? { ...instance, resource: refreshedResource(instance.resource, resource) }
-                    : instance,
-                ),
-              ];
-            }),
-          ),
-        },
-      ];
+    Object.entries(states).map(([key, content]) => {
+      const context = pages.find((page) => key === page.id || key.startsWith(`${page.id}|`))?.resource;
+      const matches = content.resource && referenceKey(content.resource, context) === referenceKey(resource, context);
+      return [key, matches ? { ...content, resource: refreshedResource(content.resource!, resource) } : content];
     }),
   );

@@ -3,7 +3,7 @@ import { getWorkbenchPageRegistryInternals } from "./registries/pages/page-regis
 import { createWorkbench } from "./workbench-core";
 
 describe("Workbench public API", () => {
-  test("views define content while page placements create visible instances", () => {
+  test("views define content while pages and placements create visible instances", () => {
     const workbench = createWorkbench();
     workbench.modes.registerMode({ id: "project", activate: () => undefined });
     workbench.views.registerView({
@@ -23,28 +23,17 @@ describe("Workbench public API", () => {
       title: "Ticket",
       path: "ticket",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "ticket",
-        },
-        cardinality: "one",
+        id: "ticket",
       },
-      slots: [
-        {
-          id: "diff",
-          region: "secondary",
-          item: {
-            kind: "view",
-            view: {
-              kind: "view",
-              id: "diff",
-            },
-            presence: "open",
-          },
-        },
-      ],
+    });
+    workbench.modePlacements.registerPlacement({
+      id: "diff",
+      ref: { extensionId: "pstdio.test", kind: "placement", id: "diff" },
+      modeId: "project",
+      region: "secondary",
+      item: { kind: "view", view: { kind: "view", id: "diff" }, presence: "open" },
     });
     getWorkbenchPageRegistryInternals(workbench.pages).activateLocation({
       pageId: "ticket-page",
@@ -52,7 +41,7 @@ describe("Workbench public API", () => {
       location: { page: { extensionId: "pstdio.test", kind: "page", id: "ticket" } },
       action: "testOpenTicket",
     });
-    expect(workbench.layout.getActivePanel("main")).toMatchObject({ viewId: "ticket", closable: true });
+    expect(workbench.pages.getContent()).toMatchObject({ viewId: "ticket" });
     expect(workbench.layout.getActivePanel("secondary")).toMatchObject({ viewId: "diff", closable: true });
     expect(workbench.layout.listPanelInstances("secondary")).toHaveLength(1);
   });

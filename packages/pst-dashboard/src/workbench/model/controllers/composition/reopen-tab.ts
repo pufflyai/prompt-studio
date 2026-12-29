@@ -1,4 +1,3 @@
-import type { PageLocation, PlacementIdentity } from "@pstdio/sdk/extensions";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { findPlacementByWidgetId } from "../../registries/layout/layout-operations";
 import {
@@ -6,12 +5,12 @@ import {
   type WorkbenchWidgetPlacement,
   workbenchPanelRegions,
 } from "../../registries/layout/layout-types";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { openWorkbenchTab } from "./open-workbench-tab";
 
 interface ClosedTab {
   projectId?: string;
-  location?: PageLocation;
   placement: WorkbenchWidgetPlacement;
   region: WorkbenchPanelRegion;
   removalVersion: number;
@@ -99,8 +98,5 @@ const reopenTab = async (core: WorkbenchCore, tab: ClosedTab) => {
     throw new Error("Return to the original project to reopen this tab.");
   if (tab.placement.resource && core.resources.wasRemovedSince(tab.placement.resource, tab.removalVersion))
     throw new Error("This resource was removed and cannot be reopened.");
-  await openWorkbenchTab(core, {
-    ...tab,
-    location: tab.placement.placementIdentity?.kind === "page" ? tab.location : undefined,
-  });
+  await openWorkbenchTab(core, tab);
 };

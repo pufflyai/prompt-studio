@@ -33,8 +33,7 @@ const sections = () => {
     icon: "Cloud",
     path: "cloud",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "cloud" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "cloud" },
   });
   workbench.pageLocations.switchProject("preview");
   workbench.pageLocations.navigate({ kind: "page", page, tab: "usage" });

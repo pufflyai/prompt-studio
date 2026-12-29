@@ -1,5 +1,5 @@
 import type { LayoutPersistenceAdapter, WorkbenchLayout } from "../model";
-import { layoutScopeIdentity } from "../model/controllers/page-runtime/layout-scope-identity";
+import { layoutScopeProjectId } from "../model/controllers/page-runtime/layout-scope-identity";
 import { cacheLayoutData } from "../model/registries/layout/layout-tab-presentation";
 import {
   type CreateWorkbenchStoragePersistenceInput,
@@ -23,7 +23,6 @@ type PersistedWorkbenchLayout = PersistedWorkbenchLayoutV5;
 const WORKBENCH_LAYOUT_VERSION = 5 as const;
 // Rebuild legacy-only indexes once; existing layout values keep their format and identity.
 const WORKBENCH_LAYOUT_INDEX_VERSION = 2 as const;
-const WORKBENCH_LAYOUT_RESOURCE_LIMIT = 50;
 
 interface PersistedWorkbenchLayoutScopeIndex {
   version: 2;
@@ -56,12 +55,6 @@ const createLayoutRemoval = (
         if (existed) notify(scope, undefined);
       }
     : undefined;
-
-const resourceProjectId = (scope: string | undefined) => {
-  const identity = layoutScopeIdentity(scope);
-  return identity?.resource ? identity.projectId : undefined;
-};
-const scopeProjectId = (scope: string | undefined) => layoutScopeIdentity(scope)?.projectId;
 
 const listStoredLayouts = (
   storage: WorkbenchStorageLike,
@@ -137,13 +130,16 @@ export const createLocalStorageLayoutPersistence = (
       const key = storage.key(index);
       if (!key?.startsWith(prefix)) continue;
       const scope = key.slice(prefix.length);
-      if (scopeProjectId(scope) === projectId) scopes.push(scope);
+      if (layoutScopeProjectId(scope) === projectId) scopes.push(scope);
     }
     return scopes;
   };
 
-  const readScopes = (kind: "layout-resource-index" | "layout-scope-index", projectId: string) => {
-    const persisted = readJson<unknown>(storage, workbenchStoragePersistenceKey(input.namespace, kind, projectId));
+  const readScopes = (projectId: string) => {
+    const persisted = readJson<unknown>(
+      storage,
+      workbenchStoragePersistenceKey(input.namespace, "layout-scope-index", projectId),
+    );
     return typeof persisted === "object" &&
       persisted !== null &&
       "version" in persisted &&
@@ -158,34 +154,20 @@ export const createLocalStorageLayoutPersistence = (
       : [];
   };
 
-  const writeScopes = (kind: "layout-resource-index" | "layout-scope-index", projectId: string, scopes: string[]) => {
+  const writeScopes = (projectId: string, scopes: string[]) => {
     const next: PersistedWorkbenchLayoutScopeIndex = { version: WORKBENCH_LAYOUT_INDEX_VERSION, scopes };
-    storage.setItem(workbenchStoragePersistenceKey(input.namespace, kind, projectId), JSON.stringify(next));
+    storage.setItem(
+      workbenchStoragePersistenceKey(input.namespace, "layout-scope-index", projectId),
+      JSON.stringify(next),
+    );
   };
 
   const touchProjectScope = (scope: string | undefined) => {
-    const projectId = scopeProjectId(scope);
+    const projectId = layoutScopeProjectId(scope);
     if (!projectId || !scope) return;
-    const scopes = readScopes("layout-scope-index", projectId).filter((candidate) => candidate !== scope);
+    const scopes = readScopes(projectId).filter((candidate) => candidate !== scope);
     scopes.push(scope);
-    writeScopes("layout-scope-index", projectId, scopes);
-  };
-
-  const touchResourceScope = (scope: string | undefined) => {
-    const projectId = resourceProjectId(scope);
-    if (!projectId || !scope) return;
-    const indexed = readScopes("layout-resource-index", projectId);
-    const known = indexed.length
-      ? indexed
-      : storedProjectScopes(projectId).filter((candidate) => resourceProjectId(candidate) === projectId);
-    const scopes = known.filter((candidate) => candidate !== scope);
-    scopes.push(scope);
-    for (const evictedScope of scopes.splice(0, Math.max(0, scopes.length - WORKBENCH_LAYOUT_RESOURCE_LIMIT))) {
-      storage.removeItem?.(workbenchStoragePersistenceKey(input.namespace, "layout", evictedScope));
-      storage.removeItem?.(workbenchStoragePersistenceKey(input.namespace, "panel-menus", evictedScope));
-      notify(evictedScope, undefined);
-    }
-    writeScopes("layout-resource-index", projectId, scopes);
+    writeScopes(projectId, scopes);
   };
 
   const flush = () => {
@@ -202,7 +184,6 @@ export const createLocalStorageLayoutPersistence = (
       }
       storage.setItem(workbenchStoragePersistenceKey(input.namespace, "layout", write.scope), write.raw);
       touchProjectScope(write.scope);
-      touchResourceScope(write.scope);
     }
   };
 
@@ -257,13 +238,7 @@ export const createLocalStorageLayoutPersistence = (
     },
     flush,
     listScopes(projectId) {
-      return [
-        ...new Set([
-          ...readScopes("layout-scope-index", projectId),
-          ...readScopes("layout-resource-index", projectId),
-          ...storedProjectScopes(projectId),
-        ]),
-      ];
+      return [...new Set([...readScopes(projectId), ...storedProjectScopes(projectId)])];
     },
     transformLayouts(projectId, transform) {
       if (disposed) return;

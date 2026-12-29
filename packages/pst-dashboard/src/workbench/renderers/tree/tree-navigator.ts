@@ -6,8 +6,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import type { NavigationTarget, WorkbenchCore, WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../model";
 import { getWorkbenchRenderers } from "../../model";
-import { resourceViewerBinding } from "../../model/controllers/resource-viewers/displayed-viewers";
-import { canOpenPageWithoutResource } from "../../model/registries/pages/page-main";
+import { canOpenPageWithoutResource } from "../../model/registries/pages/page-content";
 import { reportUserActionError } from "../../model/shared/run-user-action";
 import { shouldSelectTreeNodeForNavigationTarget } from "./tree-view-navigation";
 
@@ -37,13 +36,10 @@ const ownedDocumentTarget = (target: NavigationTargetPage, context: TreeNavigati
     resource: target.resource,
     section: target.section,
     position: target.position,
+    page: target.page,
   };
 
-  if (page.main.kind === "view") return { ...viewer, page: target.page };
-  const path = target.resource.metadata?.[page.document.metadataKey];
-  if (typeof path !== "string" || path.length === 0 || target.section || target.position) return;
-  const item = resourceViewerBinding(workbench, owner.placementIdentity);
-  if (page.main.kind === "panels" && item?.kind === "binding") return viewer;
+  return viewer;
 };
 
 /** Document rows reuse their owning tab; other resource targets follow the tree's host panel. */

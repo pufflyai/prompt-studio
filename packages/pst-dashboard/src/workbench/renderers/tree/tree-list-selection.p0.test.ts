@@ -65,50 +65,29 @@ test("preserves declared selection on rows that run commands inside a page", () 
   expect(resolveTreeListSelection({ ...input, selectedNodeId: "title" })).toBe("card");
 });
 
-test("page-slot rows follow the active tab when they share a page", () => {
+test("rows that open a tab of one page follow its active tab", () => {
   const page = { kind: "page", extensionId: "author.radar", id: "radar" } as const;
   const sections: TreeViewSection[] = [
     {
       id: "pages",
-      nodes: ["overview", "threads", "settings"].map((id) => ({
-        id,
-        label: id,
-        target: {
-          kind: "compound",
-          targets: [
-            { kind: "page", page },
-            {
-              kind: "panel",
-              panel: { kind: "page-slot", page, id },
-              resource: id === "settings" ? { type: "section", id: "research" } : undefined,
-            },
-          ],
-        },
-      })),
+      nodes: ["overview", "threads"].map((id) => ({ id, label: id, target: { kind: "page", page, tab: id } })),
     },
   ];
-  const input = { sections, childrenByNodeId: {}, activeLocation: { page } };
-  expect(resolveTreeListSelection({ ...input, activeSlot: { page, id: "overview" }, selectedNodeId: "threads" })).toBe(
-    "overview",
-  );
-  expect(resolveTreeListSelection({ ...input, activeSlot: { page, id: "threads" }, selectedNodeId: "overview" })).toBe(
-    "threads",
-  );
+  const input = { sections, childrenByNodeId: {} };
   expect(
-    resolveTreeListSelection({
-      ...input,
-      activeSlot: { page, id: "settings" },
-      activeResource: { type: "section", id: "voice" },
-    }),
-  ).toBe("settings");
-  expect(resolveTreeListSelection(input)).toBeUndefined();
+    resolveTreeListSelection({ ...input, activeLocation: { page, tab: "overview" }, selectedNodeId: "threads" }),
+  ).toBe("overview");
+  expect(
+    resolveTreeListSelection({ ...input, activeLocation: { page, tab: "threads" }, selectedNodeId: "overview" }),
+  ).toBe("threads");
+  expect(resolveTreeListSelection({ ...input, activeLocation: { page } })).toBeUndefined();
 });
 
 const notesPage = { kind: "page", extensionId: "author.notes", id: "notes" } as const;
 const noteResource = (id: string) => ({ type: "note", id, extensionId: "author.notes", projectId: "project" });
 const notePanel = (id: string) => ({
   kind: "panel" as const,
-  panel: { kind: "page-slot" as const, page: notesPage, id: "note" },
+  panel: { kind: "placement" as const, extensionId: "author.notes", id: "note" },
   resource: noteResource(id),
 });
 

@@ -1,7 +1,5 @@
 import { reconcileOwnedWidgetLayout } from "../../registries/layout/owned-placement-layout";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
-import { emptyPageState } from "../../registries/pages/page-slot-lifecycle";
-import { pageStateKey } from "../../registries/pages/page-state-key";
 import { clearOwnedPlacementState } from "../../registries/placements/owned-placement-lifecycle";
 import { getOwnedPlacementPreparation } from "../../registries/placements/owned-placement-preparation";
 import { createDisposable } from "../../shared/disposable";
@@ -38,13 +36,7 @@ export const resetWorkbenchLayout = (core: WorkbenchCore) => {
       section: current.location.section,
       action: "resetWorkbenchLayout",
     },
-    {
-      ...current,
-      pageStates: {
-        ...current.pageStates,
-        [pageStateKey(page, current.location, internals.resources)]: emptyPageState(page),
-      },
-    },
+    current,
     { mode: mode.resolve(current.activeModeId, modeState), shell: shell.resolve(undefined, shellState) },
   );
   const layout = core.layout.getLayout();
@@ -75,8 +67,7 @@ export const resetWorkbenchLayout = (core: WorkbenchCore) => {
     core.layout.restoreLayout(
       reconcileOwnedWidgetLayout({
         layout: cleared,
-        placements: next.placements,
-        activate: next.reconciliation.activate.map((p) => p.identity),
+        placements: next.placements.filter((placement) => placement.identity.kind !== "page"),
       }),
     );
     internals.publish(next, "resetWorkbenchLayout");

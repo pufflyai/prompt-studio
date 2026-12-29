@@ -74,7 +74,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
   } = props;
   const { workbench, instance } = render;
   const pageParams = usePageParams(workbench, instance);
-  const primary = useBreadcrumbPlacement(workbench).placement;
+  const primary = useBreadcrumbPlacement(workbench).content;
   const resourceActionsSource = createResourceActionSource(workbench, primary?.resource, {
     projectId,
     placement: primary?.placementIdentity,

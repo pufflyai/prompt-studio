@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import type { NavigationTargetPage, NavigationTargetPanel } from "@pstdio/sdk/extensions";
+import type { NavigationTargetPage } from "@pstdio/sdk/extensions";
 import type {
   PersistedWorkbenchPageLocation,
   WorkbenchPageBrowserEntry,
   WorkbenchPageLocationBrowser,
 } from "./controllers/page-location/page-location-controller";
+import type { NavigationTargetPanel } from "./registries/navigation/navigation-registry";
 import { createWorkbench } from "./workbench-core";
 
 const owner = "acme.notes";
@@ -62,17 +63,10 @@ const createHarness = () => {
       title: id,
       path: id,
       modeId: "notes",
-      main: { kind: "view", view: { kind: "view", id: "content" }, cardinality: "one" },
-      slots: [
-        {
-          id: "inspector",
-          region: "side",
-          item: { kind: "view", view: { kind: "view", id: "content" }, presence: "closed" },
-        },
-      ],
+      view: { kind: "view", id: "content" },
     });
   }
-  for (const id of ["shared", "details"])
+  for (const id of ["shared", "details", "inspector"])
     workbench.modePlacements.registerPlacement({
       id,
       ref: panelRef(id),
@@ -134,41 +128,23 @@ test("compound panel openings use their chosen regions from the first layout pub
       {
         kind: "panel",
         panel: panelRef("details"),
-        resource: { type: "note", id: "main" },
+        resource: { type: "note", id: "bottom" },
         open: "pin",
-        region: "main",
+        region: "secondary",
       },
     ],
   });
   unsubscribe();
   expect(seen.length).toBeGreaterThan(0);
-  expect(seen.every((ids) => ids.length === 0)).toBe(true);
+  expect(seen.every((ids) => ids.length === 1 && ids[0] === "bottom")).toBe(true);
   expect(workbench.layout.getActivePanel("side")?.resource?.id).toBe("side");
-  expect(workbench.layout.getActivePanel("main")?.resource?.id).toBe("main");
-});
-
-test("navigation creates a page slot in the chosen panel without revealing its default", async () => {
-  const { workbench } = createHarness();
-  const seen: number[] = [];
-  const unsubscribe = workbench.layout.store.subscribe(() => {
-    seen.push(workbench.layout.getLayout().regions.side.widgets.length);
-  });
-  await workbench.navigation.openTarget({
-    kind: "panel",
-    panel: { kind: "page-slot", page: pageRef("home"), id: "inspector" },
-    region: "secondary",
-  });
-  unsubscribe();
-  expect(seen.length).toBeGreaterThan(0);
-  expect(seen.every((count) => count === 0)).toBe(true);
-  expect(workbench.layout.getActivePanel("secondary")?.placementIdentity).toMatchObject({
-    kind: "page",
-    slotId: "inspector",
-  });
+  expect(workbench.layout.getActivePanel("secondary")?.resource?.id).toBe("bottom");
 });
 const inspector: NavigationTargetPanel = {
   kind: "panel",
-  panel: { kind: "page-slot", page: pageRef("notes"), id: "inspector" },
+  panel: panelRef("inspector"),
+  resource: { type: "note", id: "two" },
+  region: "side",
 };
 const shared: NavigationTargetPanel = {
   kind: "panel",

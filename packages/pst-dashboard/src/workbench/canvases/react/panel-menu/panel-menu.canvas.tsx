@@ -56,8 +56,7 @@ const createMenuWorkbench = (options: MenuWorkbenchOptions) => {
     title: "Notes",
     path: "menus",
     modeId: "menus",
-    slots: [],
-    main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
+    view: { kind: "view", id: "document" },
   });
   workbench.pageLocations.switchProject("menu-stories");
   for (const side of options.open ?? []) {

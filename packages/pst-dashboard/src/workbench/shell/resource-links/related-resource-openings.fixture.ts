@@ -10,7 +10,7 @@ export const ref = (type: string, id: string) =>
     extensionId: "example",
     projectId: "project",
   }) satisfies ResourceRef;
-export const opening = (id: string, region: "side" | "secondary" | "main" = "side") => ({
+export const opening = (id: string, region: "side" | "secondary" = "side") => ({
   resource: ref("document", id),
   autoOpen: true,
   region,
@@ -38,8 +38,7 @@ export const setup = (
     ref: { kind: "page", id: "home", extensionId: "example" },
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "document" },
   });
   workbench.pages.registerPage({
     id: "documents",
@@ -48,8 +47,7 @@ export const setup = (
     modeId: "project",
     parentId: "home",
     resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
-    main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "document" },
   });
   const source = ref("document", "source");
   const target = (resource: ResourceRef) => ({

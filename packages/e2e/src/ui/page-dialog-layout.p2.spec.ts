@@ -37,8 +37,7 @@ test("native table dialogs keep their rows visible and reachable by pointer", as
         title: "Dialog table",
         path: id,
         modeId: workbench.modes.getActiveModeId()!,
-        main: { kind: "view", view: { kind: "view", id }, cardinality: "one", presentation: "page" },
-        slots: [],
+        view: { kind: "view", id },
       });
       await workbench.navigation.openTarget({ kind: "dialog", page: ref });
     });

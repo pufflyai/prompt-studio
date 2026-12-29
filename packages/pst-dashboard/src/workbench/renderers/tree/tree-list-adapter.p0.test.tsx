@@ -79,8 +79,7 @@ test("Sidenav and widget menus copy the clicked resource without changing the op
       title: page.id,
       path: page.id,
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "content" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "content" },
       ...(page === document
         ? {
             parentId: home.id,

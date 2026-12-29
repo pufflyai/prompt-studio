@@ -6,6 +6,4 @@ export const registerHomePage = (workbench: WorkbenchCore) =>
     ref: { kind: "page", extensionId: "pstdio.home", id: "home" },
     path: "home",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });

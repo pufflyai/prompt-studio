@@ -24,8 +24,7 @@ const createNavigationWorkbench = () => {
     ref: page,
     path: "panel-controls",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "main" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "main" },
   });
   for (const region of ["secondary", "side"] as const) {
     workbench.modePlacements.registerPlacement({

@@ -19,8 +19,7 @@ const PageWorkbench = () => {
       ref: page,
       path: "content",
       modeId: "project",
-      main: { kind: "panels", empty: { kind: "view", id: "content" } },
-      slots: [],
+      view: { kind: "view", id: "content" },
     });
     workbench.pageLocations.setProject("page-fullscreen");
     workbench.pageLocations.navigate({ kind: "page", page });

@@ -7,7 +7,7 @@ export const resolveWebviewPageProps = (
   view?: ViewLocation & { resource?: ResourceRef },
 ) => {
   const pageLocation: PageLocation | undefined = view?.pageContext
-    ? { ...view.pageContext, resource: view.resource }
+    ? { ...view.pageContext, resource: view.resource, section: view.section, position: view.position }
     : state?.location;
   const page = Object.values(state?.pages ?? {}).find(
     (page) => page.ref.id === pageLocation?.page.id && page.ref.extensionId === pageLocation.page.extensionId,

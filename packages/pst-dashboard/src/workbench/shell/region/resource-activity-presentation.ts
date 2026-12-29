@@ -17,7 +17,7 @@ export const presentsResourceActivity = (
   );
   if (!documentPages.length) return true;
   return documentPages.some((page) => {
-    if (page.main.kind !== "view" || resolveViewId(page.main.view) !== viewId) return false;
+    if (!page.view || resolveViewId(page.view) !== viewId) return false;
     if (!page.document) return false;
     const selected = resource.metadata?.[page.document.metadataKey];
     return typeof selected !== "string" || selected.length === 0;

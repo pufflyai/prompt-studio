@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createWorkbench } from "../../workbench-core";
-import { harness, navigate, openFile, page, panel, resource } from "./placement-lifecycle-test-support";
+import { harness, navigate, panel, resource } from "./placement-lifecycle-test-support";
 
 for (const region of ["side", "secondary"] as const) {
   test(`${region} rejects navigation and tab drops before changing layout`, async () => {
@@ -50,65 +50,6 @@ test("reopening a resource enforces the requested destination permissions", asyn
   expect(w.layout.getActivePanel("side")?.resource?.id).toBe("one");
 });
 
-test("a single page panel open enforces the destination policy", async () => {
-  const w = harness();
-  await w.navigation.openTarget(navigate("alpha"));
-  w.modes.getMode("edit")!.regionSettings = { secondary: { acceptsTabs: false } };
-  const before = w.layout.getLayout();
-  await expect(
-    w.navigation.openTarget({
-      kind: "panel",
-      panel: { kind: "page-slot", page: { kind: "page", extensionId: "test", id: "workspace" }, id: "files" },
-      region: "secondary",
-      resource: resource("one"),
-    }),
-  ).rejects.toThrow("accept tabs");
-  expect(w.layout.getLayout()).toBe(before);
-});
-
-test("compound navigation reuses the incoming page's existing Main tabs", async () => {
-  const w = harness();
-  w.modes.registerMode({ id: "other", activate() {} });
-  w.pages.registerPage({
-    id: "other",
-    ref: page("other"),
-    path: "other",
-    modeId: "other",
-    main: { kind: "view", view: { kind: "view", id: "empty" }, cardinality: "one" },
-    slots: [],
-  });
-  await w.navigation.openTarget(navigate("alpha"));
-  await w.navigation.openTarget({ ...openFile("one"), open: "pin" });
-  w.modes.getMode("edit")!.regionSettings = { main: { acceptsTabs: false } };
-  await w.navigation.openTarget({ kind: "page", page: page("other") });
-  await w.navigation.openTarget({ kind: "compound", targets: [navigate("alpha"), openFile("one")] });
-  expect(w.layout.getActivePanel("main")?.resource?.id).toBe("one");
-  await expect(w.navigation.openTarget(openFile("two"))).rejects.toThrow("accept tabs");
-});
-
-test("revisiting a moved Main tab uses its actual destination", async () => {
-  const w = harness();
-  await w.navigation.openTarget(navigate("alpha"));
-  const target = { kind: "panel", panel, resource: resource("one"), open: "pin" } as const;
-  await w.navigation.openTarget(target);
-  w.movePanel(w.layout.getActivePanel("side")!.instanceId, "main");
-  w.modes.getMode("edit")!.regionSettings = { side: { acceptsTabs: false } };
-  await w.navigation.openTarget(target);
-  expect(w.layout.getActivePanel("main")?.resource?.id).toBe("one");
-});
-
-test("compound navigation restores a moved Main tab's saved destination", async () => {
-  const w = harness();
-  await w.navigation.openTarget(navigate("alpha"));
-  const target = { kind: "panel", panel, resource: resource("one"), open: "pin" } as const;
-  await w.navigation.openTarget(target);
-  w.movePanel(w.layout.getActivePanel("side")!.instanceId, "main");
-  await w.navigation.openTarget(navigate("beta"));
-  w.modes.getMode("edit")!.regionSettings = { side: { acceptsTabs: false } };
-  await w.navigation.openTarget({ kind: "compound", targets: [navigate("alpha"), target] });
-  expect(w.layout.getActivePanel("main")?.resource?.id).toBe("one");
-});
-
 test("closing the final tab collapses an optional panel and preserves a nonclosing surface", async () => {
   for (const canClose of [true, false]) {
     const w = harness();
@@ -145,8 +86,7 @@ test("compound navigation inherits host permissions in the proposed mode", async
       ref: { kind: "page", id, extensionId: "test" },
       path: id,
       modeId: id,
-      main: { kind: "view", view: { kind: "view", id: "view" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "view" },
     });
   }
   w.shellPlacements.registerPlacement({
@@ -180,8 +120,7 @@ test("compound navigation checks the incoming mode's saved visibility", async ()
       ref: { kind: "page", id, extensionId: "test" },
       path: id,
       modeId: id,
-      main: { kind: "view", view: { kind: "view", id: "view" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "view" },
     });
   }
   w.shellPlacements.registerPlacement({

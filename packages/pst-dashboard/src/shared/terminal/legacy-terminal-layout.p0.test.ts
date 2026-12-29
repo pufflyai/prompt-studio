@@ -14,8 +14,7 @@ const registerPage = (w: ReturnType<typeof createWorkbench>) => {
     ref: page,
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "home" },
   });
   w.pageLocations.setProject("project");
   w.pageLocations.navigate({ kind: "page", page });

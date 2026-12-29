@@ -1,5 +1,5 @@
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { type WorkbenchRegion, workbenchRegions } from "./layout-types";
+import type { PlacementIdentity } from "./placement-identity";
 
 export interface PlacementDestination {
   identity: PlacementIdentity;
@@ -17,14 +17,11 @@ export interface ComposeOwnedPlacementsInput<Value> {
   shell: readonly ResolvedOwnedPlacement<Value>[];
   mode?: readonly ResolvedOwnedPlacement<Value>[];
   page?: readonly ResolvedOwnedPlacement<Value>[];
-  closed?: readonly PlacementIdentity[];
 }
 
 export interface ComposedOwnedPlacements<Value> {
   placements: readonly ResolvedOwnedPlacement<Value>[];
-  closed: readonly ResolvedOwnedPlacement<Value>[];
   regions: Record<WorkbenchRegion, readonly ResolvedOwnedPlacement<Value>[]>;
-  visibleRegions: ReadonlySet<WorkbenchRegion>;
 }
 
 export interface OwnedPlacementUpdate<Value> {
@@ -57,7 +54,7 @@ const compareText = (left: string, right: string) => {
 const placementOwnerSortKey = (identity: PlacementIdentity) => {
   if (identity.kind === "shell") return `shell\0${identity.placementId}`;
   if (identity.kind === "mode") return `mode\0${identity.modeId}\0${identity.placementId}`;
-  return `page\0${identity.pageId}\0${identity.slotId}`;
+  return `page\0${identity.pageId}`;
 };
 
 export const placementIdentityKey = (identity: PlacementIdentity) => {
@@ -65,7 +62,7 @@ export const placementIdentityKey = (identity: PlacementIdentity) => {
   if (identity.kind === "mode") {
     return JSON.stringify(["mode", identity.modeId, identity.placementId, identity.instanceKey]);
   }
-  return JSON.stringify(["page", identity.pageId, identity.slotId, identity.instanceKey]);
+  return JSON.stringify(["page", identity.pageId, identity.instanceKey]);
 };
 
 const comparePlacementIdentity = (left: ResolvedOwnedPlacement<unknown>, right: ResolvedOwnedPlacement<unknown>) => {
@@ -121,24 +118,10 @@ const emptyRegions = <Value>() =>
 export const composeOwnedPlacements = <Value>(
   input: ComposeOwnedPlacementsInput<Value>,
 ): ComposedOwnedPlacements<Value> => {
-  const declared = collectPlacements(input);
-  const closedKeys = new Set((input.closed ?? []).map(placementIdentityKey));
-  const closed: ResolvedOwnedPlacement<Value>[] = [];
   const regions = emptyRegions<Value>();
-
-  for (const placement of declared) {
-    if (closedKeys.has(placementIdentityKey(placement.identity))) {
-      closed.push(placement);
-      continue;
-    }
-    regions[placement.region].push(placement);
-  }
-
+  for (const placement of collectPlacements(input)) regions[placement.region].push(placement);
   for (const region of workbenchRegions) regions[region].sort(compareRegionPlacement);
-  closed.sort(comparePlacementIdentity);
-  const placements = workbenchRegions.flatMap((region) => regions[region]);
-  const visibleRegions = new Set(workbenchRegions.filter((region) => regions[region].length > 0));
-  return { placements, closed, regions, visibleRegions };
+  return { placements: workbenchRegions.flatMap((region) => regions[region]), regions };
 };
 
 const indexPlacements = <Value>(placements: readonly ResolvedOwnedPlacement<Value>[]) => {

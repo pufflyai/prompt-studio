@@ -18,8 +18,7 @@ test("status context follows the current project page and resource", () => {
       ...(page === sessions
         ? { parentId: home.id, resource: { kinds: [{ kind: "resource-kind", id: "session", extensionId: "pstdio" }] } }
         : {}),
-      main: { kind: "view", view: { kind: "view", id: page.id }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: page.id },
     });
   }
   core.pageLocations.setProject("p1");
@@ -56,8 +55,7 @@ test("status context follows selected tabs in Side while keeping the routed Main
     ref: page,
     modeId: "project",
     path: "home",
-    main: { kind: "view", view, cardinality: "one" },
-    slots: [],
+    view,
   });
   core.shellPlacements.registerPlacement({
     id: "sessions",

@@ -7,9 +7,9 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { authoringDraftFailed } from "./src/authoring-draft-hook";
-import { renderBook } from "./src/book-presentation";
+import { panelView } from "./src/book-presentation";
 import { commands } from "./src/commands";
-import { header, openCommand, page, panelView, revisitPage, tabs, view } from "./src/navigation";
+import { bookView, openCommand, page, revisitPage, view } from "./src/navigation";
 import { decisionViewer, resourceContributions } from "./src/resources";
 
 export default defineExtension({
@@ -38,7 +38,7 @@ export default defineExtension({
   commandPaletteResources: resourceContributions
     .filter((item) => item.kind.id !== "requirement")
     .map((item) => item.search),
-  views: [view, renderBook(panelView), header, ...tabs],
+  views: [view, panelView, bookView],
   placements: [decisionViewer],
   pages: [page, revisitPage, ...resourceContributions.map((item) => item.page)],
   navigationItems: [
