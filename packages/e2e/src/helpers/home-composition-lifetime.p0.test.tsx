@@ -10,6 +10,7 @@ test("Home snapshot updates do not query agent quotas", async () => {
   const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document"),
     originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
   const originalObserver = Object.getOwnPropertyDescriptor(globalThis, "IntersectionObserver");
+  const originalElement = Object.getOwnPropertyDescriptor(globalThis, "HTMLElement");
   const originalFrame = Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame");
   const originalCancelFrame = Object.getOwnPropertyDescriptor(globalThis, "cancelAnimationFrame");
   const frames = new Map<number, ReturnType<typeof setTimeout>>();
@@ -68,6 +69,8 @@ test("Home snapshot updates do not query agent quotas", async () => {
         disconnect() {}
       },
     });
+    // Focus tracking in the UI package reads HTMLElement.prototype.
+    Object.defineProperty(globalThis, "HTMLElement", { configurable: true, value: class {} });
     const context = { host: frame.host, propsStore: frame.host.propsStore } as never;
     await act(async () => {
       tree = create(
@@ -102,6 +105,8 @@ test("Home snapshot updates do not query agent quotas", async () => {
       else Reflect.deleteProperty(globalThis, "window");
       if (originalObserver) Object.defineProperty(globalThis, "IntersectionObserver", originalObserver);
       else Reflect.deleteProperty(globalThis, "IntersectionObserver");
+      if (originalElement) Object.defineProperty(globalThis, "HTMLElement", originalElement);
+      else Reflect.deleteProperty(globalThis, "HTMLElement");
       if (original) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", original);
       else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
     }
