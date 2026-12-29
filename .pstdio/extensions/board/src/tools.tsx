@@ -115,7 +115,7 @@ export function Tools(props: ToolsProps) {
         position="absolute"
         left="50%"
         transform="translateX(-50%)"
-        bottom={{ base: "16", md: "4" }}
+        bottom="16"
         bg="bg"
         borderWidth="selection"
         borderRadius="xl"
