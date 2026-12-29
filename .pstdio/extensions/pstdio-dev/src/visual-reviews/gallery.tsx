@@ -18,6 +18,7 @@ interface Props {
 
 export const Gallery = (props: Props) => {
   const { reviews, saving, Screenshot, onSave, onOpen, onRefresh } = props;
+  const [dismissed, setDismissed] = useState(false);
   const [loaded, setLoaded] = useState("");
   const collection = createListCollection({
     items: reviews.map((row) => ({
@@ -68,20 +69,34 @@ export const Gallery = (props: Props) => {
     <Stack gap="0" h="full">
       <HStack p="sm" borderBottomWidth="1px" borderColor="border.subtle">
         <Text textStyle="label/M/medium">Visual reviews</Text>
-        <Text flex="1" color="fg.muted" textStyle="label/S/regular">
-          {pending} of {reviews.length} pending
-        </Text>
+        {props.refreshError && !dismissed ? (
+          <Text role="alert" flex="1" color="fg.error" textStyle="label/S/regular" title={props.refreshError}>
+            Refresh failed
+          </Text>
+        ) : (
+          <Text flex="1" color="fg.muted" textStyle="label/S/regular">
+            {pending} of {reviews.length} pending
+          </Text>
+        )}
         {onRefresh && (
-          <Button variant="ghost" size="xs" disabled={saving} onClick={onRefresh}>
-            Refresh
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={saving}
+            onClick={() => {
+              setDismissed(false);
+              onRefresh();
+            }}
+          >
+            {props.refreshError && !dismissed ? "Retry" : "Refresh"}
+          </Button>
+        )}
+        {props.refreshError && !dismissed && (
+          <Button variant="ghost" size="xs" aria-label="Dismiss refresh error" onClick={() => setDismissed(true)}>
+            ×
           </Button>
         )}
       </HStack>
-      {props.refreshError && (
-        <Text px="md" color="fg.error" role="alert">
-          Could not refresh. Showing the last loaded gallery. {props.refreshError}
-        </Text>
-      )}
       {!review || !image ? (
         <EmptyState
           title="No screenshots to review"
