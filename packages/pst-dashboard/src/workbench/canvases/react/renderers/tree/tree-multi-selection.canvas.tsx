@@ -41,7 +41,7 @@ const createFixture = () => {
               icon: "trash-2",
               args: { path },
               run: () => deleteAll([{ path }]),
-              deleteAll,
+              batchDelete: { commandId: "delete", run: deleteAll },
             },
           ],
         };

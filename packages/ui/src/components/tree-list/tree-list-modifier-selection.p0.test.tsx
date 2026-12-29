@@ -10,9 +10,10 @@ test("modifier selection selects with Shift and Cmd while a plain click keeps op
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
-  const nodes = ["a", "b", "c", "d"].map((id) => ({ id, label: id, isNavigable: true }));
+  const nodes = ["a", "b", "c", "d"].map((id) => ({ id, label: id, isNavigable: true, canDrag: true, canDrop: true }));
   let active: string[] = ["a"];
   const selections: string[][] = [];
+  const moves: string[] = [];
   const render = () => (
     <ChakraProvider value={psTheme}>
       <TreeListSelectionProvider
@@ -21,6 +22,7 @@ test("modifier selection selects with Shift and Cmd while a plain click keeps op
           activeNodeId: active,
           modifierSelection: true,
           onSelectionChange: (ids) => selections.push(ids),
+          onMoveNode: (id) => moves.push(id),
         }}
       >
         {nodes.map((node) => (
@@ -72,8 +74,18 @@ test("modifier selection selects with Shift and Cmd while a plain click keeps op
     click(3, { shiftKey: true });
     expect(selections.at(-1)).toEqual(["b", "c", "d"]);
 
+    const moveUp = () =>
+      renderer!.root.findAllByType(ListRow)[1]!.props.onKeyDown(event({ key: "ArrowUp", altKey: true }));
+    active = ["b"];
+    await act(async () => renderer!.update(render()));
+    moveUp();
+    expect(moves).toEqual(["b"]);
+
     active = ["b", "c", "d"];
     await act(async () => renderer!.update(render()));
+    // Several selected rows have no single sibling step.
+    moveUp();
+    expect(moves).toEqual(["b"]);
     const escapeKey = event({ key: "Escape" });
     renderer!.root.findAllByType(ListRow)[1]!.props.onKeyDown(escapeKey);
     expect(escapeKey.defaultPrevented).toBe(true);

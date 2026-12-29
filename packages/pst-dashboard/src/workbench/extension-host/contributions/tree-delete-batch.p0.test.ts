@@ -36,7 +36,8 @@ test("several rows are deleted after one question, and a retry continues with th
                 ],
               },
             ];
-          if (body.params?.path === "b" && locked) throw new Error("Permission denied");
+          if (body.params?.path === "b" && locked)
+            return { outcome: { status: "error", ok: false, code: "failed", reason: "Permission denied" } };
           expect(body.params?.confirmed).toBe(true);
           deleted.push(body.params?.path);
           return { outcome: { status: "success", ok: true } };
@@ -51,14 +52,14 @@ test("several rows are deleted after one question, and a retry continues with th
   const rows = ["a", "b", "c"].map((path) => ({ path }));
   const dialog = () => workbench.commandPalette.store.getState().confirmation;
 
-  const cancelled = action.deleteAll!(rows);
+  const cancelled = action.batchDelete!.run(rows);
   expect(dialog()?.label).toBe("Delete 3 items");
   expect(dialog()?.description).toContain("a, b, c");
   dialog()!.resolve(false);
   await cancelled;
   expect(deleted).toEqual([]);
 
-  const accepted = action.deleteAll!(rows);
+  const accepted = action.batchDelete!.run(rows);
   const asked = dialog()!;
   await expect(asked.onConfirm!()).rejects.toThrow("Permission denied");
   expect(deleted).toEqual(["a"]);

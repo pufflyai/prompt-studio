@@ -26,7 +26,7 @@ import {
   isTreeSectionArray,
   toActionParams,
   toRecordParams,
-  treeDeleteAll,
+  treeBatchDelete,
 } from "./tree-renderer-callbacks";
 import type {
   ExtensionTreeAction,
@@ -157,7 +157,7 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
             if (!refreshedByEvent) ctx.refresh();
           }
         : undefined,
-      deleteAll: command && !action.input ? treeDeleteAll(input, record, command, node, ctx) : undefined,
+      batchDelete: command && !action.input ? treeBatchDelete(input, record, command, node, ctx) : undefined,
     };
   };
   // Each load maps fresh extension data, with new action functions. A node whose data equals its previous

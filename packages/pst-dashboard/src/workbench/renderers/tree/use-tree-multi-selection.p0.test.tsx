@@ -13,11 +13,19 @@ const row = (id: string, children?: TreeNode[]): TreeNode => ({
   canDrop: true,
   children,
   contextMenuActions: [
-    { id: "delete", label: "Delete", args: { path: id }, deleteAll: async (args) => void batches.push(args) },
+    {
+      id: "delete",
+      label: "Delete",
+      args: { path: id },
+      batchDelete: { commandId: id === "other" ? "remove" : "delete", run: async (args) => void batches.push(args) },
+    },
   ],
 });
 const body: TreeViewSection[] = [
-  { id: "files", nodes: [row("open.md"), row("src", [row("src/a.ts"), row("src/b.ts")]), row("notes.md")] },
+  {
+    id: "files",
+    nodes: [row("open.md"), row("src", [row("src/a.ts"), row("src/b.ts")]), row("notes.md"), row("other")],
+  },
 ];
 const rows = (expandedNodeIds: string[]) => ({ sections: body, childrenByNodeId: {}, expandedNodeIds });
 
@@ -38,6 +46,7 @@ test("deleting and dragging a selected row act on the whole selection", async ()
   environment.IS_REACT_ACT_ENVIRONMENT = true;
   const workbench = createWorkbench();
   const moves: unknown[] = [];
+  let saves = true;
   let result!: ReturnType<typeof useTreeMultiSelection>;
   let renderer: ReactTestRenderer | undefined;
   const Probe = ({ scope }: { scope: string }) => {
@@ -47,7 +56,10 @@ test("deleting and dragging a selected row act on the whole selection", async ()
       rows: rows(["src"]),
       sections: body as never,
       activeNodeId: "open.md",
-      moveNode: (source, target) => moves.push([source, target]),
+      moveNode: async (source, target) => {
+        moves.push([source, target]);
+        return saves;
+      },
     });
     return null;
   };
@@ -68,13 +80,26 @@ test("deleting and dragging a selected row act on the whole selection", async ()
 
     result.onMoveNode!("open.md", "src/b.ts", "before");
     expect(moves).toEqual([]);
+    saves = false;
     result.onMoveNode!("open.md", "notes.md", "before");
+    await Bun.sleep(0);
+    // A failed move stops the rest instead of leaving them queued.
+    expect(moves.splice(0)).toEqual([["open.md", "notes.md"]]);
+    saves = true;
+    result.onMoveNode!("open.md", "notes.md", "before");
+    await Bun.sleep(0);
     expect(moves).toEqual([
       ["open.md", "notes.md"],
       ["src", "notes.md"],
     ]);
     result.onMoveNode!("notes.md", "src", "inside");
     expect(moves.at(-1)).toEqual(["notes.md", "src"]);
+
+    // Rows deleted by different commands cannot share one question, and a single row keeps its own menu.
+    await act(async () => result.onSelectionChange!(["notes.md", "other"]));
+    expect(nodes()[2]!.contextMenuItems).toBeUndefined();
+    await act(async () => result.onSelectionChange!(["notes.md"]));
+    expect(nodes()[2]!.contextMenuItems).toBeUndefined();
 
     await act(async () => renderer!.update(<Probe scope="two" />));
     expect(result.activeNodeId).toBe("open.md");

@@ -187,22 +187,29 @@ const executeTreeDeleteBatch = async (
   });
 };
 
-/** Delete several rows with one question. Only for commands whose whole effect is the declared delete. */
-export const treeDeleteAll = (
+/**
+ * Delete several rows with one question. Only for commands whose whole effect is the declared delete of a named
+ * subject. A row with its own resource is left out, because one invocation cannot stand for another's resource.
+ */
+export const treeBatchDelete = (
   input: RegisterWorkbenchExtensionTreeRenderersInput,
   record: ExtensionTreeRendererRecord,
   command: InternalWorkbenchExtensionMetadata["commands"][number],
   node: ExtensionTreeNode | undefined,
   ctx: TreeContext,
-): TreeAction["deleteAll"] => {
-  if (command.confirmation?.kind !== "delete" || command.resourceMutation || command.requiresOwnerConfirmation) return;
-  return (rows, execution) =>
-    executeTreeDeleteBatch(
-      input,
-      record,
-      command,
-      rows.map((params) => toActionParams(params, undefined) ?? {}),
-      node?.resource ?? execution?.resource,
-      ctx.refresh,
-    );
+): TreeAction["batchDelete"] => {
+  if (command.confirmation?.kind !== "delete" || !command.confirmation.subjectParam || node?.resource) return;
+  if (command.resourceMutation || command.requiresOwnerConfirmation) return;
+  return {
+    commandId: command.id,
+    run: (rows, execution) =>
+      executeTreeDeleteBatch(
+        input,
+        record,
+        command,
+        rows.map((params) => toActionParams(params, undefined) ?? {}),
+        execution?.resource,
+        ctx.refresh,
+      ),
+  };
 };

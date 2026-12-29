@@ -76,7 +76,7 @@ test("two tree placements preview the same move and retain recovery if its respo
       status: "unknown",
       draft: { sourceId: "source", targetId: "target", position: "inside" },
     });
-    await act(async () => peer.moveNode!("source", "target"));
+    await act(async () => void peer.moveNode!("source", "target"));
     expect(calls).toEqual(["source"]);
   } finally {
     lost.resolve();
@@ -137,7 +137,7 @@ test("a move's preview gives way to the refreshed tree, even when it arrives und
     await act(async () => {
       renderer = create(<Probe />);
     });
-    await act(async () => movement.moveNode!("session", "today", "after"));
+    await act(async () => void movement.moveNode!("session", "today", "after"));
     expect(movement.body[0]?.nodes).toEqual([]);
     // The refreshed read commits while the save is still settling.
     await act(async () => {

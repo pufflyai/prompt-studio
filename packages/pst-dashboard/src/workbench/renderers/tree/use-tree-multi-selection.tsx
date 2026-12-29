@@ -7,6 +7,8 @@ import { reportUserActionError } from "../../model/shared/run-user-action";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
 type MoveNode = NonNullable<ComponentProps<typeof TreeList>["onMoveNode"]>;
+/** Resolves to whether the move was saved. */
+type PersistMove = (...args: Parameters<MoveNode>) => Promise<boolean> | undefined;
 
 interface TreeRows {
   sections: TreeViewSection[];
@@ -47,7 +49,7 @@ export const resolveTreeMultiSelection = (rows: TreeRows, ids: string[]) => {
 
 const deleteActionOf = (node: TreeNode, values: Parameters<typeof matchesContextExpression>[0]) =>
   [...(node.actions ?? []), ...(node.contextMenuActions ?? [])].find(
-    (action) => action.deleteAll && !action.disabled && matchesContextExpression(values, action.when),
+    (action) => action.batchDelete && !action.disabled && matchesContextExpression(values, action.when),
   );
 
 const withSelectionMenu = (nodes: TreeListNode[], ids: Set<string>, menu: TreeListActionMenuItem[]): TreeListNode[] => {
@@ -68,7 +70,7 @@ export const useTreeMultiSelection = (input: {
   sections: TreeListSection[];
   activeNodeId: string | string[] | undefined;
   resource?: ResourceRef;
-  moveNode?: MoveNode;
+  moveNode?: PersistMove;
   onError?: (error: unknown) => void;
 }) => {
   const { workbench, scope, rows, sections, activeNodeId, resource, moveNode, onError } = input;
@@ -84,10 +86,16 @@ export const useTreeMultiSelection = (input: {
   if (selected.length === 0) return { sections, activeNodeId, onMoveNode: moveNode, onSelectionChange };
 
   const onMoveNode: MoveNode = (sourceId, targetId, position) => {
-    if (!selected.includes(sourceId)) return moveNode(sourceId, targetId, position);
+    if (!selected.includes(sourceId)) return void moveNode(sourceId, targetId, position);
     if (targetId && covered.has(targetId)) return;
-    for (const root of roots) moveNode(root.id, targetId, position);
+    // One at a time: moves into one folder share it as a subject, so a failure would strand every queued move.
+    void (async () => {
+      for (const root of roots) if (!(await moveNode(root.id, targetId, position))) return;
+    })();
   };
+
+  // One selected row keeps its full menu, such as Rename and Copy path.
+  if (selected.length === 1) return { sections, activeNodeId: selected, onMoveNode, onSelectionChange };
 
   // Deleting the open document navigates away from it. Doing that last keeps later deletes from reopening it.
   const active = [activeNodeId ?? []].flat();
@@ -100,7 +108,7 @@ export const useTreeMultiSelection = (input: {
   const [first] = actions;
   const label = roots.length > 1 ? workbenchText("deleteItems", { count: roots.length }) : first?.label;
   const menu: TreeListActionMenuItem[] =
-    first && label && actions.every((action) => action?.id === first.id)
+    first && label && actions.every((action) => action?.batchDelete?.commandId === first.batchDelete?.commandId)
       ? [
           {
             id: "tree-delete-selection",
@@ -109,7 +117,7 @@ export const useTreeMultiSelection = (input: {
             onAction: () => {
               const run =
                 actions.length > 1
-                  ? first.deleteAll?.(
+                  ? first.batchDelete?.run(
                       actions.map((action) => action?.args),
                       { resource },
                     )
