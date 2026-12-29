@@ -4,27 +4,27 @@ This repository-local extension prepares Prompt Studio worktrees, controls isola
 
 ## Visual reviews
 
-Open **Visual reviews** in project navigation. **To review** opens first, with updated demos ahead of new submissions. After each decision, the queue advances until you see **All caught up**. Expand **Changes requested**, **Rejected** or **Approved** to revisit a decision.
+Open **Visual reviews** in project navigation. **To review** opens first, with updated demos ahead of new submissions. After each decision, the queue advances until you see **All caught up**. Expand **Changes requested**, **Rejected**, **Approved** or **Implemented** to revisit a decision.
 
-Use **←** and **→** or the arrow buttons beside the PR to move between reviews within a group. In the carousel, swipe or use the chevrons beside the image counter to change screenshots. Click the image to expand it in a dialog. Press Escape or choose **Close preview** to return. Check the source revision before deciding.
+Use **←** and **→** or the arrow buttons beside the PR to move between reviews within a group. In the carousel, swipe or use the chevrons beside the image counter to change screenshots. Click the image to expand it in a dialog. Press Escape or choose **Close preview** to return.
 
 **Activity** below the demo shows the latest changes, decisions and feedback first. **Updated** means the evidence changed and needs another review. Activity covers the last 10 submissions per PR and the last 10 decisions per evidence set. Older entries may have no date.
 
-**Approve** records approval for the entire displayed set. **Request changes** asks for a revision. **Reject** declines the demo. Both require a comment. A revised demo returns to **To review** with the earlier feedback in Activity. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
+**Approve** records approval for the entire displayed set. **Implemented** marks finished work separately and moves it out of the queue. **Request changes** asks for a revision. **Reject** declines the demo. Both require a comment. A revised demo returns to **To review** with the earlier feedback in Activity. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
 
 Choose **Open preview** beside the PR to try a live build. Each reviewer signs in to Cloud. Hover over the button to see its deadline in local time. After the deadline, **Preview expired** replaces the button. Screenshots remain available.
 
 ### Hand off a visual review
 
-Before requesting visual review and after each revision, publish just your PR to the shared project. Verify that the screenshots and any preview show the revision you are handing off. For revisions, include a short `changes` note explaining what changed in response to feedback and what still needs checking. The note appears in Activity with the new evidence. Republishing identical evidence keeps its activity unchanged. Capture each important state with synthetic data. Put a short JSON file and its PNG or JPEG files in a private directory outside the checkout. Paths are relative to the JSON file.
+Before requesting visual review and after each revision, publish just your PR to the shared project. Verify that the screenshots and any preview show the revision you are handing off. For revisions, include a short `changes` note explaining what changed in response to feedback without navigation instructions. Only the note appears in Activity. The description and source stay in the handoff data. Republishing identical evidence keeps its activity unchanged. Capture each important state with synthetic data. Put a short JSON file and its PNG or JPEG files in a private directory outside the checkout. Paths are relative to the JSON file.
 
 ```json
 {
   "pr": 123,
   "title": "Expand long replies",
-  "description": "Compare the collapsed reply with the full message.",
+  "description": "Collapsed and expanded replies.",
   "source": "UI Canvas · a1b2c3d4",
-  "changes": "The expand button now spans the card. Check the narrow layout.",
+  "changes": "The expand button now spans the card.",
   "images": [
     { "label": "Collapsed", "path": "short.png" },
     { "label": "Expanded", "path": "full.png" }

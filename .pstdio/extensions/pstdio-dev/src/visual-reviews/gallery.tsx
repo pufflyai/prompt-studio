@@ -139,19 +139,13 @@ export const Gallery = (props: Props) => {
         </HStack>
       )}
       {!reviews.length ? (
-        <EmptyState
-          title="No screenshots to review"
-          description="Publish a visual review using the instructions in the Prompt Studio Dev README."
-        />
+        <EmptyState title="No screenshots to review" />
       ) : (
         <Flex flex="1" minH="0" direction={{ base: "column", md: "row" }}>
           <Queue reviews={reviews} selected={review} disabled={saving} onSelect={select} />
           {!review || !image ? (
             <Box flex="1">
-              <EmptyState
-                title="All caught up"
-                description="No reviews are waiting. Open a previous decision to see its activity."
-              />
+              <EmptyState title="All caught up" />
             </Box>
           ) : (
             <>
@@ -182,10 +176,6 @@ export const Gallery = (props: Props) => {
                     )}
                     {reviewControls}
                   </HStack>
-                  <Text>{review.description}</Text>
-                  <Text textStyle="label/S/regular" color="fg.muted">
-                    {review.source}
-                  </Text>
                   <Box ref={preview} h={{ base: "40dvh", md: "47dvh" }} minH="48">
                     <ReviewCarousel
                       key={review.fingerprint}

@@ -12,7 +12,7 @@ export const snapshot = (record: { revision: string; exists: boolean; deleted?: 
   if (!record.exists || record.deleted) return { revision: record.revision, decision: null, decisions: [] };
   const { previous = [], ...latest } = record.value as RecordValue;
   const decision: Decision =
-    latest.status === "approved" ? { status: "approved" } : { status: latest.status, comment: latest.comment };
+    "comment" in latest ? { status: latest.status, comment: latest.comment } : { status: latest.status };
   return { revision: record.revision, decision, decisions: [latest, ...previous.slice(0, historyLimit - 1)] };
 };
 
@@ -49,8 +49,7 @@ const activity = (submissions: Submission[], saved: Map<string, Snapshot>) => {
 };
 
 const priority = (row: Review) => {
-  if (row.decision?.status === "changes-requested") return 2;
-  if (row.decision) return row.decision.status === "approved" ? 4 : 3;
+  if (row.decision) return { "changes-requested": 2, rejected: 3, approved: 4, implemented: 5 }[row.decision.status];
   return row.activity[0]?.kind === "updated" ? 0 : 1;
 };
 

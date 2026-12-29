@@ -7,7 +7,7 @@ export interface Evidence {
 }
 
 export type FeedbackStatus = "rejected" | "changes-requested";
-export type Decision = { status: "approved" } | { status: FeedbackStatus; comment: string };
+export type Decision = { status: "approved" | "implemented" } | { status: FeedbackStatus; comment: string };
 export const commentLimit = 2000;
 // Ten decisions, even with fully escaped comments, fit within one 256 KiB record.
 export const historyLimit = 10;
@@ -32,11 +32,11 @@ export type ReviewEvent = {
   at?: string;
 } & (
   | { kind: "submitted" | "updated"; changes?: string }
-  | { kind: "approved" }
+  | { kind: "approved" | "implemented" }
   | { kind: FeedbackStatus; comment: string }
 );
 
 export const decisionEvent = (decision: Decision, source: string, at?: string) => {
-  if (decision.status !== "approved") return { kind: decision.status, comment: decision.comment, source, at };
-  return { kind: "approved" as const, source, at };
+  if ("comment" in decision) return { kind: decision.status, comment: decision.comment, source, at };
+  return { kind: decision.status, source, at };
 };

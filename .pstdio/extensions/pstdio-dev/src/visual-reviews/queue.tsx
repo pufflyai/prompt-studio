@@ -11,6 +11,7 @@ const sections = [
   { id: "changes-requested", label: "Changes requested" },
   { id: "rejected", label: "Rejected" },
   { id: "approved", label: "Approved" },
+  { id: "implemented", label: "Implemented" },
 ] as const;
 export const groupOf = (review: Review) => review.decision?.status ?? "pending";
 

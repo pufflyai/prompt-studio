@@ -28,7 +28,7 @@ export const publish = async (
     const rows = catalog(update(current)).map(({ fingerprint, submissions: _, ...entry }) => {
       const prior = previous.get(entry.pr);
       if (prior?.fingerprint === fingerprint) return { ...entry, submissions: prior.submissions };
-      const note = changes?.trim() || (prior ? entry.description : undefined);
+      const note = changes?.trim() || undefined;
       const submission = { updated: !!prior, fingerprint, source: entry.source, at, changes: note };
       return { ...entry, submissions: [submission, ...(prior?.submissions ?? [])].slice(0, historyLimit) };
     });

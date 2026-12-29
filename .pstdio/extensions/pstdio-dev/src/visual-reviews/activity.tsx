@@ -1,11 +1,12 @@
 import { Icon, Text } from "@chakra-ui/react";
 import { Activity, Chip } from "@pstdio/ui";
-import { CircleCheck, CircleDashed, CircleX, MessageSquareDiff, RefreshCw } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleX, MessageSquareDiff, PackageCheck, RefreshCw } from "lucide-react";
 import type { Review, ReviewEvent } from "./types";
 
 export const states = {
   submitted: { label: "Pending", icon: CircleDashed, color: "fg.muted", action: "Submitted for review" },
   updated: { label: "Updated", icon: RefreshCw, color: "fg.info", action: "Updated for review" },
+  implemented: { label: "Implemented", icon: PackageCheck, color: "fg.success", action: "Implemented" },
   approved: { label: "Approved", icon: CircleCheck, color: "fg.success", action: "Approved" },
   "changes-requested": {
     label: "Changes requested",
@@ -32,7 +33,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 
 const ReviewEventRow = (props: { event: ReviewEvent }) => {
   const { event } = props;
-  const { kind, at, source } = event;
+  const { kind, at } = event;
   const { action, icon, color } = states[kind];
   let detail: string | undefined;
   if (kind === "rejected" || kind === "changes-requested") detail = event.comment;
@@ -41,9 +42,6 @@ const ReviewEventRow = (props: { event: ReviewEvent }) => {
     <Activity.Event pb="sm" icon={<Icon as={icon} size="sm" aria-hidden="true" />} iconColor={color}>
       <Text as="span" color="fg" textStyle="label/S/medium">
         {action}
-      </Text>
-      <Text as="span" overflowWrap="anywhere">
-        {source}
       </Text>
       {at && Number.isFinite(Date.parse(at)) && <time dateTime={at}>· {dateFormat.format(new Date(at))}</time>}
       {detail && (

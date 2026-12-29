@@ -71,7 +71,7 @@ const VisualReviews = () => {
         fingerprint: review.fingerprint,
         revision: review.revision,
         status: choice.status,
-        comment: choice.status === "approved" ? undefined : choice.comment,
+        comment: "comment" in choice ? choice.comment : undefined,
       }),
     onSettled: () => cache.invalidateQueries({ queryKey }),
   });

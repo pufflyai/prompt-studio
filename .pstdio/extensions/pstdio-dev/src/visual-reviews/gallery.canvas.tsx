@@ -4,23 +4,28 @@ import { Gallery } from "./gallery";
 import { ScreenshotImage } from "./review-carousel";
 import { decisionEvent, type Review, type ScreenshotProps } from "./types";
 
-const sample: Review[] = ["Compact toolbar", "Ticket details", "Expired preview", "Search results", "Closed issue"].map(
-  (title, i) => ({
-    title,
-    pr: i + 1,
-    source: "Sample build · 8e72f21",
-    description: "Compare the action placement and spacing at each width.",
-    images: [
-      { hash: "wide", label: "Wide" },
-      { hash: "narrow", label: "Narrow" },
-    ],
-    previewExpiresAt: i === 1 ? undefined : new Date(Date.now() + (i ? -1 : 1) * 3600000).toISOString(),
-    fingerprint: title,
-    revision: "",
-    activity: [{ kind: "submitted", source: "Sample build · 8e72f21" }],
-    decision: null,
-  }),
-);
+const sample: Review[] = [
+  "Compact toolbar",
+  "Ticket details",
+  "Expired preview",
+  "Search results",
+  "Closed issue",
+  "Reply actions",
+].map((title, i) => ({
+  title,
+  pr: i + 1,
+  source: "Sample build · 8e72f21",
+  description: "Compare the action placement and spacing at each width.",
+  images: [
+    { hash: "wide", label: "Wide" },
+    { hash: "narrow", label: "Narrow" },
+  ],
+  previewExpiresAt: i === 1 ? undefined : new Date(Date.now() + (i ? -1 : 1) * 3600000).toISOString(),
+  fingerprint: title,
+  revision: "",
+  activity: [{ kind: "submitted", source: "Sample build · 8e72f21" }],
+  decision: null,
+}));
 
 sample[0]!.activity = [
   {
@@ -35,6 +40,9 @@ sample[3]!.decision = { status: "rejected", comment: "Restore the shortcut." };
 sample[3]!.activity.unshift({ kind: "rejected", comment: "Restore the shortcut.", source: sample[3]!.source });
 sample[4]!.decision = { status: "approved" };
 sample[4]!.activity.unshift({ kind: "approved", source: sample[4]!.source });
+
+sample[5]!.decision = { status: "implemented" };
+sample[5]!.activity.unshift({ kind: "implemented", source: sample[5]!.source });
 
 const screenshot = (hash: string) => {
   const width = hash === "wide" ? 1200 : 480;

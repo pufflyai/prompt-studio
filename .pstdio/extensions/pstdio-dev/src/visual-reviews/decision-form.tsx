@@ -1,10 +1,11 @@
 import { Button, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
-import { Check, CircleX, MessageSquareDiff, Pencil } from "lucide-react";
+import { Check, CircleX, MessageSquareDiff, PackageCheck, Pencil } from "lucide-react";
 import { useState } from "react";
 import { commentLimit, type Decision, type FeedbackStatus } from "./types";
 
 export const statusLabel = (decision: Decision | null) => {
   if (!decision) return "Pending";
+  if (decision.status === "implemented") return "Implemented";
   if (decision.status === "changes-requested") return "Changes requested";
   return decision.status === "approved" ? "Approved" : "Rejected";
 };
@@ -34,7 +35,7 @@ const feedbackActions = [
 
 export const DecisionForm = (props: Props) => {
   const { decision, saving, onSave, revision, fingerprint, canApprove, draft, onDraftChange } = props;
-  const prior = decision && decision.status !== "approved" ? decision.comment : "";
+  const prior = decision && "comment" in decision ? decision.comment : "";
   const [error, setError] = useState("");
   const start = (status: FeedbackStatus) => {
     onDraftChange({ status, revision, fingerprint, comment: decision?.status === status ? prior : "" });
@@ -65,8 +66,8 @@ export const DecisionForm = (props: Props) => {
             <Stack gap="xs">
               <Text role="alert">
                 {evidenceChanged
-                  ? "This demo changed. Check the new screenshots before using your draft."
-                  : `This review changed to ${statusLabel(decision)}. Check the latest decision before replacing it.`}
+                  ? "This demo changed while you were writing."
+                  : `Review status changed to ${statusLabel(decision)}.`}
               </Text>
               {prior && <Text overflowWrap="anywhere">{prior}</Text>}
               <Button
@@ -81,9 +82,7 @@ export const DecisionForm = (props: Props) => {
               </Button>
             </Stack>
           )}
-          <label htmlFor="reason">
-            {draft.status === "rejected" ? "Why are you rejecting this demo?" : "What needs to change?"}
-          </label>
+          <label htmlFor="reason">{draft.status === "rejected" ? "Reason for rejection" : "Requested changes"}</label>
           <Textarea
             id="reason"
             autoFocus
@@ -134,6 +133,19 @@ export const DecisionForm = (props: Props) => {
               </Button>
             );
           })}
+          <Button
+            size={{ base: "xs", md: "sm" }}
+            variant="outline"
+            aria-label="Implemented"
+            title="Implemented"
+            disabled={saving || !canApprove || decision?.status === "implemented"}
+            onClick={() => save({ status: "implemented" })}
+          >
+            <PackageCheck />
+            <Text as="span" hideBelow="md">
+              Implemented
+            </Text>
+          </Button>
           <Button
             size={{ base: "xs", md: "sm" }}
             loading={saving}
