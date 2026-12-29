@@ -1,5 +1,5 @@
 import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, ListRow, ResourceActionMenu, SearchModalContent } from "@pstdio/ui";
+import { EmptyState, ListRow, ScopedMenu as Menu, Portal, SearchModalContent } from "@pstdio/ui";
 import { ChevronDown, Cloud, Folder, Plus, Search, Settings } from "lucide-react";
 import { type KeyboardEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -159,17 +159,6 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
   const showAccounts = teamsEnabled && (catalog.teamAccounts.length > 0 || teamUnavailable);
   const accountLabel = teamUnavailable ? "Unavailable" : (team?.name ?? "Personal");
   const characters = Array.from(accountLabel);
-  const accountAction = (name: string, accountId?: string) => ({
-    key: accountId ? `team-${accountId}` : "personal",
-    label: name,
-    group: { id: "account", selectionMode: "single" as const },
-    isSelected: selectedTeamId === accountId,
-    onSelect: () => {
-      setSelectedTeamId(accountId);
-      setHighlightedProjectId(undefined);
-    },
-  });
-
   const handleCreateProject = () => {
     void input.workbench.commands.executeCommand(
       dashboardCommandIds.createProject,
@@ -205,29 +194,51 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
             </Button>
           )}
           {showAccounts && (
-            <ResourceActionMenu
-              positioning={{ placement: "top-start" }}
-              actions={[
-                accountAction("Personal"),
-                ...catalog.teamAccounts.map(({ accountId, name }) => accountAction(name, accountId)),
-              ]}
-            >
-              <Button
-                variant="ghost"
-                size="sm"
-                maxW="full"
-                h="auto"
-                minH="8"
-                aria-label={`Cloud account, ${accountLabel}`}
-              >
-                <Text as="span" whiteSpace="normal" overflowWrap="anywhere" title={accountLabel}>
-                  {characters.length > 32
-                    ? `${characters.slice(0, 17).join("")}…${characters.slice(-13).join("")}`
-                    : accountLabel}
-                </Text>
-                <Icon as={ChevronDown} />
-              </Button>
-            </ResourceActionMenu>
+            <Menu.Root positioning={{ placement: "top-start" }}>
+              <Menu.Trigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  maxW="full"
+                  h="auto"
+                  minH="8"
+                  aria-label={`Cloud account, ${accountLabel}`}
+                >
+                  <Text as="span" whiteSpace="normal" overflowWrap="anywhere" title={accountLabel}>
+                    {characters.length > 32
+                      ? `${characters.slice(0, 17).join("")}…${characters.slice(-13).join("")}`
+                      : accountLabel}
+                  </Text>
+                  <Icon as={ChevronDown} />
+                </Button>
+              </Menu.Trigger>
+              <Portal>
+                <Menu.Positioner>
+                  <Menu.Content maxH="var(--available-height)" overflowY="auto">
+                    <Menu.RadioItemGroup
+                      value={selectedTeamId ? `team:${selectedTeamId}` : "personal"}
+                      onValueChange={({ value }) => {
+                        setSelectedTeamId(value === "personal" ? undefined : value.slice("team:".length));
+                        setHighlightedProjectId(undefined);
+                      }}
+                    >
+                      <Menu.RadioItem value="personal">
+                        Personal
+                        <Menu.ItemIndicator />
+                      </Menu.RadioItem>
+                      {catalog.teamAccounts.map(({ accountId, name }) => (
+                        <Menu.RadioItem key={accountId} value={`team:${accountId}`}>
+                          <Menu.ItemText whiteSpace="normal" overflowWrap="anywhere">
+                            {name}
+                          </Menu.ItemText>
+                          <Menu.ItemIndicator />
+                        </Menu.RadioItem>
+                      ))}
+                    </Menu.RadioItemGroup>
+                  </Menu.Content>
+                </Menu.Positioner>
+              </Portal>
+            </Menu.Root>
           )}
         </HStack>
       }
