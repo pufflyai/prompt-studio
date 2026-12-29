@@ -5,7 +5,7 @@ import type { WorkbenchBreadcrumbItem, WorkbenchCore } from "../../model";
 import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
 import { useWorkbenchReadNotice } from "../../renderers/use-workbench-read-notice";
 import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
-import { createWorkbenchResourceMenu } from "../menus/resource-menu";
+import { createWorkbenchResourceMenu, createWorkbenchViewMenu } from "../menus/resource-menu";
 import { WorkbenchIcon } from "../shared/icon";
 import { placementMenuActions } from "../shared/placement-menu-actions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -170,6 +170,7 @@ export const WorkbenchBreadcrumbView = (props: WorkbenchBreadcrumbViewProps) => 
                 item === crumbs.at(-1) ? placement : undefined,
               )
             : []),
+          ...(item === crumbs.at(-1) ? createWorkbenchViewMenu(workbench, placement) : []),
           ...placementMenuActions(
             workbench,
             { menu: item.menu },

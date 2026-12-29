@@ -76,7 +76,7 @@ export const editor = defineView({
         />
         <Action
           subject="view"
-          label={l10n("commands.create", "New note")}
+          label={l10n("commands.createNote", "New note")}
           icon="plus"
           command={{ kind: "command", id: "notes.create" }}
           placement="menu"
