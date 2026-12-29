@@ -1,0 +1,197 @@
+import { type BillingPrices, billingPricesSchema } from "pst-sync-contracts";
+import Stripe from "stripe";
+import { z } from "zod";
+
+export const billingConfigSchema = z.strictObject({
+  secret: z.string().min(1),
+  eventSecret: z.string().min(1),
+  seatPriceId: z.string().min(1),
+  /** Replaces the provider's address in tests. */
+  address: z.url().optional(),
+});
+export type BillingConfig = z.infer<typeof billingConfigSchema>;
+
+/** The provider did not answer, or answered with an error that the person cannot fix. */
+export class BillingUnavailable extends Error {}
+export class InvalidBillingEvent extends Error {}
+
+export const billingConfigFromEnvironment = (env: Record<string, string | undefined>): BillingConfig | undefined => {
+  if (!env.BILLING_PROVIDER) return undefined;
+  if (env.BILLING_PROVIDER !== "stripe") throw new Error("BILLING_PROVIDER must be stripe");
+  const required = (name: string) => {
+    const value = env[name];
+    if (!value) throw new Error(`BILLING_PROVIDER requires ${name}`);
+    return value;
+  };
+  const secret = required("BILLING_SECRET");
+  // Payments stay in test mode until Teams launches.
+  if (!/^(sk|rk)_test_/.test(secret)) throw new Error("BILLING_SECRET must be a test mode key");
+  // Everyone has Cloud there already, so a subscription would charge people for nothing.
+  if (env.CLOUD_ACCESS === "everyone") throw new Error("BILLING_PROVIDER cannot be used with CLOUD_ACCESS=everyone");
+  return { secret, eventSecret: required("BILLING_EVENT_SECRET"), seatPriceId: required("BILLING_SEAT_PRICE_ID") };
+};
+
+const intervalSchema = billingPricesSchema.shape.interval;
+const pricesLifetimeMs = 5 * 60_000;
+const live = new Set(["active", "trialing", "past_due", "unpaid"]);
+const customerOf = (value: string | { id: string } | null) => (typeof value === "string" ? value : value?.id);
+const date = (seconds: number) => new Date(seconds * 1000);
+
+interface SeatPrice extends BillingPrices {
+  productId: string;
+}
+
+const seatPriceFrom = (price: Stripe.Price): SeatPrice => {
+  const interval = intervalSchema.safeParse(price.recurring?.interval);
+  if (price.unit_amount === null || !interval.success)
+    throw new BillingUnavailable("The seat price must be a fixed monthly or yearly price");
+  return {
+    currency: price.currency,
+    interval: interval.data,
+    taxIncluded: price.tax_behavior === "inclusive",
+    seat: { amount: price.unit_amount },
+    productId: customerOf(price.product)!,
+  };
+};
+
+const paymentState = (status: Stripe.Subscription.Status) => {
+  if (status === "active" || status === "trialing") return "active" as const;
+  return status === "past_due" || status === "unpaid" ? ("late" as const) : ("ended" as const);
+};
+
+const describe = (subscription: Stripe.Subscription, productId: string) => {
+  // A new price belongs to the same product, so people who pay an earlier price are found too.
+  const item = subscription.items.data.find(({ price }) => customerOf(price.product) === productId);
+  if (!item) throw new BillingUnavailable("The subscription has no seats");
+  const ends = subscription.cancel_at ?? (subscription.cancel_at_period_end ? item.current_period_end : null);
+  return {
+    subscriptionId: subscription.id,
+    state: paymentState(subscription.status),
+    seatItemId: item.id,
+    seats: item.quantity ?? 0,
+    price: seatPriceFrom(item.price),
+    paidUntil: date(item.current_period_end),
+    ...(ends !== null && { endsOn: date(ends) }),
+  };
+};
+export type ProviderSubscription = ReturnType<typeof describe>;
+
+const providerErrors = async <T>(action: () => Promise<T>) => {
+  try {
+    return await action();
+  } catch (error) {
+    if (error instanceof Stripe.errors.StripeError) throw new BillingUnavailable(error.code ?? error.type);
+    throw error;
+  }
+};
+
+const createClient = ({ secret, address }: BillingConfig) => {
+  const url = address ? new URL(address) : undefined;
+  return new Stripe(secret, {
+    maxNetworkRetries: 1,
+    timeout: 10_000,
+    telemetry: false,
+    ...(url && { host: url.hostname, port: url.port, protocol: url.protocol === "http:" ? "http" : "https" }),
+  });
+};
+
+/** Every call to the payment provider. `service` keeps deployments apart that share one provider account. */
+export const createStripeBilling = (config: BillingConfig, service: string) => {
+  const stripe = createClient(config);
+  let prices: { readAt: number; value: Promise<SeatPrice> } | undefined;
+
+  const seatPrice = () => {
+    if (prices && Date.now() - prices.readAt < pricesLifetimeMs) return prices.value;
+    const value = providerErrors(async () => seatPriceFrom(await stripe.prices.retrieve(config.seatPriceId)));
+    const read = { readAt: Date.now(), value };
+    prices = read;
+    // A failed read is tried again with the next request.
+    value.catch(() => {
+      if (prices === read) prices = undefined;
+    });
+    return value;
+  };
+
+  return {
+    seatPrice,
+    createCustomer: (accountId: string, email?: string) =>
+      providerErrors(async () => {
+        const customer = await stripe.customers.create(
+          { email, metadata: { accountId, service } },
+          { idempotencyKey: `customer:${service}:${accountId}:${email ?? ""}` },
+        );
+        return customer.id;
+      }),
+    /** The live subscription of a customer, or else the last one. */
+    subscription: (customerId: string) =>
+      providerErrors(async () => {
+        const { data } = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 });
+        const newest = data
+          .filter(({ status }) => status !== "incomplete" && status !== "incomplete_expired")
+          .sort((left, right) => right.created - left.created);
+        const current = newest.find(({ status }) => live.has(status)) ?? newest[0];
+        return current && describe(current, (await seatPrice()).productId);
+      }),
+    checkout: (customerId: string, seats: number, returnUrl: string) =>
+      providerErrors(async () => {
+        // Paying on a page that was left open would start a second subscription.
+        const open = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 100 });
+        for (const { id } of open.data) await stripe.checkout.sessions.expire(id);
+        const session = await stripe.checkout.sessions.create({
+          mode: "subscription",
+          customer: customerId,
+          customer_update: { address: "auto", name: "auto" },
+          automatic_tax: { enabled: true },
+          tax_id_collection: { enabled: true },
+          line_items: [{ price: config.seatPriceId, quantity: seats }],
+          success_url: `${returnUrl}?result=paid`,
+          cancel_url: `${returnUrl}?result=canceled`,
+        });
+        if (!session.url) throw new BillingUnavailable("The payment page has no address");
+        return session.url;
+      }),
+    portal: (customerId: string, returnUrl: string) =>
+      providerErrors(
+        async () => (await stripe.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl })).url,
+      ),
+    setCancellation: (subscriptionId: string, cancel: boolean) =>
+      providerErrors(() => stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: cancel })),
+    /** Someone who joins is charged for the rest of the month. Someone who leaves is not refunded. */
+    setSeats: ({ seatItemId, seats }: ProviderSubscription, count: number) =>
+      providerErrors(() =>
+        stripe.subscriptionItems.update(seatItemId, {
+          quantity: count,
+          proration_behavior: count > seats ? "create_prorations" : "none",
+        }),
+      ),
+    /** Customers of this service with a subscription that has not ended. */
+    customers: () =>
+      providerErrors(async () => {
+        const found = new Map<string, string>();
+        for await (const { customer } of stripe.subscriptions.list({ limit: 100, expand: ["data.customer"] })) {
+          if (typeof customer === "string" || customer.deleted) continue;
+          const { accountId, service: owner } = customer.metadata;
+          if (accountId && owner === service) found.set(customer.id, accountId);
+        }
+        return found;
+      }),
+    /** The customer that a signed event is about. */
+    async readEvent(payload: string, signature: string) {
+      const event = await stripe.webhooks.constructEventAsync(payload, signature, config.eventSecret).catch(() => {
+        throw new InvalidBillingEvent("Invalid signature");
+      });
+      switch (event.type) {
+        case "checkout.session.completed":
+        case "customer.subscription.created":
+        case "customer.subscription.updated":
+        case "customer.subscription.deleted":
+        case "invoice.paid":
+        case "invoice.payment_failed":
+          return customerOf(event.data.object.customer);
+        default:
+          return undefined;
+      }
+    },
+  };
+};
+export type StripeBilling = ReturnType<typeof createStripeBilling>;

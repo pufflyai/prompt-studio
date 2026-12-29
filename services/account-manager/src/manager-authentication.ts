@@ -11,6 +11,8 @@ import { createAccountProfileReader, previewAccount } from "./account-profile";
 import { signInPolicy } from "./admission-policy";
 import { type ManagerAuthConfig, parseManagerAuthConfig } from "./auth-config";
 import * as authSchema from "./auth-schema";
+import { createBilling } from "./billing";
+import { createStripeBilling } from "./billing-stripe";
 import { digestCredential } from "./credential";
 import { connectManager } from "./database";
 import { createDeviceAccess, createDeviceLogin, createPersonalAccountAccess } from "./device-access";
@@ -110,6 +112,14 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       relayOrigin: config.audience,
     }),
     devices: devicesAccess,
+    billing: config.billing
+      ? createBilling(
+          connection.db,
+          createStripeBilling(config.billing, config.origin),
+          readProfile,
+          `${config.origin}/v1/billing/return`,
+        )
+      : undefined,
     previewAccount: previewAccount(connection.db, config.microsoft?.clientId, readSession),
     workspaceAccess: config.workspaceApiBaseUrl
       ? createWorkspaceAccess({

@@ -1,0 +1,213 @@
+import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import type { BillingStatus } from "pst-sync-contracts";
+import { BillingUnavailable, type ProviderSubscription, type StripeBilling } from "./billing-stripe";
+import type { ManagerDatabase } from "./database";
+import { accounts, subscriptions, teamMembers } from "./schema";
+
+/** The request makes no sense for the subscription as it is now. */
+export class BillingRefused extends Error {}
+
+const graceDays = 14;
+const pauseAfterFailure = sql`now() + make_interval(days => ${graceDays})`;
+
+/** Everyone in the teams that a person owns, and that person. Each one counts once. */
+const countPeople = async (db: Pick<ManagerDatabase, "select">, accountId: string) => {
+  const owned = db
+    .select({ id: teamMembers.accountId })
+    .from(teamMembers)
+    .innerJoin(accounts, eq(accounts.id, teamMembers.accountId))
+    .where(and(eq(teamMembers.userId, accountId), eq(teamMembers.role, "owner"), eq(accounts.state, "active")));
+  const [row] = await db
+    .select({ people: sql<number>`count(distinct ${teamMembers.userId})::int` })
+    .from(teamMembers)
+    .where(inArray(teamMembers.accountId, owned));
+  return Math.max(row.people, 1);
+};
+
+type ReadProfile = (db: Pick<ManagerDatabase, "select">, accountId: string) => Promise<{ email: string } | undefined>;
+
+export const createBilling = (
+  db: ManagerDatabase,
+  provider: StripeBilling,
+  readProfile: ReadProfile,
+  returnUrl: string,
+) => {
+  const stored = async (accountId: string) => {
+    const [row] = await db.select().from(subscriptions).where(eq(subscriptions.accountId, accountId));
+    return row;
+  };
+
+  const save = (accountId: string, customerId: string, found: ProviderSubscription | undefined, readAt: Date) => {
+    const state: BillingStatus["state"] = found?.state ?? "none";
+    const values = { customerId, subscriptionId: found?.subscriptionId ?? null, state, seats: found?.seats ?? 0 };
+    // The first failed payment starts the time that is left. Later failures do not extend it.
+    const pausesOn = state === "late" ? sql`coalesce(${subscriptions.pausesOn}, ${pauseAfterFailure})` : null;
+    return db
+      .insert(subscriptions)
+      .values({ accountId, ...values, readAt, pausesOn: state === "late" ? pauseAfterFailure : null })
+      .onConflictDoUpdate({
+        target: subscriptions.accountId,
+        set: { ...values, readAt, pausesOn },
+        setWhere: or(isNull(subscriptions.readAt), lte(subscriptions.readAt, readAt)),
+      });
+  };
+
+  /** Events can arrive late, twice or out of order, so none of them is trusted for more than whom to read. */
+  const read = async (accountId: string, customerId: string) => {
+    const readAt = new Date();
+    const found = await provider.subscription(customerId);
+    await save(accountId, customerId, found, readAt);
+    return found;
+  };
+
+  const readAccount = async (accountId: string) => {
+    const row = await stored(accountId);
+    return { row, found: row && (await read(accountId, row.customerId)) };
+  };
+
+  const customer = async (accountId: string) => {
+    const known = await stored(accountId);
+    if (known) return known.customerId;
+    const customerId = await provider.createCustomer(accountId, (await readProfile(db, accountId))?.email);
+    await db
+      .insert(subscriptions)
+      .values({ accountId, customerId })
+      .onConflictDoNothing({ target: subscriptions.accountId });
+    return (await stored(accountId)).customerId;
+  };
+
+  const requireSubscription = async (accountId: string) => {
+    const { row, found } = await readAccount(accountId);
+    if (!row || !found || found.state === "ended") throw new BillingRefused("This account has no subscription");
+    return { customerId: row.customerId, found };
+  };
+
+  const updateSeats = async (accountId: string, customerId: string) => {
+    const found = await provider.subscription(customerId);
+    if (found && found.state !== "ended") {
+      const people = await countPeople(db, accountId);
+      if (people !== found.seats) await provider.setSeats(found, people);
+    }
+    await read(accountId, customerId);
+  };
+
+  const status = async (accountId: string): Promise<BillingStatus> => {
+    const { found } = await readAccount(accountId);
+    const paying = found !== undefined && found.state !== "ended";
+    const { productId: _productId, seat, ...terms } = paying ? found.price : await provider.seatPrice();
+    const count = paying ? found.seats : await countPeople(db, accountId);
+    const total = count * seat.amount;
+    const pausesOn = found?.state === "late" ? (await stored(accountId)).pausesOn : null;
+    return {
+      ...terms,
+      state: found?.state ?? "none",
+      lines: [{ kind: "seat", count, amount: seat.amount, total }],
+      total,
+      ...(paying && (found.endsOn ? { endsOn: found.endsOn.toISOString() } : {})),
+      ...(paying && !found.endsOn && { nextPayment: found.paidUntil.toISOString() }),
+      ...(pausesOn && { pausesOn: pausesOn.toISOString() }),
+    };
+  };
+
+  return {
+    async prices() {
+      const { productId: _productId, ...prices } = await provider.seatPrice();
+      return prices;
+    },
+    status,
+    /** Opens the payment page. A subscription with a failed payment is repaired instead of bought again. */
+    async checkout(accountId: string) {
+      const customerId = await customer(accountId);
+      const found = await read(accountId, customerId);
+      if (found?.state === "active") throw new BillingRefused("This account already has a subscription");
+      if (found?.state === "late") return { url: await provider.portal(customerId, returnUrl) };
+      return { url: await provider.checkout(customerId, await countPeople(db, accountId), returnUrl) };
+    },
+    async portal(accountId: string) {
+      const row = await stored(accountId);
+      if (!row || row.state === "none") throw new BillingRefused("This account has no subscription");
+      return { url: await provider.portal(row.customerId, returnUrl) };
+    },
+    async setCancellation(accountId: string, cancel: boolean) {
+      const { found } = await requireSubscription(accountId);
+      await provider.setCancellation(found.subscriptionId, cancel);
+      return status(accountId);
+    },
+    async receiveEvent(payload: string, signature: string) {
+      const customerId = await provider.readEvent(payload, signature);
+      if (!customerId) return;
+      const [row] = await db.select().from(subscriptions).where(eq(subscriptions.customerId, customerId));
+      // Another deployment can share the provider account. After a restore, `readAll` finds the customer.
+      if (row) await read(row.accountId, customerId);
+    },
+    /** Tells the provider how many people there are now. Joining and leaving never wait for it. */
+    async sendSeats() {
+      const paying = await db
+        .select()
+        .from(subscriptions)
+        .where(inArray(subscriptions.state, ["active", "late"]));
+      let failure: unknown;
+      for (const { accountId, customerId, seats } of paying) {
+        if ((await countPeople(db, accountId)) === seats) continue;
+        // One customer that cannot be updated must not hold up the others.
+        await updateSeats(accountId, customerId).catch((error) => {
+          failure = error;
+        });
+      }
+      if (failure) throw failure;
+    },
+    /** Repairs missed events, and finds subscriptions again after the database was restored without them. */
+    async readAll() {
+      const customers = await provider.customers();
+      const known = await db
+        .select()
+        .from(subscriptions)
+        .where(inArray(subscriptions.state, ["active", "late"]));
+      for (const { customerId, accountId } of known) customers.set(customerId, accountId);
+      let failure: unknown;
+      for (const [customerId, accountId] of customers) {
+        const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId));
+        if (!account) continue;
+        await read(accountId, customerId).catch((error) => {
+          failure = error;
+        });
+      }
+      if (failure) throw failure;
+    },
+  };
+};
+export type Billing = ReturnType<typeof createBilling>;
+
+const minuteMs = 60_000;
+const minutesPerFullRead = 60;
+
+/** Keeps the provider and this service equal in the background. */
+export const startBillingSync = (billing: Billing, failed: () => void) => {
+  let minutes = 0;
+  let running = Promise.resolve();
+  let busy = false;
+  const tick = async () => {
+    const all = minutes % minutesPerFullRead === 0;
+    minutes += 1;
+    try {
+      if (all) await billing.readAll();
+      await billing.sendSeats();
+    } catch (error) {
+      failed();
+      if (!(error instanceof BillingUnavailable)) console.error(JSON.stringify({ event: "billing.sync.failed" }));
+    }
+  };
+  const run = () => {
+    if (busy) return;
+    busy = true;
+    running = tick().finally(() => {
+      busy = false;
+    });
+  };
+  run();
+  const timer = setInterval(run, minuteMs);
+  return async () => {
+    clearInterval(timer);
+    await running;
+  };
+};

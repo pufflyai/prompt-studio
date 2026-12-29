@@ -1,5 +1,6 @@
 export const serviceFailures = {
   request_exception: "$exception",
+  billing_sync_failed: "service_operation_failed",
   renewal_database_failed: "service_operation_failed",
   renewal_signing_failed: "service_operation_failed",
   renewal_service_failed: "service_operation_failed",
