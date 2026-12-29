@@ -117,6 +117,8 @@ export const sizes = {
 };
 
 export const borderWidths = {
+  liveOutline: { value: "2px" },
+  liveHighlight: { value: "4px" },
   selection: { value: "0.09375rem" },
 };
 
