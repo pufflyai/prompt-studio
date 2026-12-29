@@ -145,14 +145,23 @@ export const createProjectPrivateData = (input: {
         removingManifests.delete(admitted);
       }
     },
+    /** Tells whether this call sealed it. */
     seal: (projectId: string) =>
       locked(projectId, async ({ root, manifest }) => {
         assertNotRemoving(manifest);
         const state = await read(manifest);
         if (state.decisionRequired || state.entries.length) throw conversionRequired();
         if (await hasPrivateFiles(root)) throw conversionRequired();
-        if (state.sealed) return;
+        if (state.sealed) return false;
         await writePrivateFile(manifest, { sealed: true, decisionRequired: false, entries: [] });
+        return true;
+      }),
+    /** Cloud refused the project that was sealed for it. An export or a deletion keeps its seal. */
+    unseal: (projectId: string) =>
+      locked(projectId, async ({ manifest }) => {
+        const state = await read(manifest);
+        if (state.sealed && !state.decisionRequired && !state.entries.length)
+          await writePrivateFile(manifest, emptyPrivateManifest());
       }),
   };
 };

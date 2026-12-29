@@ -3,7 +3,7 @@ import type { RelayWorkbench } from "../relay/runtime";
 
 export const admitPrivateProjects = async (
   connections: RelayWorkbench[],
-  seal: (projectId: string) => Promise<void>,
+  seal: (projectId: string) => Promise<unknown>,
 ) => {
   const admitted: RelayWorkbench[] = [];
   for (const connection of connections) {

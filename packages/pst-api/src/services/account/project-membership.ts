@@ -11,6 +11,8 @@ import { serializeNativeWrite } from "./private-file";
 import type { createProjectCloudCatalog } from "./project-cloud-catalog";
 import type { createProjectCopyStore } from "./project-copy-store";
 import { createProjectMover } from "./project-place";
+import type { createProjectPrivateData } from "./project-private-data";
+import { createTeamClaimStore } from "./team-claim-store";
 
 export const writeProjectMembership = (
   call: ReturnType<typeof createNativeManagerCall>,
@@ -37,7 +39,7 @@ export const createProjectMembership = (input: {
   catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "catalogProjects" | "changeMembership">;
   current: () => Promise<DeviceLogin>;
   status: () => Promise<AccountStatus>;
-  sealPrivateData: (projectId: string) => Promise<void>;
+  privateData: Pick<ReturnType<typeof createProjectPrivateData>, "seal" | "unseal">;
   call: ReturnType<typeof createNativeManagerCall>;
   teams: (login: DeviceLogin) => Promise<TeamAccount[]>;
   signal: AbortSignal;
@@ -63,13 +65,21 @@ export const createProjectMembership = (input: {
     }
   };
   const forgetLocalProject = async (id: string) => store.remove(await environmentId(), new Set([id]));
-  /** Neither step can be undone, so both wait until the project is about to reach Cloud. */
   const prepareForCloud = async (id: string) => {
-    await input.sealPrivateData(id);
+    const wasLocal = (await store.list(await environmentId())).includes(id);
+    const sealed = await input.privateData.seal(id);
     // Cloud may take the project even when its response never reaches this device.
     await forgetLocalProject(id);
+    return async () => {
+      if (sealed) await input.privateData.unseal(id);
+      if (wasLocal) await registerLocalProject(id);
+    };
   };
-  const move = createProjectMover({ ...input, prepare: prepareForCloud });
+  const move = createProjectMover({
+    ...input,
+    claims: createTeamClaimStore(input.file),
+    prepare: prepareForCloud,
+  });
   const withProjectMembership = <T>(id: string, task: () => Promise<T>) =>
     serializeNativeWrite(`${input.file}:membership:${id}`, task);
   return {

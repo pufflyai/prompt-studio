@@ -141,19 +141,6 @@ export const createProjectCopyStore = (accountFile: string) => {
         });
         return true;
       }),
-    /** Undoes a binding for a team that never got the project. */
-    releaseTeamProject: (binding: TeamProject) =>
-      serializeNativeWrite(path, async () => {
-        const current = await read();
-        const teamProjects = current.teamProjects.filter(
-          (row) =>
-            row.projectId !== binding.projectId ||
-            row.accountId !== binding.accountId ||
-            row.managerOrigin !== binding.managerOrigin,
-        );
-        if (teamProjects.length !== current.teamProjects.length)
-          await writePrivateFile(path, { ...current, teamProjects });
-      }),
     /**
      * The project's Cloud account changed and its data came along. This device's choices and its admitted access
      * move with it in one write, so the copy continues instead of returning as an old one.

@@ -201,13 +201,13 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   const readProjectStatus = (id: string, login: DeviceLogin | null) =>
     connectionSyncStatus(id, login, projectsFor, projectStatus, missing);
   const teams = createNativeTeams({
+    ...input,
     sealPrivateData: privateData.seal,
     current,
     call,
     copies,
     refresh: () => refresh(),
     personalProjects: (login) => catalog.knownProjectIds(login),
-    project: input.projects.get,
   });
   const catalog = createProjectCloudCatalog({
     accountFile: input.file,
@@ -296,7 +296,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     call,
     teams: teams.read,
     signal: shutdown.signal,
-    sealPrivateData: privateData.seal,
+    privateData,
     refresh,
   });
   return {

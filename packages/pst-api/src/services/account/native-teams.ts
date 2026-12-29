@@ -9,17 +9,20 @@ import type { createNativeManagerCall } from "./native-manager-call";
 import { type DeviceLogin, type ScopedDeviceLogin, scopeDeviceLogin } from "./native-store";
 import type { createProjectCopyStore } from "./project-copy-store";
 import { createProjectFollower } from "./project-place";
+import { createTeamClaimStore } from "./team-claim-store";
 
 type Project = { id: string; name: string };
 export const createNativeTeams = (input: {
-  sealPrivateData: (projectId: string) => Promise<void>;
+  file: string;
+  sealPrivateData: (projectId: string) => Promise<unknown>;
   current: () => Promise<DeviceLogin>;
   call: ReturnType<typeof createNativeManagerCall>;
   copies: ReturnType<typeof createProjectCopyStore>;
   refresh: () => Promise<void>;
   personalProjects: (login: DeviceLogin) => Promise<string[] | undefined>;
-  project: (id: string) => Promise<Project | null>;
+  projects: { get: (id: string) => Promise<Project | null> };
 }) => {
+  const claims = createTeamClaimStore(input.file);
   const read = async (login: DeviceLogin, signal?: AbortSignal): Promise<TeamAccount[]> => {
     try {
       return z
@@ -45,9 +48,11 @@ export const createNativeTeams = (input: {
     if (accountId === login.accountId) return !inTeam;
     // The personal list can be older than a move into the team that this device already followed.
     if (!inTeam && (await input.personalProjects(login))?.includes(projectId)) return false;
+    const binding = { accountId, managerOrigin, projectId };
     return input.copies.bindTeamProject(
-      { accountId, managerOrigin, projectId },
-      async () => !(await input.project(projectId)),
+      binding,
+      // A project that is here already is only the team's when this device gave it to that team.
+      async () => !(await input.projects.get(projectId)) || (await claims.has(binding)),
     );
   };
 
@@ -98,7 +103,7 @@ export const createNativeTeams = (input: {
       const rows = (await input.copies.teamProjects()).filter(
         (row) => row.managerOrigin === managerOrigin && row.accountId === accountId,
       );
-      const projects = await Promise.all(rows.map(({ projectId }) => input.project(projectId)));
+      const projects = await Promise.all(rows.map(({ projectId }) => input.projects.get(projectId)));
       return new Map(projects.flatMap((project) => (project ? [[project.id, project.name]] : [])));
     },
     async list(signal?: AbortSignal) {

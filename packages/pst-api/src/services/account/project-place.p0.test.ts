@@ -7,6 +7,7 @@ import { ManagerRequestDenied } from "./manager-client";
 import type { DeviceLogin } from "./native-store";
 import { createProjectCopyStore } from "./project-copy-store";
 import { createProjectFollower, createProjectMover } from "./project-place";
+import { createTeamClaimStore } from "./team-claim-store";
 
 const login: DeviceLogin = {
   managerOrigin: "https://manager.fixture.test",
@@ -74,8 +75,10 @@ const mover = (answer: (path: string) => unknown) => {
       { ...team("waiting", "owner"), features: { relay: false } },
     ],
     copies,
+    claims: createTeamClaimStore(join(root, "account.json")),
     prepare: async (projectId) => {
       prepared.push(projectId);
+      return async () => void prepared.pop();
     },
     signal: new AbortController().signal,
     pollMs: 1,
@@ -126,19 +129,8 @@ test("only an owner can move a team's project, and a refusal says why", async ()
   status = 403;
   await expect(move("plans")).rejects.toThrow("Cloud access is not enabled for this account yet");
   expect(await copies.teamProjects()).toHaveLength(1);
-});
-
-test("a project whose answer was lost stays known as this device's own project in the team", async () => {
-  const lost = mover(() => {
-    throw new ManagerRequestDenied(504);
-  });
-  await expect(lost.move("plans", "studio")).rejects.toThrow();
-  expect(await copies.teamProjects()).toEqual([{ projectId: "plans", accountId: "studio", managerOrigin }]);
-
-  // A project that syncs already keeps doing so, and follows once Cloud has moved it.
-  await copies.rememberRoster(personal, { ids: ["journal"], deletions: [], projectDeletion: true }, true);
-  await expect(lost.move("journal", "studio")).rejects.toThrow();
-  expect(await copies.teamProjects()).toHaveLength(1);
+  // A clear refusal undoes the preparation too.
+  expect(prepared).toEqual([]);
 });
 
 test("a download keeps its chosen folder when a refresh follows the move before its request ends", async () => {

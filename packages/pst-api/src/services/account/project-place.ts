@@ -7,11 +7,9 @@ import { ManagerRequestDenied } from "./manager-client";
 import type { createNativeManagerCall } from "./native-manager-call";
 import type { DeviceLogin } from "./native-store";
 import type { createProjectCopyStore } from "./project-copy-store";
+import type { createTeamClaimStore } from "./team-claim-store";
 
-type Copies = Pick<
-  ReturnType<typeof createProjectCopyStore>,
-  "teamProjects" | "forDevice" | "changePlace" | "roster" | "bindTeamProject" | "releaseTeamProject"
->;
+type Copies = Pick<ReturnType<typeof createProjectCopyStore>, "teamProjects" | "forDevice" | "changePlace">;
 
 const ownerOnly = "Only the team owner can add a project to the team";
 const noAccess = (team: boolean) => `Cloud access is not enabled for this ${team ? "team" : "account"} yet`;
@@ -53,9 +51,10 @@ interface MoverInput {
   call: ReturnType<typeof createNativeManagerCall>;
   teams: (login: DeviceLogin) => Promise<TeamAccount[]>;
   copies: Copies;
+  claims: Pick<ReturnType<typeof createTeamClaimStore>, "claim" | "withdraw">;
   signal: AbortSignal;
-  /** Prepares the local project, once nothing on this device speaks against the move. */
-  prepare: (projectId: string) => Promise<void>;
+  /** Prepares the local project, once nothing on this device speaks against the move. Returns how to undo it. */
+  prepare: (projectId: string) => Promise<() => Promise<void>>;
   pollMs?: number;
   waitMs?: number;
 }
@@ -76,29 +75,14 @@ const checkMove = async (input: MoverInput, projectId: string, to?: string) => {
   return { login, accountId, team: accountId === login.accountId ? undefined : accountId, place };
 };
 
-/**
- * Cloud can take a project whose answer never arrives. This device then finds it in the team's list, and must know
- * it as its own project there. A project that syncs already follows from its earlier place instead.
- */
-const claimForTeam = async (
-  { copies }: MoverInput,
-  projectId: string,
-  { login, team, place }: Awaited<ReturnType<typeof checkMove>>,
-) => {
-  if (!team || place || (await copies.roster(login))?.ids.includes(projectId)) return async () => {};
-  const claim = { projectId, accountId: team, managerOrigin: login.managerOrigin };
-  await copies.bindTeamProject(claim, async () => true);
-  return () => copies.releaseTeamProject(claim);
-};
-
 /** Puts a project on the person's own devices or in a team they own, whether or not Cloud stores it already. */
 export const createProjectMover =
   (input: MoverInput) =>
   async (projectId: string, to?: string): Promise<ProjectPlaceResult> => {
-    const checked = await checkMove(input, projectId, to);
-    const { login, accountId, team, place } = checked;
-    await input.prepare(projectId);
-    const release = await claimForTeam(input, projectId, checked);
+    const { login, accountId, team, place } = await checkMove(input, projectId, to);
+    const undo = await input.prepare(projectId);
+    if (team) await input.claims.claim({ projectId, accountId: team, managerOrigin: login.managerOrigin });
+    else await input.claims.withdraw(projectId);
     const request = (path: string, body?: unknown) =>
       input.call(accountScopedPath(path, team), body, login.token, undefined, login, true);
     const move = async () =>
@@ -107,7 +91,8 @@ export const createProjectMover =
           if (!(error instanceof ManagerRequestDenied)) throw error;
           const refusal = error.status === 403 ? noAccess(Boolean(team)) : refusals[error.status];
           if (!refusal) throw error;
-          await release();
+          await input.claims.withdraw(projectId);
+          await undo();
           throw new AccountRequestError(refusal);
         }),
       );
@@ -118,10 +103,7 @@ export const createProjectMover =
       ({ state } = await move());
     }
     // The device keeps syncing in the old place and follows when Cloud has finished.
-    if (state === "moving") {
-      await release();
-      return { state };
-    }
+    if (state === "moving") return { state };
 
     // Without this read the project still syncs; the device then settles it like a new grant.
     const grantId = await request("/v1/workbenches")
@@ -133,5 +115,6 @@ export const createProjectMover =
       to: accountId,
       grantId,
     });
+    await input.claims.withdraw(projectId);
     return { state };
   };

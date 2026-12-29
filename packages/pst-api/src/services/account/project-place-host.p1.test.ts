@@ -14,6 +14,7 @@ let service: ReturnType<typeof Bun.serve>;
 let rosters: Record<string, Roster>;
 let unreadable: string[];
 let move: (projectId: string) => Response;
+let enroll: (url: URL) => void;
 let deviceId: string;
 
 beforeEach(async () => {
@@ -21,15 +22,18 @@ beforeEach(async () => {
   rosters = { person: [], studio: [] };
   unreadable = [];
   move = () => Response.json({ state: "moved" });
+  enroll = () => {};
   service = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch(request) {
-      const { pathname, searchParams } = new URL(request.url);
+      const url = new URL(request.url);
+      const { pathname, searchParams } = url;
       const accountId = searchParams.get("accountId") ?? "person";
       if (unreadable.includes(pathname) || unreadable.includes(accountId)) return new Response("", { status: 502 });
       const project = /^\/v1\/workbenches\/([^/]+)\/move$/.exec(pathname)?.[1];
       if (project) return move(project);
+      if (request.method === "POST" && pathname.startsWith("/v1/workbenches/")) enroll(url);
       const answers: Record<string, unknown> = {
         "/v1/teams": [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }],
         "/v1/account": { features: { relay: true }, projectDeletion: true },
@@ -69,14 +73,37 @@ test("a project that Cloud took without an answer syncs in the team at the next 
   expect(host.synced()).toMatchObject([{ accountId: "studio", workbenchId: id }]);
 });
 
-test("a move that this device refuses leaves the local project and its private data as they were", async () => {
+test("a share that failed leaves the project local, also when Cloud did not say why", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  await expect(host.account.canApproveSession(id, true)).resolves.toBe(true);
+  move = () => new Response("", { status: 500 });
+  await expect(host.account.moveProject(id, "studio")).rejects.toThrow();
+  await host.account.refresh();
+  expect((await host.account.status()).teamProjectOwners ?? {}).toEqual({});
+  await expect(host.account.canApproveSession(id, true)).resolves.toBe(true);
+
+  // Choosing the person's own devices afterwards must not put the project in the team.
+  let enrolled: string | null = "nothing asked";
+  enroll = (url) => {
+    enrolled = url.searchParams.get("accountId");
+  };
+  await host.account.syncProject(id);
+  expect(enrolled).toBeNull();
+});
+
+test("a refused move leaves the local project and its private data as they were", async () => {
   const { id } = await host.projects.create({ name: "Plans" });
   await host.account.registerLocalProject(id);
-  const privateData = host.account.privateData.storage(id, "notes");
-  await expect(host.account.moveProject(id, "somebody-elses-team")).rejects.toThrow("Only the team owner");
-  expect(await host.account.localProjectIds()).toEqual([id]);
-  // Reading fails once a project is on its way to Cloud.
-  await privateData.read("draft");
+  move = () => new Response("", { status: 405 });
+  for (const [team, reason] of [
+    ["somebody-elses-team", "Only the team owner"],
+    ["studio", "cannot change where a project syncs"],
+  ] as const) {
+    await expect(host.account.moveProject(id, team)).rejects.toThrow(reason);
+    expect(await host.account.localProjectIds()).toEqual([id]);
+    // Reading fails once a project is on its way to Cloud.
+    await host.account.privateData.storage(id, "notes").read("draft");
+  }
 });
 
 test.each([["/v1/teams"], ["studio"]])("a moved project keeps syncing while %s cannot be read", async (address) => {
