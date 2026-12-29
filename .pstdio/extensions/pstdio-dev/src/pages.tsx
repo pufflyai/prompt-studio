@@ -104,6 +104,16 @@ const health = defineView({
     capabilities: ["commands.execute", "navigation.open"],
   },
 });
+const visualReviews = defineView({
+  id: "visual-reviews",
+  title: "Visual reviews",
+  icon: "images",
+  body: {
+    kind: "webview",
+    entry: packageAsset("./visual-reviews/main.tsx", import.meta.url),
+    capabilities: ["commands.execute", "navigation.open"],
+  },
+});
 const startup = defineView({
   id: "startup-timeline",
   title: "Startup timeline",
@@ -190,6 +200,12 @@ const performanceTree = defineView({
                 target: { kind: "page", page: healthPage.ref },
               },
               {
+                id: "visual-reviews",
+                label: visualReviews.title,
+                icon: visualReviews.icon,
+                target: { kind: "page", page: visualReviewsPage.ref },
+              },
+              {
                 id: "session-insights",
                 label: l10n("insights.navigation.label", "Session insights"),
                 icon: sessionsTable.icon,
@@ -230,6 +246,14 @@ const healthPage = definePage({
   mode: workbenchModes.project,
   view: health.ref,
 });
+const visualReviewsPage = definePage({
+  id: "visual-reviews",
+  title: visualReviews.title,
+  icon: visualReviews.icon,
+  path: "visual-reviews",
+  mode: workbenchModes.project,
+  view: visualReviews.ref,
+});
 const startupPage = definePage({
   id: "startup-timeline",
   title: startup.title,
@@ -246,7 +270,16 @@ const storagePage = definePage({
   mode: workbenchModes.project,
   view: storage.ref,
 });
-export const pages = [performancePage, comparePage, runsPage, healthPage, startupPage, storagePage, insightsPage];
+export const pages = [
+  performancePage,
+  comparePage,
+  runsPage,
+  healthPage,
+  visualReviewsPage,
+  startupPage,
+  storagePage,
+  insightsPage,
+];
 export const views = [
   devTools,
   flagControls,
@@ -256,6 +289,7 @@ export const views = [
   runOptions,
   performanceTree,
   health,
+  visualReviews,
   startup,
   storage,
   sessionsTable,

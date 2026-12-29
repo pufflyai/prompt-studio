@@ -25,7 +25,7 @@ export const Activity = {
 
 function ActivityPreview({ loading }: { loading: boolean }) {
   const [files, setFiles] = useState<Record<string, File[]>>({});
-  const [sentId, setSentId] = useState<string>();
+  const [sentKey, setSentKey] = useState<string>();
   const [enabled, setEnabled] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [thread, setThread] = useState<string>();
@@ -124,7 +124,7 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       name="Supervisor"
       queryThread={thread}
       drafts={drafts}
-      sentId={sentId}
+      sentKey={sentKey}
       files={files}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       upcoming={loading ? [] : routines.actions}
@@ -134,13 +134,14 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       onSubmit={(prompt, threadId) => {
         if (!enabled) return;
         const id = crypto.randomUUID();
-        setSentId(id);
+        setSentKey(id);
         setItems((current) => [
           ...current.map((item) =>
             item.threadId === threadId && item.status === "running" ? { ...item, status: "completed" } : item,
           ),
           {
             id,
+            sendKey: id,
             threadId: threadId ?? id,
             threadCreatedAt:
               current.find((item) => item.threadId === threadId)?.threadCreatedAt ?? new Date().toISOString(),
