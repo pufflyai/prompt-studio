@@ -1,6 +1,6 @@
 import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, ListRow, SearchModalContent } from "@pstdio/ui";
-import { Cloud, Folder, Plus, Search, Settings } from "lucide-react";
+import { EmptyState, ListRow, ResourceActionMenu, SearchModalContent } from "@pstdio/ui";
+import { ChevronDown, Cloud, Folder, Plus, Search, Settings } from "lucide-react";
 import { type KeyboardEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
@@ -156,10 +156,18 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
     });
   };
 
-  const selectAccount = (accountId?: string) => {
-    setSelectedTeamId(accountId);
-    setHighlightedProjectId(undefined);
-  };
+  const showAccounts = teamsEnabled && (catalog.teamAccounts.length > 0 || teamUnavailable);
+  const accountLabel = teamUnavailable ? "Unavailable" : (team?.name ?? "Personal");
+  const accountAction = (name: string, accountId?: string) => ({
+    key: accountId ? `team-${accountId}` : "personal",
+    label: name,
+    group: { id: "account", selectionMode: "single" as const },
+    isSelected: selectedTeamId === accountId,
+    onSelect: () => {
+      setSelectedTeamId(accountId);
+      setHighlightedProjectId(undefined);
+    },
+  });
 
   const handleCreateProject = () => {
     void input.workbench.commands.executeCommand(
@@ -184,16 +192,34 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
         "aria-activedescendant": highlightedProject ? projectOptionId(listId, highlightedProject.id) : undefined,
       }}
       footerStart={
-        !selectedProjectId ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID)}
-          >
-            <Icon as={Settings} />
-            {t("list.settings")}
-          </Button>
-        ) : undefined
+        <HStack gap="xs" flexWrap="wrap">
+          {!selectedProjectId && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID)}
+            >
+              <Icon as={Settings} />
+              {t("list.settings")}
+            </Button>
+          )}
+          {showAccounts && (
+            <ResourceActionMenu
+              positioning={{ placement: "top-start" }}
+              actions={[
+                accountAction("Personal"),
+                ...catalog.teamAccounts.map(({ accountId, name }) => accountAction(name, accountId)),
+              ]}
+            >
+              <Button variant="ghost" size="sm" maxW="full" aria-label={`Cloud account, ${accountLabel}`}>
+                <Text as="span" truncate>
+                  {accountLabel}
+                </Text>
+                <Icon as={ChevronDown} />
+              </Button>
+            </ResourceActionMenu>
+          )}
+        </HStack>
       }
       footerEnd={
         <Button variant="outline" size="sm" onClick={handleCreateProject} disabled={!canCreateProject}>
@@ -208,24 +234,6 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
       }}
       onSearchKeyDown={handleSearchKeyDown}
     >
-      {teamsEnabled && (catalog.teamAccounts.length > 0 || selectedTeamId !== undefined) && (
-        <HStack gap="xs" px="sm" py="xs" aria-label="Cloud account" role="group" flexWrap="wrap">
-          <Button size="xs" variant="ghost" aria-pressed={!selectedTeamId} onClick={() => selectAccount()}>
-            Personal
-          </Button>
-          {catalog.teamAccounts.map(({ accountId, name }) => (
-            <Button
-              key={accountId}
-              size="xs"
-              variant="ghost"
-              aria-pressed={selectedTeamId === accountId}
-              onClick={() => selectAccount(accountId)}
-            >
-              {name}
-            </Button>
-          ))}
-        </HStack>
-      )}
       {teamUnavailable ? (
         <Text role="status" px="sm" py="md" textStyle="paragraph/S/regular" color="fg.muted">
           This team is unavailable.

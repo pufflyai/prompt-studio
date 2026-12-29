@@ -11,6 +11,14 @@ const managerOrigin = "https://accounts.example.test";
 const team = (teamId: string, label: string, relay: boolean) =>
   ({ accountId: teamId, name: label, role: "owner", features: { relay } }) as const;
 
+const accountMenu = (page: Page) => page.getByRole("button", { name: /^Cloud account/ });
+
+const chooseAccount = async (page: Page, name: string) => {
+  await expect(accountMenu(page)).toBeVisible();
+  await accountMenu(page).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+};
+
 const openProjectPicker = async (page: Page, request: APIRequestContext, personalName: string) => {
   const personal = await request.post("/v1/projects", { data: folderProjectInput({ name: personalName }) });
   expect(personal.ok()).toBe(true);
@@ -64,9 +72,9 @@ test("creating a team project keeps the selected account through folder selectio
   );
   await openProjectPicker(page, request, personalName);
 
-  await page.getByRole("button", { name: "Waiting Team", exact: true }).click();
+  await chooseAccount(page, "Waiting Team");
   await expect(page.getByRole("button", { name: "Create project", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Studio Team", exact: true }).click();
+  await chooseAccount(page, "Studio Team");
   await expect(page.getByRole("option", { name: personalName })).toHaveCount(0);
   await page.getByRole("button", { name: "Create project", exact: true }).click();
   await expect(page.getByText("Account Studio Team", { exact: true })).toBeVisible();
@@ -90,22 +98,21 @@ test("losing the selected team keeps project creation scoped until the person sw
 }) => {
   const personalName = "Personal selection after team removal";
   const picker = await openProjectPicker(page, request, personalName);
-  const studio = page.getByRole("button", { name: "Studio Team", exact: true });
-  const personal = page.getByRole("button", { name: "Personal", exact: true });
   const personalProject = page.getByRole("option", { name: personalName });
   const create = page.getByRole("button", { name: "Create project", exact: true });
   const unavailable = page.getByText("This team is unavailable.", { exact: true });
 
-  await studio.click();
+  await chooseAccount(page, "Studio Team");
   await expect(create).toBeEnabled();
   await expect(personalProject).toHaveCount(0);
   await picker.removeTeams();
-  await expect(studio).toHaveCount(0);
   await expect(create).toBeDisabled();
   await expect(unavailable).toBeVisible();
   await expect(personalProject).toHaveCount(0);
-  await expect(personal).toHaveAttribute("aria-pressed", "false");
-
+  await accountMenu(page).click();
+  await expect(page.getByRole("menuitemradio", { name: "Studio Team" })).toHaveCount(0);
+  const personal = page.getByRole("menuitemradio", { name: "Personal", exact: true });
+  await expect(personal).toHaveAttribute("aria-checked", "false");
   await personal.click();
   await expect(unavailable).toBeHidden();
   await expect(personalProject).toBeVisible();
@@ -115,10 +122,9 @@ test("losing the selected team keeps project creation scoped until the person sw
 test("turning off Teams removes account choices from an open picker", async ({ page, request }) => {
   const personalName = "Local project";
   await openProjectPicker(page, request, personalName);
-  const team = page.getByRole("button", { name: "Studio Team", exact: true });
-  await team.click();
+  await chooseAccount(page, "Studio Team");
   await expect(page.getByRole("option", { name: personalName })).toHaveCount(0);
   expect((await request.patch("/v1/settings", { data: { teams_enabled: false } })).ok()).toBe(true);
-  await expect(team).toHaveCount(0);
+  await expect(accountMenu(page)).toHaveCount(0);
   await expect(page.getByRole("option", { name: personalName })).toBeVisible();
 });
