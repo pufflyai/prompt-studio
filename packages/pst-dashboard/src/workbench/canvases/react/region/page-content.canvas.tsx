@@ -3,13 +3,9 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { createWorkbench } from "../../../model/index";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
-const createPageWorkbench = (
-  empty?: "closed" | "moved" | "custom",
-  showHeader = true,
-  presentation: "page" | "tabs" = "tabs",
-) => {
+const createPageWorkbench = (state?: "moved" | "empty") => {
   const workbench = createWorkbench();
-  workbench.modes.registerMode({ id: "page", activate() {}, regionSettings: { main: { showHeader: false } } });
+  workbench.modes.registerMode({ id: "page", activate() {} });
   for (const [id, title] of [
     ["editor", "Document"],
     ["empty", "Choose a document"],
@@ -27,21 +23,17 @@ const createPageWorkbench = (
     title: "Document",
     path: "document",
     modeId: "page",
-    regionSettings: { main: { showHeader } },
-    main: {
-      kind: "view",
-      view: { kind: "view", id: "editor" },
-      cardinality: "one",
-      presentation,
-      ...(empty === "custom" ? { empty: { kind: "view" as const, id: "empty" } } : {}),
-    },
-    slots: [],
+    view: { kind: "view", id: "editor" },
+    ...(state === "empty"
+      ? {
+          resource: { kinds: [{ kind: "resource-kind" as const, id: "document" }] },
+          empty: { kind: "view" as const, id: "empty" },
+        }
+      : {}),
   });
   workbench.pageLocations.setProject("preview-page-content");
   workbench.pageLocations.navigate({ kind: "page", page });
-  const tab = workbench.layout.getActivePanel("main")!;
-  if (empty === "moved") workbench.movePanel(tab.instanceId, "side");
-  else if (empty) workbench.closePlacement(tab.placementIdentity!);
+  if (state === "moved") workbench.movePanel(workbench.pages.getContent()!.widgetId, "side");
   return workbench;
 };
 const meta = {
@@ -51,21 +43,9 @@ const meta = {
 } satisfies CanvasMeta<typeof WorkbenchStory>;
 export default meta;
 type Story = CanvasFrame<typeof meta>;
-export const SinglePageTab: Story = {
-  id: "pstdio-workbench-reference-core-api-page-content--single-page-tab",
-  args: { workbench: createPageWorkbench() },
-};
 export const SingleViewPage: Story = {
   id: "pstdio-workbench-reference-core-api-page-content--single-view-page",
-  args: { workbench: createPageWorkbench(undefined, true, "page") },
-};
-export const PageHeaderDefault: Story = {
-  id: "pstdio-workbench-reference-core-api-page-content--page-header-default",
-  args: { workbench: createPageWorkbench(undefined, false) },
-};
-export const ReopenContent: Story = {
-  id: "pstdio-workbench-reference-core-api-page-content--reopen-content",
-  args: { workbench: createPageWorkbench("closed") },
+  args: { workbench: createPageWorkbench() },
 };
 export const MoveContentBack: Story = {
   id: "pstdio-workbench-reference-core-api-page-content--move-content-back",
@@ -73,7 +53,7 @@ export const MoveContentBack: Story = {
 };
 export const CustomEmptyView: Story = {
   id: "pstdio-workbench-reference-core-api-page-content--custom-empty-view",
-  args: { workbench: createPageWorkbench("custom") },
+  args: { workbench: createPageWorkbench("empty") },
 };
 const createFilteredEmptyWorkbench = () => {
   const workbench = createWorkbench();
@@ -96,8 +76,7 @@ const createFilteredEmptyWorkbench = () => {
     modeId: "page",
     path: "collection",
     params: { filter: { type: "string", default: "default-filter" } },
-    main: { kind: "panels", empty: { kind: "view", id: "empty-tree" } },
-    slots: [],
+    view: { kind: "view", id: "empty-tree" },
   });
   workbench.pageLocations.setProject("preview-filtered-empty");
   workbench.pageLocations.navigate({ kind: "page", page, params: { filter: "route-filter" } });

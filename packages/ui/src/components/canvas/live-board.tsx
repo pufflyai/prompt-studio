@@ -99,7 +99,8 @@ const useFollow = (board: LiveBoardAdapter, people: People, viewport: LiveBoardP
   };
 };
 
-export const LiveBoard = ({ board, open, viewport, active = true }: LiveBoardProps) => {
+export const LiveBoard = (props: LiveBoardProps) => {
+  const { board, open, viewport, active = true } = props;
   const [join, setJoin] = useState(0);
   const cursor = useRef<CanvasPoint | undefined>(undefined);
   const [available, connected] = useState(false);

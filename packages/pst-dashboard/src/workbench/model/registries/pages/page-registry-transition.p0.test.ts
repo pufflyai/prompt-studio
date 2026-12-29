@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { ResolvedOwnedPlacement } from "../layout/placement-reconciliation";
 import {
   createWorkbenchPageRegistry,
@@ -57,15 +57,10 @@ const registerPages = (registry: WorkbenchPageRegistry<string>) => {
   registerPage(registry, {
     id: "tickets",
     modeId: "project",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "tickets-view",
-      },
-      cardinality: "one",
+      id: "tickets-view",
     },
-    slots: [],
   });
   registerPage(registry, {
     id: "ticket",
@@ -79,47 +74,24 @@ const registerPages = (registry: WorkbenchPageRegistry<string>) => {
         },
       ],
     },
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "detail",
-      },
-      cardinality: "many",
+      id: "detail",
     },
-    slots: [
-      {
-        id: "emoji",
-        region: "side",
-        item: {
-          kind: "view",
-          view: {
-            kind: "view",
-            id: "shared",
-          },
-          presence: "open",
-        },
-      },
-    ],
   });
   registerPage(registry, {
     id: "sessions",
     modeId: "sessions",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "sessions-view",
-      },
-      cardinality: "one",
+      id: "sessions-view",
     },
-    slots: [],
   });
 };
 const identityKey = (identity: PlacementIdentity) => {
   if (identity.kind === "shell") return `shell:${identity.placementId}:${identity.instanceKey}`;
   if (identity.kind === "mode") return `mode:${identity.modeId}:${identity.placementId}:${identity.instanceKey}`;
-  return `page:${identity.pageId}:${identity.slotId}:${identity.instanceKey}`;
+  return `page:${identity.pageId}:${identity.instanceKey}`;
 };
 describe("createWorkbenchPageRegistry transitions", () => {
   test("starts with shell placements before any page is active", () => {
@@ -128,7 +100,7 @@ describe("createWorkbenchPageRegistry transitions", () => {
       "shell:project-navigation:default",
     ]);
   });
-  test("composes shell, mode, and page owners additively without sharing view instances", () => {
+  test("composes shell, mode, and page owners additively", () => {
     const registry = createRegistry();
     registerPages(registry);
     activatePage(registry, { pageId: "ticket", resource: { type: "ticket", id: "PS-326" } });
@@ -137,11 +109,9 @@ describe("createWorkbenchPageRegistry transitions", () => {
     expect(state.activePageId).toBe("ticket");
     expect(state.placements.map((candidate) => identityKey(candidate.identity))).toEqual([
       "shell:project-navigation:default",
-      "page:ticket:$main:ticket:PS-326",
+      "page:ticket:ticket:PS-326",
       "mode:project:shared:default",
-      expect.stringMatching(/^page:ticket:emoji:/),
     ]);
-    expect(state.placements.filter((candidate) => candidate.value.startsWith("shared"))).toHaveLength(2);
   });
   test("keeps mode placements when only the page changes", () => {
     const registry = createRegistry();
@@ -153,12 +123,9 @@ describe("createWorkbenchPageRegistry transitions", () => {
       "mode:project:shared:default",
     );
     expect(reconciliation.remove.map((candidate) => identityKey(candidate.identity))).toEqual([
-      "page:ticket:$main:ticket:PS-326",
-      expect.stringMatching(/^page:ticket:emoji:/),
+      "page:ticket:ticket:PS-326",
     ]);
-    expect(reconciliation.add.map((candidate) => identityKey(candidate.identity))).toEqual([
-      "page:tickets:$main:default",
-    ]);
+    expect(reconciliation.add.map((candidate) => identityKey(candidate.identity))).toEqual(["page:tickets:default"]);
   });
   test("publishes a mode and page change as one complete store transition", () => {
     const registry = createRegistry();
@@ -187,7 +154,7 @@ describe("createWorkbenchPageRegistry transitions", () => {
     ]);
     expect(
       registry.store.getState().reconciliation.activate.map((candidate) => identityKey(candidate.identity)),
-    ).toEqual(["page:sessions:$main:default"]);
+    ).toEqual(["page:sessions:default"]);
   });
   test("rejects mode placements owned by a different mode before changing state", () => {
     const registry = createWorkbenchPageRegistry<string>({
@@ -206,15 +173,10 @@ describe("createWorkbenchPageRegistry transitions", () => {
     registerPage(registry, {
       id: "tickets",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "tickets",
-        },
-        cardinality: "one",
+        id: "tickets",
       },
-      slots: [],
     });
     expect(() => activatePage(registry, { pageId: "tickets" })).toThrow(/does not match active mode/);
     const state = registry.store.getState();

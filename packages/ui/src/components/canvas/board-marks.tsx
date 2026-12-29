@@ -15,21 +15,19 @@ const useMarkStyles = () => {
   };
 };
 
-export const Marks = ({
-  people,
-  pointers,
-  board,
-  highlight,
-}: {
+interface MarksProps {
   pointers: boolean;
   people: People;
   board: LiveBoardAdapter;
   highlight?: Highlight;
-}) => {
+}
+
+export const Marks = (props: MarksProps) => {
   // The adapter keeps its identity when the local camera or shape bounds change.
   // Read its current geometry on every redraw, even if all peers are stationary.
   "use no memo";
 
+  const { people, pointers, board, highlight } = props;
   const { styles, drag, flashOutline } = useMarkStyles();
   const { camera, width, height } = board.read();
   const outline = (id: string, label: string, position?: CanvasPoint, flash = false) => {

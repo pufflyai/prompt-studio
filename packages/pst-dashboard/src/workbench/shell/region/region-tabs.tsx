@@ -1,7 +1,6 @@
-import { Box, HStack, IconButton, Tabs } from "@chakra-ui/react";
+import { HStack, IconButton, Tabs } from "@chakra-ui/react";
 import {
   buildTabVisibilityMenuActions,
-  Header,
   ListRow,
   ScopedMenu as Menu,
   PANEL_HEADER_CONTROL_SIZE,
@@ -21,12 +20,9 @@ import {
 } from "../../model";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { hasCommandParameters } from "../command-palette/command-palette-params";
-import { WorkbenchHeaderContribution } from "../header/header-contribution";
 import { useKeyboardTabStrip } from "../keybindings/use-keyboard-tab-strip";
 import type { WorkbenchMenuItem } from "../menus/menu-items";
-import { useFloatingMenu } from "../panel-menu/floating-menu-context";
 import { WorkbenchIcon } from "../shared/icon";
-import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { WorkbenchPanelAddMenu } from "./panel-add-menu";
 import { RegionTabList } from "./region-tab-list";
 import { resolveDisplayedActiveWidgetId, resolveTabIconName, toTabKey } from "./region-tabs-visibility";
@@ -114,7 +110,6 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
     viewport.addEventListener("wheel", onWheel, { passive: false });
     return () => viewport.removeEventListener("wheel", onWheel);
   }, [viewport]);
-  const { tabActions } = useFloatingMenu();
   const activeWidgetId = resolveDisplayedActiveWidgetId(visiblePlacements, regionState.activeWidgetId);
   useEffect(() => {
     if (!activeWidgetId || !viewport) return;
@@ -131,12 +126,7 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
       else if (leftDelta > 0 && rightDelta > 0) viewport.scrollLeft += Math.min(leftDelta, rightDelta);
     };
     reveal();
-    if (!tabActions) return;
-    // The shared tools can take space after the tab first becomes active.
-    const observer = new ResizeObserver(reveal);
-    observer.observe(viewport);
-    return () => observer.disconnect();
-  }, [activeWidgetId, viewport, tabActions]);
+  }, [activeWidgetId, viewport]);
   if (!showTabs && !hasActions) return null;
   const onSelectLeadingItem = (item: WorkbenchMenuItem) => {
     const command = commands[item.commandId]?.command;
@@ -292,30 +282,4 @@ export const WorkbenchRegionTabs = (props: WorkbenchRegionTabsProps) => {
   const { region } = props;
   const panel = workbenchPanelRegions.find((panelRegion) => panelRegion === region);
   return panel ? <WorkbenchPanelRegionTabs {...props} region={panel} /> : <WorkbenchOtherRegionTabs {...props} />;
-};
-
-export const WorkbenchMainTabTray = ({ workbench }: { workbench: WorkbenchCore }) => {
-  const state = useWorkbenchRegionTabsState(workbench, "main");
-  const { tabActions } = useFloatingMenu();
-  if (!state.showTabs && !state.hasActions) return null;
-  return (
-    <Header
-      as="div"
-      data-workbench-tab-tray="main"
-      variant="main"
-      bg={workbenchBackgrounds.main}
-      flexShrink={0}
-      minW="0"
-      overflow="hidden"
-      borderBottomWidth="1px"
-      borderColor="border.subtle"
-    >
-      <WorkbenchRegionTabsContent workbench={workbench} region="main" state={state} />
-      {tabActions && (
-        <Box h="full" w="fit-content" minW="0" maxW="45%" flexShrink={0}>
-          <WorkbenchHeaderContribution panel="main" position="top" />
-        </Box>
-      )}
-    </Header>
-  );
 };

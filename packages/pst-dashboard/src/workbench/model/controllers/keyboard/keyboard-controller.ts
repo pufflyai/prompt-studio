@@ -1,6 +1,7 @@
 import { getNavigationTargetKey } from "../../registries/navigation/navigation-target-key";
 import { createDisposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
+import { activeWorkbenchPlacement } from "../../workbench-core-connections";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { createKeyboardActionRunner } from "./keyboard-action-runner";
 import { pressKeyboardKey } from "./keyboard-key-handler";
@@ -87,7 +88,7 @@ export const createKeyboardController = (getCore: () => WorkbenchCore) => {
       return;
     }
     store.setState({ selection: undefined, selectedId: tab.id, selectedRegion: tab.region, restoreFocus: false });
-    core.layout.activatePanel(tab.id);
+    if (core.pages.getContent()?.widgetId !== tab.id) core.layout.activatePanel(tab.id);
     choices = [];
     stack.length = 0;
     if (!store.getState().active) {
@@ -151,8 +152,8 @@ export const createKeyboardController = (getCore: () => WorkbenchCore) => {
     open() {
       catalogReader.invalidate();
       const core = getCore();
-      const active =
-        presentations().find((tab) => tab.id === core.layout.getLayout().activeWidgetId) ?? presentations()[0];
+      const activeId = activeWorkbenchPlacement(core)?.widgetId;
+      const active = presentations().find((tab) => tab.id === activeId) ?? presentations()[0];
       choices = [];
       stack.length = 0;
       store.setState({
@@ -192,7 +193,7 @@ export const createKeyboardController = (getCore: () => WorkbenchCore) => {
       const tabs = listTabs();
       if (!tabs.length) return;
       const state = store.getState();
-      const activeId = getCore().layout.getLayout().activeWidgetId;
+      const activeId = activeWorkbenchPlacement(getCore())?.widgetId;
       const selectedId = state.active ? (state.selectedId ?? activeId) : activeId;
       const at = tabs.findIndex((tab) => tab.id === selectedId);
       if (at === -1) {

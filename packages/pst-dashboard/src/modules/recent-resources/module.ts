@@ -2,7 +2,6 @@ import {
   isNavigationTarget,
   type NavigationTarget,
   type PageLocation,
-  type PlacementIdentity,
   type ResourceRef,
   resourceKey,
   workbenchCommands,
@@ -13,8 +12,10 @@ import { executeExtensionCommandValue } from "@/shared/extensions/api";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
 import { canonicalDashboardPageTarget, canonicalDashboardResource } from "@/shared/extensions/resource-identity";
 import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { toWorkbenchNavigationTarget } from "@/workbench/public/extensions";
 import {
   limitResourceTypes,
+  type PlacementIdentity,
   type WorkbenchModuleContext,
   type WorkbenchModuleContribution,
 } from "@/workbench/public/index";
@@ -29,10 +30,8 @@ const pageTarget = (location: PageLocation): Extract<NavigationTarget, { kind: "
   return { ...page, kind: "page", ...(parent ? { parent: pageTarget(parent) } : {}) };
 };
 const panelForPlacement = (ctx: WorkbenchModuleContext, identity: PlacementIdentity | undefined) => {
-  if (!identity || identity.kind === "shell") return;
-  return identity.kind === "mode"
-    ? ctx.modePlacements.listPlacements().find((placement) => placement.id === identity.placementId)?.ref
-    : { kind: "page-slot" as const, page: ctx.pages.getPage(identity.pageId)!.ref, id: identity.slotId };
+  if (identity?.kind !== "mode") return;
+  return ctx.modePlacements.listPlacements().find((placement) => placement.id === identity.placementId)?.ref;
 };
 const resourceWidget = (ctx: WorkbenchModuleContext, resource: ResourceRef) => {
   const layout = ctx.layout.getLayout();
@@ -94,18 +93,13 @@ const available = (ctx: WorkbenchModuleContext, target: NavigationTarget): boole
     );
   if (target.kind === "panel") {
     const panel = target.panel;
-    if (panel.kind === "placement")
-      return ctx.modePlacements
+    // A visit that was saved with a tab of a page has no panel to return to.
+    return (
+      panel.kind === "placement" &&
+      ctx.modePlacements
         .listPlacements()
-        .some((placement) => placement.ref.id === panel.id && placement.ref.extensionId === panel.extensionId);
-    return ctx.pages
-      .listPages()
-      .some(
-        (page) =>
-          page.ref.id === panel.page.id &&
-          page.ref.extensionId === panel.page.extensionId &&
-          page.slots.some((slot) => slot.id === panel.id),
-      );
+        .some((placement) => placement.ref.id === panel.id && placement.ref.extensionId === panel.extensionId)
+    );
   }
   return false;
 };
@@ -217,7 +211,7 @@ export const createRecentResourcesModule = (resolveRecent = resolveRecentResourc
                 resource,
                 label,
                 activate: async () => {
-                  await ctx.navigation.openTarget(target);
+                  await ctx.navigation.openTarget(toWorkbenchNavigationTarget(target));
                 },
               },
             ];
@@ -240,11 +234,7 @@ export const createRecentResourcesModule = (resolveRecent = resolveRecentResourc
         if (!state.projectId) return;
         const resources = [
           state.location?.resource,
-          ...Object.values(state.pageStates).flatMap((page) =>
-            Object.values(page.resourceInstances)
-              .flat()
-              .map((instance) => instance.resource),
-          ),
+          ...Object.values(state.pageStates).map((content) => content.resource),
           ...Object.values(ctx.layout.getLayout().regions).flatMap((region) =>
             region.widgets.map((widget) => widget.resource),
           ),

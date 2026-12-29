@@ -1,7 +1,8 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { unavailable } from "./external-policy";
 import { isMatchingRunReceipt } from "./run-schema";
-import { loadRun, wakeRunId } from "./runs";
+import { loadRun } from "./runs";
+import { wakeRunId } from "./storage";
 
 // Channels supplies the occurrence from its confirmed Slack receipt, never a caller-selected session.
 export async function alertSession(ctx: CommandContext, agentId: string, occurrenceId: string, deviceId: string) {

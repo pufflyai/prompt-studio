@@ -55,7 +55,7 @@ export const createResourcePagesWorkbench = () => {
           id: "pages",
           nodes: [
             { id: "home", label: "Home", target: { kind: "page", page: page("home") } },
-            { id: "tabs", label: "Collection", target: { kind: "page", page: page("tabs") } },
+            { id: "collection", label: "Collection", target: { kind: "page", page: page("collection") } },
           ],
         },
       ],
@@ -78,23 +78,15 @@ export const createResourcePagesWorkbench = () => {
     title: "Home",
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "home" },
   });
   workbench.pages.registerPage({
-    id: "tabs",
-    ref: page("tabs"),
+    id: "collection",
+    ref: page("collection"),
     title: "Collection",
-    path: "tabs",
+    path: "collection",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [
-      {
-        id: "collection",
-        region: "main",
-        item: { kind: "view", view: { kind: "view", id: "companion" }, presence: "open" },
-      },
-    ],
+    view: { kind: "view", id: "companion" },
   });
   workbench.pages.registerPage({
     id: "record",
@@ -104,14 +96,7 @@ export const createResourcePagesWorkbench = () => {
     modeId: "project",
     parentId: "home",
     resource: { kinds: [{ kind: "resource-kind", id: "record" }] },
-    main: {
-      kind: "view",
-      presentation: "page",
-      view: { kind: "view", id: "editor" },
-      cardinality: "one",
-      mountStrategy: "keep-mounted",
-    },
-    slots: [],
+    view: { kind: "view", id: "editor" },
   });
   workbench.modePlacements.registerPlacement({
     id: "companion",
@@ -159,6 +144,6 @@ export const createResourcePagesWorkbench = () => {
     togglePanel: (region: "side" | "secondary") =>
       workbench.shell.setRegionOpen(region, !workbench.shell.getPanelPolicy(region).open),
     home: () => workbench.pageLocations.navigate({ kind: "page", page: page("home") }),
-    tabs: () => workbench.pageLocations.navigate({ kind: "page", page: page("tabs") }),
+    collection: () => workbench.pageLocations.navigate({ kind: "page", page: page("collection") }),
   };
 };

@@ -45,16 +45,6 @@ test("a mode without auxiliary panels keeps Main available and preserves the pre
   expect(s.w.layout.getLayout().regions.secondary).toEqual(before.regions.secondary);
 });
 
-test("returning to a mode restores its selected Main tab", () => {
-  const s = modePanelFixture();
-  s.open("main-preview", "main");
-  const selected = s.w.layout.getActivePanel("main")!.instanceId;
-  s.navigate("beta");
-  s.navigate("alpha");
-  expect(s.w.layout.getActivePanel("main")?.instanceId).toBe(selected);
-  expect(s.ids("main")).toContain("main-preview");
-});
-
 test("a mode's latest panel choices restore on another page and after a fresh workbench", () => {
   const s = modePanelFixture();
   s.navigate("alpha-list");

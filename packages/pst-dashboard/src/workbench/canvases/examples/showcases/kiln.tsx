@@ -65,6 +65,13 @@ export const createKilnWorkbench = () => {
       },
     },
   });
+  workbench.modePlacements.registerPlacement({
+    id: "kiln.inspector",
+    ref: { extensionId: "preview.showcases", kind: "placement", id: "kiln.inspector" },
+    modeId: "kiln",
+    region: "side",
+    item: { kind: "view", view: { kind: "view", id: "kiln.inspector" }, presence: "open" },
+  });
   workbench.pages.registerPage({
     id: "kiln.home",
     ref: homePage,
@@ -72,22 +79,10 @@ export const createKilnWorkbench = () => {
     path: "kiln/clay-study",
     params: { selection: { type: "string" } },
     modeId: "kiln",
-    main: {
+    view: {
       kind: "view",
-      presentation: "page",
-      view: {
-        kind: "view",
-        id: "kiln.viewport",
-      },
-      cardinality: "one",
+      id: "kiln.viewport",
     },
-    slots: [
-      {
-        id: "inspector",
-        region: "side",
-        item: { kind: "view", view: { kind: "view", id: "kiln.inspector" }, presence: "open" },
-      },
-    ],
   });
   workbench.pageLocations.switchProject("preview-kiln");
   workbench.pageLocations.navigate({ kind: "page", page: homePage });

@@ -19,15 +19,10 @@ const page = (id: string, parentId?: string): WorkbenchPageContribution => ({
   path: id,
   modeId: "project",
   ...(parentId ? { parentId } : {}),
-  main: {
+  view: {
     kind: "view",
-    view: {
-      kind: "view",
-      id: id,
-    },
-    cardinality: "one",
+    id: id,
   },
-  slots: [],
 });
 const sessionPage = (): WorkbenchPageContribution => ({
   ...page("session", "sessions"),
@@ -39,15 +34,10 @@ const sessionPage = (): WorkbenchPageContribution => ({
       },
     ],
   },
-  main: {
+  view: {
     kind: "view",
-    view: {
-      kind: "view",
-      id: "session",
-    },
-    cardinality: "one",
+    id: "session",
   },
-  slots: [],
 });
 const pages = [page("root"), page("detail", "root"), page("workspace", "root"), sessionPage(), page("sessions")];
 
@@ -69,7 +59,7 @@ test("a group opens its default child while remaining in the parent trail", () =
   const group: WorkbenchPageContribution = {
     ...page("messages"),
     params: { filter: { type: "string", default: "all" } },
-    main: { kind: "group", default: child.ref },
+    defaultPage: child.ref,
   };
   const declarations = [group, child];
   const target = normalizeWorkbenchPageTarget({
@@ -90,7 +80,7 @@ test("a group opens its default child while remaining in the parent trail", () =
 test("a group default must be an available child that opens without a resource", () => {
   const group: WorkbenchPageContribution = {
     ...page("messages"),
-    main: { kind: "group", default: page("compose").ref },
+    defaultPage: page("compose").ref,
   };
   for (const child of [
     undefined,

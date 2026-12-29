@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { createLayoutModel } from "./layout-model";
 import { createDefaultWorkbenchLayout, type WorkbenchWidgetPlacement } from "./layout-types";
 import {
@@ -7,6 +6,7 @@ import {
   reconcileOwnedWidgetLayout,
   type WorkbenchOwnedWidgetPlacement,
 } from "./owned-placement-layout";
+import type { PlacementIdentity } from "./placement-identity";
 
 test("reconciliation preserves visibility for chrome regions without placements", () => {
   for (const visible of [true, false]) {
@@ -33,17 +33,16 @@ const modeIdentity = (placementId: string, modeId = "project"): PlacementIdentit
   placementId,
   instanceKey: "default",
 });
-const pageIdentity = (pageId: string, slotId: string): PlacementIdentity => ({
-  kind: "page",
-  pageId,
-  slotId,
+const shellIdentity = (placementId: string): PlacementIdentity => ({
+  kind: "shell",
+  placementId,
   instanceKey: "default",
 });
 const renderedIdentities = (widgets: readonly WorkbenchWidgetPlacement[]) =>
   widgets.map((placement) => placement.placementIdentity);
 describe("owned placement layout reconciliation", () => {
   test("applies exact removals without deleting placements outside the published transition", () => {
-    const existing = owned(pageIdentity("ticket", "content"), "main", 0, "ticket-content", "ticket-view");
+    const existing = owned(shellIdentity("ticket.content"), "main", 0, "ticket-content", "ticket-view");
     const unrelated = owned(modeIdentity("navigation"), "sidenav", 0, "project-navigation", "navigation-view");
     const layout = reconcileOwnedWidgetLayout({
       layout: createDefaultWorkbenchLayout(),
@@ -65,12 +64,12 @@ describe("owned placement layout reconciliation", () => {
   test("keeps foreign widgets while replacing the complete owned set by identity", () => {
     const layout = createDefaultWorkbenchLayout();
     const foreign = { widgetId: "foreign", contributionId: "host.help" };
-    const staleIdentity = pageIdentity("old-page", "tools");
+    const staleIdentity = shellIdentity("old-page.tools");
     layout.regions.side = {
       ...layout.regions.side,
       widgets: [{ ...foreign }, { ...foreign, widgetId: "stale", placementIdentity: staleIdentity }],
     };
-    const page = owned(pageIdentity("ticket", "emoji"), "side", 10, "ticket-emoji");
+    const page = owned(shellIdentity("ticket.emoji"), "side", 10, "ticket-emoji");
     const mode = owned(modeIdentity("sessions"), "side", 20, "project-sessions");
     const next = reconcileOwnedWidgetLayout({ layout, placements: [mode, page] });
     expect(next.regions.side.widgets.map((placement) => placement.widgetId)).toEqual([
@@ -81,60 +80,17 @@ describe("owned placement layout reconciliation", () => {
     expect(renderedIdentities(next.regions.side.widgets)).toEqual([undefined, page.identity, mode.identity]);
     expect(next.regions.side.visible).toBe(true);
   });
-  test("retains auxiliary focus when a page adds content to the same region", () => {
+  test("retains auxiliary focus when the shell adds content to the same region", () => {
     const mode = owned(modeIdentity("sessions"), "side", 20, "project-sessions");
     const first = reconcileOwnedWidgetLayout({
       layout: createDefaultWorkbenchLayout(),
       placements: [mode],
       activate: [mode.identity],
     });
-    const emoji = owned(pageIdentity("ticket", "emoji"), "side", 10, "ticket-emoji");
+    const emoji = owned(shellIdentity("ticket.emoji"), "side", 10, "ticket-emoji");
     const next = reconcileOwnedWidgetLayout({ layout: first, placements: [mode, emoji] });
     expect(next.regions.side.activeWidgetId).toBe("project-sessions");
     expect(next.activeWidgetId).toBe("project-sessions");
-  });
-  test("binds page Sub Panels while shared resource panels remain independent", () => {
-    const board = owned(pageIdentity("workspaces", "content"), "main", 0, "board", "workspace-view");
-    const initial = reconcileOwnedWidgetLayout({
-      layout: createDefaultWorkbenchLayout(),
-      placements: [board],
-      activate: [board.identity],
-    });
-    const workspace = owned(
-      { ...pageIdentity("workspaces", "content"), instanceKey: "workspace:one" },
-      "main",
-      0,
-      "workspace",
-      "workspace-view",
-    );
-    workspace.value.resource = {
-      type: "workspace",
-      id: "workspace:one",
-    };
-    workspace.value.resourceKey = "workspace:one";
-    const terminal = owned(modeIdentity("terminal"), "secondary", 0, "terminal", "terminal-view");
-    terminal.value.resource = {
-      type: "terminal",
-      id: "terminal:one",
-    };
-    terminal.value.resourceKey = "terminal:one";
-    const tools = owned(pageIdentity("workspaces", "tools"), "side", 0, "tools", "tools-view");
-    const workspaceLayout = reconcileOwnedWidgetLayout({
-      layout: initial,
-      placements: [board, workspace, terminal, tools],
-      activate: [workspace.identity, terminal.identity],
-    });
-    const next = reconcileOwnedWidgetLayout({
-      layout: workspaceLayout,
-      placements: [board, workspace, terminal, tools],
-      activate: [board.identity],
-    });
-    expect(next.regions.secondary.widgets[0]?.resource).toEqual(terminal.value.resource);
-    expect(next.regions.secondary.widgets[0]).not.toHaveProperty("ownerResourceKey");
-    expect(next.regions.side.widgets[0]).toMatchObject({
-      widgetId: "tools",
-      ownerResourceKey: "workspace:one",
-    });
   });
   test("keeps unscoped mode chrome independent from the active Location", () => {
     const identity = modeIdentity("navigation");
@@ -149,7 +105,7 @@ describe("owned placement layout reconciliation", () => {
     expect(next.regions.sidenav.widgets[0]).not.toHaveProperty("ownerResourceKey");
   });
   test("updates placement input without changing instance identity", () => {
-    const identity = pageIdentity("ticket", "content");
+    const identity = shellIdentity("ticket.content");
     const firstPlacement = owned(identity, "main", 0, "ticket-original", "ticket-view");
     firstPlacement.value.resource = {
       type: "ticket",
@@ -177,12 +133,12 @@ describe("owned placement layout reconciliation", () => {
     });
   });
   test("does not reuse a rendered widget instance for a different owner", () => {
-    const previous = owned(pageIdentity("ticket", "tools"), "side", 0, "shared-instance");
+    const previous = owned(shellIdentity("ticket.tools"), "side", 0, "shared-instance");
     const current = reconcileOwnedWidgetLayout({
       layout: createDefaultWorkbenchLayout(),
       placements: [previous],
     });
-    const incoming = owned(pageIdentity("tickets", "tools"), "side", 0, "shared-instance");
+    const incoming = owned(shellIdentity("tickets.tools"), "side", 0, "shared-instance");
     expect(() => reconcileOwnedWidgetLayout({ layout: current, placements: [incoming] })).toThrow(
       "Rendered widget ID belongs to another placement: shared-instance",
     );
@@ -227,13 +183,13 @@ describe("owned placement layout reconciliation lifecycle", () => {
       "session-first",
     ]);
   });
-  test("removes only the outgoing page and activates the incoming primary in one layout update", () => {
+  test("removes only the outgoing location and activates the incoming one in one layout update", () => {
     const layout = createLayoutModel();
     const apply = (input: Omit<Parameters<typeof reconcileOwnedWidgetLayout>[0], "layout">) => {
       layout.restoreLayout(reconcileOwnedWidgetLayout({ ...input, layout: layout.getLayout() }));
     };
     const sessions = owned(modeIdentity("sessions"), "side", 20, "project-sessions");
-    const ticket = owned(pageIdentity("ticket", "content"), "main", 0, "ticket-content", "ticket-view");
+    const ticket = owned(shellIdentity("ticket.content"), "main", 0, "ticket-content", "ticket-view");
     apply({ placements: [sessions, ticket], activate: [ticket.identity] });
     const observed: string[][] = [];
     const unsubscribe = layout.store.subscribe((state) => {
@@ -243,7 +199,7 @@ describe("owned placement layout reconciliation lifecycle", () => {
           .map((placement) => placement.widgetId),
       );
     });
-    const tickets = owned(pageIdentity("tickets", "content"), "main", 0, "tickets-content", "tickets-view");
+    const tickets = owned(shellIdentity("tickets.content"), "main", 0, "tickets-content", "tickets-view");
     apply({ placements: [sessions, tickets], activate: [tickets.identity] });
     unsubscribe();
     expect(observed).toEqual([["tickets-content", "project-sessions"]]);
@@ -251,30 +207,9 @@ describe("owned placement layout reconciliation lifecycle", () => {
     expect(layout.getLayout().activeLocationWidgetId).toBe("tickets-content");
     expect(layout.getLayout().activeWidgetId).toBe("tickets-content");
   });
-  test("replaces an unowned location when a page primary becomes active", () => {
-    const layout = createDefaultWorkbenchLayout();
-    layout.regions.main = {
-      ...layout.regions.main,
-      widgets: [
-        {
-          widgetId: "unowned-session",
-          contributionId: "dashboard.session",
-          role: "location",
-        },
-      ],
-      activeWidgetId: "unowned-session",
-    };
-    layout.activeWidgetId = "unowned-session";
-    layout.activeLocationWidgetId = "unowned-session";
-    const lab = owned(pageIdentity("lab", "content"), "main", 0, "lab-content", "lab-view");
-    const next = reconcileOwnedWidgetLayout({ layout, placements: [lab], activate: [lab.identity] });
-    expect(next.regions.main.widgets.map((placement) => placement.widgetId)).toEqual(["lab-content"]);
-    expect(next.activeLocationWidgetId).toBe("lab-content");
-    expect(next.activeWidgetId).toBe("lab-content");
-  });
   test("closes an auxiliary region when its final placement disappears", () => {
     const mode = owned(modeIdentity("sessions"), "side", 20, "project-sessions");
-    const page = owned(pageIdentity("ticket", "emoji"), "side", 10, "ticket-emoji");
+    const page = owned(shellIdentity("ticket.emoji"), "side", 10, "ticket-emoji");
     const populated = reconcileOwnedWidgetLayout({ layout: createDefaultWorkbenchLayout(), placements: [mode, page] });
     const modeOnly = reconcileOwnedWidgetLayout({ layout: populated, placements: [mode] });
     const empty = reconcileOwnedWidgetLayout({ layout: modeOnly, placements: [] });

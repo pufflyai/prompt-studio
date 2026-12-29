@@ -110,15 +110,10 @@ const createTicketsNavigationModule = () => ({
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: ticketsView.id,
-        },
-        cardinality: "one",
+        id: ticketsView.id,
       },
-      slots: [],
     });
     ctx.navigationTrees.registerContribution({
       id: "story.tickets-navigation.project",
