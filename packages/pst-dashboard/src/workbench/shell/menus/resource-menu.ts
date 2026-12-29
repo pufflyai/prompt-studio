@@ -1,6 +1,6 @@
 import type { ResourceRef, WorkbenchCore, WorkbenchTabSnapshot, WorkbenchWidgetPlacement } from "../../model";
 import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
-import { viewActions } from "../../renderers/view-actions";
+import { resolveViewResource, viewActions } from "../../renderers/view-actions";
 import { placementMenuActions } from "../shared/placement-menu-actions";
 import { createMenuItems } from "./command-menu-items";
 import { actionsGroup, createWorkbenchResourceActions, toResourceContextAction } from "./resource-actions";
@@ -9,12 +9,13 @@ import { actionsGroup, createWorkbenchResourceActions, toResourceContextAction }
 export const createWorkbenchViewMenu = (workbench: WorkbenchCore, placement: WorkbenchWidgetPlacement | undefined) => {
   const viewId = placement?.viewId;
   if (!viewId) return [];
+  const resource = resolveViewResource(workbench, placement.resource);
   return createMenuItems({
     workbench,
     menuPath: [],
-    items: viewActions(workbench, { viewId, ownerOnly: true }),
+    items: viewActions(workbench, { viewId, resource, ownerOnly: true, viewOnly: true }),
     context: {
-      resource: placement.resource,
+      resource,
       placement: placement.placementIdentity,
       projectId: workbench.pages.store.getState().projectId,
     },

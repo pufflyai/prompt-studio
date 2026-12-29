@@ -326,7 +326,7 @@ test("floating buttons leave the header and lie over the body, each Panel's at i
   expect(counts).toEqual({ mounted: 1, unmounted: 0 });
 });
 
-test("an action in the menu has no button, unless the panel has no menu", async () => {
+test("an action in the menu has no button, unless no menu shows it", async () => {
   const action = (id: string, placement?: "menu"): Children[number] => ({
     kind: "action",
     subject: "view",
@@ -339,6 +339,15 @@ test("an action in the menu has no button, unless the panel has no menu", async 
     workbench.commands.registerCommand({ id: `owner.command.${name}`, label: name }, { execute() {} });
   await render(workbench);
   const names = () => buttons().map((button) => button.props["aria-label"]);
+  expect(names()).toEqual(["add"]);
+  await act(async () => workbench.fullscreen.enter());
+  expect(names()).toEqual(["add", "tidy"]);
+  await act(async () => workbench.fullscreen.exit());
+  expect(names()).toEqual(["add"]);
+  workbench.modes.registerMode({ id: "app", chrome: { nav: false }, activate() {} });
+  await act(async () => workbench.modes.setActiveMode("app"));
+  expect(names()).toEqual(["add", "tidy"]);
+  await act(async () => workbench.modes.setActiveMode(undefined));
   expect(names()).toEqual(["add"]);
   await act(async () => workbench.context.set(workbenchSingleTabContextKey, true));
   expect(names()).toEqual(["add", "tidy"]);

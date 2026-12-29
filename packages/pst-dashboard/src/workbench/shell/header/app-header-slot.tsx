@@ -1,7 +1,7 @@
 import { Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import type { WorkbenchCore } from "../../model";
-import { useModeChrome } from "../region/mode-chrome";
+import { useModeChrome } from "../region/use-mode-chrome";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ControlSlot } from "./control-slot";
 

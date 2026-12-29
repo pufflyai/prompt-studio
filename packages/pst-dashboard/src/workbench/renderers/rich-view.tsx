@@ -14,6 +14,7 @@ import {
 } from "../model";
 import { workbenchSingleTabContextKey } from "../model/workbench-built-ins";
 import { ControlSlot, useControlSlot } from "../shell/header/control-slot";
+import { useShowsPageLocation } from "../shell/header/use-page-location";
 import { useSingleHeader } from "../shell/header/use-single-header";
 import { useWorkbenchStore } from "../shell/shared/use-workbench-store";
 import { placesCollectionBar, sharedCollectionRow, useCollectionBarParts } from "./collection-bar-parts";
@@ -212,9 +213,10 @@ export const RichView = (props: Props) => {
   const popoverControls = useControlSlot("popover-controls");
   const popoverHeader = input.statusBar && !nested && !placesCollectionBar(content) ? popoverControls : undefined;
   const ownMenu = primary && needsOwnMenu(input);
+  const showsPageLocation = useShowsPageLocation(workbench);
   const actions = useViewActions(input, viewId, resource, {
     ownerOnly: !primary,
-    hasMenu: primary && !ownMenu,
+    hasMenu: primary && !ownMenu && (input.panel.region !== "main" || showsPageLocation),
   });
   const row = sharedCollectionRow(view, {
     besideTabs: Boolean(besideTabs),
