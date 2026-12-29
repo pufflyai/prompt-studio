@@ -192,6 +192,11 @@ test("the live SQLite package cannot load migration code or PostgreSQL drivers, 
         'require("pglite-previous");',
         'import "../pst-db-migration/src/index";',
         'import "drizzle-orm/pg-core";',
+        'import "drizzle-orm/pg-proxy";',
+        'new Worker(new URL("../pst-db-migration/src/worker.ts", import.meta.url));',
+        'new Worker("../pst-db-migration/src/other.ts");',
+        'const example = `new Worker("../example.ts")`;',
+        'new Worker(new URL("./sqlite.ts", import.meta.url));',
         'import "./node_modules/pg/lib";',
       ].join("\n"),
     );
@@ -213,10 +218,14 @@ test("the live SQLite package cannot load migration code or PostgreSQL drivers, 
       "pglite-previous",
       "drizzle-orm/pglite",
       "drizzle-orm/pg-core",
+      "drizzle-orm/pg-proxy",
       "./node_modules/pg/lib",
     ])
       expect(errors).toContain(`forbidden import "${specifier}"`);
-    expect(errors).toContain('relative import escapes the package root ("../pst-db-migration/src/index")');
+    for (const file of ["index", "worker.ts", "other.ts"])
+      expect(errors).toContain(`relative import escapes the package root ("../pst-db-migration/src/${file}")`);
+    expect(errors).not.toContain("example.ts");
+    expect(errors).not.toContain("sqlite.ts");
   } finally {
     rmSync(root, { force: true, recursive: true });
   }

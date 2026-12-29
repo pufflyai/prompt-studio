@@ -154,6 +154,7 @@ export const FORBIDDEN_SPECIFIERS: Record<string, string[]> = {
     "@electric-sql/pglite",
     "@electric-sql/pglite-icu-full",
     "drizzle-orm/pg-core",
+    "drizzle-orm/pg-proxy",
     "drizzle-orm/pglite",
     "drizzle-orm/node-postgres",
     "drizzle-orm/postgres-js",

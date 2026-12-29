@@ -30,7 +30,7 @@ import {
 import { clientEventTransportViolations } from "./client-event-transport";
 import { dashboardWorkbenchFileViolation, dashboardWorkbenchImportViolation } from "./dashboard-workbench-boundaries";
 import { checkExtensionRegistryResolution, type ExtensionPackageDependencies } from "./extension-registry-resolution";
-import { sourceImports } from "./source-imports";
+import { sourceImports, workerEntrypoints } from "./source-imports";
 import { syncModuleViolation } from "./sync-module-boundaries";
 
 const SKIP_DIRS = new Set(["node_modules", "dist", ".cache", "__test-tmp__", "_reference", "canvas-test-static"]);
@@ -266,7 +266,9 @@ const checkSourceImports = (pkg: WorkspacePackage, workspace: Workspace, errors:
     const importSource = relativeFile.endsWith(".canvas.tsx")
       ? source.replace(/import\s+type\s+\{[^}]*\}\s+from\s+["']@pstdio\/canvas["'];?/g, "")
       : source;
-    for (const specifier of sourceImports(importSource)) {
+    const imports = sourceImports(importSource);
+    if (pkg.name === "pst-db") imports.push(...workerEntrypoints(importSource, file));
+    for (const specifier of imports) {
       const syncViolation = syncModuleViolation(relativeFile, specifier);
       if (syncViolation) errors.push(syncViolation);
       const workbenchViolation = dashboardWorkbenchImportViolation(relativeFile, specifier);
