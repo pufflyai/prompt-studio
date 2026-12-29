@@ -66,6 +66,10 @@ test("six bubbles stay visible, seven collapse until expanded or the hidden part
   // Opening the message that a link restored must not fold the ones around it.
   const post = new Set([rowKey({ item: root, part: "post-more" })]);
   expect(threadRows(turns, undefined, focus, post).rows).toHaveLength(7);
+  root.unsent = "Offline";
+  expect(threadRows(turns)).toMatchObject({ expanded: false, additionalCount: 0 });
+  expect(parts()).not.toContain("expand");
+  root.unsent = undefined;
   root.isAutomated = true;
   reply.status = "running";
   expect(parts()).toEqual(["opening", "post-p", "post-more", "answer", "prompt", "answer", "status"]);

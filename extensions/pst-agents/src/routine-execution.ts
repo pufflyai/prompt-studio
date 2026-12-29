@@ -6,7 +6,8 @@ import {
   readRoutinePrompt,
   updateOccurrence,
 } from "./routine-store";
-import { AgentBusy, loadRun, retrySavedRun, wakeAgent, wakeRunId } from "./runs";
+import { AgentBusy, loadRun, retrySavedRun, wakeAgent } from "./runs";
+import { wakeRunId } from "./storage";
 
 const working = new Set<string>();
 

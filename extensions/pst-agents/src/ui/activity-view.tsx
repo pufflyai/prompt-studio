@@ -22,6 +22,12 @@ export interface ActivityTurn {
   markdown: string;
   attachments?: ActivityFile[];
   status: string;
+  /** Set while this device is sending the message. */
+  sendKey?: string;
+  /** Why the message could not be sent. */
+  unsent?: string;
+  /** The unsent message can return to its field. */
+  canEdit?: boolean;
   opening?: RunMessage;
   posts?: RunMessage[];
   answer: { text: string; createdAt?: number; truncated: boolean } | null;
@@ -39,10 +45,15 @@ export interface ActivityViewProps {
   refreshing?: boolean;
   loading?: boolean;
   error?: string;
-  replyError?: { threadId?: string; message: string };
-  sentId?: string;
+  /** The message sent last. Activity scrolls to it when it is at the end of the list. */
+  sentKey?: string;
+  onRetrySend?(sendKey: string): void;
+  /** Returns an unsent message to its field. */
+  onEditSend?(sendKey: string): void;
   name: string;
   drafts: Record<string, string>;
+  /** The field that just received an unsent message to edit, and takes focus. */
+  editing?: string;
   files: Record<string, File[]>;
   readImage?: ReadImage;
   onFiles(files: File[], threadId?: string): void;
@@ -99,10 +110,12 @@ export function ActivityView(props: ActivityViewProps) {
   const lastSeen = useRef<string | undefined>(undefined);
   const focus = useRef(props.focus);
   const feed = activityFeed(items, props.sessionActions, !!queryThread);
-  const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
+  const sent = props.sentKey ? items.find((item) => item.sendKey === props.sentKey) : undefined;
+  const sentKey = sent?.sendKey;
+  const sentId = sent?.id;
   const last = feed.at(-1);
   // A reply can go to an earlier thread, and Planner changes can follow the last one.
-  const endsFeed = !!last && "turns" in last && last.turns.some((item) => item.id === accepted);
+  const endsFeed = !!sent && !!last && "turns" in last && last.turns.includes(sent);
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
       lastThread.current = queryThread;
@@ -111,10 +124,10 @@ export function ActivityView(props: ActivityViewProps) {
     const node = viewport.current;
     const body = content.current;
     if (loading || !node || !body) return;
-    if (accepted && accepted !== lastSeen.current) {
-      lastSeen.current = accepted;
+    if (sentKey && sentId && sentKey !== lastSeen.current) {
+      lastSeen.current = sentKey;
       if (endsFeed) followsTail.current = true;
-      else if (revealSent(node, accepted, footer.current?.offsetHeight ?? 0)) followsTail.current = false;
+      else if (revealSent(node, sentId, footer.current?.offsetHeight ?? 0)) followsTail.current = false;
     }
     const follow = () => {
       if (!node.clientHeight) return;
@@ -140,7 +153,7 @@ export function ActivityView(props: ActivityViewProps) {
     if (footer.current) observer.observe(footer.current);
     observer.observe(body);
     return () => observer.disconnect();
-  }, [queryThread, loading, accepted, endsFeed]);
+  }, [queryThread, loading, sentKey, sentId, endsFeed]);
   const view = {
     ...props,
     onExpand: () => {
