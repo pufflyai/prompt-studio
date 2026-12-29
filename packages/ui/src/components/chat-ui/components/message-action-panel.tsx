@@ -76,7 +76,8 @@ export const MessageActionPanel = (props: MessageActionPanelProps) => {
   const isUserMessage = message.role === "user";
   return (
     <>
-      <HStack gap="xs" minH="6">
+      {/* Selecting across messages takes their text, not the sender and time between them. */}
+      <HStack gap="xs" minH="6" userSelect="none">
         {!isUserMessage && sender}
         {unsent && timestampLabel ? <MessageTimestamp message={message} /> : null}
         {showTray ? (

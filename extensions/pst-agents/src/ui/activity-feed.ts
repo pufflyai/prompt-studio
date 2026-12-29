@@ -38,7 +38,8 @@ export function threadRows(turns: ActivityTurn[], expansion?: boolean, focus?: A
   }
   const messages = rows.filter((row) => row.part !== "status");
   if (messages.length <= 6) return { rows, expanded: false, additionalCount: 0 };
-  const middle = messages.slice(2, -2);
+  // A message that was not sent waits for the reader, so it never collapses.
+  const middle = messages.slice(2, -2).filter((row) => !row.item.unsent);
   // Restoring a link reveals its message until the person explicitly collapses the thread.
   const expanded = expansion ?? middle.some((row) => row.item.id === focus?.id && row.part === focus.part);
   if (expanded) return { rows, expanded, additionalCount: middle.length };
