@@ -90,13 +90,32 @@ jobs:
         run: bun __test-tmp__/native-installer/scripts/ci/install-native-dependencies.ts
       - name: "[phase:build] Build desktop test dependencies"
         run: bun run build -- --scope @pstdio/desktop --include-dependencies
+      - name: Download the immutable candidate identity
+        uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
+        if: always()
+        with:
+          artifact-ids: ${{ inputs.candidate_artifact_id }}
+          run-id: ${{ inputs.candidate_artifact_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
       - name: Download the exact signed release app
         if: inputs.channel != 'nightly' || matrix.platform != 'win32'
-        uses: actions/download-artifact@v4
-        with:
-          name: validation-app-${{ matrix.target }}
-          run-id: ${{ inputs.artifact_run_id }}
-          github-token: ${{ github.token }}
+        shell: bash
+        env:
+          APP_NAME: validation-app-${{ matrix.target }}
+        run: |
+          # Bind the transfer to the frozen inventory and verify the complete ZIP before extraction.
+          id=$(jq -er --arg name "$APP_NAME" '.artifacts[] | select(.name == $name) | .id' production-candidate.json)
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > validation-app.zip
+          bun -e '
+            const { artifacts } = await Bun.file("production-candidate.json").json();
+            const app = artifacts.find(a => a.name === process.env.APP_NAME);
+            const hash = new Bun.CryptoHasher("sha256");
+            for await (const chunk of Bun.file("validation-app.zip").stream()) hash.update(chunk);
+            if ("sha256:" + hash.digest("hex") !== app.digest) throw new Error("Signed app archive digest mismatch");
+          '
+          unzip -o validation-app.zip
+          rm validation-app.zip
       - name: Restore the exact release app
         if: inputs.channel != 'nightly' || matrix.platform != 'win32'
         shell: bash
@@ -124,14 +143,6 @@ jobs:
       - name: "[phase:test] Test the declared shared or native packaged contract"
         if: inputs.kind == 'functional'
         run: bun scripts/test.ts --artifact packaged-desktop --prebuilt --out test-results/ci/desktop-contract-plan.json
-      - name: Download the immutable candidate identity
-        uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
-        if: always()
-        with:
-          artifact-ids: ${{ inputs.candidate_artifact_id }}
-          run-id: ${{ inputs.candidate_artifact_run_id || github.run_id }}
-          github-token: ${{ github.token }}
-          merge-multiple: true
       - name: Attest actual consumer inputs and outcome
         if: always()
         env:
