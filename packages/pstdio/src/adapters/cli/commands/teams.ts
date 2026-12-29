@@ -66,15 +66,16 @@ export const teamsCommand = {
         "invite-link <accountId>",
         "Create a link that several people can use to join a team",
         (command) =>
-          team(command)
-            .option("project", { type: "string", describe: "The team project to open after joining" })
-            .option("reset", { type: "boolean", default: false, describe: "Stop every earlier link of this team" }),
-        async ({ accountId, project, reset }) => {
+          team(command).option("reset", {
+            type: "boolean",
+            default: false,
+            describe: "Stop every earlier link of this team",
+          }),
+        async ({ accountId, reset }) => {
           print(
             await apiClient().account.writeTeamMembership({
               op: "inviteLink",
               accountId,
-              workbenchId: project,
               ...(reset && { reset }),
             }),
           );

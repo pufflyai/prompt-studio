@@ -2,6 +2,7 @@ import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
 import type { TeamInviteLinkInput } from "pst-sync-contracts";
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerTransaction } from "./database";
+import { ProjectRefused } from "./project-deletion";
 import { teamInvitations, teamMembers, workbenches } from "./schema";
 import { TeamMembershipDenied } from "./teams";
 
@@ -24,7 +25,7 @@ export const createTeamInviteLink = async (
       .select({ id: workbenches.id })
       .from(workbenches)
       .where(and(eq(workbenches.accountId, accountId), eq(workbenches.id, workbenchId)));
-    if (!project) throw new TeamMembershipDenied("This project is not in the team");
+    if (!project) throw new ProjectRefused("This project is not in the team", 409);
   }
   if (reset)
     await transaction

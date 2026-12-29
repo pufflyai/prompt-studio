@@ -142,7 +142,9 @@ export const createNativeTeamMembership = (input: {
               const { workbenchId, reset } = request;
               return teamInviteLinkSchema.parse(
                 await call(`${teamPath(request.accountId)}/invite-links`, { workbenchId, reset }).catch((error) => {
-                  if (error instanceof ManagerRequestDenied && [404, 405].includes(error.status))
+                  if (!(error instanceof ManagerRequestDenied)) throw error;
+                  if (error.status === 409) throw new AccountRequestError("This project is not in the team");
+                  if ([404, 405].includes(error.status))
                     throw new AccountRequestError("This Cloud service cannot create invite links yet");
                   throw error;
                 }),

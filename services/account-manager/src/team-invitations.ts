@@ -186,14 +186,19 @@ export const cancelTeamInvitation = async (transaction: ManagerTransaction, acco
     .where(and(pendingFor(accountId), eq(teamInvitations.id, id)));
 };
 
-export const removeTeamMember = async (transaction: ManagerTransaction, accountId: string, userId: string) => {
+export const removeTeamMember = async (
+  transaction: ManagerTransaction,
+  accountId: string,
+  userId: string,
+  left = false,
+) => {
   const projects = await teamUserProjectIds(transaction, accountId, userId);
   const [removed] = await transaction
     .delete(teamMembers)
     .where(and(eq(teamMembers.accountId, accountId), eq(teamMembers.userId, userId), eq(teamMembers.role, "member")))
     .returning({ userId: teamMembers.userId });
   if (!removed) return;
-  await cancelTeamInviteCodes(transaction, accountId);
+  await cancelTeamInviteCodes(transaction, accountId, left);
   await cancelOwnershipOnRemoval(transaction, accountId, userId);
   if (projects.length) await rotateProjectSharedKeys(transaction, accountId, projects);
 

@@ -74,9 +74,14 @@ export const inspectInvitationForPage = async (
   secret: string,
   readProfile: ReadProfile,
 ) => {
-  const view = await inspectTeamInvitation(transaction, userId, secret);
-  const details = await pageDetails(transaction, userId, secret, view.state === "joined");
-  return { ...view, ...details, signedInAs: (await readProfile(transaction, userId))?.email };
+  const { teamName, ...view } = await inspectTeamInvitation(transaction, userId, secret);
+  const signedInAs = (await readProfile(transaction, userId))?.email;
+  if (view.state === "pending" || view.state === "joined")
+    return { ...view, ...(await pageDetails(transaction, userId, secret, view.state === "joined")), signedInAs };
+  // A link that no longer works, also one that leaked, tells nothing about the team.
+  const row = await readInvitation(transaction, digestCredential(secret));
+  const link = row !== undefined && row.invitation.usesLeft !== null;
+  return { ...view, link, ...(!link && { teamName }), signedInAs };
 };
 
 export const acceptInvitationForPage = async (transaction: ManagerTransaction, userId: string, secret: string) => ({

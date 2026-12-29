@@ -3,6 +3,7 @@ const page = location.pathname;
 const base = page.slice(0, -"/v1/team-invitation".length);
 const key = page;
 const joinKey = page + "/join";
+const switchKey = page + "/switch";
 const actions = document.querySelector("#actions");
 const message = document.querySelector("#message");
 const title = document.querySelector("h1");
@@ -44,8 +45,11 @@ const providers = {
   github: { label: "GitHub", endpoint: "https://github.com/login/oauth/authorize" },
 };
 
-async function signIn(provider, invitation, { changeAccount = false, join = false } = {}) {
-  if (changeAccount && !(await post("/api/auth/sign-out", {})).ok) throw new Error();
+async function signOut() {
+  if (!(await post("/api/auth/sign-out", {})).ok) throw new Error();
+}
+
+async function signIn(provider, invitation, { chooseAccount = false, join = false } = {}) {
   const callbackURL = new URL(page, location.origin).href;
   const result = await post("/api/auth/sign-in/social", {
     provider,
@@ -56,7 +60,7 @@ async function signIn(provider, invitation, { changeAccount = false, join = fals
   const url = new URL((await result.json()).url);
   if (url.origin + url.pathname !== providers[provider].endpoint) throw new Error();
   if (invitation !== secret) return;
-  if (changeAccount) url.searchParams.set("prompt", "select_account");
+  if (chooseAccount) url.searchParams.set("prompt", "select_account");
   // Someone who chose "Sign in to join" has already answered the question the page would ask next.
   if (join) sessionStorage.setItem(joinKey, invitation);
   location.assign(url);
@@ -75,6 +79,7 @@ const heading = ({ inviter, teamName }) =>
 function showOutcome(view) {
   sessionStorage.removeItem(key);
   sessionStorage.removeItem(joinKey);
+  sessionStorage.removeItem(switchKey);
   secret = null;
   identity.textContent = "";
   if (view.state !== "joined") {
@@ -87,15 +92,8 @@ function showOutcome(view) {
   }
   title.textContent = view.teamName ? "You are in " + view.teamName : "Team invitation";
   message.textContent = "Open the app to get started.";
-  const project = view.projectId && encodeURIComponent(view.projectId);
   show(
-    {
-      label: "Open Prompt Studio",
-      primary: true,
-      href: project
-        ? "pst://extension-resource/project/" + project + "?extensionId=pstdio&projectId=" + project
-        : "pst://open",
-    },
+    { label: "Open Prompt Studio", primary: true, href: "pst://open" },
     { label: "Download Prompt Studio", href: "https://prompt.studio" },
   );
 }
@@ -118,6 +116,8 @@ function askToSignIn(challenge, invitation, signInFailed) {
     showOutcome(challenge);
     return;
   }
+  // The provider can return the same account without a question, so ask it to show the choice and do not join by itself.
+  const switching = sessionStorage.getItem(switchKey) === invitation;
   title.textContent = heading(challenge);
   identity.textContent = "";
   message.textContent = signInFailed
@@ -126,7 +126,7 @@ function askToSignIn(challenge, invitation, signInFailed) {
   show(...challenge.providers.map((provider) => ({
     label: "Continue with " + providers[provider].label,
     icon: provider,
-    run: () => signIn(provider, invitation, { join: challenge.link }),
+    run: () => signIn(provider, invitation, { chooseAccount: switching, join: challenge.link && !switching }),
   })));
 }
 
@@ -152,7 +152,10 @@ async function readInvitation(invitation = secret, signInFailed = false) {
     message.textContent = "This invitation was sent to a different verified " + label + " account.";
     show({
       label: "Switch " + label + " account",
-      run: () => signIn(provider, invitation, { changeAccount: true }),
+      run: async () => {
+        await signOut();
+        await signIn(provider, invitation, { chooseAccount: true });
+      },
     });
     return;
   }
@@ -173,7 +176,8 @@ async function readInvitation(invitation = secret, signInFailed = false) {
   else show(join, {
     label: "Use another account",
     run: async () => {
-      if (!(await post("/api/auth/sign-out", {})).ok) throw new Error();
+      await signOut();
+      sessionStorage.setItem(switchKey, invitation);
       await readInvitation(invitation);
     },
   });
@@ -186,6 +190,7 @@ function loadInvitation() {
   if (fragment || signInFailed) history.replaceState(null, "", page);
   if (fragment) {
     sessionStorage.removeItem(joinKey);
+    sessionStorage.removeItem(switchKey);
     if (/^[A-Za-z0-9_-]{43}$/.test(fragment)) sessionStorage.setItem(key, fragment);
     else sessionStorage.removeItem(key);
   }

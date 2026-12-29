@@ -84,6 +84,8 @@ test("an invite link names its project, and an older Cloud service says that it 
   expect(calls).toEqual([
     { path: "/v1/teams/team%2Fone/invite-links", body: { workbenchId: "product-launch", reset: undefined } },
   ]);
+  status = 409;
+  await expect(membership.write(request, initial)).rejects.toThrow("This project is not in the team");
   for (status of [404, 405])
     await expect(membership.write(request, initial)).rejects.toThrow(
       "This Cloud service cannot create invite links yet",

@@ -155,23 +155,26 @@ test("a link names the team, joins after the sign-in it asked for and opens the 
   const view = await openPage({
     [signIn]: () => Response.json({ url: microsoft }),
     [inspect]: () => inspection.clone(),
+    "/api/auth/sign-out": () => {
+      inspection = Response.json({ ...team, providers }, { status: 401 });
+      return Response.json({});
+    },
     [accept]: () => {
       joins += 1;
-      return Response.json({ ...team, state: "joined", projectId: "product launch" });
+      return Response.json({ ...team, state: "joined" });
     },
   });
   expect(view.title()).toBe("Alex Morgan invited you to Studio Team");
   expect(view.message()).toBe("Sign in to join.");
   expect(view.labels()).toEqual(["Continue with Google", "Continue with Microsoft", "Continue with GitHub"]);
   await view.press("Continue with Microsoft");
+  expect(view.state.navigation?.searchParams.has("prompt")).toBe(false);
 
   inspection = Response.json({ ...team, state: "pending", signedInAs: "morgan@example.test", opensAllProjects: true });
   await view.reload();
   expect(joins).toBe(1);
   expect(view.title()).toBe("You are in Studio Team");
-  expect(view.link("Open Prompt Studio")).toBe(
-    "pst://extension-resource/project/product%20launch?extensionId=pstdio&projectId=product%20launch",
-  );
+  expect(view.link("Open Prompt Studio")).toBe("pst://open");
   expect(view.link("Download Prompt Studio")).toBe("https://prompt.studio");
 
   // Someone who was signed in already must choose to join.
@@ -179,6 +182,16 @@ test("a link names the team, joins after the sign-in it asked for and opens the 
   expect(joins).toBe(1);
   expect(view.identity()).toBe("Signed in as morgan@example.test");
   expect(view.message()).toBe("You will be able to open every project in this team.");
+  expect(view.labels()).toEqual(["Join team", "Use another account"]);
+
+  // The provider must ask which account to use, and the page must ask before it joins with that one.
+  await view.press("Use another account");
+  await view.press("Continue with Microsoft");
+  expect(view.state.navigation?.searchParams.get("prompt")).toBe("select_account");
+  inspection = Response.json({ ...team, state: "pending", signedInAs: "morgan@work.test", opensAllProjects: true });
+  await view.reload();
+  expect(joins).toBe(1);
+  expect(view.identity()).toBe("Signed in as morgan@work.test");
   expect(view.labels()).toEqual(["Join team", "Use another account"]);
 });
 

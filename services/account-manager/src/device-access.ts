@@ -222,7 +222,7 @@ export const createDeviceAccess = (
     leave: (token: string, id: string) =>
       team(token, id, (transaction, accountId, userId, role) => {
         if (role === "owner") throw new TeamMembershipDenied("Transfer ownership before leaving the team");
-        return removeTeamMember(transaction, accountId, userId);
+        return removeTeamMember(transaction, accountId, userId, true);
       }),
     inspectInvitation: (token: string, secret: unknown) =>
       apply(token, (transaction, { accountId }) => inspectTeamInvitation(transaction, accountId, secret)),

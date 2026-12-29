@@ -117,7 +117,7 @@ test("one link joins several people to a team and all its projects, and to no ot
 
     expect((await morgan.app(`/v1/teams/${studio}/invite-links`, {})).status).toBe(403);
     expect((await outsider.app(`/v1/teams/${studio}/invite-links`, {})).status).not.toBe(201);
-    expect((await alex.app(`/v1/teams/${studio}/invite-links`, { workbenchId: "candidates" })).status).toBe(403);
+    expect((await alex.app(`/v1/teams/${studio}/invite-links`, { workbenchId: "candidates" })).status).toBe(409);
   } finally {
     await close();
   }
@@ -167,18 +167,61 @@ test("a new link leaves earlier ones working, and a reset stops them all but no 
   }
 });
 
-test("a removed person loses every project and cannot come back with an earlier link", async () => {
+test("a removed person loses every project, and nobody can use the links from before the removal", async () => {
   const { person, createTeam, link, join, close } = open();
   try {
     const alex = await person();
-    const morgan = await person();
+    const [morgan, casey] = [await person(), await person()];
     const team = await createTeam(alex, ["product-launch"]);
     const invite = await link(alex, team);
     expect((await join(morgan, invite.secret)).status).toBe(200);
     expect((await alex.app(`/v1/teams/${team}/members/${morgan.accountId}/remove`, {})).status).toBe(200);
     expect((await morgan.app(`/v1/workbenches?accountId=${team}`)).status).not.toBe(200);
-    expect((await join(morgan, invite.secret)).status).toBe(403);
+    // Morgan could otherwise come back with the link under another account.
+    for (const each of [morgan, casey]) expect((await join(each, invite.secret)).status).toBe(403);
     expect((await join(morgan, (await link(alex, team)).secret)).status).toBe(200);
+  } finally {
+    await close();
+  }
+});
+
+test("someone who leaves does not stop the link for the others", async () => {
+  const { person, createTeam, link, join, close } = open();
+  try {
+    const alex = await person();
+    const [morgan, casey] = [await person(), await person()];
+    const team = await createTeam(alex, []);
+    const invite = await link(alex, team);
+    expect((await join(morgan, invite.secret)).status).toBe(200);
+    expect((await morgan.app(`/v1/teams/${team}/leave`, {})).status).toBe(200);
+    expect((await join(casey, invite.secret)).status).toBe(200);
+    expect((await join(morgan, invite.secret)).status).toBe(403);
+  } finally {
+    await close();
+  }
+});
+
+test("a link that no longer works says nothing about its team", async () => {
+  const { person, createTeam, link, signedOut, connection, close } = open();
+  try {
+    const alex = await person();
+    const outsider = await person();
+    const team = await createTeam(alex, []);
+    const expired = await link(alex, team);
+    await connection.db
+      .update(teamInvitations)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(teamInvitations.id, expired.id));
+    const { secret } = await link(alex, team);
+    await link(alex, team, { reset: true });
+    for (const dead of [expired.secret, secret]) {
+      const before = await signedOut(dead);
+      expect(before).toEqual({ error: "Sign in first", link: true, state: "canceled", providers: ["google"] });
+      const { body } = await outsider.page("inspect", dead);
+      expect(body.link).toBe(true);
+      expect(JSON.stringify(body)).not.toContain("Studio Team");
+      expect(body.inviter).toBeUndefined();
+    }
   } finally {
     await close();
   }
