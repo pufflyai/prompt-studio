@@ -9,7 +9,9 @@ afterAll(() => fixture.close());
 
 test("a service open to everyone gives new people and teams Cloud without an operator", async () => {
   const owner = fixture.owner();
-  const authentication = createAuthenticationFixture(fixture.databaseUrl, { cloudAccess: "everyone" });
+  // Managed databases can put their own connection options in the address.
+  const databaseUrl = `${fixture.databaseUrl}?options=-c%20statement_timeout%3D30000`;
+  const authentication = createAuthenticationFixture(databaseUrl, { cloudAccess: "everyone" });
   try {
     const device = await connectDevice(owner, await provisionAccount(owner, false));
     const access = authentication.auth.devices;

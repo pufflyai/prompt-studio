@@ -1,8 +1,9 @@
 #!/bin/sh
 # Starts a self-hosted Prompt Studio Cloud from the files in this folder.
 # Usage: ./setup.sh <release version>, for example ./setup.sh 0.54.0
-# Running it again keeps every value that .env already has.
+# Running it again keeps your settings and passwords. A version installs the images of that release.
 set -eu
+umask 077
 cd "$(dirname "$0")"
 
 version="${1:-}"
@@ -14,18 +15,22 @@ missing() { case "$(value "$1")" in "" | *REPLACE*) return 0 ;; *) return 1 ;; e
 save() {
   grep -v "^$1=" .env > .env.next || true
   printf '%s=%s\n' "$1" "$2" >> .env.next
-  chmod 600 .env.next
   mv .env.next .env
 }
 
 for name in RELAY_DOMAIN MANAGER_DOMAIN; do
   case "$(value "$name")" in
     "" | *REPLACE* | *.example.com) echo "Set $name in .env." >&2; exit 1 ;;
+    *[!A-Za-z0-9.-]*) echo "$name in .env must be only the domain, without https://, quotes or comments." >&2; exit 1 ;;
   esac
 done
 case "$(value SIGN_IN_ALLOWLIST)" in
   *@example.org*) echo "Set SIGN_IN_ALLOWLIST in .env to the people who can sign in." >&2; exit 1 ;;
 esac
+if [ -n "$(value GITHUB_CLIENT_ID)" ] && [ -n "$(value SIGN_IN_ALLOWLIST)" ] && [ -z "$(value GITHUB_USER_IDS)" ]; then
+  echo "Set GITHUB_USER_IDS in .env. SIGN_IN_ALLOWLIST does not cover GitHub sign-in." >&2
+  exit 1
+fi
 for provider in GOOGLE MICROSOFT GITHUB; do
   for field in CLIENT_ID CLIENT_SECRET; do
     case "$(value "${provider}_$field")" in
@@ -37,14 +42,19 @@ done
 for service in relay account-manager; do
   name=RELAY_IMAGE
   [ "$service" = relay ] || name=MANAGER_IMAGE
-  missing "$name" || continue
-  [ -n "$version" ] || { echo "Pass the release version to install, for example ./setup.sh 0.54.0" >&2; exit 1; }
+  if [ -z "$version" ]; then
+    missing "$name" || continue
+    echo "Pass the release version to install, for example ./setup.sh 0.54.0" >&2
+    exit 1
+  fi
   image="ghcr.io/pufflyai/prompt-studio/$service"
-  digest="$(docker buildx imagetools inspect "$image:$version" --format '{{.Manifest.Digest}}')"
-  save "$name" "$image@$digest"
+  docker pull --quiet "$image:$version" > /dev/null
+  pinned="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$version" | grep "^$image@" | head -n 1)"
+  [ -n "$pinned" ] || { echo "Could not read the digest of $image:$version." >&2; exit 1; }
+  save "$name" "$pinned"
 done
 
-for name in RELAY_DB_PASSWORD MANAGER_DB_PASSWORD S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY BETTER_AUTH_SECRET; do
+for name in RELAY_DB_PASSWORD MANAGER_DB_PASSWORD S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY BETTER_AUTH_SECRET PROJECT_DELETION_RELAY_TOKEN; do
   if missing "$name"; then save "$name" "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"; fi
 done
 

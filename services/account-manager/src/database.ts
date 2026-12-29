@@ -13,17 +13,22 @@ export const readCloudAccess = (value: string | undefined) => {
 };
 export const cloudAccessSetting = "pstdio.cloud_access";
 
+// Options in the URL replace options given to the pool, so both have to travel in the URL.
+const withCloudAccess = (databaseUrl: string, access: CloudAccess) => {
+  const url = new URL(databaseUrl);
+  const options = [url.searchParams.get("options"), `-c ${cloudAccessSetting}=${access}`].filter(Boolean);
+  url.searchParams.set("options", options.join(" "));
+  return url.href;
+};
+
 // The manager shares the database server with the relay; a small pool queues bursts instead of
 // exhausting the server's connection slots.
 export const connectManager = (databaseUrl: string, poolMax = 4, cloudAccess: CloudAccess = "granted") => {
   if (!databaseUrl) throw new Error("Account authority requires a private PostgreSQL URL");
   // Every query on this connection sees the operator's choice, so no Cloud check can miss it.
   // Only "everyone" needs it, because some connection poolers refuse startup options.
-  const pool = new Pool({
-    connectionString: databaseUrl,
-    max: poolMax,
-    ...(cloudAccess === "everyone" && { options: `-c ${cloudAccessSetting}=${cloudAccess}` }),
-  });
+  const connectionString = cloudAccess === "everyone" ? withCloudAccess(databaseUrl, cloudAccess) : databaseUrl;
+  const pool = new Pool({ connectionString, max: poolMax });
   let closing: Promise<void> | undefined;
   return { db: drizzle(pool), close: () => (closing ??= pool.end()) };
 };

@@ -43,11 +43,16 @@ This gives everyone you allow project sync and teams. There is nothing to pay. C
 You need a computer with Docker and the Compose plugin that is always on, two domain names that point to it, and ports 80 and 443 open.
 
 1. Copy these four files from `infra/relay/` to a folder on that computer: `compose.yaml`, `Caddyfile`, `setup.sh` and `.env.example`. Rename the last one `.env`.
-2. Create a [Google](https://console.cloud.google.com/apis/credentials), Microsoft or GitHub sign-in client. For Google, the redirect address is `https://<manager domain>/api/auth/callback/google`. For the others, see [Microsoft](0007-account-manager.md#microsoft-web-application-registration) and [GitHub](0007-account-manager.md).
+2. Create a [Google](https://console.cloud.google.com/apis/credentials), Microsoft or GitHub sign-in client. For Google, the redirect address is `https://<manager domain>/api/auth/callback/google`. For the others, see [Microsoft](0007-account-manager.md#microsoft-web-application-registration) and [GitHub](0007-account-manager.md#github-sign-in).
 3. Fill in the first part of `.env`: your two domains, who can sign in, and the sign-in client.
 4. Run `./setup.sh <version>` with the Prompt Studio release you use, such as `./setup.sh 0.54.0`.
 
-The script creates the passwords, picks the matching images, starts the services and connects them. Run it again after changing `.env`. It keeps every value that is already there.
+The script creates the passwords, picks the matching images, starts the services and connects them. Your settings and passwords stay the same when you run it again:
+
+- After changing `.env`, run `./setup.sh`.
+- To install another release, [back up](#keys-and-recovery) and run `./setup.sh <version>`.
+
+`CLOUD_ACCESS` needs release 0.54.0 or later.
 
 On each computer, run the `pst login --manager …` command that the script prints. Then turn on sync for a project.
 
@@ -55,7 +60,7 @@ On each computer, run the `pst login --manager …` command that the script prin
 
 Two settings work together:
 
-- `SIGN_IN_ALLOWLIST` decides who can sign in. Without it, anyone with an account at your sign-in provider can, even strangers. See [Restrict sign-in](0007-account-manager.md#restrict-sign-in).
+- `SIGN_IN_ALLOWLIST` decides who can sign in with Google or Microsoft. Without it, anyone with an account there can, even strangers. See [Restrict sign-in](0007-account-manager.md#restrict-sign-in). For GitHub, use `GITHUB_USER_IDS`. See [GitHub sign-in](0007-account-manager.md#github-sign-in).
 - `CLOUD_ACCESS` decides who gets sync and teams after signing in. `everyone` covers every account and every team. `granted` waits until an [operator turns on each account](0007-account-manager.md#cloud-early-access).
 
 `.env.example` uses `everyone`. Without the setting, the service uses `granted`. Changing `everyone` back to `granted` stops sync for accounts without a grant. Their projects and keys stay.
