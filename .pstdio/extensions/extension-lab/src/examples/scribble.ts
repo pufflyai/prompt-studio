@@ -1,13 +1,13 @@
-import {
-  defineExtension,
-  defineNavigationItem,
-  definePage,
-  definePlacement,
-  l10n,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { defineNavigationItem, definePage, definePlacement, l10n, workbenchModes } from "@pstdio/sdk/extensions";
 import { defineExampleEnvironment } from "../definition";
-import { resolveScribblePage, resolveScribblePages, scribbleCommands } from "../scribble-commands";
+import {
+  changeScribbleIcon,
+  deleteScribblePage,
+  resolveScribblePage,
+  resolveScribblePages,
+  scribbleCommands,
+  toggleScribbleFavorite,
+} from "../scribble-commands";
 import { scribbleDocumentView } from "../scribble-document-view";
 import { scribbleLinksView } from "../scribble-links-view";
 import { scribbleDocumentPage, scribbleDocumentPath, scribbleStartPage } from "../scribble-refs";
@@ -34,7 +34,7 @@ const linkedNote = definePlacement({
   addableIn: ["side"],
   item: {
     kind: "binding",
-    binding: { kinds: [environment.resourceKind.ref], view: scribbleDocumentView.ref, cardinality: "many" },
+    binding: { kinds: [environment.resourceKind.ref], view: scribbleDocumentView.ref },
   },
 });
 const startPage = definePage({
@@ -43,8 +43,7 @@ const startPage = definePage({
   icon: "notebook-pen",
   path: "scribble",
   mode: environment.mode.ref,
-  main: { kind: "view", view: scribbleStartView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: scribbleStartView.ref,
 });
 const page = definePage({
   id: scribbleDocumentPage.id,
@@ -53,8 +52,7 @@ const page = definePage({
   mode: environment.mode.ref,
   parent: startPage.ref,
   resource: { kinds: [environment.resourceKind.ref] },
-  main: { kind: "view", view: scribbleDocumentView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: scribbleDocumentView.ref,
 });
 const navigation = defineNavigationItem({
   id: "scribble",
@@ -66,7 +64,7 @@ const navigation = defineNavigationItem({
   action: { kind: "page", page: page.ref, resource: exampleResources.scribble[0] },
 });
 export const example = { ...environment, page, navigation };
-export default defineExtension({
+export default {
   commands: scribbleCommands,
   modes: [environment.mode],
   themes: [environment.theme],
@@ -76,10 +74,27 @@ export default defineExtension({
       resolve: resolveScribblePage.ref,
       resolveMany: resolveScribblePages.ref,
       activity: { comments: true, changes: true },
+      // Notebook rows and an open page offer these, because both are the same resource.
+      actions: [
+        { command: changeScribbleIcon.ref, icon: "smile" },
+        {
+          command: toggleScribbleFavorite.ref,
+          label: l10n("scribble.addFavorite", "Add to favorites"),
+          icon: "star",
+          when: { metadata: { favorite: false } },
+        },
+        {
+          command: toggleScribbleFavorite.ref,
+          label: l10n("scribble.removeFavorite", "Remove from favorites"),
+          icon: "star-off",
+          when: { metadata: { favorite: true } },
+        },
+        { command: deleteScribblePage.ref, icon: "trash-2", when: { metadata: { sample: false } } },
+      ],
     },
   ],
   pages: [startPage, page],
   views: [scribbleStartView, scribbleDocumentView, scribbleLinksView, scribbleTree],
   placements: [linkedNote],
   navigationItems: [navigation],
-});
+};

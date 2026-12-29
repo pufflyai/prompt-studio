@@ -18,7 +18,7 @@ Every theme appears in the same list, whichever extension adds it.
 
 ## Themes and your tool
 
-Tables, boards, forms, and other native views are drawn by Prompt Studio, so they follow the theme without extra work. Tools built with `@pstdio/ui` use the shared theme tokens, so their custom pages change with the theme too. A webview receives the current `themePreference` in its render props.
+Tables, boards, forms, and other built-in components are drawn by Prompt Studio, so they follow the theme without extra work. Tools built with `@pstdio/ui` use the shared theme tokens, so their custom pages change with the theme too. A webview receives the current `themePreference` in its render props.
 
 ## Add a theme to your tool
 
@@ -88,4 +88,4 @@ A theme extension does not add its own shortcut. All themes share Alt+Shift+T. A
 - [Themes concept](../concepts/0009-themes.md) summarizes how themes apply.
 - [Themes extension source](../../../extensions/pstdio-base-themes/extension.ts) shows four color themes and a file icon theme.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-28*

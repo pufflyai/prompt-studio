@@ -53,8 +53,7 @@ export const agentSettingsPage = definePage({
     "context-agent": { type: "string" },
     "settings-tab": { type: "string", default: "instructions", values: ["instructions", "memory", "routines"] },
   },
-  main: { kind: "view", view: agentSettingsView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: agentSettingsView.ref,
 });
 
 export const settingsSections = [

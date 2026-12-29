@@ -9,7 +9,7 @@ Covers the workspace screen and diff summary badges:
 - Page: the resource page declared by the ordinary `pstdio.workspaces` extension; ticket navigation supplies context without owning its route.
 - Diff source: `GET /v1/workspaces/:id/diff-files` plus on-demand `GET /v1/workspaces/:id/diff-file`; both accept `mode=current|fork_point`
 - File source: workspace file, directory, and entry endpoints under `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`
-- Renderers: workspace-owned `Files` and `Changes` Main sub-panels
+- Renderers: the `Files` and `Changes` sections of the workspace page
 
 ## Where Users See Diffs
 
@@ -21,22 +21,18 @@ Each ticket card resolves its latest attempt and shows addition/deletion totals 
 
 Shows attempt count and latest diff totals. Clicking opens the latest workspace when attempts exist.
 
-### 3) Workspace Main Panel (`Files` + `Changes`)
+### 3) Workspace page (`Files` + `Changes`)
 
-The workspace stays the selected resource. The Main Panel has two resource-owned sub-panels:
+The workspace stays the selected resource. The page has one view with two sections, declared with `<Tabs>`. The URL keeps the open section as `tab`.
 
-Files and Changes are auxiliary slots of the workspace page. Closing either keeps the workspace
-route and the other panel open. Closing both shows an empty state with Add panel available to
-reopen either view. The workspace page declares its routed resource separately and uses `main: { kind: "panels", empty }`. Closing all Main panels shows the empty view while retaining the workspace route.
-
-- `Files` — a searchable file tree in the left Panel menu and a shared file renderer in the body
+- `Files` — a searchable file tree in a panel on the left and a shared file renderer in the body
 - `Changes` — changed-file metadata and an on-demand diff body
 
 Native tree views size to the host viewport and own their scrolling. Their virtual list spacer must not expand the outer region; only rows near the visible viewport mount, including when a large folder is expanded.
 
 The native file renderer uses the scoped workspace read and shared Monaco editor for text. Known image and binary paths keep their lightweight previews. The selected document is declared by `workspaceFilePath`; it stays separate from workspace resource identity.
 
-`Files` is active on the first visit. Opening Files does not calculate diffs or Git badges. `Changes` calculates diffs when selected. Resource-owned layout state restores the last valid sub-panel and Files menu state on later visits. File selection uses `workspaceView: "files"` and `workspaceFilePath` metadata on the same workspace resource URI.
+`Files` is active on the first visit. Opening Files does not calculate diffs or Git badges. `Changes` calculates diffs when selected. The open section and the state of the file tree are restored on later visits. File selection uses `workspaceView: "files"` and `workspaceFilePath` metadata on the same workspace resource URI.
 
 ### 4) Workspaces list
 
@@ -144,8 +140,8 @@ Used by ticket board cards and the ticket details header to avoid fetching full 
 ### Fetching
 
 - **Board cards and ticket header**: use the lightweight diff-summary endpoint. Queries are enabled when the workspace is ready and its provider supports diffs. Session terminal status is not the query gate.
-- **Workspace Diffs sub-panel**: fetches changed-file metadata first. It requests a body only for the selected summary file. A normal expanded but unselected card does not issue a body request.
-- **Workspace Files sub-panel**: fetches tree entries on demand. Search is bounded and server-backed. The selected file has its own query.
+- **Workspace Changes section**: fetches changed-file metadata first. It requests a body only for the selected summary file. A normal expanded but unselected card does not issue a body request.
+- **Workspace Files section**: fetches tree entries on demand. Search is bounded and server-backed. The selected file has its own query.
 - Refetches on window focus
 
 ### Type Mapping
@@ -154,8 +150,8 @@ API file diff objects are transformed into UI diff types. Rename paths fall back
 
 ### Panel Layout
 
-- `Files` and `Diffs` are sub-panels owned by the workspace Main location.
-- The Files left Panel menu hosts the searchable workspace tree.
+- `Files` and `Changes` are sections of the workspace page.
+- The panel on the left of Files holds the searchable workspace tree.
 - The Files body uses the shared workbench file renderer.
 - Markdown, plain text, extensionless files, and code use Monaco when the workspace contribution marks them as editable text.
 - Supported images use the shared read-only image preview. MP4 files open in the read-only player with native controls and Loop.

@@ -4,6 +4,7 @@ import { useContext, useId, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../model";
 import { createWorkbenchTabTarget } from "../../model/controllers/composition/open-workbench-tab";
+import { openPanelAsPage, panelPageDropTarget } from "../../model/controllers/composition/panel-page-drop";
 import { closeWorkbenchTab, reopenClosedTabCommandId } from "../../model/controllers/composition/reopen-tab";
 import { pageLocationTarget } from "../../model/controllers/page-location/page-location-target";
 import { findPlacementByWidgetId } from "../../model/registries/layout/layout-operations";
@@ -35,6 +36,8 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
   const currentRegion = findPlacementByWidgetId(workbench.layout.getLayout(), placement.widgetId)?.regionId;
   const panel = workbenchPanelRegions.find((region) => region === currentRegion);
   const destinations = workbench.getPanelDestinations(placement.widgetId).filter((region) => region !== currentRegion);
+  // Main shows one full page and takes no tabs. A tab moves there as its page, like a tab that is dropped on Main.
+  const opensAsPage = !destinations.includes("main") && panelPageDropTarget(workbench, placement.widgetId);
   const pin = () => {
     const pinned = placement.tabRetention === "preview";
     if (placement.placementIdentity) workbench.pinPlacement(placement.placementIdentity, pinned);
@@ -78,6 +81,14 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
         },
       ),
     ),
+    ...(opensAsPage
+      ? [
+          tabAction("move-main", translate("moveToMain"), "ArrowRight", {
+            onClick: () =>
+              runUserAction(workbench, translate("openPage"), () => openPanelAsPage(workbench, placement.widgetId)),
+          }),
+        ]
+      : []),
     ...(openWindow && panel
       ? [
           tabAction("open-new-window", translate("openNewWindow"), "AppWindow", {

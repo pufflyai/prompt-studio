@@ -41,13 +41,13 @@ const seedBacklogTicket = async (storage: ReturnType<typeof createMemoryStorage>
     updatedAt: "2026-01-01T00:00:00.000Z",
   } satisfies Ticket);
 describe("pst planner extension contributions", () => {
-  test("composes ticket actions and the properties panel separately from commands and resources", () => {
+  test("offers the ticket actions wherever a ticket appears, and the properties panel beside its text", () => {
     const content = extension.views?.find((v) => v.id === "ticket-editor")?.content;
-    const actions = content?.filter((item) => item.kind === "action") ?? [];
+    const actions = extension.resourceActions ?? [];
     expect(actions).toHaveLength(7);
     for (const action of actions) {
       expect(extension.commands?.find((cmd) => cmd.id === action.command.id)).toBeDefined();
-      expect(action.layout).toEqual(["icon", "label"]);
+      expect(action.resource).toMatchObject({ id: "ticket" });
     }
     expect(actions.find((item) => item.command.id === "archive-ticket")?.when?.metadata).toEqual({ archived: false });
     expect(actions.find((item) => item.command.id === "unarchive-ticket")?.when?.metadata).toEqual({ archived: true });
