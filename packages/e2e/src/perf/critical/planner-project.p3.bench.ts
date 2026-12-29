@@ -60,7 +60,10 @@ const firstVisibleTicket = async (rows: Locator) => {
       const row = element.getBoundingClientRect();
       return row.height > 0 && row.top >= viewport.top && row.bottom <= viewport.bottom;
     });
-    return visible?.getAttribute("aria-label");
+    // Keep the move target mounted when it changes status groups.
+    if (!(visible instanceof HTMLElement)) return null;
+    visible.focus({ preventScroll: true });
+    return visible.getAttribute("aria-label");
   });
   assert(title, "Expected a fully visible ticket in the collection viewport");
   return title;
@@ -150,10 +153,12 @@ await runScenario("B6", async (capture) => {
       await afterPaint(page);
       await drain();
       capture.detail("first-pages", requests);
+      // Metadata-only requests have limit zero and carry no continuation cursor.
       const searched = () =>
         pages().findLast(
           (result) =>
             result.request?.search === "Planner stress background" &&
+            result.request.limit > 0 &&
             result.request.offset === 0 &&
             !result.request.cursor,
         );
@@ -180,6 +185,7 @@ await runScenario("B6", async (capture) => {
           .find(
             (result) =>
               result.request?.cursor === initial.page!.cursor &&
+              result.request.limit > 0 &&
               result.request.revision === initial.page!.revision &&
               result.request.offset === initial.request!.offset + initial.request!.limit &&
               result.page!.revision === initial.page!.revision,
@@ -215,6 +221,7 @@ await runScenario("B6", async (capture) => {
         .flatMap((entry) => entry.rows)
         .find((entry) => (entry.title ?? entry.values?.title) === title);
       assert(ticket, "The visible ticket must have a measured query result identity");
+      capture.detail("move-target", { id: ticket.id, title });
       const moving = performance.now();
       await runtime.execute(fixture.projectId, "update-ticket", { id: ticket.id, status: "In Progress" });
       await expect(rows.filter({ hasText: title })).toContainText("In Progress");
