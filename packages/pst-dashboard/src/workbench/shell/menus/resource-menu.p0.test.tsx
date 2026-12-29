@@ -100,13 +100,14 @@ test("resource kinds and menu contributions stay scoped to their owner", () => {
 
 test("a tab lists what its view offers for itself, without the resource's actions or another view's", () => {
   const workbench = createWorkbench();
-  const action = (id: string, subject: "view" | { kind: "resource-kind"; id: string }) => ({
+  const action = (id: string, subject: "view" | { kind: "resource-kind"; id: string }, placement?: "menu") => ({
     kind: "action" as const,
+    placement,
     command: { kind: "command" as const, id },
     subject,
     layout: ["label" as const],
   });
-  for (const id of ["create", "rename", "other"])
+  for (const id of ["create", "tidy", "rename", "other"])
     workbench.commands.registerCommand({ id: `notes.command.${id}`, label: id }, { execute() {} });
   const register = (id: string, children: ReturnType<typeof action>[]) =>
     workbench.views.registerView({
@@ -115,7 +116,11 @@ test("a tab lists what its view offers for itself, without the resource's action
       content: { extensionId: "notes", children: [...children, { kind: "body" }] },
       body: { kind: "react", render: () => null },
     });
-  register("notes.view.editor", [action("create", "view"), action("rename", { kind: "resource-kind", id: "note" })]);
+  register("notes.view.editor", [
+    action("create", "view"),
+    action("tidy", "view", "menu"),
+    action("rename", { kind: "resource-kind", id: "note" }),
+  ]);
   register("notes.view.list", [action("other", "view")]);
   const placement = {
     widgetId: "tab",
@@ -123,6 +128,6 @@ test("a tab lists what its view offers for itself, without the resource's action
     viewId: "notes.view.editor",
     resource: { type: "note", id: "one", extensionId: "notes" },
   };
-  expect(createWorkbenchViewMenu(workbench, placement).map(({ label }) => label)).toEqual(["create"]);
+  expect(createWorkbenchViewMenu(workbench, placement).map(({ label }) => label)).toEqual(["create", "tidy"]);
   expect(createWorkbenchViewMenu(workbench, undefined)).toEqual([]);
 });

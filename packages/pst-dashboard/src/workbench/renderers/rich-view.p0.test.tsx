@@ -12,6 +12,7 @@ import {
   type WorkbenchPanelTab,
   type WorkbenchTabSnapshot,
 } from "../model";
+import { workbenchSingleTabContextKey } from "../model/workbench-built-ins";
 import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
 import { TestEnvironment } from "./environment.fixture";
 import { useRendererRead } from "./use-renderer-read";
@@ -323,6 +324,24 @@ test("floating buttons leave the header and lie over the body, each Panel's at i
   await act(async () => panel.find((node) => node.type === "button").props.onClick({}));
   expect(groups().map(names)).toEqual([["Layers"], ["new"]]);
   expect(counts).toEqual({ mounted: 1, unmounted: 0 });
+});
+
+test("an action in the menu has no button, unless the panel has no menu", async () => {
+  const action = (id: string, placement?: "menu"): Children[number] => ({
+    kind: "action",
+    subject: "view",
+    command: { kind: "command", id },
+    layout: ["icon", "label"],
+    placement,
+  });
+  const { workbench } = setup([action("add"), action("tidy", "menu"), { kind: "body" }]);
+  for (const name of ["add", "tidy"])
+    workbench.commands.registerCommand({ id: `owner.command.${name}`, label: name }, { execute() {} });
+  await render(workbench);
+  const names = () => buttons().map((button) => button.props["aria-label"]);
+  expect(names()).toEqual(["add"]);
+  await act(async () => workbench.context.set(workbenchSingleTabContextKey, true));
+  expect(names()).toEqual(["add", "tidy"]);
 });
 
 test("a panel's button appears only while its tree has content, unless the panel opens by default", async () => {
