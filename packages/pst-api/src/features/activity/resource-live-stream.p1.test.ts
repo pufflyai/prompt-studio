@@ -110,6 +110,12 @@ test("installed resource views discard posting tokens and release the channel af
     const pulse = { kind: "event", name: "point", value: { x: 1 } } as const;
     expect(await live.publish("unrelated", token, pulse)).toBe("unavailable");
     expect(await live.publish(projectId, token, pulse)).toBe("sent");
+    const catalog = app.deps.extensionRuntimeCatalog;
+    const before = await catalog.get(projectId);
+    catalog.invalidate({ projectId, reason: "webviews_built" });
+    expect((await catalog.get(projectId)).runtime).not.toBe(before.runtime);
+    await changed();
+    expect(await live.publish(projectId, token, pulse)).toBe("sent");
     active = false;
     changed();
     await running;
@@ -124,6 +130,14 @@ test("installed resource views discard posting tokens and release the channel af
     changed();
     await switched;
     expect(await live.publish(projectId, replacement, pulse)).toBe("unavailable");
+
+    ready = Promise.withResolvers<string>();
+    const replaced = run("shared");
+    const previous = await ready.promise;
+    catalog.invalidate({ projectId, reason: "source_reloaded" });
+    await changed();
+    await replaced;
+    expect(await live.publish(projectId, previous, pulse)).toBe("unavailable");
   } finally {
     await app.close();
     rmSync(root, { recursive: true, force: true });
