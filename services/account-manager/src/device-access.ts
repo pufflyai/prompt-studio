@@ -25,7 +25,7 @@ import {
 } from "./devices";
 import { admitsManagedHost } from "./managed-host-admission";
 import { listOutstandingProjectDeletions, readProjectDeletion, startProjectDeletion } from "./project-deletion";
-import { moveProject } from "./project-move";
+import { listUnfinishedMoves, moveProject } from "./project-move";
 import { readProviderIdentity } from "./provider-identity";
 import { DeviceAccessDenied } from "./renewal-errors";
 import { accounts, teams } from "./schema";
@@ -236,9 +236,11 @@ export const createDeviceAccess = (
     account: (token: string, selected?: string) =>
       scoped(token, selected, async (transaction, accountId, userId) => {
         const profile = await readProfile(transaction, userId);
+        const projectMoves = await listUnfinishedMoves(transaction, userId);
         return {
           features: await readAccountFeatures(transaction, accountId),
           ...(profile && { profile }),
+          ...(projectMoves.length > 0 && { projectMoves }),
         };
       }),
     heartbeat: (token: string) =>
