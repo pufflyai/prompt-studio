@@ -113,14 +113,20 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
       request: {
         body: {
           required: true,
-          ...json(z.object({ name: z.string().trim().min(1).max(100), expected: expectedAccountIdentity.optional() })),
+          ...json(
+            z.object({
+              name: z.string().trim().min(1).max(100),
+              expected: expectedAccountIdentity.optional(),
+              options: z.strictObject({ membersOpenAllProjects: z.boolean().optional() }).optional(),
+            }),
+          ),
         },
       },
       responses,
     }),
     async (c) => {
-      const { name, expected } = c.req.valid("json");
-      return c.json(await service.createTeam(name, expected), 200);
+      const { name, expected, options } = c.req.valid("json");
+      return c.json(await service.createTeam(name, expected, options), 200);
     },
   );
   routes.openapi(

@@ -1,6 +1,7 @@
 import type {
   AccountSignInProvider,
   CloudDeploymentSelection,
+  CreateTeamOptions,
   ExtensionAccountApi,
   ProjectPrivacyStatus,
   ProjectReturnAction,
@@ -32,7 +33,12 @@ export type WebviewAccountManageParams =
   | { op: "cancelLogin"; id: string }
   | { op: "logout" }
   | { op: "selectDeployment"; selection: CloudDeploymentSelection }
-  | { op: "createTeam"; name: string; expected?: Parameters<ExtensionAccountApi["createTeam"]>[1] }
+  | {
+      op: "createTeam";
+      name: string;
+      expected?: Parameters<ExtensionAccountApi["createTeam"]>[1];
+      options?: CreateTeamOptions;
+    }
   | {
       op: "writeTeamMembership";
       request: TeamMembershipWrite;

@@ -37,7 +37,7 @@ const runAccountOperation = (
     case "cancelLogin":
       return account.cancelLogin(request.id);
     case "createTeam":
-      return account.createTeam(request.name, request.expected);
+      return account.createTeam(request.name, request.expected, request.options);
     case "logout":
       return account.logout();
     case "renameDevice":

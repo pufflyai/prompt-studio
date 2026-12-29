@@ -39,6 +39,11 @@ export interface CloudDeploymentSelection {
   confirmed?: boolean;
 }
 
+export interface CreateTeamOptions {
+  /** Every member can open every project in the team. Without it, each person needs access to each project. */
+  membersOpenAllProjects?: boolean;
+}
+
 /** This device's cloud login. The device credential stays in the native host. */
 export interface DeviceLogin {
   managerOrigin: string;

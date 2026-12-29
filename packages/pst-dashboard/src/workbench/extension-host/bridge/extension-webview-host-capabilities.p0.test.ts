@@ -343,6 +343,7 @@ test("account capabilities route reads and changes to the host account and valid
       projectSyncStatus: record("projectSyncStatus", { state: "synced", offlineReady: true }),
       retryProjectSyncSource: record("retryProjectSyncSource", undefined),
       syncProject: record("syncProject"),
+      moveProject: record("moveProject"),
       stopProjectSync: record("stopProjectSync"),
     },
   });
@@ -352,7 +353,8 @@ test("account capabilities route reads and changes to the host account and valid
     offlineReady: true,
   });
   const expected = { accountId: "personal-account", managerOrigin: "https://accounts.example.test" };
-  await capabilities["account.manage"]({ op: "createTeam", name: "Studio Team", expected });
+  const options = { membersOpenAllProjects: true };
+  await capabilities["account.manage"]({ op: "createTeam", name: "Studio Team", expected, options });
   const selection = { deploymentOrigin: "https://cloud.example.test", confirmed: true };
   await capabilities["account.read"]({ op: "deployment" });
   await capabilities["account.manage"]({ op: "selectDeployment", selection });
@@ -362,18 +364,20 @@ test("account capabilities route reads and changes to the host account and valid
   await capabilities["account.manage"]({ op: "writeTeamMembership", request: invite, expected });
   await capabilities["account.manage"]({ op: "renameDevice", id: "device-2", name: "Studio Mac" });
   await capabilities["account.manage"]({ op: "stopProjectSync", projectId: "project-2" });
+  await capabilities["account.manage"]({ op: "moveProject", teamAccountId: "team-account", projectId: "project-2" });
   await capabilities["account.manage"]({ op: "login" });
   await capabilities["account.manage"]({ op: "login", managerOrigin: "https://accounts.example.test" });
   await capabilities["account.manage"]({ op: "retryProjectSyncSource", sourceId: "sessions", projectId: "project-2" });
   expect(calls).toEqual([
     ["projectSyncStatus", undefined],
-    ["createTeam", "Studio Team", expected],
+    ["createTeam", "Studio Team", expected, options],
     ["deployment"],
     ["selectDeployment", selection],
     ["readTeamMembership", members, expected],
     ["writeTeamMembership", invite, expected],
     ["renameDevice", "device-2", "Studio Mac"],
     ["stopProjectSync", "project-2"],
+    ["moveProject", { teamAccountId: "team-account" }, "project-2"],
     ["login", undefined],
     ["login", "https://accounts.example.test"],
     ["retryProjectSyncSource", "sessions", "project-2"],
@@ -391,7 +395,7 @@ test("account capabilities route reads and changes to the host account and valid
   await expect(Promise.resolve().then(() => capabilities["account.manage"]({ op: "devices" }))).rejects.toMatchObject({
     code: "invalid_params",
   });
-  expect(calls).toHaveLength(11);
+  expect(calls).toHaveLength(12);
 });
 
 test("text editing validates scoped operations before passing them to the host adapter", async () => {
@@ -433,6 +437,7 @@ test("partial account services reject unavailable operations instead of resolvin
     projectSyncStatus: unexpected,
     retryProjectSyncSource: unexpected,
     syncProject: unexpected,
+    moveProject: unexpected,
     stopProjectSync: unexpected,
   };
   const snapshot = { generation: 1, version: 1, stale: false, fetching: false, data: { login: null } };

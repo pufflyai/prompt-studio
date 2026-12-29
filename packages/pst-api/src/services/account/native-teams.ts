@@ -1,3 +1,4 @@
+import type { CreateTeamOptions } from "pst-api-contracts";
 import { accountScopedPath, type TeamAccount, teamAccountSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import type { RelayWorkbench } from "../relay/runtime";
@@ -103,11 +104,19 @@ export const createNativeTeams = (input: {
       if ((await input.current()).token !== login.token) throw new AccountRequestError("The signed-in account changed");
       return teams;
     },
-    async create(name: string, expected?: DeviceReadIdentity) {
+    async create(name: string, expected?: DeviceReadIdentity, options?: CreateTeamOptions) {
       const login = await input.current();
       if (expected && !matchesDeviceAccount(login, expected))
         throw new AccountRequestError("The signed-in account changed");
-      const team = teamAccountSchema.parse(await input.call("/v1/teams", { name }, login.token, undefined, login));
+      const team = teamAccountSchema.parse(
+        await input.call(
+          "/v1/teams",
+          { name, ...(options?.membersOpenAllProjects && options) },
+          login.token,
+          undefined,
+          login,
+        ),
+      );
       await input.refresh();
       const current = await input.current();
       if (current.token !== login.token || !matchesDeviceAccount(current, login))

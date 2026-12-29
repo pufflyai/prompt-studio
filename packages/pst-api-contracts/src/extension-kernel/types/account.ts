@@ -6,6 +6,7 @@ import type {
   AccountStatus,
   CloudDeploymentSelection,
   CloudDeploymentStatus,
+  CreateTeamOptions,
   DeviceLogin,
   TeamAccount,
   TeamMembershipRead,
@@ -27,6 +28,7 @@ export type {
   CloudDeploymentSelection,
   CloudDeploymentStatus,
   CreatedTeamInviteCode,
+  CreateTeamOptions,
   DeviceLogin,
   ManagedExtension,
   TeamAccount,
@@ -75,7 +77,11 @@ export interface ExtensionAccountApi {
   /** Sends a workspace operation with the native account's scoped grant. The caller never receives credentials. */
   workspaceRequest(request: CloudWorkspaceRequest): Promise<CloudWorkspaceResponse>;
   /** Creates a team owned by the signed-in person. Pass the displayed identity to reject a changed sign-in. */
-  createTeam(name: string, expected?: Pick<DeviceLogin, "accountId" | "managerOrigin">): Promise<TeamAccount>;
+  createTeam(
+    name: string,
+    expected?: Pick<DeviceLogin, "accountId" | "managerOrigin">,
+    options?: CreateTeamOptions,
+  ): Promise<TeamAccount>;
   readTeamMembership<Request extends TeamMembershipRead>(
     request: Request,
     expected?: Pick<DeviceLogin, "accountId" | "managerOrigin">,

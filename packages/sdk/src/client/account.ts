@@ -9,6 +9,7 @@ import {
   type CloudDeploymentStatus,
   type CloudProjectCatalog,
   type CloudProjectDeletion,
+  type CreateTeamOptions,
   type DeleteCloudProjectInput,
   type DeviceCommand,
   type DownloadCloudProjectInput,
@@ -134,8 +135,8 @@ export const createAccountClient = (request: RequestFn) => {
     cancelLogin: (id: string) =>
       request<Ok & { status: Exclude<AccountLoginStatus, "pending"> }>(login(id), { method: "DELETE" }),
     teams: (options?: AccountReadOptions) => request<TeamAccount[]>("/v1/account/teams", options),
-    createTeam: (name: string, expected?: AccountReadIdentity) =>
-      request<TeamAccount>("/v1/account/teams", { method: "POST", body: { name, expected } }),
+    createTeam: (name: string, expected?: AccountReadIdentity, options?: CreateTeamOptions) =>
+      request<TeamAccount>("/v1/account/teams", { method: "POST", body: { name, expected, options } }),
     readTeamMembership: <Input extends TeamMembershipRead>(input: Input, expected?: AccountReadIdentity) =>
       request<TeamMembershipReadResult<Input>>("/v1/account/team-membership/read", {
         method: "POST",
