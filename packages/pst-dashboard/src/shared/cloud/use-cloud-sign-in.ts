@@ -7,6 +7,8 @@ import { getRuntimeCollections } from "@/lib/sync/collections";
 
 /** The Cloud service this device uses, and signing in to it in the browser. */
 export const useCloudSignIn = (feedback?: { onMutate(): void; onError(error: Error): void }) => {
+  // Signing in replaces every query of the earlier account. A remembered one would stay empty.
+  "use no memo";
   const runtime = getRuntimeCollections();
   const actions = getRuntimeApiClient(runtime).account;
   const deployment = getDashboardScopedQueries(runtime).query({
