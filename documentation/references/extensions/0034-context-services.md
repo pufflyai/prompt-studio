@@ -102,7 +102,20 @@ in extension settings.
 | `ctx.account.retryProjectSyncSource(sourceId, projectId?)` | Cancels and drains one source, then retries it without restarting other sources. |
 | `ctx.account.syncProject(projectId?)` | Syncs the project on every device of the account that has it. |
 | `ctx.account.stopProjectSync(projectId?)` | Makes the project local on every device. |
+| `ctx.account.moveProject({ teamAccountId }, projectId?)` | Puts the project in a team that the person owns. Without `teamAccountId` it returns to the person's own devices. A local project starts syncing. Returns `{ state }`, `moved` or `moving`. See [Move a project](#move-a-project). |
 | `ctx.account.resolveReturnedChanges(action, projectId?)` | `apply` uploads changes held for review on this device, `discard` drops them and takes Cloud's copy, `dismiss` clears the replaced-changes list in `projectSyncStatus().replaced`. |
+
+### Move a project
+
+`ctx.account.moveProject` keeps the project's ID, history, files and agent sessions. Personal data stays private to each person. The person's other devices follow without any action, also when they were offline during the move.
+
+`moving` means that Cloud has not finished yet. Work continues, and the host follows the project when Cloud is done. Call the method again to read the current state. The call fails when the person does not own both places, or when the team has no Cloud access.
+
+`ctx.account.createTeam(name, expected?, { membersOpenAllProjects: true })` creates a team in which every member can open every project. In other teams the owner chooses who can open each project.
+
+`moveProject` and the third argument of `createTeam` need a host and SDK that include them. Hosts of the same API version from before this change lack them.
+
+### Sync status
 
 `state` is one of these values. The host derives it on each read from the local documents, the record assets and the relay connections. It never stores a second status.
 

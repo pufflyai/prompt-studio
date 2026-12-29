@@ -9,6 +9,7 @@ pst projects view [--project-id <project-id>]
 pst projects delete <project-id>
 pst projects delete-local <project-id> [--discard-unsynced]
 pst projects download <project-id>
+pst projects share <project-id> --team <team-account-id>
 pst projects delete-cloud <project-id> --confirm
 pst projects deletion-status <project-id>
 pst projects environment
@@ -58,7 +59,11 @@ pst projects create "Studio Notes" --path /path/to/new-folder --team <team-accou
 pst projects list --team <team-account-id>
 ```
 
-The team owns a newly created project. Opening an existing personal project folder keeps its account. Your other signed-in devices can discover the team project using the same account ID.
+The team owns a newly created project. Choosing a folder that already has a project moves that project to the team. Your other signed-in devices can discover the team project using the same account ID.
+
+`pst projects share <project-id> --team <team-account-id>` moves an existing project to a team you own. It keeps its ID, history, files and agent sessions, and your other devices follow. Your personal data in the project stays private to you.
+
+Create a team with `pst teams create "Studio Team" --open-to-members` to let everyone in it open all its projects. In other teams you [choose who can open each project](#team-project-access).
 
 Pass `--team <team-account-id>` for team-scoped `delete-local` and `delete-cloud` confirmation lookups.
 

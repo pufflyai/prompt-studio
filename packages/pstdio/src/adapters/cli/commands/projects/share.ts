@@ -2,7 +2,7 @@ import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 
 export const command = "share <id>";
-export const describe = "Share a project with a Cloud team that you own. Everyone in the team can open it.";
+export const describe = "Move a project to a Cloud team that you own";
 export const builder = (yargs: Argv) =>
   yargs
     .positional("id", { type: "string", demandOption: true, describe: "Project ID" })

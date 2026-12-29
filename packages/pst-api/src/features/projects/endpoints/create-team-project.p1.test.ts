@@ -8,7 +8,7 @@ import { createNativeStore } from "../../../services/account/native-store";
 import { createTestApp } from "../../../test-utils/create-test-app";
 
 // Critical: a creator must have a current project grant before required tools are inspected.
-test("creating a team project prepares its folder with current access to managed extensions", async () => {
+test("a team project opens an existing folder or prepares a new one with access to managed extensions", async () => {
   const root = await mkdtemp(join(tmpdir(), "create-team-project-"));
   const previous = { home: process.env.PSTDIO_HOME, defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS };
   process.env.PSTDIO_HOME = join(root, "home");
@@ -46,7 +46,11 @@ test("creating a team project prepares its folder with current access to managed
         );
       if (request.method === "POST" && url.pathname.startsWith("/v1/workbenches/")) {
         const body = await request.json();
-        const id = decodeURIComponent(url.pathname.slice("/v1/workbenches/".length));
+        const [, id, action] = url.pathname.slice("/v1/workbenches".length).split("/").map(decodeURIComponent);
+        if (action === "move") {
+          workbenches.set(id, true);
+          return Response.json({ state: "moved" });
+        }
         workbenches.set(id, !workbenches.has(id) || workbenches.get(id) === true || body.grantSelf === true);
         return Response.json({ ok: true });
       }
@@ -70,17 +74,28 @@ test("creating a team project prepares its folder with current access to managed
       token: "owned-fixture-credential",
     });
     await host.deps.accountService.refresh();
-    const path = join(root, "team-folder");
-    await mkdir(path);
-    const response = await host.app.request("/v1/projects", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        name: "Team folder",
-        teamAccountId: "team",
-        initial_workspace: { provider_id: "pstdio.root", params: { path } },
-      }),
-    });
+    const { app } = host;
+    const create = async (folder: string, teamAccountId?: string) => {
+      const path = join(root, folder);
+      await mkdir(path, { recursive: true });
+      return app.request("/v1/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: folder,
+          teamAccountId,
+          initial_workspace: { provider_id: "pstdio.root", params: { path } },
+        }),
+      });
+    };
+    const local = await (await create("existing-folder")).json();
+    expect(workbenches.has(local.id)).toBe(false);
+    const shared = await create("existing-folder", "team");
+    expect(shared.status).toBe(200);
+    expect(await shared.json()).toMatchObject({ id: local.id, created: false });
+    expect((await host.deps.accountService.status()).teamProjects).toEqual({ [local.id]: "team" });
+
+    const response = await create("team-folder", "team");
     expect(response.status).toBe(201);
     const project = await response.json();
     const workspace = await host.deps.workspaceService.getDefault(project.id);
