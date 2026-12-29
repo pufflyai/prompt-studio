@@ -212,16 +212,19 @@ test("a link that no longer works says nothing about its team", async () => {
       .update(teamInvitations)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(teamInvitations.id, expired.id));
-    const { secret } = await link(alex, team);
-    await link(alex, team, { reset: true });
-    for (const dead of [expired.secret, secret]) {
+    const canceled = await link(alex, team);
+    const expectNoDetails = async (dead: string) => {
       const before = await signedOut(dead);
       expect(before).toEqual({ error: "Sign in first", link: true, state: "canceled", providers: ["google"] });
       const { body } = await outsider.page("inspect", dead);
       expect(body.link).toBe(true);
       expect(JSON.stringify(body)).not.toContain("Studio Team");
       expect(body.inviter).toBeUndefined();
-    }
+    };
+    // A reset cancels the expired link too, so read that one first.
+    await expectNoDetails(expired.secret);
+    await link(alex, team, { reset: true });
+    await expectNoDetails(canceled.secret);
   } finally {
     await close();
   }
