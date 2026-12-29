@@ -1,13 +1,16 @@
 import { Button, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Check, CircleX, MessageSquareDiff, Pencil } from "lucide-react";
 import { useState } from "react";
-import { commentLimit, type Decision } from "./types";
+import { commentLimit, type Decision, type FeedbackStatus } from "./types";
 
 export const statusLabel = (decision: Decision | null) => {
   if (!decision) return "Pending";
+  if (decision.status === "changes-requested") return "Changes requested";
   return decision.status === "approved" ? "Approved" : "Rejected";
 };
 
 export interface FeedbackDraft {
+  status: FeedbackStatus;
   comment: string;
   revision: string;
   fingerprint: string;
@@ -24,12 +27,21 @@ interface Props {
   onSave: (decision: Decision) => Promise<void>;
 }
 
+const feedbackActions = [
+  { status: "rejected", icon: CircleX, label: "Reject", edit: "Edit comment" },
+  { status: "changes-requested", icon: MessageSquareDiff, label: "Request changes", edit: "Edit request" },
+] as const;
+
 export const DecisionForm = (props: Props) => {
   const { decision, saving, onSave, revision, fingerprint, canApprove, draft, onDraftChange } = props;
-  const prior = decision?.status === "rejected" ? decision.comment : "";
+  const prior = decision && decision.status !== "approved" ? decision.comment : "";
+  const [error, setError] = useState("");
+  const start = (status: FeedbackStatus) => {
+    onDraftChange({ status, revision, fingerprint, comment: decision?.status === status ? prior : "" });
+    setError("");
+  };
   const evidenceChanged = fingerprint !== draft?.fingerprint;
   const changed = evidenceChanged || revision !== draft?.revision;
-  const [error, setError] = useState("");
   const save = async (choice: Decision) => {
     setError("");
     try {
@@ -69,7 +81,9 @@ export const DecisionForm = (props: Props) => {
               </Button>
             </Stack>
           )}
-          <label htmlFor="reason">What needs to change?</label>
+          <label htmlFor="reason">
+            {draft.status === "rejected" ? "Why are you rejecting this demo?" : "What needs to change?"}
+          </label>
           <Textarea
             id="reason"
             autoFocus
@@ -86,35 +100,47 @@ export const DecisionForm = (props: Props) => {
             </Button>
             <Button
               size="sm"
-              colorPalette="red"
+              colorPalette={draft.status === "rejected" ? "red" : undefined}
               loading={saving}
               disabled={!draft.comment.trim() || changed}
-              onClick={() => save({ status: "rejected", comment: draft.comment.trim() })}
+              onClick={() => save({ status: draft.status, comment: draft.comment.trim() })}
             >
-              Reject with comment
+              {draft.status === "rejected" ? (
+                <>
+                  <CircleX /> Reject with comment
+                </>
+              ) : (
+                <>
+                  <MessageSquareDiff /> Request changes
+                </>
+              )}
             </Button>
           </HStack>
         </>
       ) : (
-        <HStack justify="end" gap="sm">
+        <HStack justify="end" gap="xs" wrap="wrap">
+          {feedbackActions.map(({ status, icon: Icon, label, edit }) => {
+            const editing = decision?.status === status;
+            return (
+              <Button
+                key={status}
+                size={{ base: "xs", md: "sm" }}
+                variant="outline"
+                disabled={saving}
+                onClick={() => start(status)}
+              >
+                {editing ? <Pencil /> : <Icon />}
+                {editing ? edit : label}
+              </Button>
+            );
+          })}
           <Button
-            size="sm"
-            variant="outline"
-            disabled={saving}
-            onClick={() => {
-              onDraftChange({ revision, fingerprint, comment: prior });
-              setError("");
-            }}
-          >
-            {prior ? "Edit comment" : "Reject"}
-          </Button>
-          <Button
-            size="sm"
+            size={{ base: "xs", md: "sm" }}
             loading={saving}
             disabled={!canApprove || decision?.status === "approved"}
             onClick={() => save({ status: "approved" })}
           >
-            Approve
+            <Check /> Approve
           </Button>
         </HStack>
       )}

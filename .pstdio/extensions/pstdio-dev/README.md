@@ -4,13 +4,13 @@ This repository-local extension prepares Prompt Studio worktrees, controls isola
 
 ## Visual reviews
 
-Open **Visual reviews** in project navigation. **To review** opens first, with updated demos ahead of new submissions. After each decision, the queue advances until you see **All caught up**. Expand **Rejected** or **Approved** to revisit a decision.
+Open **Visual reviews** in project navigation. **To review** opens first, with updated demos ahead of new submissions. After each decision, the queue advances until you see **All caught up**. Expand **Changes requested**, **Rejected** or **Approved** to revisit a decision.
 
-Use the screenshot labels, Back and Next, or the left and right arrow keys to browse within a group. Choose **Maximize** to inspect the screenshot in a modal. Use the arrow keys to browse while it stays open. Press Escape or choose **Close** to return to the review. Check the source revision before deciding.
+Use **←** and **→** or the arrow buttons beside the PR to move between reviews within a group. In the carousel, swipe or use the chevrons beside the image counter to change screenshots. Click the image to expand it in a dialog. Press Escape or choose **Close preview** to return. Check the source revision before deciding.
 
 **Activity** below the demo shows the latest changes, decisions and feedback first. **Updated** means the evidence changed and needs another review. Activity covers the last 10 submissions per PR and the last 10 decisions per evidence set. Older entries may have no date.
 
-**Approve** records approval for the entire displayed set. **Reject** requires a comment. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
+**Approve** records approval for the entire displayed set. **Request changes** asks for a revision. **Reject** declines the demo. Both require a comment. A revised demo returns to **To review** with the earlier feedback in Activity. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
 
 Choose **Open preview** beside the PR to try a live build. Each reviewer signs in to Cloud. Hover over the button to see its deadline in local time. After the deadline, **Preview expired** replaces the button. Screenshots remain available.
 

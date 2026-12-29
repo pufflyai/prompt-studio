@@ -1,11 +1,12 @@
 import { Box, Carousel, chakra, HStack, IconButton, Image, Text } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { ComponentType } from "react";
+import { type ComponentType, useRef } from "react";
 import type { Review, ScreenshotProps } from "./types";
 
 export const ScreenshotImage = (props: ScreenshotProps & { src: string; onError?: () => void }) => {
   const { hash, label, src, onReady, onExpand, onError } = props;
+  const start = useRef(0);
   const image = (
     <Image
       src={src}
@@ -28,7 +29,13 @@ export const ScreenshotImage = (props: ScreenshotProps & { src: string; onError?
       h="full"
       cursor="zoom-in"
       focusVisibleRing="inside"
-      onClick={onExpand}
+      onPointerDown={(event) => {
+        start.current = event.clientX;
+      }}
+      onClick={(event) => {
+        // A carousel drag can finish with a click on the same image.
+        if (event.detail === 0 || Math.abs(event.clientX - start.current) < 6) onExpand();
+      }}
     >
       {image}
     </chakra.button>

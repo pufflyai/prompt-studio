@@ -77,7 +77,8 @@ export const decisionFor = (
   if (!rows.some((row) => row.fingerprint === fingerprint))
     throw new Error("The evidence changed. Check the latest screenshots before reviewing.");
   if (status === "approved") return { status };
-  if (status !== "rejected") throw new Error("Choose approve or reject.");
+  if (status !== "rejected" && status !== "changes-requested")
+    throw new Error("Choose approve, request changes or reject.");
   const reason = comment?.trim();
   if (!reason || reason.length > commentLimit) throw new Error(`Enter a comment of 1–${commentLimit} characters.`);
   return { status, comment: reason };

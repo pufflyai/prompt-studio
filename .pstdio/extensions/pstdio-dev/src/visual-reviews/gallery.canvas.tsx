@@ -1,6 +1,7 @@
-import { Box, Image } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import { useState } from "react";
 import { Gallery } from "./gallery";
+import { ScreenshotImage } from "./review-carousel";
 import { decisionEvent, type Review, type ScreenshotProps } from "./types";
 
 const sample: Review[] = ["Compact toolbar", "Ticket details", "Expired preview", "Search results", "Closed issue"].map(
@@ -47,20 +48,7 @@ const screenshot = (hash: string) => {
   );
 };
 
-const ExampleImage = (props: ScreenshotProps) => {
-  const { hash, label, onReady } = props;
-  return (
-    <Image
-      src={screenshot(hash)}
-      alt={label}
-      onLoad={() => onReady(hash)}
-      maxW="full"
-      h="full"
-      w="full"
-      objectFit="contain"
-    />
-  );
-};
+const ExampleImage = (props: ScreenshotProps) => <ScreenshotImage {...props} src={screenshot(props.hash)} />;
 
 export default { title: "Dev tools/Visual reviews", fullscreen: true };
 export const ReviewGallery = () => {

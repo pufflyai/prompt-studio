@@ -1,10 +1,12 @@
-import { Box, Button, Flex, HStack, Stack, Text } from "@chakra-ui/react";
-import { ScopedDialog as Dialog, EmptyState, Portal, ScrollArea, SegmentedControl } from "@pstdio/ui";
+import { Box, Button, Flex, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { ScopedDialog as Dialog, EmptyState, Portal, ScrollArea, Tooltip } from "@pstdio/ui";
+import { ArrowLeft, ArrowRight, ExternalLink, X } from "lucide-react";
 import { type ComponentType, useEffect, useRef, useState } from "react";
 import { ReviewActivity, reviewStatus, Status } from "./activity";
 import { DecisionForm, type FeedbackDraft } from "./decision-form";
 import { LivePreview } from "./live-preview";
 import { groupOf, Queue } from "./queue";
+import { ReviewCarousel } from "./review-carousel";
 import type { Decision, Review, ScreenshotProps } from "./types";
 
 interface Props {
@@ -33,7 +35,14 @@ export const Gallery = (props: Props) => {
   const pending = reviews.filter((row) => !row.decision);
   const [selected, setSelected] = useState(() => selection(pending[0]));
   const [expanded, setExpanded] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const gallery = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The host opens this view in a frame. Give arrow shortcuts a target on entry.
+    if (document.activeElement === document.body && gallery.current?.checkVisibility()) {
+      gallery.current.focus({ preventScroll: true });
+    }
+  }, []);
   const review =
     reviews.find((row) => row.pr === selected.pr && (selected.browse || !row.decision || drafts[row.pr])) ?? pending[0];
   // Keep the open PR stable when a background handoff changes queue order.
@@ -45,13 +54,6 @@ export const Gallery = (props: Props) => {
   const position = review ? group.indexOf(review) : -1;
   const index = review?.fingerprint === selected.fingerprint ? selected.index : 0;
   const image = review?.images[index];
-  const captions = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!image) return;
-    captions.current
-      ?.querySelectorAll('[role="radio"]')
-      [index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [image, index]);
   const select = (row: Review, offset = 0) => {
     setSelected(selection(row, offset));
   };
@@ -65,9 +67,8 @@ export const Gallery = (props: Props) => {
   };
   const move = (delta: number) => {
     if (!review || saving) return;
-    if (review.images[index + delta]) return select(review, index + delta);
     const next = group[position + delta];
-    if (next) select(next, delta < 0 ? next.images.length - 1 : 0);
+    if (next) select(next);
   };
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -75,21 +76,50 @@ export const Gallery = (props: Props) => {
         event.altKey ||
         event.metaKey ||
         event.ctrlKey ||
+        event.shiftKey ||
         event.target instanceof HTMLTextAreaElement ||
-        (event.target instanceof Element && Boolean(event.target.closest("[data-scope=select], [role=radiogroup]")))
+        (event.target instanceof Element &&
+          Boolean(event.target.closest("[data-scope=select], input, [contenteditable=true]")))
       )
         return;
       if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
+      event.stopPropagation();
       move(event.key === "ArrowRight" ? 1 : -1);
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
   });
-  const atStart = saving || (!position && !index);
-  const atEnd = saving || (position === group.length - 1 && index === (review?.images.length ?? 0) - 1);
+  const reviewControls = (
+    <HStack gap="xs">
+      <Tooltip content="Previous review (←)">
+        <IconButton
+          aria-label="Previous review"
+          aria-keyshortcuts="ArrowLeft"
+          size="xs"
+          variant="outline"
+          disabled={saving || position <= 0}
+          onClick={() => move(-1)}
+        >
+          <ArrowLeft />
+        </IconButton>
+      </Tooltip>
+      <Tooltip content="Next review (→)">
+        <IconButton
+          aria-label="Next review"
+          aria-keyshortcuts="ArrowRight"
+          size="xs"
+          variant="outline"
+          disabled={saving || position === group.length - 1}
+          onClick={() => move(1)}
+        >
+          <ArrowRight />
+        </IconButton>
+      </Tooltip>
+    </HStack>
+  );
   return (
-    <Stack gap="0" h="full">
+    <Stack ref={gallery} tabIndex={-1} gap="0" h="full">
       {props.refreshError && props.refreshError !== dismissed && (
         <HStack gap="xs" px="md" py="xs">
           <Text role="alert" color="fg.error" textStyle="label/S/regular" title={props.refreshError.message}>
@@ -128,7 +158,7 @@ export const Gallery = (props: Props) => {
               <ScrollArea key={review.pr} flex="1" minW="0">
                 <Stack p="md" gap="sm">
                   <HStack wrap="wrap">
-                    <Text flex="1" minW="32" overflowWrap="anywhere" textStyle="heading/S">
+                    <Text flex={{ base: "1 0 100%", md: "1" }} minW="32" overflowWrap="anywhere" textStyle="heading/S">
                       {review.title}
                     </Text>
                     <Box role="status">
@@ -147,53 +177,28 @@ export const Gallery = (props: Props) => {
                         variant="outline"
                         onClick={() => onOpen(`https://github.com/pufflyai/prompt-studio/pull/${review.pr}`)}
                       >
-                        PR #{review.pr} ↗
+                        PR #{review.pr} <ExternalLink />
                       </Button>
                     )}
+                    {reviewControls}
                   </HStack>
                   <Text>{review.description}</Text>
                   <Text textStyle="label/S/regular" color="fg.muted">
                     {review.source}
                   </Text>
-                  <ScrollArea contentRef={captions} showHorizontalScrollbar showVerticalScrollbar={false}>
-                    <SegmentedControl
-                      aria-label="Screenshots"
-                      size="xs"
-                      value={String(index)}
-                      options={review.images.map((item, i) => ({ value: String(i), label: item.label }))}
-                      onValueChange={(value) => select(review, Number(value))}
-                      disabled={saving}
+                  <Box ref={preview} h={{ base: "40dvh", md: "47dvh" }} minH="48">
+                    <ReviewCarousel
+                      key={review.fingerprint}
+                      review={review}
+                      index={index}
+                      Screenshot={Screenshot}
+                      onSelect={(i) => {
+                        if (!expanded) select(review, i);
+                      }}
+                      onReady={setLoaded}
+                      onExpand={() => setExpanded(true)}
                     />
-                  </ScrollArea>
-                  <Box
-                    h={{ base: "34dvh", md: "41dvh" }}
-                    borderWidth="1px"
-                    borderColor="border.subtle"
-                    borderRadius="md"
-                    overflow="hidden"
-                  >
-                    <Screenshot key={image.hash} hash={image.hash} label={image.label} onReady={setLoaded} />
                   </Box>
-                  <HStack wrap="wrap" gap="xs">
-                    <Button
-                      ref={trigger}
-                      size="xs"
-                      variant="outline"
-                      aria-haspopup="dialog"
-                      onClick={() => setExpanded(true)}
-                    >
-                      Maximize
-                    </Button>
-                    <Text flex="1" textAlign="end" color="fg.muted" textStyle="label/S/regular">
-                      {index + 1} / {review.images.length}
-                    </Text>
-                    <Button size="xs" variant="outline" disabled={atStart} onClick={() => move(-1)}>
-                      Back
-                    </Button>
-                    <Button size="xs" variant="outline" disabled={atEnd} onClick={() => move(1)}>
-                      Next
-                    </Button>
-                  </HStack>
                   <DecisionForm
                     fingerprint={review.fingerprint}
                     draft={drafts[review.pr]}
@@ -215,31 +220,37 @@ export const Gallery = (props: Props) => {
                 placement="center"
                 lazyMount
                 unmountOnExit
-                finalFocusEl={() => trigger.current}
+                finalFocusEl={() =>
+                  preview.current?.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]') ?? null
+                }
               >
                 <Portal>
                   <Dialog.Backdrop />
                   <Dialog.Positioner p="sm">
                     <Dialog.Content maxW="full" w="full" h="full" maxH="full" m="0" p="sm" gap="xs">
-                      <Box minH="0" flex="1">
-                        <Screenshot key={image.hash} hash={image.hash} label={image.label} onReady={setLoaded} />
-                      </Box>
                       <HStack gap="xs">
                         <Dialog.Title flex="1" minW="0" truncate textStyle="label/M/medium">
-                          #{review.pr} · {image.label}
+                          #{review.pr} · {review.title}
                         </Dialog.Title>
-                        <Button size="xs" variant="outline" disabled={atStart} onClick={() => move(-1)}>
-                          Back
-                        </Button>
-                        <Button size="xs" variant="outline" disabled={atEnd} onClick={() => move(1)}>
-                          Next
-                        </Button>
+                        {reviewControls}
                         <Dialog.CloseTrigger asChild>
-                          <Button size="xs" variant="ghost" position="static" aria-label="Close preview">
-                            Close
-                          </Button>
+                          <IconButton size="xs" variant="ghost" position="static" aria-label="Close preview">
+                            <X />
+                          </IconButton>
                         </Dialog.CloseTrigger>
                       </HStack>
+                      <Box minH="0" flex="1">
+                        <ReviewCarousel
+                          key={review.fingerprint}
+                          review={review}
+                          index={index}
+                          Screenshot={Screenshot}
+                          onSelect={(i) => {
+                            if (expanded) select(review, i);
+                          }}
+                          onReady={setLoaded}
+                        />
+                      </Box>
                     </Dialog.Content>
                   </Dialog.Positioner>
                 </Portal>

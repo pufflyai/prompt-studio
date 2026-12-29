@@ -8,6 +8,7 @@ const reveal = (button: HTMLElement | null) => button?.scrollIntoView({ block: "
 
 const sections = [
   { id: "pending", label: "To review" },
+  { id: "changes-requested", label: "Changes requested" },
   { id: "rejected", label: "Rejected" },
   { id: "approved", label: "Approved" },
 ] as const;

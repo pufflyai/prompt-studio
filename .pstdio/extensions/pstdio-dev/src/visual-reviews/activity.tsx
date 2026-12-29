@@ -1,12 +1,18 @@
 import { Icon, Text } from "@chakra-ui/react";
 import { Activity, Chip } from "@pstdio/ui";
-import { CircleCheck, CircleDashed, CircleX, RefreshCw } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleX, MessageSquareDiff, RefreshCw } from "lucide-react";
 import type { Review, ReviewEvent } from "./types";
 
 export const states = {
   submitted: { label: "Pending", icon: CircleDashed, color: "fg.muted", action: "Submitted for review" },
   updated: { label: "Updated", icon: RefreshCw, color: "fg.info", action: "Updated for review" },
   approved: { label: "Approved", icon: CircleCheck, color: "fg.success", action: "Approved" },
+  "changes-requested": {
+    label: "Changes requested",
+    icon: MessageSquareDiff,
+    color: "fg.warning",
+    action: "Changes requested",
+  },
   rejected: { label: "Rejected", icon: CircleX, color: "fg.error", action: "Rejected" },
 };
 
@@ -29,7 +35,7 @@ const ReviewEventRow = (props: { event: ReviewEvent }) => {
   const { kind, at, source } = event;
   const { action, icon, color } = states[kind];
   let detail: string | undefined;
-  if (kind === "rejected") detail = event.comment;
+  if (kind === "rejected" || kind === "changes-requested") detail = event.comment;
   if (kind === "submitted" || kind === "updated") detail = event.changes;
   return (
     <Activity.Event pb="sm" icon={<Icon as={icon} size="sm" aria-hidden="true" />} iconColor={color}>

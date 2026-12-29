@@ -6,7 +6,8 @@ export interface Evidence {
   images: { label: string; hash: string }[];
 }
 
-export type Decision = { status: "approved" } | { status: "rejected"; comment: string };
+export type FeedbackStatus = "rejected" | "changes-requested";
+export type Decision = { status: "approved" } | { status: FeedbackStatus; comment: string };
 export const commentLimit = 2000;
 // Ten decisions, even with fully escaped comments, fit within one 256 KiB record.
 export const historyLimit = 10;
@@ -22,6 +23,7 @@ export interface Review extends Evidence {
 export interface ScreenshotProps {
   hash: string;
   label: string;
+  onExpand?: () => void;
   onReady: (hash: string) => void;
 }
 
@@ -31,10 +33,10 @@ export type ReviewEvent = {
 } & (
   | { kind: "submitted" | "updated"; changes?: string }
   | { kind: "approved" }
-  | { kind: "rejected"; comment: string }
+  | { kind: FeedbackStatus; comment: string }
 );
 
 export const decisionEvent = (decision: Decision, source: string, at?: string) => {
-  if (decision.status === "rejected") return { kind: "rejected" as const, comment: decision.comment, source, at };
+  if (decision.status !== "approved") return { kind: decision.status, comment: decision.comment, source, at };
   return { kind: "approved" as const, source, at };
 };

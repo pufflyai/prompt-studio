@@ -1,4 +1,4 @@
-import { Button, Image, Stack, Text } from "@chakra-ui/react";
+import { Button, Stack, Text } from "@chakra-ui/react";
 import { useCommandQuery } from "@pstdio/sdk/extensions/react";
 import { LoadingState } from "@pstdio/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import { useBenchmarks, useOpenLink } from "../webview/client";
 import { createView } from "../webview/create-view";
 import { reviewsChanged } from "./events";
 import { Gallery } from "./gallery";
+import { ScreenshotImage } from "./review-carousel";
 import type { Decision, Review, ScreenshotProps } from "./types";
 
 const Failure = ({ error, retry }: { error: string; retry: () => void }) => (
@@ -21,7 +22,7 @@ const Failure = ({ error, retry }: { error: string; retry: () => void }) => (
 );
 
 const Screenshot = (props: ScreenshotProps) => {
-  const { hash, label, onReady } = props;
+  const { hash, onReady } = props;
   const [broken, setBroken] = useState(false);
   const { client } = useBenchmarks();
   const image = useCommandQuery({
@@ -43,18 +44,13 @@ const Screenshot = (props: ScreenshotProps) => {
     );
   if (!image.data) return <LoadingState title="Loading screenshot…" />;
   return (
-    <Image
+    <ScreenshotImage
+      {...props}
       src={image.data}
-      onLoad={() => onReady(hash)}
       onError={() => {
         onReady("");
         setBroken(true);
       }}
-      alt={label}
-      maxW="full"
-      h="full"
-      w="full"
-      objectFit="contain"
     />
   );
 };
@@ -75,7 +71,7 @@ const VisualReviews = () => {
         fingerprint: review.fingerprint,
         revision: review.revision,
         status: choice.status,
-        comment: choice.status === "rejected" ? choice.comment : undefined,
+        comment: choice.status === "approved" ? undefined : choice.comment,
       }),
     onSettled: () => cache.invalidateQueries({ queryKey }),
   });
