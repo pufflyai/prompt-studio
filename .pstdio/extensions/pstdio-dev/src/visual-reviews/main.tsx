@@ -1,6 +1,6 @@
 import { Button, Image, Stack, Text } from "@chakra-ui/react";
 import { useCommandQuery } from "@pstdio/sdk/extensions/react";
-import { EmptyState } from "@pstdio/ui";
+import { LoadingState } from "@pstdio/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useBenchmarks, useOpenLink } from "../webview/client";
@@ -41,7 +41,7 @@ const Screenshot = (props: ScreenshotProps) => {
         }}
       />
     );
-  if (!image.data) return <EmptyState title="Loading screenshot…" />;
+  if (!image.data) return <LoadingState title="Loading screenshot…" />;
   return (
     <Image
       src={image.data}
@@ -81,7 +81,7 @@ const VisualReviews = () => {
   });
   const refresh = () => void list.refetch();
   if (list.error && !list.data) return <Failure error={list.error.message} retry={refresh} />;
-  if (!list.data) return <EmptyState title="Loading visual reviews…" />;
+  if (!list.data) return <LoadingState title="Loading visual reviews…" />;
   return (
     <Gallery
       reviews={list.data}

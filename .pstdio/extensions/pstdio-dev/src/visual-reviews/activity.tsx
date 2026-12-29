@@ -1,77 +1,64 @@
-import { Box, HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { Icon, Text } from "@chakra-ui/react";
+import { Activity, Chip } from "@pstdio/ui";
 import { CircleCheck, CircleDashed, CircleX, RefreshCw } from "lucide-react";
 import type { Review, ReviewEvent } from "./types";
 
-const states = {
-  submitted: { label: "Pending", icon: CircleDashed, color: "fg.muted" },
-  updated: { label: "Updated", icon: RefreshCw, color: "fg.info" },
-  approved: { label: "Approved", icon: CircleCheck, color: "fg.success" },
-  rejected: { label: "Rejected", icon: CircleX, color: "fg.error" },
+export const states = {
+  submitted: { label: "Pending", icon: CircleDashed, color: "fg.muted", action: "Submitted for review" },
+  updated: { label: "Updated", icon: RefreshCw, color: "fg.info", action: "Updated for review" },
+  approved: { label: "Approved", icon: CircleCheck, color: "fg.success", action: "Approved" },
+  rejected: { label: "Rejected", icon: CircleX, color: "fg.error", action: "Rejected" },
 };
 
 export const reviewStatus = (review: Review) => review.decision?.status ?? review.activity[0]?.kind ?? "submitted";
 
 export const Status = (props: { kind: ReviewEvent["kind"] }) => {
-  const { kind } = props;
-  const { icon, color, label } = states[kind];
+  const { icon, color, label } = states[props.kind];
   return (
-    <HStack gap="xs" color={color} textStyle="label/S/medium">
-      <Icon as={icon} size="sm" aria-hidden="true" />
-      <Text>{label}</Text>
-    </HStack>
+    <Chip color={color}>
+      <Icon as={icon} size="xs" aria-hidden="true" />
+      {label}
+    </Chip>
   );
 };
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-const ActivityRow = (props: { event: ReviewEvent }) => {
+const ReviewEventRow = (props: { event: ReviewEvent }) => {
   const { event } = props;
   const { kind, at, source } = event;
-  const { label, icon, color } = states[kind];
-  let title = label;
-  let detail = "";
-  if (kind === "submitted" || kind === "updated") {
-    title = kind === "submitted" ? "Submitted for review" : "Updated for review";
-    detail = event.changes ?? "";
-  }
+  const { action, icon, color } = states[kind];
+  let detail: string | undefined;
   if (kind === "rejected") detail = event.comment;
+  if (kind === "submitted" || kind === "updated") detail = event.changes;
   return (
-    <HStack align="start" gap="sm" py="xs">
-      <Icon as={icon} color={color} size="sm" aria-hidden="true" />
-      <Stack gap="2xs" minW="0" flex="1">
-        <HStack wrap="wrap" gap="xs">
-          <Text textStyle="label/M/medium">{title}</Text>
-          <Text color="fg.muted" textStyle="label/S/regular" overflowWrap="anywhere">
-            {source}
-          </Text>
-          {at && Number.isFinite(Date.parse(at)) && (
-            <Text as="time" ml="auto" color="fg.muted" textStyle="label/S/regular">
-              {dateFormat.format(new Date(at))}
-            </Text>
-          )}
-        </HStack>
-        {detail && (
-          <Text whiteSpace="pre-wrap" overflowWrap="anywhere" textStyle="label/M/regular">
-            {detail}
-          </Text>
-        )}
-      </Stack>
-    </HStack>
+    <Activity.Event pb="sm" icon={<Icon as={icon} size="sm" aria-hidden="true" />} iconColor={color}>
+      <Text as="span" color="fg" textStyle="label/S/medium">
+        {action}
+      </Text>
+      <Text as="span" overflowWrap="anywhere">
+        {source}
+      </Text>
+      {at && Number.isFinite(Date.parse(at)) && <time dateTime={at}>· {dateFormat.format(new Date(at))}</time>}
+      {detail && (
+        <Text as="span" w="full" color="fg" whiteSpace="pre-wrap" overflowWrap="anywhere" textStyle="label/M/regular">
+          {detail}
+        </Text>
+      )}
+    </Activity.Event>
   );
 };
 
-export const Activity = (props: { events: ReviewEvent[] }) => {
+export const ReviewActivity = (props: { events: ReviewEvent[] }) => {
   const { events } = props;
   return (
-    <Box as="section" aria-label="Activity" borderTopWidth="1px" borderColor="border.subtle" pt="sm">
-      <Text textStyle="label/M/medium" mb="xs">
-        Activity
-      </Text>
-      <Stack gap="xs">
+    <Activity.Root as="section" aria-label="Activity" borderTopWidth="1px" borderColor="border.subtle" pt="sm">
+      <Activity.Header />
+      <Activity.Timeline>
         {events.map((event, i) => (
-          <ActivityRow key={`${event.source}-${event.kind}-${events.length - i}`} event={event} />
+          <ReviewEventRow key={`${event.source}-${event.kind}-${events.length - i}`} event={event} />
         ))}
-      </Stack>
-    </Box>
+      </Activity.Timeline>
+    </Activity.Root>
   );
 };

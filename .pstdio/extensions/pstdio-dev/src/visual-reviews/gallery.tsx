@@ -1,7 +1,7 @@
 import { Box, Button, Flex, HStack, Stack, Text } from "@chakra-ui/react";
-import { ScopedDialog as Dialog, EmptyState, Portal, ScrollArea } from "@pstdio/ui";
+import { ScopedDialog as Dialog, EmptyState, Portal, ScrollArea, SegmentedControl } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState } from "react";
-import { Activity, reviewStatus, Status } from "./activity";
+import { ReviewActivity, reviewStatus, Status } from "./activity";
 import { DecisionForm, type FeedbackDraft } from "./decision-form";
 import { LivePreview } from "./live-preview";
 import { groupOf, Queue } from "./queue";
@@ -45,6 +45,13 @@ export const Gallery = (props: Props) => {
   const position = review ? group.indexOf(review) : -1;
   const index = review?.fingerprint === selected.fingerprint ? selected.index : 0;
   const image = review?.images[index];
+  const captions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!image) return;
+    captions.current
+      ?.querySelectorAll('[role="radio"]')
+      [index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [image, index]);
   const select = (row: Review, offset = 0) => {
     setSelected(selection(row, offset));
   };
@@ -69,7 +76,7 @@ export const Gallery = (props: Props) => {
         event.metaKey ||
         event.ctrlKey ||
         event.target instanceof HTMLTextAreaElement ||
-        (event.target instanceof Element && Boolean(event.target.closest("[data-scope=select]")))
+        (event.target instanceof Element && Boolean(event.target.closest("[data-scope=select], [role=radiogroup]")))
       )
         return;
       if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
@@ -148,19 +155,16 @@ export const Gallery = (props: Props) => {
                   <Text textStyle="label/S/regular" color="fg.muted">
                     {review.source}
                   </Text>
-                  <HStack wrap="wrap" gap="xs">
-                    {review.images.map((item, i) => (
-                      <Button
-                        key={item.hash + item.label}
-                        size="xs"
-                        aria-pressed={i === index}
-                        variant={i === index ? "subtle" : "ghost"}
-                        onClick={() => select(review, i)}
-                      >
-                        {item.label}
-                      </Button>
-                    ))}
-                  </HStack>
+                  <ScrollArea contentRef={captions} showHorizontalScrollbar showVerticalScrollbar={false}>
+                    <SegmentedControl
+                      aria-label="Screenshots"
+                      size="xs"
+                      value={String(index)}
+                      options={review.images.map((item, i) => ({ value: String(i), label: item.label }))}
+                      onValueChange={(value) => select(review, Number(value))}
+                      disabled={saving}
+                    />
+                  </ScrollArea>
                   <Box
                     h={{ base: "34dvh", md: "41dvh" }}
                     borderWidth="1px"
@@ -202,7 +206,7 @@ export const Gallery = (props: Props) => {
                     saving={saving}
                     onSave={save}
                   />
-                  <Activity events={review.activity} />
+                  <ReviewActivity events={review.activity} />
                 </Stack>
               </ScrollArea>
               <Dialog.Root

@@ -1,11 +1,10 @@
-import { Box, Button, createListCollection, HStack, Icon, Select, Stack, Text } from "@chakra-ui/react";
-import { ScrollArea } from "@pstdio/ui";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { createListCollection, HStack, Icon, Select, Stack, Text } from "@chakra-ui/react";
+import { Chip, ListRow, ScrollArea } from "@pstdio/ui";
 import { useState } from "react";
-import { reviewStatus, Status } from "./activity";
+import { reviewStatus, Status, states } from "./activity";
 import type { Review } from "./types";
 
-const reveal = (button: HTMLButtonElement | null) => button?.scrollIntoView({ block: "nearest" });
+const reveal = (button: HTMLElement | null) => button?.scrollIntoView({ block: "nearest" });
 
 const sections = [
   { id: "pending", label: "To review" },
@@ -25,56 +24,53 @@ const QueueGroup = (props: QueueProps & { section: (typeof sections)[number] }) 
   const { reviews, selected, disabled, onSelect, section } = props;
   const [expanded, setExpanded] = useState(false);
   const pending = section.id === "pending";
-  const label = (
-    <HStack flex="1" gap="xs" color="fg.muted" textStyle="label/S/medium">
-      {section.id === "pending" ? <Text>{section.label}</Text> : <Status kind={section.id} />}
-      <Text>{reviews.length}</Text>
-    </HStack>
-  );
+  const count = <Chip>{reviews.length}</Chip>;
   return (
     <Stack gap="2xs">
-      {pending ? (
-        <Box p="sm">{label}</Box>
+      {section.id === "pending" ? (
+        <HStack p="sm" justify="space-between">
+          <Text textStyle="label/S/medium" color="fg.muted">
+            {section.label}
+          </Text>
+          {count}
+        </HStack>
       ) : (
-        <Button
-          size="sm"
-          color="fg.muted"
-          variant="ghost"
-          px="sm"
-          onClick={() => setExpanded(!expanded)}
-          aria-expanded={expanded}
-        >
-          <Icon as={expanded ? ChevronDown : ChevronRight} size="xs" aria-hidden="true" />
-          {label}
-        </Button>
+        <ListRow
+          role="button"
+          label={section.label}
+          icon={<Icon as={states[section.id].icon} />}
+          iconColor={states[section.id].color}
+          endContent={count}
+          isContainer
+          showExpandToggle
+          isExpanded={expanded}
+          onToggleExpand={() => setExpanded(!expanded)}
+        />
       )}
       {(pending || expanded) &&
-        reviews.map((row) => (
-          <Button
-            key={row.pr}
-            ref={row === selected ? reveal : undefined}
-            variant={row === selected ? "subtle" : "ghost"}
-            aria-current={row === selected ? "true" : undefined}
-            disabled={disabled}
-            h="auto"
-            py="sm"
-            px="sm"
-            justifyContent="start"
-            onClick={() => onSelect(row)}
-          >
-            <Stack textAlign="left" gap="xs" minW="0">
-              <HStack gap="sm">
-                <Text textStyle="label/S/regular" color="fg.muted">
-                  #{row.pr}
+        reviews.map((row) => {
+          const { icon, label, color } = states[reviewStatus(row)];
+          return (
+            <ListRow
+              role="button"
+              key={row.pr}
+              ref={row === selected ? reveal : undefined}
+              aria-label={`#${row.pr} ${label} ${row.title}`}
+              aria-current={row === selected ? "true" : undefined}
+              isSelected={row === selected}
+              disabled={disabled}
+              icon={<Icon as={icon} />}
+              iconColor={color}
+              label={
+                <Text textStyle="label/M/medium" overflowWrap="anywhere">
+                  {row.title}
                 </Text>
-                <Status kind={reviewStatus(row)} />
-              </HStack>
-              <Text whiteSpace="normal" textStyle="label/M/medium">
-                {row.title}
-              </Text>
-            </Stack>
-          </Button>
-        ))}
+              }
+              description={`#${row.pr} · ${label}`}
+              onActivate={() => onSelect(row)}
+            />
+          );
+        })}
     </Stack>
   );
 };
