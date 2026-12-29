@@ -8,6 +8,7 @@ const reveal = (button: HTMLButtonElement | null) => button?.scrollIntoView({ bl
 
 interface Props {
   reviews: Review[];
+  refreshError?: string;
   saving: boolean;
   Screenshot: ComponentType<ScreenshotProps>;
   onSave: (review: Review, decision: Decision) => Promise<void>;
@@ -76,6 +77,11 @@ export const Gallery = (props: Props) => {
           </Button>
         )}
       </HStack>
+      {props.refreshError && (
+        <Text px="md" color="fg.error" role="alert">
+          Could not refresh. Showing the last loaded gallery. {props.refreshError}
+        </Text>
+      )}
       {!review || !image ? (
         <EmptyState
           title="No screenshots to review"

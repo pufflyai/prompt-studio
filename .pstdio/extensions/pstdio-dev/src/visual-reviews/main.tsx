@@ -80,11 +80,12 @@ const VisualReviews = () => {
     onSuccess: () => cache.invalidateQueries({ queryKey }),
   });
   const refresh = () => void list.refetch();
-  if (list.error) return <Failure error={list.error.message} retry={refresh} />;
+  if (list.error && !list.data) return <Failure error={list.error.message} retry={refresh} />;
   if (!list.data) return <EmptyState title="Loading visual reviews…" />;
   return (
     <Gallery
       reviews={list.data}
+      refreshError={list.error?.message}
       saving={decision.isPending}
       onRefresh={refresh}
       onOpen={open}

@@ -16,6 +16,8 @@ bun .pstdio/extensions/pstdio-dev/src/visual-reviews/import-gallery.ts /path/to/
 
 The importer reads the embedded JSON on the line `const data=[...],images={...};` without executing the HTML. Each row has the form `[title, prNumber, description, source, ["imageKey|caption"]]`. Each key maps to a PNG or JPEG data URL. The import replaces the displayed list with up to 100 PRs and stores screenshots under `.pstdio/extension-storage/pstdio.dev/visual-reviews/`. Changes to the text, source, or images create a fresh pending review. Identical sets retain their previous decisions. Run `pst pstdio.dev visual-reviews list` to see the current list and feedback.
 
+Each successful import removes obsolete screenshot files. For recovery after an interrupted import, check the process ID in `visual-reviews/gallery.json.import/pid` under that storage directory. Only after confirming that no importer is running, move the leftover `gallery.json.import` directory aside and rerun the import. The existing gallery stays available until its replacement is complete.
+
 For an interactive example using sample data, open **Dev tools → Visual reviews** in UI Canvas.
 
 ## Welcome tours
