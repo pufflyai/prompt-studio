@@ -37,6 +37,8 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     teams: [] as PretendTeam[],
     /** "you", or the account ID of a team. */
     places: {} as Record<string, string>,
+    /** The team that this device's copy belongs to, also after the person left it. */
+    copyOwners: {} as Record<string, string>,
     cloudOnly: [] as { id: string; name: string; teamId?: string }[],
     refuseMoves: undefined as string | undefined,
     /** Cloud answers a move before it has finished. The test then calls `finishMove`. */
@@ -78,7 +80,7 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       : Object.fromEntries(inPlace((place) => place !== "you" && hasAccess(place))),
     // Cloud lists no projects for an account without access, and says which ones wait for it.
     pausedProjects: state.signedIn && state.reachable ? withIds(inPlace((place) => !hasAccess(place))) : undefined,
-    teamProjectOwners: Object.fromEntries(inPlace((place) => place !== "you")),
+    teamProjectOwners: { ...state.copyOwners, ...Object.fromEntries(inPlace((place) => place !== "you")) },
     movingProjects: state.signedIn ? withIds(Object.entries(state.moving)) : undefined,
     teamAccounts: state.signedIn && state.reachable ? state.teams.map(teamAccount) : [],
   });

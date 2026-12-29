@@ -148,8 +148,20 @@ test("a member of a team whose subscription ended is told who can turn it on, an
   const widget = await openCloudWidget(page);
   await expect(widget).toContainText("Its owner can turn it on again.");
   await expect(widget).toContainText("Studio");
-  for (const name of ["Share with a team", "Sync on all your devices", "Subscribe", "Subscribe again", "Invite"])
-    await expect(widget.getByRole("button", { name, exact: true })).toHaveCount(0);
+  const noOffer = async () => {
+    for (const name of ["Share with a team", "Sync on all your devices", "Subscribe", "Subscribe again", "Invite"])
+      await expect(widget.getByRole("button", { name, exact: true })).toHaveCount(0);
+  };
+  await noOffer();
+
+  // The person leaves the team. Their copy still belongs to it, so a subscription would not help here either.
+  cloud.state.copyOwners[id] = "studio";
+  cloud.state.teams = [];
+  delete cloud.state.places[id];
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Local");
+  await expect(widget).toContainText("Only the owner of this project's team can change where it syncs.");
+  await noOffer();
 });
 
 test("the payment step cannot be closed while Cloud already creates the team", async ({ page, request }) => {

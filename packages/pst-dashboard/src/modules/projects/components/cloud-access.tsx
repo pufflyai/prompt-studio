@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { PaymentAlert } from "@/shared/cloud/payment-alert";
 import type { SubscribeGoal } from "@/shared/cloud/subscribe-dialog";
 import type { useBilling } from "@/shared/cloud/use-billing";
+import { projectTeamAccountId } from "../data/project-copy-scope";
 import { hasCloudAccess, isPlacePaused, isTeamPlace, ownedTeams, type ProjectPlace } from "../data/project-place";
 
 const Offers = ({ onChoose }: { onChoose: (goal: SubscribeGoal) => void }) => {
@@ -50,8 +51,18 @@ export const CloudAccess = ({ login, account, projectId, place, billing, onSubsc
   const alert = (ended: boolean) =>
     plan && <PaymentAlert login={login} ended={ended} plan={plan} onSubscribe={() => onSubscribe({ kind: "plan" })} />;
   if (plan?.state === "late") return alert(false);
-  // A subscription of this person covers only the teams they own.
-  if (isTeamPlace(place) && !ownedTeams(account).some((team) => team.accountId === place))
+  // A subscription of this person covers only the teams they own. A copy also belongs to a team that they left.
+  const teamId = projectTeamAccountId(account, projectId) ?? (isTeamPlace(place) ? place : undefined);
+  const inOthersTeam = teamId && !ownedTeams(account).some((team) => team.accountId === teamId);
+  if (inOthersTeam && place === "device" && account.cloudProjectsLoaded)
+    return (
+      <Text textStyle="paragraph/S/regular" color="fg.muted">
+        {t("cloudPlace.othersTeam", {
+          defaultValue: "Only the owner of this project's team can change where it syncs.",
+        })}
+      </Text>
+    );
+  if (inOthersTeam)
     return paused ? (
       <Text textStyle="paragraph/S/regular" color="fg.muted">
         {t("cloudPlace.teamPaused", {
