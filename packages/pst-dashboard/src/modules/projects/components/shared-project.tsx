@@ -1,4 +1,4 @@
-import { HStack, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Spinner, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { useQuery } from "@tanstack/react-query";
@@ -9,15 +9,22 @@ import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
-import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID, type WorkbenchPanelRenderInput } from "@/workbench/public/react";
 import { projectTeamAccountId } from "../data/project-copy-scope";
 import { findDashboardProject } from "../data/project-data";
 import { CloudSignIn, isSignedIn } from "./cloud-sign-in";
 
-/** Longer than the time between two scheduled refreshes of the account. */
-const patienceMs = 75_000;
+/** A new team shows up within seconds. After this time, the person probably used another account in the browser. */
+const patienceMs = 20_000;
 
-const Waiting = ({ account, projectId }: { account: AccountStatus; projectId: string }) => {
+interface WaitingProps {
+  account: AccountStatus;
+  projectId: string;
+  openSettings: () => void;
+}
+
+/** The project still opens when it arrives after the explanation. */
+const Waiting = ({ account, projectId, openSettings }: WaitingProps) => {
   const { t } = useTranslation("projects");
   const runtime = getRuntimeCollections();
   const [late, setLate] = useState(false);
@@ -35,12 +42,18 @@ const Waiting = ({ account, projectId }: { account: AccountStatus; projectId: st
   }, []);
   if (late)
     return (
-      <Text role="status">
-        {t("sharedProject.unavailable", {
-          defaultValue: "{{account}} cannot open this project. Sign in with the account that joined the team.",
-          account: account.login?.email ?? t("sharedProject.thisAccount", { defaultValue: "This account" }),
-        })}
-      </Text>
+      <Stack gap="md" align="start">
+        <Text role="status">
+          {t("sharedProject.unavailable", {
+            defaultValue:
+              "{{account}} cannot open this project yet. If you joined with another account, sign in with that one.",
+            account: account.login?.email ?? t("sharedProject.thisAccount", { defaultValue: "This account" }),
+          })}
+        </Text>
+        <Button size="sm" variant="outline" onClick={openSettings}>
+          {t("cloudStatus.settings", { defaultValue: "Cloud settings" })}
+        </Button>
+      </Stack>
     );
   return (
     <HStack role="status" gap="sm">
@@ -70,6 +83,10 @@ export const SharedProject = ({ input }: { input: WorkbenchPanelRenderInput }) =
   useEffect(() => {
     if (ready) open();
   }, [ready]);
+  const openSettings = () => {
+    input.workbench.overlays.closeOverlay(input.instance.instanceId);
+    void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId: "cloud" });
+  };
   return (
     <Stack gap="md" p="md">
       <Text as="h2" textStyle="heading/M">
@@ -81,7 +98,9 @@ export const SharedProject = ({ input }: { input: WorkbenchPanelRenderInput }) =
           purpose={t("sharedProject.signIn", { defaultValue: "Sign in with the account that joined the team." })}
         />
       )}
-      {account && signedIn && !ready && <Waiting key={account.login?.accountId} account={account} projectId={id} />}
+      {account && signedIn && !ready && (
+        <Waiting key={account.login?.accountId} account={account} projectId={id} openSettings={openSettings} />
+      )}
     </Stack>
   );
 };

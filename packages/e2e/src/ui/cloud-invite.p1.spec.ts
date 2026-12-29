@@ -80,6 +80,10 @@ test("a person who joined in the browser signs in and gets the shared project", 
   cloud.state.signedIn = true;
   await cloud.changed(id);
   await expect(dialog.getByRole("status")).toContainText("Getting the project from Cloud");
+  await expect(dialog.getByRole("status")).toContainText("alex@example.test cannot open this project yet.", {
+    timeout: 30_000,
+  });
+  await expect(dialog.getByRole("button", { name: "Cloud settings", exact: true })).toBeVisible();
 
   cloud.state.teams = [{ ...studio, role: "member" }];
   cloud.state.places["shared-plan"] = "studio";
