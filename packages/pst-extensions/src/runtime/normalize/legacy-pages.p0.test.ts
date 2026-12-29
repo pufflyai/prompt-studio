@@ -4,6 +4,7 @@ import {
   defineNavigationItem,
   definePlacement,
   defineResourceKind,
+  type NavigationTarget,
   type PageContribution,
   packageAsset,
   workbenchModes,
@@ -119,6 +120,17 @@ describe("pages that declare tabs", () => {
         { id: "past", title: "History", view: { extensionId, id: "history" } },
       ],
     });
+  });
+
+  test("a view that already has the generated name keeps it, and the page's view gets another", () => {
+    const { diagnostics, record, metadata } = load(
+      { slots: [staticSlot("now", overview), staticSlot("past", history)] },
+      { views: [...views, viewOf("depot.page-view", "Mine")] },
+    );
+    expect(diagnostics).toEqual([]);
+    expect(record.main).toMatchObject({ kind: "view", view: { id: "depot.page-view-page" } });
+    const ids = metadata.views.map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   test("a page without a landing tab starts with its fixed tab, or else with one that was open", () => {
@@ -343,6 +355,49 @@ describe("links to a page's tab", () => {
       resource,
       tab: "past",
       parent: undefined,
+    });
+  });
+
+  test("tell pages of different extensions with the same name apart", () => {
+    const foreign = { ...page, extensionId: "example.other" };
+    const own = { ...page, extensionId };
+    const { targets } = canonicalNavigationOwners({
+      kind: "compound",
+      targets: [
+        { kind: "page", page: own },
+        { kind: "page", page: foreign },
+        { kind: "panel", panel: { ...panel, page: foreign } },
+      ],
+    }) as Extract<NavigationTarget, { kind: "compound" }>;
+    expect(targets.map((target) => target.kind === "page" && [target.page.extensionId, target.tab])).toEqual([
+      [extensionId, undefined],
+      ["example.other", "past"],
+    ]);
+  });
+
+  test("treat a page without an owner as the extension's own", () => {
+    const { metadata } = load(
+      { slots: [staticSlot("now", overview), staticSlot("past", history)] },
+      {
+        navigationItems: [
+          defineNavigationItem({
+            id: "past",
+            owner: mode,
+            label: "Past",
+            action: {
+              kind: "compound",
+              targets: [
+                { kind: "page", page },
+                { kind: "panel", panel: { ...panel, page: { ...page, extensionId } } },
+              ],
+            },
+          }),
+        ],
+      },
+    );
+    expect(metadata.navigationItems[0]?.action).toEqual({
+      kind: "compound",
+      targets: [{ kind: "page", page: { ...page, extensionId }, tab: "past" }],
     });
   });
 });

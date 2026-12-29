@@ -102,6 +102,14 @@ const copyMenus = ({ ext, runtime, page }: LegacyPageInput, from: ViewRef, to: V
     });
 };
 
+/** The extension can already have a view with the name that this page's view would get. */
+const freeViewId = ({ source, page }: LegacyPageInput) => {
+  const taken = new Set(contributionArray<ViewContribution>(source.definition.views).map(({ id }) => id));
+  let id = `${page.id}.page-view`;
+  while (taken.has(id)) id = `${id}-page`;
+  return id;
+};
+
 /** Turns a page's tabs into one view: those of Main become its sections, the others panels at its right side. */
 export const legacyPageView = (input: LegacyPageInput) => {
   const { ext, source, runtime, index, page } = input;
@@ -141,7 +149,7 @@ export const legacyPageView = (input: LegacyPageInput) => {
   // A view of another extension cannot hold this page's panels.
   if (only && (!single || !panels.length)) return { view: only.view, tab };
 
-  const ref = { kind: "view" as const, id: `${page.id}.page-view` };
+  const ref = { kind: "view" as const, id: freeViewId(input) };
   const base: Pick<ViewContribution, "title" | "icon" | "body" | "content"> = single ?? {
     title: page.title,
     icon: page.icon,

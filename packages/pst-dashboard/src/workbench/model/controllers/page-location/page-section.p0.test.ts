@@ -75,3 +75,27 @@ test("naming a section of the open page keeps its resource, and other pages do n
   expect(shown()).toBeUndefined();
   expect(workbench.pageLocations.navigate({ kind: "page", page: ref("order"), tab: "notes" }).ok).toBe(false);
 });
+
+test("naming a section of the open page keeps its parameters, and another resource starts with the defaults", () => {
+  const { workbench } = start();
+  workbench.pages.registerPage({
+    id: "order",
+    ref: ref("order"),
+    path: "order",
+    modeId: "project",
+    parentId: "home",
+    resource: { kinds: [{ kind: "resource-kind", id: "order" }] },
+    params: { filter: { type: "string", default: "all" } },
+    view: { kind: "view", id: "home" },
+  });
+  const order = (id: string) => ({ type: "order", id });
+  const filter = () => workbench.pages.store.getState().location?.params?.filter ?? "all";
+  const page = ref("order");
+  workbench.pageLocations.navigate({ kind: "page", page, resource: order("42"), params: { filter: "mine" } });
+  workbench.pageLocations.navigate({ kind: "page", page, tab: "notes" });
+  expect(filter()).toBe("mine");
+  workbench.pageLocations.navigate({ kind: "page", page, resource: order("42"), tab: "history" });
+  expect(filter()).toBe("mine");
+  workbench.pageLocations.navigate({ kind: "page", page, resource: order("43"), tab: "notes" });
+  expect(filter()).toBe("all");
+});

@@ -38,7 +38,7 @@ function normalizeItem(ext: NormalizedExtension, action: NavigationTargetItem): 
 
 /** Resolves every contribution ref inside a navigation action to an absolute id. */
 export const normalizeNavigationAction = (ext: NormalizedExtension, requested: NavigationTarget): NavigationTarget => {
-  const action = toPageSectionTarget(requested);
+  const action = toPageSectionTarget(requested, ext.id);
   return action.kind === "compound"
     ? { ...action, targets: action.targets.map((item) => normalizeItem(ext, item)) }
     : normalizeItem(ext, action);
