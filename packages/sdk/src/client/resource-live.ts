@@ -158,7 +158,7 @@ const createSender = (
     if (work) void start(work);
   };
   return {
-    send: async (token: string | undefined, message: ResourceLiveMessage): Promise<ResourceLiveResult> => {
+    send: async (token: string | undefined, message: ResourceLiveMessage) => {
       if (!token) return "unavailable";
       const parsed = resourceLiveMessageSchema.safeParse(message);
       if (!parsed.success || new TextEncoder().encode(JSON.stringify(parsed.data)).length > 3000) return "invalid";

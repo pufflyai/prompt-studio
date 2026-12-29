@@ -31,7 +31,7 @@ export const screenPoint = ({ x, y, zoom }: CanvasCamera, left: number, top: num
   x: x + left * zoom,
   y: y + top * zoom,
 });
-export const boardState = (local: Local, pointer: CanvasPoint | undefined, sharing: boolean): BoardState => {
+export const boardState = (local: Local, pointer: CanvasPoint | undefined, sharing: boolean) => {
   const {
     camera: { x, y, zoom },
     width,
