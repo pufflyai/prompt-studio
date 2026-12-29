@@ -6,14 +6,17 @@ import type {
   ResourceLiveValue,
   ResourceRef,
 } from "../extensions";
-import type { RequestFn } from "./request";
+import { liveStateSocket } from "./live-state-socket";
+import type { ClientOptions, RequestFn } from "./request";
 import type { createSessionStreamTransport } from "./session-stream";
 
 export const createResourceLiveClient = (
   request: RequestFn,
   transport: ReturnType<typeof createSessionStreamTransport>,
+  options?: ClientOptions,
 ) => {
   const active = new Set<AbortController>();
+  const sockets = new Set<ReturnType<typeof liveStateSocket>>();
   const waiting = new Set<() => void>();
   return {
     open<
@@ -29,14 +32,48 @@ export const createResourceLiveClient = (
       let closed = false;
       let retry: ReturnType<typeof setTimeout> | undefined;
       let subscription: { close(): void } | undefined;
-      const reset = () => {
+      let socket: ReturnType<typeof liveStateSocket> | undefined;
+      let fallback = false;
+      const release = () => {
         sender.cancel();
+        if (socket) {
+          sockets.delete(socket);
+          socket.close();
+          socket = undefined;
+        }
         token = undefined;
         viewId = undefined;
+      };
+      const reset = () => {
+        release();
         subscription?.close();
         if (closed || retry) return;
         input.onUpdate({ kind: "unavailable" });
         if (!closed) retry = setTimeout(connect, 5000);
+      };
+      const admit = (ready: { token: string; viewId: string; stateSocket?: boolean }) => {
+        release();
+        const activate = () => {
+          ({ token, viewId } = ready);
+          input.onUpdate({ kind: "ready", viewId });
+        };
+        if (!options || !ready.stateSocket || fallback || sockets.size >= 2) return activate();
+        try {
+          const stream = liveStateSocket(options, projectId, ready.token, () => {
+            // Never mix late socket writes with HTTP on the same posting token.
+            fallback = true;
+            reset();
+          });
+          socket = stream;
+          sockets.add(stream);
+          void stream.ready.then((opened) => {
+            if (socket !== stream) return;
+            if (!opened) release();
+            activate();
+          });
+        } catch {
+          activate();
+        }
       };
       const connect = () => {
         retry = undefined;
@@ -47,9 +84,7 @@ export const createResourceLiveClient = (
             onEvent(event, data) {
               if (closed || retry) return;
               if (event === "live_ready") {
-                sender.cancel();
-                ({ token, viewId } = data as { token: string; viewId: string });
-                input.onUpdate({ kind: "ready", viewId });
+                admit(data as Parameters<typeof admit>[0]);
               } else if (event === "live_update") input.onUpdate(data as ResourceLiveUpdate<State, Events>);
               else if (event === "end") reset();
             },
@@ -62,7 +97,7 @@ export const createResourceLiveClient = (
         get viewId() {
           return viewId;
         },
-        state: (value: State | null) => sender.send(token, { kind: "state", value }),
+        state: (value: State | null) => (socket ? socket.state(value) : sender.send(token, { kind: "state", value })),
         event: <Name extends keyof Events & string>(name: Name, value: Events[Name]) =>
           sender.send(token, { kind: "event", name, value }),
         close() {

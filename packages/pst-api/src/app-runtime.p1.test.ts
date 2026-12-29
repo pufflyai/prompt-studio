@@ -117,6 +117,33 @@ describe("runtime authentication", () => {
     expect(websocket.status).toBe(401);
   });
 
+  test("live state sockets require the owner and an active view token, and reject events", async () => {
+    const path = "/v1/projects/project/resource-live";
+    const ordinary = await signInBrowser();
+    const denied = await handle.app.request(runtimeOrigin + path, {
+      headers: { authorization: `Bearer ${ordinary}`, upgrade: "websocket" },
+    });
+    expect(denied.status).toBe(403);
+    const secret = await signInBrowser(true);
+    const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: handle.app.fetch, websocket: apiWebSocket });
+    const socket = new WebSocket(`ws://127.0.0.1:${server.port}${path}`, ["pstdio", `pstdio.bearer.${secret}`]);
+    try {
+      const token = crypto.randomUUID();
+      const response = Promise.withResolvers<string>();
+      socket.onopen = () => socket.send(JSON.stringify({ token, id: 1, message: { kind: "state", value: null } }));
+      socket.onerror = () => response.reject(new Error("state socket failed"));
+      socket.onmessage = ({ data }) => response.resolve(data);
+      expect(JSON.parse(await response.promise)).toEqual({ id: 1, result: "unavailable" });
+      const closed = Promise.withResolvers<number>();
+      socket.onclose = ({ code }) => closed.resolve(code);
+      socket.send(JSON.stringify({ token, id: 2, message: { kind: "event", name: "pulse", value: {} } }));
+      expect(await closed.promise).toBe(1008);
+    } finally {
+      socket.close();
+      await server.stop(true);
+    }
+  });
+
   test("authenticates the terminal WebSocket through its protocol list without echoing the secret", async () => {
     const secret = await signInBrowser();
     const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: handle.app.fetch, websocket: apiWebSocket });

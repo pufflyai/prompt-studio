@@ -52,7 +52,7 @@ export const createClient = (options: ClientOptions = {}): PstdioClient => {
     account: createAccountClient(request),
     assets: createAssetsClient(request),
     resourceChanges: createResourceChangesClient(request),
-    live: createResourceLiveClient(request, streams),
+    live: createResourceLiveClient(request, streams, options),
     activity: createResourceActivityClient(request, streams),
     resources: createResourceAnchorsClient(request),
     views: createBoardViewsClient(request),
