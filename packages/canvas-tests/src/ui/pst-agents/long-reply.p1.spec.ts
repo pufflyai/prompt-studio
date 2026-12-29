@@ -11,6 +11,9 @@ test("a long reply expands and collapses in place without moving the reader", as
   const more = preview.getByRole("button", { name: "Show more" });
   await expect(more).toHaveCount(1);
   await expect(ending).toHaveCount(0);
+  // The button spans the card, like the one that shows more messages.
+  const card = (await preview.locator('article[data-activity-item="long"]').boundingBox())!;
+  expect(card.width - (await more.boundingBox())!.width).toBeLessThan(4);
 
   const start = preview.getByText("I checked every open pull request.");
   // Focusing the button scrolls it into view. Only the expansion itself must leave the reader in place.
@@ -43,7 +46,7 @@ test("an expanded message stays open when its session gets a new turn", async ({
     page,
     "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
   );
-  await message(preview, "long").getByRole("button", { name: "Show more" }).click();
+  await message(preview, "report").getByRole("button", { name: "Show more" }).click();
   const ending = preview.getByText("The report ends here.");
   await expect(ending).toBeVisible();
   // The host reads the reply again for a second. The message must stay on screen in every frame.
@@ -66,7 +69,7 @@ test("an expanded message keeps its place when later messages collapse the threa
     page,
     "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
   );
-  await message(preview, "long").getByRole("button", { name: "Show more" }).click();
+  await message(preview, "report").getByRole("button", { name: "Show more" }).click();
   await expect(preview.getByText("The report ends here.")).toBeVisible();
   await preview.getByRole("button", { name: "Add two replies" }).click();
   await expect(preview.getByRole("button", { name: "Show 3 additional messages" })).toBeVisible();

@@ -1,9 +1,9 @@
-import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
 import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { type MouseEvent, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { type PlannerChange, rowKey, type ThreadRow, threadRows } from "./activity-feed";
 import { Files } from "./activity-files";
-import { MessageText } from "./activity-message";
+import { CollapseIcon, ExpandIcon, MessageText } from "./activity-message";
 import type { ActivityTurn, ActivityViewProps, ThreadView } from "./activity-view";
 import { MessageComposer } from "./message-composer";
 import { activityStatus, isTyping } from "./status";
@@ -22,8 +22,6 @@ const SendIcon = resolveIconComponent("send");
 
 const ChangeIcon = resolveIconComponent("circle-dashed");
 const SessionIcon = resolveIconComponent("message-circle");
-const ExpandIcon = resolveIconComponent("chevrons-up-down");
-const CollapseIcon = resolveIconComponent("chevrons-down-up");
 const relative = new Intl.RelativeTimeFormat(undefined, {
   style: "narrow",
   numeric: "auto",
@@ -112,36 +110,56 @@ function Message({
   if (part === "header") return <Text>{name}</Text>;
   const answer = part === "answer" ? (item.answer ?? unsavedReply) : null;
   const message = post ?? answer;
-  const content = message ? (
-    <MessageText message={message} part={answer ? "answer" : "opening"} turn={item} view={view} />
-  ) : (
+  const at = part === "prompt" ? item.createdAt : (post?.createdAt ?? answer?.createdAt);
+  const slack = post?.sentTo?.kind === "slack" ? post.sentTo.channel : undefined;
+  const place = (content: ReactNode, toggle?: ReactNode) => {
+    if (root)
+      return (
+        <>
+          {content}
+          {/* Reach the edges of the card, past the padding of its body. */}
+          {toggle && (
+            <Box mt="sm" mx="-md" mb="-md">
+              {toggle}
+            </Box>
+          )}
+        </>
+      );
+    return (
+      <>
+        <Activity.Reply
+          data-activity-item={item.id}
+          data-activity-part={part}
+          actor={part === "prompt" ? item.actor : { name }}
+          borderTopWidth={divider ? "1px" : "0"}
+          borderColor="border.subtle"
+          timestamp={at && <Stamp at={at} />}
+        >
+          {slack && (
+            <HStack gap="2xs" color="fg.muted" mb="2xs">
+              {SendIcon && <SendIcon size="0.9em" />}
+              <Text textStyle="label/XS/regular">
+                {view.t("agents.sentToSlack", "Sent to Slack · {{channel}}").replace("{{channel}}", slack)}
+              </Text>
+            </HStack>
+          )}
+          {content}
+        </Activity.Reply>
+        {toggle}
+      </>
+    );
+  };
+  if (message)
+    return (
+      <MessageText message={message} part={answer ? "answer" : "opening"} turn={item} view={view}>
+        {place}
+      </MessageText>
+    );
+  return place(
     <>
       <LazyRichMessage key={item.markdown} defaultState={item.markdown} linkHandler={view.linkHandler} fullWidth />
       <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
-    </>
-  );
-  if (root) return content;
-  const at = part === "prompt" ? item.createdAt : (post?.createdAt ?? answer?.createdAt);
-  const slack = post?.sentTo?.kind === "slack" ? post.sentTo.channel : undefined;
-  return (
-    <Activity.Reply
-      data-activity-item={item.id}
-      data-activity-part={part}
-      actor={part === "prompt" ? item.actor : { name }}
-      borderTopWidth={divider ? "1px" : "0"}
-      borderColor="border.subtle"
-      timestamp={at && <Stamp at={at} />}
-    >
-      {slack && (
-        <HStack gap="2xs" color="fg.muted" mb="2xs">
-          {SendIcon && <SendIcon size="0.9em" />}
-          <Text textStyle="label/XS/regular">
-            {view.t("agents.sentToSlack", "Sent to Slack · {{channel}}").replace("{{channel}}", slack)}
-          </Text>
-        </HStack>
-      )}
-      {content}
-    </Activity.Reply>
+    </>,
   );
 }
 

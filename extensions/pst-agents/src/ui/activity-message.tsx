@@ -1,19 +1,24 @@
-import { Button, HStack, Spinner, Text } from "@chakra-ui/react";
-import { LazyRichMessage } from "@pstdio/ui";
-import { useEffect, useEffectEvent, useState } from "react";
+import { Button, Spinner, Text } from "@chakra-ui/react";
+import { LazyRichMessage, resolveIconComponent } from "@pstdio/ui";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import type { ActivityTurn, ThreadView } from "./activity-view";
 
 export type MessagePart = "opening" | "answer";
+
+export const ExpandIcon = resolveIconComponent("chevrons-up-down");
+export const CollapseIcon = resolveIconComponent("chevrons-down-up");
 
 interface MessageTextProps {
   message: { text: string; truncated?: boolean };
   part: MessagePart;
   turn: Pick<ActivityTurn, "id" | "canOpen" | "status">;
   view: ThreadView;
+  /** Places the text, and the button that spans the card below it. */
+  children(text: ReactNode, toggle?: ReactNode): ReactNode;
 }
 
 /** A message in a thread. Activity loads the start of a long one and reads the rest when it is expanded. */
-export function MessageText({ message, part, turn, view }: MessageTextProps) {
+export function MessageText({ message, part, turn, view, children }: MessageTextProps) {
   const { t, linkHandler, readMessage, onExpand } = view;
   const [full, setFull] = useState<{ text: string | null; version: string }>();
   const [expanded, setExpanded] = useState(false);
@@ -60,35 +65,35 @@ export function MessageText({ message, part, turn, view }: MessageTextProps) {
   }, [outdated]);
 
   if (full?.text === null && !message.text)
-    return (
+    return children(
       <Text role="status" textStyle="label/S/regular" color="fg.muted">
         {t("agents.noReply", "This run ended without a reply.")}
-      </Text>
+      </Text>,
     );
-  return (
-    <>
-      {text && <LazyRichMessage key={text} defaultState={text} linkHandler={linkHandler} fullWidth />}
-      {message.truncated && turn.canOpen && readMessage && (
-        <HStack gap="xs">
-          <Button
-            size="2xs"
-            type="button"
-            variant="ghost"
-            aria-expanded={expanded}
-            // A disabled button would drop keyboard focus while the message loads.
-            aria-busy={loading}
-            onClick={() => void toggle()}
-          >
-            {loading && <Spinner size="xs" />}
-            {expanded ? t("agents.showLess", "Show less") : more}
-          </Button>
-          {failed && (
-            <Text role="alert" textStyle="label/S/regular" color="fg.error">
-              {t("agents.messageFailed", "Could not load the full message. Try again.")}
-            </Text>
-          )}
-        </HStack>
-      )}
-    </>
+  const Icon = expanded ? CollapseIcon : ExpandIcon;
+  return children(
+    text && <LazyRichMessage key={text} defaultState={text} linkHandler={linkHandler} fullWidth />,
+    message.truncated && turn.canOpen && readMessage && (
+      <>
+        {failed && (
+          <Text role="alert" textStyle="label/S/regular" color="fg.error" textAlign="center">
+            {t("agents.messageFailed", "Could not load the full message. Try again.")}
+          </Text>
+        )}
+        <Button
+          size="xs"
+          width="full"
+          type="button"
+          variant="ghost"
+          aria-expanded={expanded}
+          // A disabled button would drop keyboard focus while the message loads.
+          aria-busy={loading}
+          onClick={() => void toggle()}
+        >
+          {loading ? <Spinner size="xs" /> : Icon && <Icon />}
+          {expanded ? t("agents.showLess", "Show less") : more}
+        </Button>
+      </>
+    ),
   );
 }
