@@ -46,7 +46,17 @@ export const NewerChangesAfterReply = () => <Feed initial={changes.slice(0, 1)} 
 /** Here the reply is still being sent. */
 export const OlderChangesAfterReply = () => <Feed initial={changes.slice(-1)} isSending />;
 
-function Feed({ initial = changes, isSending }: { initial?: typeof changes; isSending?: boolean }) {
+/** Some changes load after you reply. Choose Scroll to latest, then load more: the list follows them. */
+export const ResumeAfterReply = () => <Feed initial={[]} next={changes.slice(0, 16)} />;
+
+interface FeedProps {
+  initial?: typeof changes;
+  /** The changes that load after a reply. */
+  next?: typeof changes;
+  isSending?: boolean;
+}
+
+function Feed({ initial = changes, next = changes, isSending }: FeedProps) {
   const [loaded, setLoaded] = useState(initial);
   const [items, setItems] = useState(saved);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -57,6 +67,11 @@ function Feed({ initial = changes, isSending }: { initial?: typeof changes; isSe
       {initial !== changes && (
         <Button position="fixed" top="sm" right="md" zIndex="3" size="xs" onClick={() => setThread("tickets")}>
           Open a conversation
+        </Button>
+      )}
+      {next !== changes && (
+        <Button position="fixed" top="3xl" right="md" zIndex="3" size="xs" onClick={() => setLoaded(changes)}>
+          Load more changes
         </Button>
       )}
       <ActivityView
@@ -82,7 +97,7 @@ function Feed({ initial = changes, isSending }: { initial?: typeof changes; isSe
           // A delivered message is saved without the key it was sent with.
           if (!isSending)
             setTimeout(() => setItems((current) => current.map((item) => ({ ...item, sendKey: undefined }))), 500);
-          setTimeout(() => setLoaded(changes), 1000);
+          setTimeout(() => setLoaded(next), 1000);
         }}
         onCancelUpcoming={() => undefined}
         onThread={setThread}

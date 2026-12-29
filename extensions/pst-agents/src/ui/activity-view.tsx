@@ -116,6 +116,7 @@ export function ActivityView(props: ActivityViewProps) {
   const lastSeen = useRef<string | undefined>(undefined);
   const lastSent = useRef<string | undefined>(undefined);
   const lastCount = useRef(0);
+  const lastTop = useRef(0);
   const focus = useRef(props.focus);
   const feed = activityFeed(items, props.sessionActions, !!queryThread);
   const sent = props.sentKey ? items.find((item) => item.sendKey === props.sentKey) : undefined;
@@ -165,6 +166,7 @@ export function ActivityView(props: ActivityViewProps) {
         node.scrollTop += focused.getBoundingClientRect().top - node.getBoundingClientRect().top - 16;
       }
       if (followsTail.current) node.scrollTop = node.scrollHeight;
+      lastTop.current = node.scrollTop;
       setShowJump(remaining(node) > 80);
     };
     follow();
@@ -190,8 +192,13 @@ export function ActivityView(props: ActivityViewProps) {
         viewportProps={{
           "aria-label": t("agents.activity", "Activity"),
           onScroll: (event) => {
-            const distance = remaining(event.currentTarget);
-            followsTail.current = distance < 32;
+            const node = event.currentTarget;
+            const distance = remaining(node);
+            const follows = distance < 32;
+            // A reader who scrolls down to the end follows it again, even if their reply is still in view.
+            if (follows && !followsTail.current && node.scrollTop > lastTop.current) lastSent.current = undefined;
+            followsTail.current = follows;
+            lastTop.current = node.scrollTop;
             setShowJump(distance > 80);
           },
         }}
@@ -267,6 +274,7 @@ export function ActivityView(props: ActivityViewProps) {
               rounded="full"
               onClick={() => {
                 followsTail.current = true;
+                lastSent.current = undefined;
                 const node = viewport.current;
                 if (node) node.scrollTop = node.scrollHeight;
               }}

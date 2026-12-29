@@ -55,3 +55,27 @@ for (const [example, text, ratio] of [
     await frame.getByRole("button", { name: "All activity" }).click();
     await expect(frame.getByText("created PS-40")).toBeInViewport();
   });
+
+for (const resume of ["button", "wheel"] as const)
+  test(`Activity follows new changes again after the reader returns to the end (${resume})`, async ({ page }) => {
+    const frame = await openCanvasPreview(
+      page,
+      "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#ResumeAfterReply",
+    );
+    const reply = frame.getByRole("textbox", { name: /Leave a reply/ }).last();
+    await reply.fill("Reply about the tickets");
+    await reply.press("Enter");
+    const sent = frame.locator('[data-activity-part="prompt"]').filter({ hasText: "Reply about the tickets" }).last();
+    const jump = frame.getByRole("button", { name: "Scroll to latest" });
+    await expect(jump).toBeVisible();
+    if (resume === "button") await jump.click();
+    else {
+      await sent.hover();
+      await page.mouse.wheel(0, 2000);
+    }
+    await expect(jump).toBeHidden();
+    // The reply is still on screen, but the reader chose to follow the end.
+    await expect(sent).toBeInViewport();
+    await frame.getByRole("button", { name: "Load more changes" }).click();
+    await expect(frame.getByText("created PS-40")).toBeInViewport();
+  });
