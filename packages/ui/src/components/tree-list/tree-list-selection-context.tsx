@@ -39,7 +39,7 @@ export class TreeListSelectionProvider extends Component<{ tree: TreeListProps; 
       event.preventDefault();
       event.stopPropagation();
       // Several selected rows can come from different parents, so a sibling step has no single meaning.
-      if (tree.modifierSelection && [tree.activeNodeId ?? []].flat().length > 1) return;
+      if (tree.modifierSelection && tree.onSelectionChange && [tree.activeNodeId ?? []].flat().length > 1) return;
       const move = treeListSiblingMove(
         tree.sections,
         id,
