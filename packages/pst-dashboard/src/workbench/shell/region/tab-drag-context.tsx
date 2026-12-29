@@ -265,6 +265,7 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
   // Use a panel preview if the insertion edge cannot be seen in the tab strip.
   const anchor = drop?.widgetId && droppableContainers.get(drop.widgetId)?.node.current;
   const highlighted = allowed && drop?.region === region && !drop.panelPosition;
+  const reordering = activeId && droppableContainers.get(activeId)?.data.current?.region === region;
   return (
     <Box
       ref={setNodeRef}
@@ -278,7 +279,7 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
       pointerEvents={dragging ? "auto" : "none"}
       visibility={dragging ? "visible" : "hidden"}
     >
-      {highlighted && (!anchor || !hasVisibleTabEdge(anchor, drop.edge)) ? (
+      {highlighted && !reordering && (!anchor || !hasVisibleTabEdge(anchor, drop.edge)) ? (
         <DockedPanelPreview title={activeTitle} />
       ) : null}
     </Box>

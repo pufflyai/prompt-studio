@@ -225,3 +225,41 @@ test("resource links preview unpinned in Side while ordinary opens still use Mai
   await expect(main.getByRole("textbox", { name: "Draft for B" })).toBeVisible();
   await expect(side.getByRole("tab", { name: "Resource B", exact: true })).toHaveCount(0);
 });
+
+// Critical: same-strip reordering uses neighbor motion even when the target overflows.
+test("reordering over a clipped tab keeps the panel preview hidden", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
+  );
+  const header = preview.locator('[data-workbench-panel-header="main"]');
+  await header.focus();
+  await header.press("Shift+F10");
+  await preview.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
+  const side = preview.getByTestId("workbench-side-panel-attached");
+  const first = side.getByRole("tab", { name: /Companion/ });
+  const last = side.getByRole("tab", { name: /Resource A/ });
+  await expect(last).toBeVisible();
+  const viewport = side.locator('[data-scope="scroll-area"][data-part="viewport"]:has([role=tablist])');
+  await viewport.evaluate((node) => {
+    for (const tab of node.querySelectorAll<HTMLElement>('[role="tab"]')) tab.style.minWidth = "120px";
+    node.style.width = "220px";
+    node.scrollLeft = 0;
+  });
+  const start = (await first.boundingBox())!;
+  const end = (await last.boundingBox())!;
+  await page.mouse.move(start.x + start.width * 0.3, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width * 0.65, end.y + end.height / 2, { steps: 12 });
+  await expect(side.locator('[data-workbench-tab-drop="side"][data-drop-active]')).toBeVisible();
+  await expect(side.locator("[data-panel-preview]")).toHaveCount(0);
+  await viewport.evaluate((node) => {
+    node.style.width = "20px";
+  });
+  const body = (await side.boundingBox())!;
+  await page.mouse.move(body.x + body.width / 2, body.y + body.height / 2, { steps: 6 });
+  await expect(side.locator('[data-workbench-tab-drop="side"][data-drop-active]')).toBeVisible();
+  await expect(side.locator("[data-panel-preview]")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(side.getByRole("tab")).toHaveText([/Resource A/, /Companion/]);
+});
