@@ -48,7 +48,7 @@
     header Sec-Fetch-Mode navigate
     header !Sec-Purpose
     header !Purpose
-    not path /.pc/*
+    not path /.pc/open /.pc/check /.pc/embed /.pc/embed.js /.pc/frames/* /.pc/return /.pc/resume.js
   }
   route {
     handle /.pc/resume.js {

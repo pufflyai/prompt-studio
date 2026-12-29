@@ -325,6 +325,13 @@ test("open preview cookies follow device removal and account disable across work
     expect(target.pathname).toBe("/.pc/open");
     const resumedCookie = upstream.exchange(target.searchParams.get("token")!);
     expect(upstream.read(resumedCookie)).toBe(200);
+    beforeRegistration = async () => {
+      await owner.removeDevice({ accountId, deviceId: first.deviceId });
+    };
+    await checkError(await visit(auth, gateway, firstLink, browser), 401, /service/i, accountId);
+    expect(upstream.lastKeyRevoked()).toBe(true);
+    beforeRegistration = undefined;
+    await checkError(await visit(auth, gateway, resume, browser), 403, /access/i, accountId);
     const b = await open(secondLink, browser);
     const c = await open(secondLink, await login.cookie(accountId));
     const d = await open(
@@ -333,12 +340,6 @@ test("open preview cookies follow device removal and account disable across work
     );
     const status = () => [a, b, c, d].map(upstream.read);
     expect(status()).toEqual([200, 200, 200, 200]);
-    beforeRegistration = async () => {
-      await owner.removeDevice({ accountId, deviceId: first.deviceId });
-    };
-    await checkError(await visit(auth, gateway, firstLink, browser), 401, /service/i, accountId);
-    expect(upstream.lastKeyRevoked()).toBe(true);
-    beforeRegistration = undefined;
     // Simulate a deployment with a mismatched service token while the user grant is valid.
     const unavailable = createWorkspaceGateway(
       {
