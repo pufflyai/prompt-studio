@@ -1,7 +1,7 @@
 import { Box, Text } from "@chakra-ui/react";
 import { Canvas, LiveBoard, type LiveBoardAdapter, zoomCanvas } from "@pstdio/ui/canvas";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { type Action, type Change, draw, type Kind, position, type Shape } from "./model";
+import { type Action, type Change, draw, type Kind, movement, position, type Shape } from "./model";
 import { Options, ShapeView } from "./shape";
 import { Tools } from "./tools";
 
@@ -40,7 +40,7 @@ export function Surface({ items, open, active, status, change }: Props) {
       return {
         camera,
         selected,
-        drag: draft,
+        drag: gesture.current?.action === "move" ? draft : undefined,
         width: viewport.current?.clientWidth ?? 0,
         height: viewport.current?.clientHeight ?? 0,
       };
@@ -114,7 +114,7 @@ export function Surface({ items, open, active, status, change }: Props) {
     const start = gesture.current;
     if (start?.pointer !== e.pointerId) return;
     board.cancelDrag();
-    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 2) apply(moved(start, e));
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 2) change(movement(moved(start, e), start.action));
   };
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
@@ -178,7 +178,11 @@ export function Surface({ items, open, active, status, change }: Props) {
         {items.map((item) => (
           <ShapeView
             key={item.id}
-            item={draft?.id === item.id ? draft : item}
+            item={
+              draft?.id === item.id
+                ? { ...item, x: draft.x, y: draft.y, width: draft.width, height: draft.height }
+                : item
+            }
             selected={item.id === selected && !hand}
             editing={editing && item.id === selected}
             hand={hand}
@@ -187,9 +191,7 @@ export function Surface({ items, open, active, status, change }: Props) {
               if (enabled) select(item.id);
               edit(enabled);
             }}
-            save={(shape) => {
-              if (shape) change({ id: item.id, shape });
-            }}
+            save={change}
           />
         ))}
       </Box>
@@ -198,7 +200,8 @@ export function Surface({ items, open, active, status, change }: Props) {
           item={focus}
           left={camera.x + (focus.x + focus.width / 2) * camera.zoom}
           top={camera.y + focus.y * camera.zoom}
-          save={apply}
+          save={change}
+          remove={() => apply(null)}
           duplicate={duplicate}
           edit={() => edit(true)}
         />

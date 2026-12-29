@@ -6,7 +6,7 @@ import type { BoardEvents, BoardState, LiveBoard } from "@pstdio/ui/canvas";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "../extension";
-import type { Change, Shape } from "./model";
+import { applyChange, type Change, type Shape } from "./model";
 import { Surface } from "./surface";
 
 const connect = (host: GuestHost) => {
@@ -67,10 +67,7 @@ const Board = ({ client, open }: ReturnType<typeof connect>) => {
     });
   };
   const shapes = new Map(stored?.map((s) => [s.id, s]));
-  for (const { id, shape } of staged) {
-    if (shape) shapes.set(id, shape);
-    else shapes.delete(id);
-  }
+  for (const edit of staged) applyChange(shapes, edit);
   if (!stored) return <div role="status">{notice || "Opening board…"}</div>;
   return (
     <Surface

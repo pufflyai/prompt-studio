@@ -1,7 +1,7 @@
 import { Box, Flex, IconButton, Textarea } from "@chakra-ui/react";
 import { Copy, Pencil, Trash2 } from "lucide-react";
 import { type PointerEvent, useRef } from "react";
-import { type Action, colors, corners, type Shape } from "./model";
+import { type Action, type Change, colors, corners, type Shape } from "./model";
 import { Tool } from "./tools";
 
 const fills = {
@@ -55,10 +55,11 @@ interface Props {
   hand: boolean;
   begin: (e: PointerEvent, item: Shape, action: Action) => void;
   edit: (enabled: boolean) => void;
-  save: (shape: Shape | null) => void;
+  save: (change: Change) => void;
 }
 export function ShapeView({ item, selected, editing, hand, begin, edit, save }: Props) {
   const canceled = useRef(false);
+  const original = useRef("");
   if (!editing) canceled.current = false;
   const start = () => {
     canceled.current = false;
@@ -101,6 +102,9 @@ export function ShapeView({ item, selected, editing, hand, begin, edit, save }: 
             aria-label="Shape text"
             autoFocus
             defaultValue={item.text}
+            onFocus={(e) => {
+              original.current = e.currentTarget.value;
+            }}
             maxLength={512}
             resize="none"
             bg="white"
@@ -114,7 +118,8 @@ export function ShapeView({ item, selected, editing, hand, begin, edit, save }: 
             }}
             onBlur={(e) => {
               edit(false);
-              if (!canceled.current && e.target.value !== item.text) save({ ...item, text: e.target.value });
+              if (!canceled.current && e.target.value !== original.current && e.target.value !== item.text)
+                save({ id: item.id, patch: { text: e.target.value } });
             }}
           />
         ) : (
@@ -166,8 +171,9 @@ interface OptionsProps {
   save: Props["save"];
   edit: () => void;
   duplicate: () => void;
+  remove: () => void;
 }
-export function Options({ item, left, top, save, edit, duplicate }: OptionsProps) {
+export function Options({ item, left, top, save, edit, duplicate, remove }: OptionsProps) {
   return (
     <Flex
       data-canvas-control
@@ -198,12 +204,12 @@ export function Options({ item, left, top, save, edit, duplicate }: OptionsProps
           borderRadius="full"
           outline={item.color === color ? "2px solid" : "none"}
           outlineColor="blue.500"
-          onClick={() => save({ ...item, color })}
+          onClick={() => save({ id: item.id, patch: { color } })}
         />
       ))}
       <Tool label="Edit text" icon={Pencil} click={edit} />
       <Tool label="Duplicate" icon={Copy} click={duplicate} />
-      <Tool label="Delete" icon={Trash2} click={() => save(null)} />
+      <Tool label="Delete" icon={Trash2} click={remove} />
     </Flex>
   );
 }

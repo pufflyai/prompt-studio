@@ -18,10 +18,41 @@ const schema = z.strictObject({
   text: z.string().max(512),
 });
 export type Shape = z.infer<typeof schema>;
-export const changeSchema = z
-  .strictObject({ id, shape: schema.nullable() })
-  .refine((value) => !value.shape || value.shape.id === value.id);
+const patch = z.union([
+  schema.pick({ x: true, y: true }),
+  schema.pick({ x: true, y: true, width: true, height: true }),
+  schema.pick({ text: true }),
+  schema.pick({ color: true }),
+]);
+export const changeSchema = z.union([
+  z.strictObject({ id, patch }),
+  z.strictObject({ id, shape: schema.nullable() }).refine((value) => !value.shape || value.shape.id === value.id),
+]);
 export type Change = z.infer<typeof changeSchema>;
+
+export function applyChange(items: Map<string, Shape>, change: Change) {
+  const { id } = change;
+  if ("patch" in change) {
+    const current = items.get(id);
+    if (current) items.set(id, { ...current, ...change.patch });
+  } else if (change.shape) items.set(id, change.shape);
+  else items.delete(id);
+}
+
+export function fields(change: Change) {
+  if ("patch" in change) {
+    return Object.fromEntries(
+      Object.entries(change.patch).map(([field, value]) => [`/${change.id}/${field}`, value] as const),
+    );
+  }
+  return { [`/${change.id}`]: change.shape };
+}
+
+export function movement(item: Shape, action: Action): Change {
+  const { id, x, y, width, height } = item;
+  return { id, patch: action === "move" ? { x, y } : { x, y, width, height } };
+}
+
 export const initial: Shape = {
   id: "start",
   kind: "Rectangle",
@@ -50,7 +81,8 @@ export function readShapes(value: unknown) {
   const entries = value && typeof value === "object" ? value : {};
   const shapes: Shape[] = Object.hasOwn(entries, initial.id) ? [] : [initial];
   for (const [key, raw] of Object.entries(entries)) {
-    const item = schema.safeParse(raw);
+    // The starter exists before the first write. Its untouched fields are implicit.
+    const item = schema.safeParse(key === initial.id && raw && typeof raw === "object" ? { ...initial, ...raw } : raw);
     if (item.success && item.data.id === key) shapes.push(item.data);
   }
   return shapes;

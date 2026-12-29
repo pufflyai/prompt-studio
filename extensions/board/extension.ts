@@ -13,7 +13,7 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 
-import { changeSchema, readShapes, type Shape } from "./src/model";
+import { changeSchema, fields, readShapes, type Shape } from "./src/model";
 
 const resolve = defineCommand({
   id: "resolve",
@@ -71,11 +71,18 @@ const save = defineCommand({
   cli: true,
   params: { change: params.json({ required: true }) },
   async run(ctx, { change }) {
-    const { id, shape } = changeSchema.parse(change);
+    const edit = changeSchema.parse(change);
+    const { id } = edit;
     const recordId = ctx.storage.records.id("shapes");
+    const current = await ctx.storage.records.read(recordId);
+    if ("patch" in edit && !readShapes(current.value).some((item) => item.id === id)) throw new Error("Shape removed");
     const result = await ctx.storage.records.commit({
       operationId: ctx.storage.ids.create(),
-      edits: [shape || id === "start" ? { recordId, set: { [`/${id}`]: shape } } : { recordId, unset: [`/${id}`] }],
+      edits: [
+        "shape" in edit && !edit.shape && id !== "start"
+          ? { recordId, unset: [`/${id}`] }
+          : { recordId, expectedRevision: current.revision, set: fields(edit) },
+      ],
     });
     if (result.state === "refused") throw new Error(result.reason ?? "Save refused");
     return readShapes((await ctx.storage.records.read(recordId)).value);
