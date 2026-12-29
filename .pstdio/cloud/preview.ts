@@ -141,7 +141,10 @@ Bun.serve({
     } else if (!["GET", "HEAD"].includes(request.method) || headers.has("upgrade"))
       return new Response("Missing origin", { status: 403 });
     if (url.pathname.startsWith("/v1/") || url.pathname.startsWith("/runtime/") || url.pathname === "/readyz") {
-      return app.fetch(new Request(request, { headers }), server);
+      // Bun upgrades only the request it received, not this copy with the local origin.
+      return app.fetch(new Request(request, { headers }), {
+        upgrade: (_: Request, options: { data: never }) => server.upgrade(request, options),
+      });
     }
     if (tour && url.pathname === tourPath)
       return new Response(tour.script, {
