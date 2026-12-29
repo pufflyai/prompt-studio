@@ -31,3 +31,15 @@ export function PreviewErrors() {
     </>
   );
 }
+
+export function ResumePreview() {
+  return (
+    <iframe
+      title="Sign in to reopen a preview"
+      sandbox=""
+      width="100%"
+      height="300"
+      srcDoc={previewPage("Sign in to open this workspace preview.", null, ["google", "microsoft"], "")}
+    />
+  );
+}
