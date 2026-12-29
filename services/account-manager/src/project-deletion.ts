@@ -71,6 +71,12 @@ export const assertNoProjectArriving = async (transaction: ManagerTransaction, i
   if (move) throw new ProjectRefused("This project is moving here. Try again in a moment", 409);
 };
 
+/** The relay can have moved the data already, so the project still arrives in its new place. */
+export const assertProjectNotMoving = async (transaction: ManagerTransaction, input: WorkbenchInput) => {
+  const [move] = await transaction.select({ state: projectMoves.state }).from(projectMoves).where(moveFrom(input));
+  if (move?.state === "started") throw new ProjectRefused("This project is still moving to another place", 409);
+};
+
 /** A person changed their mind before the relay started. */
 export const cancelProjectMove = (transaction: ManagerTransaction, input: WorkbenchInput) =>
   transaction.delete(projectMoves).where(and(moveFrom(input), eq(projectMoves.state, "requested")));

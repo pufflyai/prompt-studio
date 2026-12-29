@@ -14,6 +14,7 @@ let host: Awaited<ReturnType<typeof createAccountHostFixture>>;
 let service: ReturnType<typeof Bun.serve>;
 let rosters: Record<string, Roster>;
 let unreadable: string[];
+let projectMoves: { workbenchId: string; toAccountId: string }[] | undefined;
 let move: (projectId: string) => Response;
 let enroll: (url: URL) => Response | undefined;
 let deviceId: string;
@@ -24,6 +25,7 @@ beforeEach(async () => {
   rosters = { person: [], studio: [] };
   teams = [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }];
   unreadable = [];
+  projectMoves = undefined;
   move = () => Response.json({ state: "moved" });
   enroll = () => undefined;
   service = Bun.serve({
@@ -40,7 +42,7 @@ beforeEach(async () => {
       if (enrolled) return enrolled;
       const answers: Record<string, unknown> = {
         "/v1/teams": teams,
-        "/v1/account": { features: { relay: true }, projectDeletion: true },
+        "/v1/account": { features: { relay: true }, projectDeletion: true, projectMoves },
         "/v1/project-deletions": [],
         "/v1/workbenches": rosters[accountId],
       };
@@ -216,4 +218,19 @@ test("a shared project is known to be a team's before that team has answered", a
   expect(status.teamProjects).toEqual({ [id]: "studio" });
   expect(status.teamProjectsLoaded).toBeUndefined();
   await restarted.close();
+});
+
+test("a move that Cloud finishes later is known until it ends, whichever device asked for it", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  rosters.person = [{ workbenchId: id }];
+  projectMoves = [{ workbenchId: id, toAccountId: "studio" }];
+  await host.account.refresh();
+  expect(await host.account.status()).toMatchObject({ cloudProjects: [id], movingProjects: { [id]: "studio" } });
+
+  rosters = { person: [], studio: [{ workbenchId: id, grantId: "grant", movedFrom: ["person"] }] };
+  projectMoves = undefined;
+  await host.account.refresh();
+  const status = await host.account.status();
+  expect(status.teamProjects).toEqual({ [id]: "studio" });
+  expect(status.movingProjects).toBeUndefined();
 });

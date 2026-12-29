@@ -39,8 +39,9 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     places: {} as Record<string, string>,
     cloudOnly: [] as { id: string; name: string; teamId?: string }[],
     refuseMoves: undefined as string | undefined,
-    /** Cloud answers a move before it has finished. The test then sets the place. */
+    /** Cloud answers a move before it has finished. The test then calls `finishMove`. */
     slowMoves: false,
+    moving: {} as Record<string, string>,
     refuseInvites: undefined as string | undefined,
     /** Null for a Cloud service without payments. */
     billing: null as BillingStatus | null,
@@ -70,6 +71,9 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     cloudProjects: inPlace((place) => place === "you").map(([id]) => id),
     teamProjects: !state.reachable ? undefined : Object.fromEntries(inPlace((place) => place !== "you")),
     teamProjectOwners: Object.fromEntries(inPlace((place) => place !== "you")),
+    movingProjects: !state.signedIn
+      ? undefined
+      : Object.fromEntries(Object.entries(state.moving).map(([id, to]) => [id, to === "you" ? accountId : to])),
     teamAccounts: state.signedIn && state.reachable ? state.teams.map(teamAccount) : [],
   });
   const catalog = (scope: string) => ({
@@ -149,12 +153,18 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
   const projectAnswers: typeof answers = {
     "PUT place": ({ teamAccountId }, url) => {
       if (state.refuseMoves) return Response.json({ error: state.refuseMoves }, { status: 400 });
-      if (state.slowMoves) return { state: "moving" };
-      state.places[projectIn(url)] = teamAccountId ?? "you";
+      const to = teamAccountId ?? "you";
+      if (state.slowMoves && state.places[projectIn(url)] !== to) {
+        state.moving[projectIn(url)] = to;
+        return { state: "moving" };
+      }
+      delete state.moving[projectIn(url)];
+      state.places[projectIn(url)] = to;
       return { state: "moved" };
     },
     "DELETE ": (_body, url) => {
       if (state.refuseMoves) return Response.json({ error: state.refuseMoves }, { status: 400 });
+      delete state.moving[projectIn(url)];
       delete state.places[projectIn(url)];
       return { ok: true };
     },
@@ -177,14 +187,20 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     return route.fulfill({ json: result });
   });
 
+  /** Tells the open app that something about the account changed. */
+  const changed = async (projectId: string) => {
+    await request.post(`/v1/projects/${projectId}/extensions/events/dispatch`, {
+      data: { eventId: accountEvents.changed.id, payload: {} },
+    });
+  };
   return {
     state,
     managerOrigin,
-    /** Tells the open app that something about the account changed. */
-    async changed(projectId: string) {
-      await request.post(`/v1/projects/${projectId}/extensions/events/dispatch`, {
-        data: { eventId: accountEvents.changed.id, payload: {} },
-      });
+    changed,
+    async finishMove(projectId: string) {
+      state.places[projectId] = state.moving[projectId];
+      delete state.moving[projectId];
+      await changed(projectId);
     },
     async openProject(name: string) {
       const created = await request.post("/v1/projects", { data: folderProjectInput({ name }) });

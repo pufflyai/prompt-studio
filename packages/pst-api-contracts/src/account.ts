@@ -67,6 +67,11 @@ export interface AccountStatus {
    * `teamProjects` can then miss some. Otherwise this field is missing.
    */
   teamProjectsLoaded?: boolean;
+  /**
+   * Projects that Cloud still moves because this person asked for it, with the account ID each one moves to. Until the
+   * move ends, a project syncs in its current place.
+   */
+  movingProjects?: Record<string, string>;
   /** Latest device-native sign-in. Starting another closes the previous pending callback. No credential or URL is exposed. */
   loginAttempt?: { id: string } & AccountLoginProgress;
   /** True after the manager rejects this device credential. Cleared by a new sign-in or explicit sign-out. */
