@@ -124,10 +124,19 @@ test("a failed project picker can return to a live project", () => {
     },
   });
   const first = tabs.getActiveWorkbench();
+  tabs.select("second");
+  const second = tabs.getActiveWorkbench();
   tabs.clear();
   expect(tabs.getActiveWorkbench()).toBeUndefined();
-  tabs.select(tabs.recoveryProjectId()!);
-  expect(tabs.getActiveWorkbench()).toBe(first);
+  expect(tabs.getProjectIds()).toEqual(["first", "second"]);
+  for (const [id, live] of [
+    ["first", first],
+    ["second", second],
+  ] as const) {
+    tabs.select(id);
+    expect(tabs.getActiveWorkbench()).toBe(live);
+    tabs.clear();
+  }
 });
 
 test("a workbench that fails during creation can be retried while the other project stays loaded", () => {

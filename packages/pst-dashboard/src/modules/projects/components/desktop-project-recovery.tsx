@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
+import { findDashboardProjectRow } from "../data/project-data";
 import type { DesktopProjectTabsController, DesktopProjectWorkbench } from "../desktop-project-tabs-controller";
 
 interface DesktopProjectRecoveryProps {
@@ -15,7 +16,7 @@ interface DesktopProjectRecoveryProps {
   visible: boolean;
 }
 
-export const ProjectRecoveryMessage = (props: { canSwitch: boolean; retry: () => void }) => {
+export const ProjectRecoveryMessage = (props: { canSwitch: boolean; retry: () => void; children?: ReactNode }) => {
   const { canSwitch, retry } = props;
   const retryButton = useRef<HTMLButtonElement>(null);
   useEffect(() => retryButton.current?.focus(), []);
@@ -29,6 +30,7 @@ export const ProjectRecoveryMessage = (props: { canSwitch: boolean; retry: () =>
         <Button ref={retryButton} onClick={retry}>
           Retry project
         </Button>
+        {props.children}
       </EmptyState>
     </Center>
   );
@@ -38,23 +40,41 @@ export const DesktopProjectRecovery = (props: DesktopProjectRecoveryProps) => {
   const { children, controller, entry, platform, storage, visible } = props;
   const { t: translate } = useTranslation("workbench");
   if (!visible) return null;
-  const fallback = entry.projectId ? undefined : controller.recoveryProjectId();
-  const canSwitch = Boolean(entry.projectId || fallback);
+  const projects = entry.projectId ? [] : controller.getProjectIds();
   return (
     <WorkbenchThemeProvider themeStorage={storage}>
       <Flex direction="column" h="100dvh" minW="0" bg="bg" color="fg">
         <WindowTitleBar platform={platform}>
-          {canSwitch && (
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => (fallback ? controller.select(fallback) : controller.clear())}
-            >
+          {entry.projectId && (
+            <Button variant="ghost" size="xs" onClick={() => controller.clear()}>
               {translate("switchProject")}
             </Button>
           )}
         </WindowTitleBar>
-        <ProjectRecoveryMessage canSwitch={canSwitch} retry={() => controller.retry(entry)} />
+        <ProjectRecoveryMessage
+          canSwitch={Boolean(entry.projectId || projects.length)}
+          retry={() => controller.retry(entry)}
+        >
+          {projects.length > 0 && (
+            <Flex
+              direction="column"
+              maxH="50dvh"
+              overflowY="auto"
+              gap="xs"
+              role="group"
+              aria-label={translate("switchProject")}
+            >
+              {projects.map((id) => {
+                const name = findDashboardProjectRow(id)?.name;
+                return (
+                  <Button key={id} variant="ghost" onClick={() => controller.select(id)}>
+                    {typeof name === "string" && name ? name : translate("project")}
+                  </Button>
+                );
+              })}
+            </Flex>
+          )}
+        </ProjectRecoveryMessage>
         {children}
       </Flex>
     </WorkbenchThemeProvider>

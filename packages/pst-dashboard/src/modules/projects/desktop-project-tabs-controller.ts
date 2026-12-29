@@ -94,15 +94,6 @@ export class DesktopProjectTabsController {
     else this.#show(undefined);
   }
 
-  /** A failed picker can still return to a working project in this window. */
-  recoveryProjectId() {
-    const { workbenches, projectIds } = this.getState();
-    return (
-      workbenches.find((entry) => entry.projectId && entry.workbench)?.projectId ??
-      projectIds.find((id) => !workbenches.some((entry) => entry.projectId === id))
-    );
-  }
-
   retry(entry: DesktopProjectWorkbench) {
     if (this.#store.getState().active !== entry) return;
     const replacement = this.#create(entry.projectId, false);
