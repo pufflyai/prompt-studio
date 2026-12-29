@@ -1,4 +1,5 @@
-import { Box, Text } from "@chakra-ui/react";
+import { Box, Icon, Text } from "@chakra-ui/react";
+import { MousePointer2 } from "lucide-react";
 import type { People } from "./board-motion";
 import { type LiveBoardAdapter, pointerPosition, screenPoint } from "./board-state";
 import type { CanvasPoint } from "./canvas.types";
@@ -38,19 +39,21 @@ export const Marks = ({
         borderColor={flash ? "fg.warning" : "border.accent"}
         borderRadius="sm"
       >
-        <Text
-          position="absolute"
-          bottom={point.y >= 28 ? "100%" : undefined}
-          top={point.y < 28 ? "100%" : undefined}
-          whiteSpace="nowrap"
-          textStyle="paragraph/XS/regular"
-          bg="bg.inverted"
-          color="fg.inverted"
-          px="xs"
-          width="fit-content"
-        >
-          {label}
-        </Text>
+        {label && (
+          <Text
+            position="absolute"
+            bottom={point.y >= 28 ? "100%" : undefined}
+            top={point.y < 28 ? "100%" : undefined}
+            whiteSpace="nowrap"
+            textStyle="paragraph/XS/regular"
+            bg="bg.inverted"
+            color="fg.inverted"
+            px="xs"
+            width="fit-content"
+          >
+            {label}
+          </Text>
+        )}
       </Box>
     );
   };
@@ -64,19 +67,24 @@ export const Marks = ({
               ? pointerPosition(screenPoint(camera, state.x, state.y), width, height)
               : undefined;
           const alias = person.self ? "Your other view" : person.displayName;
+          const label = pointers && point ? "" : alias;
           return (
             <Box key={viewId}>
               {state.dragging && state.left !== null && state.top !== null
-                ? outline(state.dragging, alias, { x: state.left, y: state.top })
-                : state.selected && outline(state.selected, alias)}
+                ? outline(state.dragging, label, { x: state.left, y: state.top })
+                : state.selected && outline(state.selected, label)}
               {pointers && point && (
                 <>
-                  <Box
+                  <Icon
+                    as={MousePointer2}
+                    aria-hidden
+                    color="fg.inverted"
+                    fill="bg.inverted"
+                    boxSize="5"
                     position="absolute"
-                    bg="border.accent"
-                    borderRadius="full"
-                    boxSize="2"
-                    style={{ transform: `translate(calc(${point.x}px - 50%),calc(${point.y}px - 50%))` }}
+                    left="0"
+                    top="0"
+                    style={{ transform: `translate(${point.x - 3}px, ${point.y - 3}px)` }}
                   />
                   <Text
                     position="absolute"
@@ -84,7 +92,7 @@ export const Marks = ({
                     left="0"
                     top="0"
                     style={{
-                      transform: `translate(clamp(0px, ${point.x + 5}px, ${width}px - 100%), clamp(0px, ${point.y + 5}px, ${height}px - 100%))`,
+                      transform: `translate(clamp(0px, ${point.x + 14}px, ${width}px - 100%), clamp(0px, ${point.y + 16}px, ${height}px - 100%))`,
                     }}
                     maxW="full"
                     truncate
@@ -95,7 +103,8 @@ export const Marks = ({
                     borderRadius="sm"
                     textStyle="paragraph/XS/regular"
                   >
-                    {point.direction} {alias}
+                    {point.direction}
+                    {alias}
                   </Text>
                 </>
               )}

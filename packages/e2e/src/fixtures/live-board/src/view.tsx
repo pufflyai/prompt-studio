@@ -202,7 +202,7 @@ const Board = ({ host }: { host: GuestHost }) => {
           Review card
         </Button>
       )}
-      {visible && <LiveBoard viewport={viewport} board={board} open={open} />}
+      <LiveBoard active={visible} viewport={viewport} board={board} open={open} />
       <Text position="absolute" bottom="sm" left="sm" role="status">
         {notice}
       </Text>

@@ -16,25 +16,28 @@ const board: LiveBoardAdapter = {
   cancelDrag() {},
 };
 
-const open: Parameters<typeof LiveBoard>[0]["open"] = (update) => {
-  const name = "Member 72a109dc";
-  const member = { personId: "person", displayName: name };
-  const view = { deviceId: "device", viewId: "view" };
-  update({ kind: "ready", viewId: "my-view" });
-  update({
-    kind: "snapshot",
-    people: [{ ...member, views: [{ ...view, state: boardState(local, { x: 430, y: 280 }, true) }] }],
-  });
-  return {
-    state: async () => "sent",
-    event: async (name, value) => {
-      update({ kind: "event", name, value, sender: { ...member, ...view, actor: { kind: "human" } } });
-      return "sent";
-    },
-    close() {},
+const preview =
+  (pointer: { x: number; y: number }): Parameters<typeof LiveBoard>[0]["open"] =>
+  (update) => {
+    const name = "Member 72a109dc";
+    const member = { personId: "person", displayName: name };
+    const view = { deviceId: "device", viewId: "view" };
+    update({ kind: "ready", viewId: "my-view" });
+    update({
+      kind: "snapshot",
+      people: [{ ...member, views: [{ ...view, state: boardState(local, pointer, true) }] }],
+    });
+    return {
+      state: async () => "sent",
+      event: async (name, value) => {
+        update({ kind: "event", name, value, sender: { ...member, ...view, actor: { kind: "human" } } });
+        return "sent";
+      },
+      close() {},
+    };
   };
-};
 
+const open = preview({ x: 430, y: 280 });
 export const SharedBoard = () => {
   const viewport = useRef<HTMLDivElement>(null);
   return (
@@ -52,6 +55,16 @@ export const SharedBoard = () => {
         Review card
       </Text>
       <LiveBoard board={board} viewport={viewport} open={open} />
+    </Box>
+  );
+};
+
+const inside = preview({ x: 195, y: 208 });
+export const Rejoin = () => {
+  const viewport = useRef<HTMLDivElement>(null);
+  return (
+    <Box ref={viewport} position="relative" width="full" maxW={local.width} height={local.height}>
+      <LiveBoard board={board} viewport={viewport} open={inside} />
     </Box>
   );
 };
