@@ -69,6 +69,10 @@ function filterSql(
     if (parts.every(Boolean)) return `(${parts.join(separator)})`;
   }
   function numberMatch(condition: Extract<StoragePredicate, { field: string }>, aliases: boolean) {
+    // The shared evaluator resolves conditional and lookup fields before
+    // substituting the current resource number, even on an identity field.
+    const descriptor = index.fields[condition.field];
+    if (descriptor?.cases || descriptor?.lookup) return;
     // Match the live number in the membership check. Never trust a stale
     // value stored under the same name in the extension record.
     usesNumbers = true;
