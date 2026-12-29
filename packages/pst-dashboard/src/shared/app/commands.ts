@@ -25,6 +25,10 @@ export const dashboardCommandIds = {
   selectProject: "dashboard.selectProject",
 } as const;
 
+/** Without arguments, the new project stays on this device. */
+/** Where a new project syncs: with a team, or on all devices of this person. */
+export type CreateProjectArgs = { teamAccountId: string } | { teamAccountId?: undefined; yourDevices: true };
+
 export interface SelectProjectInput {
   cloudCopyChoice?: boolean;
   project: {

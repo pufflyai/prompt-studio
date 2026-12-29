@@ -89,7 +89,7 @@ const getCloudLocalRemoval = createRuntimeState((owner) => {
         subjects: [deviceProjectCopySubject(id, expectedAccount, expectedDevice)],
         intent: cloudProjectCopySubject(id, expectedAccount),
         title: `Delete local version of “${name}”`,
-        sourceCommand: cloudCopySourceCommand(scope.accountId),
+        sourceCommand: cloudCopySourceCommand,
         draft: { projectId: id, name, discardUnsynced },
         classify: classifyApiWrite,
         async write(signal) {

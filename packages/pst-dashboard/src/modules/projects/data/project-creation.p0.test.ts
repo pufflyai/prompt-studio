@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
-import { createWorkbench, submittedLabel } from "@/workbench/public/index";
+import { createWorkbench } from "@/workbench/public/index";
 import { createProjectsModule } from "../module";
 import { getProjectCreation, projectCreationPresentation } from "./project-creation";
 
@@ -154,7 +154,8 @@ test("retains the acknowledged project when its readiness read times out", async
 test("only the owning team can resume a retained folder receipt", async () => {
   const calls: string[] = [];
   const path = "/notes/team";
-  const team = { teamAccountId: "team-a", name: "Team notes" };
+  const teamAccountId = "team-a";
+  const name = "team";
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -163,10 +164,10 @@ test("only the owning team can resume a retained folder receipt", async () => {
       calls.push(`${request.method} ${url.pathname}`);
       if (request.method === "POST") {
         expect(await request.json()).toEqual({
-          ...team,
+          teamAccountId,
           initial_workspace: { provider_id: "pstdio.root", params: { path } },
         });
-        return Response.json({ id: "team-project", name: team.name }, { status: 201 });
+        return Response.json({ id: "team-project", name }, { status: 201 });
       }
       if (calls.length === 2) return Response.json({ error: "Workspace read interrupted" }, { status: 503 });
       expect(url.pathname).toBe("/v1/projects/team-project/workspaces");
@@ -183,15 +184,12 @@ test("only the owning team can resume a retained folder receipt", async () => {
   });
 
   const creation = getProjectCreation();
-  await expect(creation.open(path, team)).rejects.toThrow("Workspace read interrupted");
-  expect(submittedLabel("project", "team-project", team.name)).toBeUndefined();
-  expect(projectCreationPresentation(creation.read(), team.teamAccountId)).toMatchObject({ name: team.name, path });
+  await expect(creation.open(path, teamAccountId)).rejects.toThrow("Workspace read interrupted");
+  expect(projectCreationPresentation(creation.read(), teamAccountId).path).toBe(path);
   expect(projectCreationPresentation(creation.read()).path).toBeUndefined();
   expect(projectCreationPresentation(creation.read(), "team-b").path).toBeUndefined();
   await expect(creation.open(path)).rejects.toThrow("pending change for another account");
-  await expect(creation.open(path, { ...team, teamAccountId: "team-b" })).rejects.toThrow(
-    "pending change for another account",
-  );
+  await expect(creation.open(path, "team-b")).rejects.toThrow("pending change for another account");
   const workbench = createWorkbench();
   try {
     workbench.registerModule(createProjectsModule());
@@ -200,15 +198,8 @@ test("only the owning team can resume a retained folder receipt", async () => {
     const overlay = workbench.layout
       .getLayout()
       .regions.overlay.widgets.find(({ viewId }) => viewId === dashboardWidgetIds.createProject);
-    const teamAccountId = overlay?.pageContext?.params?.teamAccountId;
-    expect(teamAccountId).toBe(team.teamAccountId);
-    const recoveredTeam = typeof teamAccountId === "string" ? teamAccountId : undefined;
-    const recovered = projectCreationPresentation(creation.read(), recoveredTeam);
-    expect(recovered).toMatchObject({ name: team.name, path });
-    await expect(
-      creation.open(recovered.path!, { teamAccountId: recoveredTeam!, name: recovered.name! }),
-    ).resolves.toMatchObject({ id: "team-project", name: team.name });
-    expect(submittedLabel("project", "team-project", team.name)).toBe(team.name);
+    expect(overlay?.pageContext?.params?.teamAccountId).toBe(teamAccountId);
+    await expect(creation.open(path, teamAccountId)).resolves.toMatchObject({ id: "team-project", name });
   } finally {
     await workbench.dispose();
   }

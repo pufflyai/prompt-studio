@@ -1,0 +1,147 @@
+import type { APIRequestContext, Page } from "@playwright/test";
+import { accountEvents } from "@pstdio/sdk/extensions";
+import { folderProjectInput } from "../../helpers/folder-project";
+
+const managerOrigin = "https://accounts.example.test";
+const accountId = "personal-account";
+
+const projectIn = (url: URL) => url.pathname.split("/")[4] ?? "";
+
+export interface PretendTeam {
+  accountId: string;
+  name: string;
+  role: "owner" | "member";
+  relay?: boolean;
+}
+
+/** Answers the app's Cloud requests like a signed-in service, and keeps where each project syncs. */
+export const pretendCloud = async (page: Page, request: APIRequestContext, input: { signedIn: boolean }) => {
+  const state = {
+    signedIn: input.signedIn,
+    access: true,
+    loginAttempt: undefined as { id: string; status: "pending" | "complete" } | undefined,
+    teams: [] as PretendTeam[],
+    /** "you", or the account ID of a team. */
+    places: {} as Record<string, string>,
+    cloudOnly: [] as { id: string; name: string; teamId?: string }[],
+    refuseMoves: undefined as string | undefined,
+    calls: [] as { method: string; path: string; body?: unknown }[],
+  };
+  const teamAccount = ({ relay = true, ...team }: PretendTeam) => ({ ...team, features: { relay } });
+  const inPlace = (matches: (place: string) => boolean) =>
+    Object.entries(state.places).filter(([, place]) => matches(place));
+
+  const account = () => ({
+    login: state.signedIn
+      ? {
+          accountId,
+          deviceId: "this-device",
+          managerOrigin,
+          relayOrigin: "https://relay.example.test",
+          email: "alex@example.test",
+        }
+      : null,
+    loginAttempt: state.loginAttempt,
+    features: state.signedIn ? { relay: state.access } : null,
+    cloudProjectsLoaded: true,
+    cloudProjects: inPlace((place) => place === "you").map(([id]) => id),
+    teamProjects: Object.fromEntries(inPlace((place) => place !== "you")),
+    teamProjectOwners: Object.fromEntries(inPlace((place) => place !== "you")),
+    teamAccounts: state.signedIn ? state.teams.map(teamAccount) : [],
+  });
+  const catalog = (scope: string) => ({
+    account: { accountId: scope, managerOrigin },
+    membershipKnown: true,
+    projects: state.cloudOnly
+      .filter(({ teamId }) => (teamId ?? accountId) === scope)
+      .map(({ id, name }) => ({ id, name, presence: "cloud-only", devices: [] })),
+    deletions: [],
+  });
+  // biome-ignore lint/suspicious/noExplicitAny: each request has its own small body
+  const answers: Record<string, (body: any, url: URL) => unknown> = {
+    "GET ": account,
+    "GET /deployment": () => ({
+      signInProviders: ["google", "microsoft"],
+      deploymentOrigin: null,
+      managerOrigin,
+      activeManagerOrigin: null,
+    }),
+    "POST /login": ({ provider }) => {
+      state.loginAttempt = { id: "attempt", status: "pending" };
+      return { id: "attempt", url: `${managerOrigin}/sign-in?provider=${provider}` };
+    },
+    "GET /login/attempt": () => ({ status: "pending" }),
+    "DELETE /login/attempt": () => {
+      state.loginAttempt = undefined;
+      return { ok: true, status: "failed" };
+    },
+    "GET /devices": () => [],
+    "POST /team-membership/read": () => [
+      { userId: "alex", name: "Alex Kim", role: "owner" },
+      { userId: "morgan", name: "Morgan Lee", role: "member" },
+    ],
+    "POST /teams": ({ name }) => {
+      const team: PretendTeam = { accountId: "new-team", name, role: "owner" };
+      state.teams.push(team);
+      return teamAccount(team);
+    },
+    "GET /projects": (_body, url) => catalog(url.searchParams.get("accountId") ?? accountId),
+  };
+  const projectAnswers: typeof answers = {
+    "PUT place": ({ teamAccountId }, url) => {
+      if (state.refuseMoves) return Response.json({ error: state.refuseMoves }, { status: 400 });
+      state.places[projectIn(url)] = teamAccountId ?? "you";
+      return { state: "moved" };
+    },
+    "DELETE ": (_body, url) => {
+      delete state.places[projectIn(url)];
+      return { ok: true };
+    },
+    "GET sync": () => ({ state: "synced", offlineReady: true, sources: [] }),
+  };
+
+  await page.route(/\/v1\/account(?:\/.*)?(?:\?.*)?$/, async (route) => {
+    const call = route.request();
+    const url = new URL(call.url());
+    const path = url.pathname.replace("/v1/account", "");
+    const method = call.method();
+    const body = method === "GET" ? undefined : call.postDataJSON();
+    if (method !== "GET") state.calls.push({ method, path, body });
+    const answer =
+      answers[`${method} ${path}`] ??
+      (projectIn(url) ? projectAnswers[`${method} ${path.split("/")[3] ?? ""}`] : undefined);
+    if (!answer) return route.continue();
+    const result = answer(body, url);
+    if (result instanceof Response) return route.fulfill({ status: result.status, json: await result.json() });
+    return route.fulfill({ json: result });
+  });
+
+  return {
+    state,
+    managerOrigin,
+    /** Tells the open app that something about the account changed. */
+    async changed(projectId: string) {
+      await request.post(`/v1/projects/${projectId}/extensions/events/dispatch`, {
+        data: { eventId: accountEvents.changed.id, payload: {} },
+      });
+    },
+    async openProject(name: string) {
+      const created = await request.post("/v1/projects", { data: folderProjectInput({ name }) });
+      const { id } = await created.json();
+      await page.addInitScript(() => {
+        if (window === window.top) localStorage.setItem("onboarding-complete", "true");
+      });
+      await page.goto(`/projects/${id}/`);
+      return id as string;
+    },
+  };
+};
+
+/** The one Cloud item in the status bar, with the title that it has while Teams is on. */
+export const cloudItem = (page: Page) =>
+  page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true });
+
+export const openCloudWidget = async (page: Page) => {
+  await cloudItem(page).click();
+  return page.getByRole("dialog", { name: "Prompt Studio Cloud", exact: true });
+};

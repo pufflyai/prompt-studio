@@ -66,7 +66,7 @@ const getCloudProjectDeletions = createRuntimeState((owner) => {
         domain,
         subjects: [subject],
         title: `Delete cloud project “${name}”`,
-        sourceCommand: cloudCopySourceCommand(scope.accountId),
+        sourceCommand: cloudCopySourceCommand,
         draft: { projectId: id, name },
         intent: id,
         classify: classifyApiWrite,

@@ -1,132 +1,23 @@
-import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { workbenchCommands } from "@pstdio/sdk/extensions";
-import { AlertMessage, PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
-import { useMutation } from "@tanstack/react-query";
-import { Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, RefreshCw, Settings } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { Stack } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { getApiClient } from "@/lib/api";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
-import { getCollection } from "@/lib/sync/collections";
-import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
+import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
-import { useProjectSetupPending } from "@/shared/projects/project-setup-requests";
-import { isDefaultWorkspaceOnThisDevice, workspaceState } from "@/shared/workspaces/workspace-state";
+import { readConfirmedSettings } from "@/shared/settings/synced-settings";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
-import { CloudOnlineDevices } from "./components/cloud-online-devices";
-import { CloudReturnActions } from "./components/cloud-return-actions";
-import { CloudSyncActivity } from "./components/cloud-sync-activity";
-import { useCloudProjectStates } from "./data/cloud-project-states";
+import { CloudPopover } from "./components/cloud-popover";
+import {
+  CloudProjectSync,
+  CloudStatusLabel,
+  useCloudProjectStatus,
+  useCloudStatusPresentation,
+} from "./components/cloud-project-sync";
+import { CloudWidget, CloudWidgetLabel } from "./components/cloud-widget";
 
 const viewId = "dashboard.projects.cloud-status";
 const detailsId = "dashboard.projects.cloud-status-details";
-
-const watchConnectivity = (changed: () => void) => {
-  window.addEventListener("online", changed);
-  window.addEventListener("offline", changed);
-  return () => {
-    window.removeEventListener("online", changed);
-    window.removeEventListener("offline", changed);
-  };
-};
-
-const useCloudProjectStatus = (projectId?: string) => {
-  useCollectionSelection({ tables: ["workspaces"] });
-  const workspace = [...getCollection("workspaces").state.values()].find(
-    (row) => row.project_id === projectId && isDefaultWorkspaceOnThisDevice(row),
-  );
-  const params = workspace?.provider_params_json as
-    | { toolSetupError?: string; toolProvisionError?: string }
-    | undefined;
-  const setupError =
-    workspace?.setup_error ??
-    (workspace?.provider_error_json as { message?: string } | undefined)?.message ??
-    params?.toolSetupError ??
-    params?.toolProvisionError;
-  const { sync, error } = useCloudProjectStates(projectId ? [projectId] : [])(projectId ?? "");
-  const setupPending = useProjectSetupPending(projectId);
-  const browserOnline = useSyncExternalStore(
-    watchConnectivity,
-    () => navigator.onLine,
-    () => true,
-  );
-  // The first download stays incomplete even if the relay disconnects. Missing owners
-  // have no connection yet and cannot say whether the relay is reachable.
-  const interrupted =
-    sync?.state === "first-download-incomplete" &&
-    sync.sources?.some((source) => source.id === "core" && source.canRetry && !source.connected);
-  const online = browserOnline && !interrupted;
-  return {
-    sync: online || !sync ? sync : { ...sync, state: "offline" as const, sources: browserOnline ? sync.sources : [] },
-    online,
-    error,
-    setupPending,
-    setupError: typeof setupError === "string" ? setupError : undefined,
-    settingUp: Boolean(setupPending || (sync?.offlineReady && (!workspace || workspaceState(workspace) !== "ready"))),
-  };
-};
-
-const useCloudStatusPresentation = ({
-  sync: state,
-  online,
-  error,
-  setupError,
-  settingUp,
-}: ReturnType<typeof useCloudProjectStatus>) => {
-  const { t } = useTranslation("projects");
-  if (!online)
-    return { label: t("cloudStatus.offline", { defaultValue: "Offline" }), icon: CloudOff, color: "fg.muted" };
-  if (error || state?.away?.state === "held" || state?.replaced?.total)
-    return {
-      label: t("cloudStatus.attention", { defaultValue: "Sync needs attention" }),
-      icon: CloudAlert,
-      color: "fg.warning",
-    };
-  if (setupError)
-    return {
-      label: t("cloudStatus.setupFailed", { defaultValue: "Project setup needs attention" }),
-      icon: CloudAlert,
-      color: "fg.warning",
-    };
-  if (settingUp)
-    return {
-      label: t("cloudStatus.preparing", { defaultValue: "Preparing project" }),
-      icon: RefreshCw,
-      color: "fg.info",
-    };
-  switch (state?.state) {
-    case "synced":
-      return { label: t("cloudStatus.synced", { defaultValue: "Synced" }), icon: CloudCheck, color: "fg.success" };
-    case "offline":
-      return { label: t("cloudStatus.offline", { defaultValue: "Offline" }), icon: CloudOff, color: "fg.muted" };
-    case "needs-attention":
-      return {
-        label: t("cloudStatus.attention", { defaultValue: "Sync needs attention" }),
-        icon: CloudAlert,
-        color: "fg.warning",
-      };
-    case "waiting-to-sync":
-      return { label: t("cloudStatus.syncing", { defaultValue: "Syncing" }), icon: RefreshCw, color: "fg.info" };
-    default:
-      return {
-        label: t("cloudStatus.downloading", { defaultValue: "Downloading project" }),
-        icon: CloudDownload,
-        color: "fg.info",
-      };
-  }
-};
-
-const CloudStatusLabel = ({ label, icon: Icon, color }: ReturnType<typeof useCloudStatusPresentation>) => (
-  <HStack gap="xs" minW="0">
-    <Box color={color} display="flex" flexShrink="0">
-      <Icon size={14} aria-hidden />
-    </Box>
-    <Text textStyle="label/XS" truncate>
-      {label}
-    </Text>
-  </HStack>
-);
+const widgetLabelId = "dashboard.projects.cloud-widget-label";
+const widgetId = "dashboard.projects.cloud-widget";
 
 const CloudStatus = ({ projectId }: { projectId?: string }) => (
   <CloudStatusLabel {...useCloudStatusPresentation(useCloudProjectStatus(projectId))} />
@@ -136,129 +27,67 @@ const CloudStatusDetails = ({ ctx, projectId }: { ctx: WorkbenchModuleContext; p
   const { t } = useTranslation("projects");
   const status = useCloudProjectStatus(projectId);
   const presentation = useCloudStatusPresentation(status);
-  const { sync, error, setupError, settingUp, setupPending } = status;
-  const retrySetup = setupError || (settingUp && !setupPending);
-  const retry = useMutation({
-    mutationFn: async () => {
-      if (retrySetup) {
-        await ctx.commands.executeCommand(workbenchCommands.retryProjectSetup.id, undefined, { projectId });
-      } else {
-        await getApiClient().account.retryProjectSync(projectId);
-      }
-    },
-  });
-
-  const retryTools = useMutation({
-    mutationFn: () => getApiClient().account.retryProjectSyncSource(projectId, "publications"),
-  });
-
-  const settingsLabel = t("cloudStatus.settings", { defaultValue: "Cloud settings" });
-  const download = sync?.download;
-
   return (
-    <Stack gap="0" minW="0" minH="0" maxH="min(calc(70dvh - 2px), var(--available-height, 70dvh))" overflow="hidden">
-      <PopoverHeader
-        title={t("cloudStatus.title", { defaultValue: "Cloud sync" })}
-        icon={<Cloud size={16} aria-hidden />}
-        flexShrink="0"
-        actions={
-          <Tooltip content={settingsLabel}>
-            <IconButton
-              size="2xs"
-              variant="ghost"
-              aria-label={settingsLabel}
-              onClick={() => void ctx.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId: "cloud" })}
-            >
-              <Settings size={16} aria-hidden />
-            </IconButton>
-          </Tooltip>
-        }
-      />
-      <ScrollArea minH="0" viewportProps={{ minH: "0", flex: "1" }} contentProps={{ px: "md", pb: "sm" }}>
-        <Stack gap="sm" align="start">
-          <CloudStatusLabel {...presentation} />
-          {download && download.total !== null && download.completed < download.total && (
-            <Text color="fg.muted" textStyle="paragraph/S/regular">
-              {t("cloudStatus.downloadProgress", {
-                defaultValue: "{{completed}} of {{total}} documents downloaded",
-                ...download,
-              })}
-            </Text>
-          )}
-          {sync?.away?.state === "held" && <CloudReturnActions projectId={projectId} changes={sync.away} />}
-          {sync?.replaced && sync.replaced.total > 0 && (
-            <CloudReturnActions projectId={projectId} changes={sync.replaced} />
-          )}
-          {(setupError || error) && <AlertMessage compact status="error" title={setupError ?? error ?? ""} />}
-          {sync?.toolSetup?.state === "setting-up" && (
-            <Text color="fg.muted">
-              {t("cloudStatus.settingUpTools", { defaultValue: "Setting up project tools" })}
-            </Text>
-          )}
-          {sync?.toolSetup?.state === "needs-attention" && (
-            <>
-              <Text color="fg.muted">{sync.toolSetup.error}</Text>
-              <Button size="sm" variant="outline" loading={retryTools.isPending} onClick={() => retryTools.mutate()}>
-                {t("cloudStatus.retryTools", { defaultValue: "Retry tool setup" })}
-              </Button>
-            </>
-          )}
-          {(retry.error || retryTools.error) && (
-            <AlertMessage compact status="error" title={(retry.error ?? retryTools.error)?.message ?? ""} />
-          )}
-          {(retrySetup || error || sync?.state === "needs-attention" || sync?.state === "offline") && (
-            <Button size="sm" variant="outline" loading={retry.isPending} onClick={() => retry.mutate()}>
-              {retrySetup
-                ? t("cloudStatus.retrySetup", { defaultValue: "Retry project setup" })
-                : t("cloudStatus.retry", { defaultValue: "Retry sync" })}
-            </Button>
-          )}
-          <CloudOnlineDevices state={sync?.state} />
-          <CloudSyncActivity projectId={projectId} sources={sync?.sources ?? []} />
-        </Stack>
-      </ScrollArea>
-    </Stack>
+    <CloudPopover ctx={ctx} title={t("cloudStatus.title", { defaultValue: "Cloud sync" })}>
+      <Stack gap="sm" align="start">
+        <CloudStatusLabel {...presentation} />
+        <CloudProjectSync ctx={ctx} projectId={projectId} status={status} />
+      </Stack>
+    </CloudPopover>
   );
 };
 
-export const registerProjectCloudStatus = (ctx: WorkbenchModuleContext) => {
-  const account = getDashboardAccountStatusQuery();
-  ctx.views.registerView({
-    id: viewId,
-    title: "Cloud sync",
-    body: { kind: "react", render: () => <CloudStatus projectId={getDashboardSelectedProjectId(ctx)} /> },
-  });
-  ctx.views.registerView({
-    id: detailsId,
-    title: "Cloud sync",
-    body: {
-      kind: "react",
-      render: () => {
-        const projectId = getDashboardSelectedProjectId(ctx);
-        return projectId && <CloudStatusDetails key={projectId} ctx={ctx} projectId={projectId} />;
-      },
-    },
-  });
+/**
+ * With Teams on, the item is where a person signs in and chooses where a project syncs, so every project has it.
+ * With Teams off, it only reports on projects that sync.
+ */
+const cloudItemViews = (projectId?: string) => {
+  const account = getDashboardAccountStatusQuery().getSnapshot().data;
+  if (!projectId) return;
+  if (readConfirmedSettings()?.teams_enabled) return { viewId: widgetLabelId, popoverViewId: widgetId };
+  if (account?.login && (account.cloudProjects.includes(projectId) || account.teamProjects?.[projectId]))
+    return { viewId, popoverViewId: detailsId };
+};
 
+export const registerProjectCloudStatus = (ctx: WorkbenchModuleContext) => {
+  const register = (id: string, title: string, render: (projectId: string) => React.ReactNode) =>
+    ctx.views.registerView({
+      id,
+      title,
+      body: {
+        kind: "react",
+        render: () => {
+          const projectId = getDashboardSelectedProjectId(ctx);
+          return projectId && render(projectId);
+        },
+      },
+    });
+  register(viewId, "Cloud sync", (id) => <CloudStatus projectId={id} />);
+  register(detailsId, "Cloud sync", (id) => <CloudStatusDetails key={id} ctx={ctx} projectId={id} />);
+  register(widgetLabelId, "Prompt Studio Cloud", (id) => <CloudWidgetLabel projectId={id} />);
+  register(widgetId, "Prompt Studio Cloud", (id) => <CloudWidget key={id} ctx={ctx} projectId={id} />);
+
+  let shown: string | undefined;
   let item: ReturnType<typeof ctx.statusBar.registerItem> | undefined;
   const update = () => {
-    const id = getDashboardSelectedProjectId(ctx);
-    const status = account.getSnapshot().data;
-    const visible = Boolean(id && status?.login && (status.cloudProjects.includes(id) || status.teamProjects?.[id]));
-    if (visible && !item)
-      item = ctx.statusBar.registerItem({ id: viewId, viewId, popoverViewId: detailsId, slot: "trailing" });
-    if (!visible && item) {
-      item.dispose();
-      item = undefined;
-    }
+    const views = cloudItemViews(getDashboardSelectedProjectId(ctx));
+    if (views?.viewId === shown) return;
+    item?.dispose();
+    // Both kinds share one ID, so the item keeps the place that the person gave it.
+    item = views && ctx.statusBar.registerItem({ id: viewId, slot: "trailing", ...views });
+    shown = views?.viewId;
   };
-  const stopAccount = account.subscribe(update);
-  const stopProject = subscribeDashboardSelectedProject(ctx, update);
+  const stops = [
+    getDashboardAccountStatusQuery().subscribe(update),
+    subscribeDashboardSelectedProject(ctx, update),
+    getRuntimeCollections().subscribeCollections((change) => {
+      if (!change || change.table === "settings") update();
+    }),
+  ];
   update();
   return {
     dispose() {
-      stopAccount();
-      stopProject();
+      for (const stop of stops) stop();
       item?.dispose();
     },
   };

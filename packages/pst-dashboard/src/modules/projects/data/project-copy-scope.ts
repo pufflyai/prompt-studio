@@ -13,10 +13,7 @@ export const sameProjectCopyDevice = (current?: ProjectCopyDevice | null, expect
       current.deviceId === expected.deviceId,
   );
 
-export const cloudCopySourceCommand = (teamAccountId?: string) => ({
-  id: dashboardCommandIds.openProjects,
-  ...(teamAccountId && { args: { teamAccountId } }),
-});
+export const cloudCopySourceCommand = { id: dashboardCommandIds.openProjects };
 
 export const projectTeamAccountId = (status: AccountStatus | undefined, id: string) =>
   status?.teamProjectOwners?.[id] ?? status?.teamProjects?.[id];

@@ -1,0 +1,149 @@
+import { expect } from "@playwright/test";
+import { cloudItem, openCloudWidget, pretendCloud } from "./helpers/cloud-account";
+import { test } from "./helpers/team-feature";
+
+const placeMenu = "Where this project syncs";
+
+test("the Cloud item follows the Teams flag without a restart", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: false });
+  await cloud.openProject("Flag notes");
+  const footer = page.locator("footer");
+  const setTeams = (enabled: boolean) => request.patch("/v1/settings", { data: { teams_enabled: enabled } });
+
+  await expect(cloudItem(page)).toHaveText("Sign in");
+  await setTeams(false);
+  await expect(cloudItem(page)).toHaveCount(0);
+  await expect(footer.getByRole("button", { name: "Cloud sync", exact: true })).toHaveCount(0);
+  await setTeams(true);
+  await expect(cloudItem(page)).toHaveText("Sign in");
+});
+
+test("a synced project keeps the earlier Cloud item while Teams is off", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  await request.patch("/v1/settings", { data: { teams_enabled: false } });
+  const id = await cloud.openProject("Synced notes");
+  cloud.state.places[id] = "you";
+  await cloud.changed(id);
+
+  const earlier = page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true });
+  await expect(earlier).toHaveText("Synced");
+  await expect(cloudItem(page)).toHaveCount(0);
+  await earlier.click();
+  const details = page.getByRole("dialog", { name: "Cloud sync", exact: true });
+  await expect(details.getByText("Synced", { exact: true })).toBeVisible();
+  await expect(details.getByRole("button", { name: placeMenu })).toHaveCount(0);
+
+  await request.patch("/v1/settings", { data: { teams_enabled: true } });
+  await expect(cloudItem(page)).toHaveText("Synced");
+  await expect(earlier).toHaveCount(0);
+});
+
+test("a person signs in from the Cloud item and can cancel", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: false });
+  const id = await cloud.openProject("Sign-in notes");
+  await page.context().route(`${cloud.managerOrigin}/**`, (route) => route.fulfill({ body: "Sign in" }));
+
+  const widget = await openCloudWidget(page);
+  const popup = page.waitForEvent("popup");
+  await widget.getByRole("button", { name: "Sign in with Google" }).click();
+  await (await popup).close();
+  expect(cloud.state.calls).toContainEqual({ method: "POST", path: "/login", body: { provider: "google" } });
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Signing in…");
+  await widget.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cloud.changed(id);
+  await expect(widget.getByRole("button", { name: "Sign in with Microsoft" })).toBeVisible();
+
+  cloud.state.signedIn = true;
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Local");
+  await expect(widget.getByText("alex@example.test", { exact: true })).toBeVisible();
+  await expect(widget.getByRole("button", { name: placeMenu })).toHaveText("Only this device");
+});
+
+test("a project moves to all devices, to a new team and back", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  const id = await cloud.openProject("Launch plan");
+  const widget = await openCloudWidget(page);
+  const place = widget.getByRole("button", { name: placeMenu });
+  const choose = async (name: string) => {
+    await place.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+
+  await choose("All your devices");
+  await expect(place).toHaveText("All your devices");
+  await expect(cloudItem(page)).toHaveText("Synced");
+
+  await choose("New team…");
+  const dialog = page.getByRole("dialog", { name: "New team", exact: true });
+  await expect(dialog.getByRole("button", { name: "Create team", exact: true })).toBeDisabled();
+  await dialog.getByRole("textbox", { name: "Team name" }).fill("Studio");
+  await dialog.getByRole("textbox", { name: "Team name" }).press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(place).toHaveText("Studio");
+  await expect(cloudItem(page)).toHaveText("Synced · Studio");
+  expect(cloud.state.calls).toContainEqual(
+    expect.objectContaining({ path: "/teams", body: expect.objectContaining({ name: "Studio" }) }),
+  );
+  expect(JSON.stringify(cloud.state.calls)).toContain('"membersOpenAllProjects":true');
+
+  await choose("Only this device");
+  const confirm = page.getByRole("dialog", { name: "Stop sharing Launch plan?", exact: true });
+  await expect(confirm).toContainText("Studio stops getting changes. Everyone keeps the copy they have.");
+  await confirm.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(place).toHaveText("Studio");
+  expect(cloud.state.places[id]).toBe("new-team");
+
+  await choose("Only this device");
+  await confirm.getByRole("button", { name: "Stop sharing", exact: true }).click();
+  await expect(place).toHaveText("Only this device");
+  await expect(cloudItem(page)).toHaveText("Local");
+  expect(cloud.state.places[id]).toBeUndefined();
+});
+
+test("a move that fails leaves the project where it was and says why", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.teams = [
+    { accountId: "studio", name: "Studio", role: "owner" },
+    { accountId: "waiting", name: "Waiting", role: "owner", relay: false },
+    { accountId: "guests", name: "Guests", role: "member" },
+  ];
+  cloud.state.refuseMoves = "This Cloud service cannot move projects that it already stores";
+  await cloud.openProject("Refused notes");
+  const widget = await openCloudWidget(page);
+  const place = widget.getByRole("button", { name: placeMenu });
+  await place.click();
+  await expect(page.getByRole("menuitem", { name: "Guests" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Waiting" })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Studio", exact: true }).click();
+  await expect(widget.getByRole("alert")).toContainText(cloud.state.refuseMoves);
+  await expect(place).toHaveText("Only this device");
+
+  cloud.state.refuseMoves = undefined;
+  await place.click();
+  await page.getByRole("menuitem", { name: "Studio", exact: true }).click();
+  await expect(place).toHaveText("Studio");
+  await expect(widget.getByRole("alert")).toHaveCount(0);
+});
+
+test("a member sees the team of a project but cannot take it out", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.teams = [{ accountId: "guests", name: "Guests", role: "member" }];
+  const id = await cloud.openProject("Shared with me");
+  cloud.state.places[id] = "guests";
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Synced · Guests");
+  const widget = await openCloudWidget(page);
+  await expect(widget.getByText("Guests", { exact: true })).toBeVisible();
+  await expect(widget.getByRole("button", { name: placeMenu })).toHaveCount(0);
+});
+
+test("an account without Cloud access is told so", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.access = false;
+  await cloud.openProject("Waiting for access");
+  const widget = await openCloudWidget(page);
+  await expect(widget.getByText("Cloud access is not enabled for this account yet.")).toBeVisible();
+  await expect(widget.getByRole("button", { name: placeMenu })).toHaveCount(0);
+});

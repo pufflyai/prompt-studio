@@ -1,10 +1,12 @@
-import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, ListRow, SearchModalContent } from "@pstdio/ui";
+import { Box, Button, Icon, Stack, Text } from "@chakra-ui/react";
+import { useScopedQuery } from "@pstdio/sdk/extensions/react";
+import { EmptyState, ListRow, SearchableMenu, SearchModalContent } from "@pstdio/ui";
 import { Cloud, Folder, Plus, Search, Settings } from "lucide-react";
-import { type KeyboardEvent, useId, useState } from "react";
+import { Fragment, type KeyboardEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
-import { dashboardCommandIds } from "@/shared/app/commands";
+import { type CreateProjectArgs, dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { useProjectNameOperations } from "@/shared/projects/project-name-operations";
 import { useTeamsEnabled } from "@/shared/settings/synced-settings";
@@ -12,9 +14,11 @@ import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
 import { useWorkbenchStore, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { type ProjectCloudState, useCloudProjectStates } from "../data/cloud-project-states";
 import { useLocalProjectDeletion } from "../data/local-project-deletion";
-import { useCloudProjectCatalog } from "../data/project-catalog";
+import { useCloudProjectCatalog, useTeamProjectCatalogs } from "../data/project-catalog";
 import { createDashboardProjects, type DashboardProject, mergeCloudProjectCatalog } from "../data/project-data";
 import { projectLocationKey } from "../data/project-location";
+import { ownedTeams, type ProjectPlace, projectPlace } from "../data/project-place";
+import { placeIcon, usePlaceName } from "./place-names";
 
 const filterProjects = (projects: DashboardProject[], searchTerm: string, _dataVersion: unknown) => {
   const query = searchTerm.trim().toLowerCase();
@@ -31,6 +35,8 @@ export interface ProjectPickerRowsProps {
   listId?: string;
   selectedProjectId: string | undefined;
   searchTerm: string;
+  /** Names the place of a project. Projects of one place come together, under this heading. */
+  heading?: (project: DashboardProject) => string | undefined;
   cloudState: (projectId: string) => ProjectCloudState;
   onSelectProject: (project: DashboardProject) => void;
 }
@@ -38,7 +44,7 @@ export interface ProjectPickerRowsProps {
 const projectOptionId = (listId: string, projectId: string) => `${listId}-${projectId}`;
 
 export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
-  const { projects, listId, selectedProjectId, searchTerm, cloudState, onSelectProject } = props;
+  const { projects, listId, selectedProjectId, searchTerm, heading, cloudState, onSelectProject } = props;
   const { t } = useTranslation("projects");
 
   if (projects.length === 0 && searchTerm.trim().length > 0) {
@@ -61,12 +67,14 @@ export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
 
   return (
     <Stack gap="0" id={listId} role="listbox" aria-label={t("opening.back")}>
-      {projects.map((project) => {
+      {projects.map((project, index) => {
+        const place = heading?.(project);
+        const previous = projects[index - 1];
+        const startsPlace = place && (!previous || heading?.(previous) !== place);
         const state = cloudState(project.id);
         const location = projectLocationKey(project.folderPath, state);
-        return (
+        const row = (
           <ListRow
-            key={project.id}
             variant="full-width"
             id={listId ? projectOptionId(listId, project.id) : project.id}
             tabIndex={listId ? -1 : undefined}
@@ -77,17 +85,73 @@ export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
             onActivate={() => onSelectProject(project)}
           />
         );
+        return (
+          <Fragment key={project.id}>
+            {startsPlace && (
+              <Text role="presentation" textStyle="label/S/medium" color="fg.muted" px="sm" pt="sm" pb="xs">
+                {place}
+              </Text>
+            )}
+            {row}
+          </Fragment>
+        );
       })}
     </Stack>
   );
 };
 
-const useProjectPickerAccount = (opening: WorkbenchPanelRenderInput["instance"]["pageContext"]) => {
-  const configured = opening?.params?.teamAccountId;
-  const [picked, setPicked] = useState<{ opening: typeof opening; accountId?: string }>();
-  const initialAccountId = typeof configured === "string" ? configured : undefined;
-  const accountId = picked?.opening === opening ? picked?.accountId : initialAccountId;
-  return [accountId, (selection?: string) => setPicked({ opening, accountId: selection })] as const;
+const readProjects = (_dataVersion: unknown) => createDashboardProjects();
+
+/** Every project of this person. With Teams on, the projects of one place come together. */
+const useProjectChoices = (dataVersion: unknown) => {
+  const teamsEnabled = useTeamsEnabled();
+  const { data: account } = useScopedQuery(getDashboardAccountStatusQuery());
+  const personal = useCloudProjectCatalog();
+  const teams = teamsEnabled && personal.signedIn ? personal.teamAccounts : [];
+  const teamCatalogs = useTeamProjectCatalogs(
+    personal.login,
+    teams.map(({ accountId }) => accountId),
+  );
+  const deletion = useLocalProjectDeletion();
+  const placeName = usePlaceName(account);
+  const catalogs = [...(personal.data ? [personal.data] : []), ...teamCatalogs.map(({ catalog }) => catalog)];
+  const catalog = personal.data && {
+    ...personal.data,
+    projects: catalogs.flatMap(({ projects }) => projects),
+    deletions: catalogs.flatMap(({ deletions }) => deletions),
+  };
+  const projects = mergeCloudProjectCatalog(readProjects(dataVersion), catalog).filter(
+    ({ id }) => !deletion.hidden(id),
+  );
+  const cloudState = useCloudProjectStates(
+    projects.map(({ id }) => id),
+    catalog,
+  );
+  if (!teamsEnabled) return { projects, cloudState, places: ["device" as ProjectPlace], placeName };
+
+  const teamOf = new Map(teamCatalogs.flatMap(({ teamId, catalog }) => catalog.projects.map(({ id }) => [id, teamId])));
+  const cloudIds = new Set(personal.data?.projects.map(({ id }) => id));
+  const placeOf = (id: string): ProjectPlace => {
+    const place = projectPlace(account, id);
+    if (place !== "device") return place;
+    return teamOf.get(id) ?? (cloudIds.has(id) ? "you" : "device");
+  };
+  const order: ProjectPlace[] = [...teams.map(({ accountId }) => accountId), "you", "device"];
+  const rank = (id: string) => order.indexOf(placeOf(id));
+  const grouped = new Set(projects.map(({ id }) => placeOf(id))).size > 1;
+  // Only the owner adds projects to a team.
+  const open = ownedTeams(account).flatMap((team) => (team.features.relay ? [team.accountId] : []));
+  return {
+    projects: [...projects].sort((left, right) => rank(left.id) - rank(right.id)),
+    cloudState,
+    heading: grouped ? ({ id }: DashboardProject) => placeName(placeOf(id)) : undefined,
+    placeName,
+    places: [
+      ...(personal.signedIn ? open : []),
+      ...(personal.signedIn && account?.features?.relay ? ["you"] : []),
+      "device",
+    ] as ProjectPlace[],
+  };
 };
 
 export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput }) => {
@@ -96,9 +160,6 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
   const listId = useId();
   const [searchTerm, setSearchTerm] = useState("");
   const [highlightedProjectId, setHighlightedProjectId] = useState<string>();
-  const teamsEnabled = useTeamsEnabled();
-  const [pickedTeamId, setSelectedTeamId] = useProjectPickerAccount(input.instance.pageContext);
-  const selectedTeamId = teamsEnabled ? pickedTeamId : undefined;
   const selectedProjectIdValue = useWorkbenchStore(
     input.workbench.context.store,
     (state) => state.values[dashboardSelectedProjectIdContextKey],
@@ -107,29 +168,10 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
   const dashboardDataVersion = useCollectionSelection({ tables: ["projects", "workspaces"] });
 
   const selectedProjectId = typeof selectedProjectIdValue === "string" ? selectedProjectIdValue : undefined;
-  const catalog = useCloudProjectCatalog(selectedTeamId);
-  const team = catalog.teamAccounts.find(({ accountId }) => accountId === selectedTeamId);
-  const teamUnavailable = Boolean(selectedTeamId && !team);
-  const canCreateProject = !selectedTeamId || (team?.role === "owner" && team.features.relay);
-  const teamIds = new Set(catalog.teamAccounts.map(({ accountId }) => accountId));
-  const localProjects = teamUnavailable
-    ? []
-    : createDashboardProjects().filter(({ id }) => {
-        if (!teamsEnabled) return true;
-        const accountId = catalog.teamProjectOwners[id] ?? catalog.teamProjects[id];
-        if (selectedTeamId) return accountId === selectedTeamId;
-        return !accountId || !teamIds.has(accountId);
-      });
-  const visibleCatalog = teamUnavailable ? undefined : catalog.data;
-  const deletion = useLocalProjectDeletion();
-  const allProjects = mergeCloudProjectCatalog(localProjects, visibleCatalog).filter(({ id }) => !deletion.hidden(id));
+  const { projects: allProjects, cloudState, heading, places, placeName } = useProjectChoices(dashboardDataVersion);
   const projects = filterProjects(allProjects, searchTerm, dashboardDataVersion);
   const highlightedIndex = projects.findIndex((project) => project.id === highlightedProjectId);
   const highlightedProject = projects[highlightedIndex];
-  const cloudState = useCloudProjectStates(
-    localProjects.map((project) => project.id),
-    visibleCatalog,
-  );
 
   const handleSelectProject = (project: DashboardProject) => {
     const presence = cloudState(project.id).presence;
@@ -156,17 +198,18 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
     });
   };
 
-  const selectAccount = (accountId?: string) => {
-    setSelectedTeamId(accountId);
-    setHighlightedProjectId(undefined);
+  const createProject = (args?: CreateProjectArgs) =>
+    void input.workbench.commands.executeCommand(dashboardCommandIds.createProject, args);
+  const createIn = (place: ProjectPlace) => {
+    if (place === "device") createProject();
+    else createProject(place === "you" ? { yourDevices: true } : { teamAccountId: place });
   };
-
-  const handleCreateProject = () => {
-    void input.workbench.commands.executeCommand(
-      dashboardCommandIds.createProject,
-      selectedTeamId && { teamAccountId: selectedTeamId },
-    );
-  };
+  const createButton = (
+    <Button variant="outline" size="sm" onClick={places.length > 1 ? undefined : () => createProject()}>
+      <Icon as={Plus} />
+      {t("list.createProject")}
+    </Button>
+  );
 
   return (
     <SearchModalContent
@@ -196,10 +239,22 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
         ) : undefined
       }
       footerEnd={
-        <Button variant="outline" size="sm" onClick={handleCreateProject} disabled={!canCreateProject}>
-          <Icon as={Plus} />
-          {t("list.createProject")}
-        </Button>
+        places.length > 1 ? (
+          <SearchableMenu
+            trigger={createButton}
+            showSearch={false}
+            searchPlaceholder=""
+            emptyState=""
+            items={places.map((place) => ({
+              id: place,
+              label: placeName(place),
+              icon: placeIcon(place),
+              onSelect: () => createIn(place),
+            }))}
+          />
+        ) : (
+          createButton
+        )
       }
       scrollAreaProps={{ maxH: "24rem", viewportProps: { overscrollBehavior: "contain" }, p: "0", gap: "0" }}
       onSearchChange={(term) => {
@@ -208,38 +263,15 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
       }}
       onSearchKeyDown={handleSearchKeyDown}
     >
-      {teamsEnabled && (catalog.teamAccounts.length > 0 || selectedTeamId !== undefined) && (
-        <HStack gap="xs" px="sm" py="xs" aria-label="Cloud account" role="group" flexWrap="wrap">
-          <Button size="xs" variant="ghost" aria-pressed={!selectedTeamId} onClick={() => selectAccount()}>
-            Personal
-          </Button>
-          {catalog.teamAccounts.map(({ accountId, name }) => (
-            <Button
-              key={accountId}
-              size="xs"
-              variant="ghost"
-              aria-pressed={selectedTeamId === accountId}
-              onClick={() => selectAccount(accountId)}
-            >
-              {name}
-            </Button>
-          ))}
-        </HStack>
-      )}
-      {teamUnavailable ? (
-        <Text role="status" px="sm" py="md" textStyle="paragraph/S/regular" color="fg.muted">
-          This team is unavailable.
-        </Text>
-      ) : (
-        <ProjectPickerRows
-          projects={projects}
-          listId={listId}
-          selectedProjectId={highlightedProject?.id ?? selectedProjectId}
-          searchTerm={searchTerm}
-          cloudState={cloudState}
-          onSelectProject={handleSelectProject}
-        />
-      )}
+      <ProjectPickerRows
+        projects={projects}
+        listId={listId}
+        selectedProjectId={highlightedProject?.id ?? selectedProjectId}
+        searchTerm={searchTerm}
+        heading={heading}
+        cloudState={cloudState}
+        onSelectProject={handleSelectProject}
+      />
     </SearchModalContent>
   );
 };

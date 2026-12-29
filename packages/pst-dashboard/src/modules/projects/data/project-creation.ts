@@ -4,12 +4,7 @@ import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { dashboardCommandIds } from "@/shared/app/commands";
-import {
-  classifyApiWrite,
-  getWorkbenchOperations,
-  operationSubject,
-  rememberSubmittedLabel,
-} from "@/workbench/public/index";
+import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@/workbench/public/index";
 
 export interface ProjectReceipt {
   id: string;
@@ -18,14 +13,9 @@ export interface ProjectReceipt {
   setupPending?: boolean;
 }
 
-interface TeamProjectInput {
-  teamAccountId: string;
-  name: string;
-}
-
 interface FolderDraft {
   path: string;
-  team?: TeamProjectInput;
+  teamAccountId?: string;
   project?: ProjectReceipt;
   setupFailed?: boolean;
 }
@@ -63,7 +53,7 @@ export const getProjectCreation = createRuntimeState((owner) => {
 
   const open = async (
     path: string,
-    team?: TeamProjectInput,
+    teamAccountId?: string,
     onSetupAvailable?: (project: ProjectReceipt) => void,
   ): Promise<ProjectReceipt> => {
     const subject = operationSubject("project", "open-folder", path);
@@ -79,9 +69,9 @@ export const getProjectCreation = createRuntimeState((owner) => {
       })
       .at(-1);
     const retained = previous?.draft as FolderDraft | undefined;
-    if (retained && retained.team?.teamAccountId !== team?.teamAccountId)
+    if (retained && retained.teamAccountId !== teamAccountId)
       throw new Error("This folder has a pending change for another account. Check System activity.");
-    const draft: FolderDraft = retained ? { ...retained } : { path, ...(team && { team }) };
+    const draft: FolderDraft = retained ? { ...retained } : { path, ...(teamAccountId && { teamAccountId }) };
     if (previous) {
       const generation = authorityGeneration;
       const moved = await operations.transfer(previous.id, () => true);
@@ -94,7 +84,7 @@ export const getProjectCreation = createRuntimeState((owner) => {
         subjects: [subject],
         sourceCommand: {
           id: dashboardCommandIds.createProject,
-          ...(draft.team && { args: { teamAccountId: draft.team.teamAccountId } }),
+          ...(teamAccountId && { args: { teamAccountId } }),
         },
         title: "Open project folder",
         intent: path,
@@ -109,14 +99,14 @@ export const getProjectCreation = createRuntimeState((owner) => {
 
           // The server serializes by canonical folder path and opens the same project for a repeated explicit selection.
           const body: CreateProjectInput = {
-            ...draft.team,
+            ...(teamAccountId && { teamAccountId }),
             initial_workspace: { provider_id: "pstdio.root", params: { path } },
           };
           const { id, name, created, setupPending } = await request<ProjectReceipt>("/v1/projects", {
             method: "POST",
             body,
             signal,
-            headers: onSetupAvailable && !draft.team ? { prefer: "respond-async" } : undefined,
+            headers: onSetupAvailable && !teamAccountId ? { prefer: "respond-async" } : undefined,
           });
           signal.throwIfAborted();
           const project = { id, name, created, ...(setupPending && { setupPending }) };
@@ -138,7 +128,6 @@ export const getProjectCreation = createRuntimeState((owner) => {
           if (home?.setup_error) throw new Error(home.setup_error);
           if (!home?.root_path || home.initializing || home.provider_state !== "ready")
             throw new Error("The project folder is not ready. Open it again to retry setup.");
-          if (draft.team?.name === project.name) rememberSubmittedLabel("project", project.id, project.name);
         },
       })
       .result.finally(() => {
@@ -167,7 +156,7 @@ export const projectCreationPresentation = (
   const failure = snapshot.recovery
     .filter((entry) => {
       const draft = entry.draft as FolderDraft | undefined;
-      return entry.domain === domain && !entry.dismissed && draft?.team?.teamAccountId === teamAccountId;
+      return entry.domain === domain && !entry.dismissed && draft?.teamAccountId === teamAccountId;
     })
     .at(-1);
   const draft = failure?.draft as FolderDraft | undefined;
@@ -175,7 +164,6 @@ export const projectCreationPresentation = (
   return {
     isOpening,
     path: draft?.path,
-    name: draft?.team?.name,
     error: isOpening || !error ? undefined : String(error instanceof Error ? error.message : error),
   };
 };
