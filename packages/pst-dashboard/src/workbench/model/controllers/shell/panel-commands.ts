@@ -152,12 +152,6 @@ export const registerPanelCommands = (core: WorkbenchCore) => {
           options: [
             {
               get label() {
-                return workbenchText("main");
-              },
-              value: "main",
-            },
-            {
-              get label() {
                 return workbenchText("bottom");
               },
               value: "secondary",

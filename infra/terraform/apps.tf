@@ -32,6 +32,7 @@ locals {
       MANAGER_PORT               = "8443"
       MANAGER_ORIGIN             = "https://${var.host}${var.manager_path}"
       RELAY_AUDIENCE             = "https://${var.host}${var.relay_path}"
+      CLOUD_ACCESS               = var.cloud_access
       SESSION_LIFETIME_SECONDS   = "604800"
       SESSION_UPDATE_AGE_SECONDS = "86400"
       ACCESS_LIFETIME_SECONDS    = "300"

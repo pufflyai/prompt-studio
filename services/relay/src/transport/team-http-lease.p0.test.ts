@@ -21,6 +21,7 @@ test("a team lease expires while an authenticated body is still arriving", async
     limits: defaultRelayLimits,
     sync: {
       projectAccess: {
+        locate: async (place: string) => place,
         response: async (_key: string, _signal: AbortSignal, handle: () => Promise<Response>) => handle(),
       },
       documents: {

@@ -1,10 +1,17 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage as createIdStorage } from "@pstdio/sdk/testing";
+import extension from "../extension";
 import { createFolder, moveNote } from "./folders";
 import { createNote } from "./notes";
 import { createNotesMount } from "./test-mount";
-import { notesTree } from "./tree";
 
+const notesTree = extension.views.find((view) => view.id === "note-list")?.body;
+if (notesTree?.kind !== "tree") throw new Error("Expected the notes tree");
+const readTree = async (ctx: unknown) => {
+  const [group] = await notesTree.body(ctx as never, { renderer: { rendererId: "note-list" } });
+  const { children = [], actions = [], ...root } = group.nodes[0];
+  return { ...root, children, actions };
+};
 const coreIds = createIdStorage().ids;
 
 test("builds notes and folders from one listing without probing missing sidecars", async () => {
@@ -16,7 +23,7 @@ test("builds notes and folders from one listing without probing missing sidecars
   await createNote(mount, "newer", "Loose note");
   await mount.writeText(".order.json", JSON.stringify(["older", "newer"]));
   let lists = 0;
-  const groups = await notesTree.body.body({
+  const root = await readTree({
     artifacts: {
       mount: () => ({
         ...mount,
@@ -37,20 +44,19 @@ test("builds notes and folders from one listing without probing missing sidecars
         provider_capabilities_json: { files: "write" },
       }),
     },
-  } as never);
+  });
   expect(lists).toBe(1);
-  const children = groups[0].nodes[0].children;
-  expect(children.find((row) => row.id === `folder:${folder.id}`)).toMatchObject({
+  expect(root.children.find((row) => row.id === `folder:${folder.id}`)).toMatchObject({
     label: "Ideas",
     children: [{ id: "older", label: "Older note" }],
   });
-  expect(children.find((row) => row.id === "newer")).toMatchObject({ label: "Loose note" });
+  expect(root.children.find((row) => row.id === "newer")).toMatchObject({ label: "Loose note" });
 });
 
 test("lists notes from a local project workspace without repository context", async () => {
   const mount = createNotesMount();
   const note = await createNote(mount, coreIds.create(), "Folder notes");
-  const groups = await notesTree.body.body({
+  const root = await readTree({
     extensionId: "pstdio.notes",
     projectId: "notes-project",
     artifacts: { mount: () => mount },
@@ -62,22 +68,22 @@ test("lists notes from a local project workspace without repository context", as
         provider_capabilities_json: { files: "write" },
       }),
     },
-  } as never);
-  expect(groups[0].nodes[0].children).toMatchObject([
+  });
+  expect(root.children).toMatchObject([
     {
       id: note.id,
       label: "Folder notes",
       resource: { type: "note", id: note.id, extensionId: "pstdio.notes", projectId: "notes-project" },
     },
   ]);
-  expect(groups[0].nodes[0].actions[0].disabled).toBe(false);
-  expect(groups[0].nodes[0].actions[1]).toMatchObject({
+  expect(root.actions[0].disabled).toBe(false);
+  expect(root.actions[1]).toMatchObject({
     inputPresentation: { kind: "inline", field: "title", placement: "child" },
   });
-  expect(groups[0].nodes[0]).toMatchObject({
+  expect(root).toMatchObject({
     contextMenuActions: [{ inputPresentation: { kind: "inline", field: "title", placement: "child" } }],
   });
-  expect(groups[0].nodes[0].children[0]).toMatchObject({
+  expect(root.children[0]).toMatchObject({
     contextMenuActions: [
       {
         params: { noteId: note.id },
@@ -85,13 +91,12 @@ test("lists notes from a local project workspace without repository context", as
       },
     ],
   });
-  const opened = groups[0].nodes[0].children[0];
-  if (!("target" in opened)) throw new Error("Expected a note navigation target");
-  expect(opened.target.resource).toEqual(opened.resource);
+  const opened = root.children[0];
+  expect(opened.target).toHaveProperty("resource", opened.resource);
 });
 
 test("unavailable files do not load a note mount", async () => {
-  const groups = await notesTree.body.body({
+  const root = await readTree({
     artifacts: {
       mount: () => {
         throw new Error("Files unavailable");
@@ -105,15 +110,15 @@ test("unavailable files do not load a note mount", async () => {
         provider_capabilities_json: { files: "none" },
       }),
     },
-  } as never);
-  expect(groups[0].nodes[0].children).toEqual([]);
-  expect(groups[0].nodes[0].actions[0].disabled).toBe(true);
+  });
+  expect(root.children).toEqual([]);
+  expect(root.actions[0].disabled).toBe(true);
 });
 
 test("read-only files remain readable without offering note mutations", async () => {
   const mount = createNotesMount();
   const note = await createNote(mount, coreIds.create(), "Read-only note");
-  const groups = await notesTree.body.body({
+  const root = await readTree({
     artifacts: { mount: () => mount },
     workspaces: {
       getDefault: async () => ({
@@ -123,27 +128,25 @@ test("read-only files remain readable without offering note mutations", async ()
         provider_capabilities_json: { files: "read" },
       }),
     },
-  } as never);
-  const tree = groups[0].nodes[0];
-  expect(tree.children).toMatchObject([{ id: note.id }]);
-  expect(tree.actions[0].disabled).toBe(true);
-  expect(tree.children[0]).toMatchObject({ resource: { metadata: { writable: false } } });
-  const opened = tree.children[0];
-  if (!("target" in opened)) throw new Error("Expected a note navigation target");
-  expect(opened.target.resource).toEqual(opened.resource);
+  });
+  expect(root.children).toMatchObject([{ id: note.id }]);
+  expect(root.actions[0].disabled).toBe(true);
+  expect(root.children[0]).toMatchObject({ resource: { metadata: { writable: false } } });
+  const opened = root.children[0];
+  expect(opened.target).toHaveProperty("resource", opened.resource);
 });
 
 test("remote-only projects do not read local note files", async () => {
-  const groups = await notesTree.body.body({
+  const root = await readTree({
     artifacts: {
       mount: () => {
         throw new Error("No local target");
       },
     },
     workspaces: { getDefault: async () => ({ execution_kind: "remote", root_path: null }) },
-  } as never);
-  expect(groups[0].nodes[0].children).toEqual([]);
-  expect(groups[0].nodes[0].actions[0].disabled).toBe(true);
+  });
+  expect(root.children).toEqual([]);
+  expect(root.actions[0].disabled).toBe(true);
 });
 
 test.each([
@@ -151,7 +154,7 @@ test.each([
   { initializing: true },
   { setup_error: "Setup failed" },
 ])("unready workspace %j does not load a note mount", async (state) => {
-  const groups = await notesTree.body.body({
+  const root = await readTree({
     artifacts: {
       mount: () => {
         throw new Error("Workspace unavailable");
@@ -166,7 +169,7 @@ test.each([
         ...state,
       }),
     },
-  } as never);
-  expect(groups[0].nodes[0].children).toEqual([]);
-  expect(groups[0].nodes[0].actions[0].disabled).toBe(true);
+  });
+  expect(root.children).toEqual([]);
+  expect(root.actions[0].disabled).toBe(true);
 });

@@ -68,15 +68,10 @@ const createHarness = () => {
     title: "Start",
     path: "",
     modeId: "project",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "start-view",
-      },
-      cardinality: "one",
+      id: "start-view",
     },
-    slots: [],
   });
   workbench.pages.registerPage({
     id: "tickets",
@@ -85,15 +80,10 @@ const createHarness = () => {
     path: "tickets",
     modeId: "project",
     parentId: "start",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "tickets-view",
-      },
-      cardinality: "one",
+      id: "tickets-view",
     },
-    slots: [],
   });
   return { browser, persistence, workbench };
 };
@@ -117,9 +107,7 @@ describe("workbench core page navigation", () => {
     harness.workbench.pageLocations.boot("p1");
     harness.workbench.pageLocations.navigate({ kind: "page", page: ticketsRef });
     expect(harness.workbench.pages.store.getState().activePageId).toBe("tickets");
-    expect(harness.workbench.layout.getLayout().regions.main.widgets).toEqual([
-      expect.objectContaining({ contributionId: "workbench.page-placement.tickets.%24main" }),
-    ]);
+    expect(harness.workbench.pages.getContent()?.placementIdentity).toMatchObject({ kind: "page", pageId: "tickets" });
     expect(harness.browser.pushes.at(-1)?.url).toBe("/projects/p1/extensions/acme.planner/tickets");
     expect(harness.persistence.values.get("p1")?.location?.page).toEqual(ticketsRef);
   });

@@ -37,7 +37,7 @@ interface CreateWorkbenchCompositionControllerInput {
     mode: WorkbenchModeContribution | undefined;
     region: WorkbenchPanelRegion;
     resource: ResourceRef | undefined;
-  }): { panels: readonly WorkbenchCompositionAddablePanel[]; pageTabsOnly: boolean };
+  }): readonly WorkbenchCompositionAddablePanel[];
 }
 const isOpenSingleton = (widget: RegisteredWidgetContribution, placements: readonly WorkbenchWidgetPlacement[]) => {
   if (!widget.singleton) return false;
@@ -106,14 +106,12 @@ export const createWorkbenchCompositionController = (
       return { open, addable: [], closable: [] };
     const owned = input.listOwnedAddablePanels?.({ layout, mode, region, resource });
     const addable = new Map<string, WorkbenchCompositionAddablePanel>();
-    for (const panel of owned?.panels ?? []) addable.set(panel.panelId, panel);
-    if (!owned?.pageTabsOnly) {
-      const placements = Object.values(layout.regions).flatMap((panel) => panel.widgets);
-      const widgets = input.listWidgets();
-      const modePanels = mode?.listAddablePanels?.({ layout, resource }) ?? [];
-      addModePanels({ addable, layout, mode, modePanels, placements, region, resource, widgets });
-      addRegisteredPanels({ addable, location, mode, modePanels, placements, region, resource, widgets });
-    }
+    for (const panel of owned ?? []) addable.set(panel.panelId, panel);
+    const placements = Object.values(layout.regions).flatMap((panel) => panel.widgets);
+    const widgets = input.listWidgets();
+    const modePanels = mode?.listAddablePanels?.({ layout, resource }) ?? [];
+    addModePanels({ addable, layout, mode, modePanels, placements, region, resource, widgets });
+    addRegisteredPanels({ addable, location, mode, modePanels, placements, region, resource, widgets });
     return {
       open,
       addable: [...addable.values()],

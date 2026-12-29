@@ -5,11 +5,12 @@ import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-pro
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const page = { kind: "page", extensionId: "preview", id: "library" } as const;
+const panel = { kind: "placement", extensionId: "preview", id: "artifact" } as const;
 const artifact = { type: "artifact", id: "prototype", extensionId: "preview", projectId: "preview" };
 const openArtifact = (workbench: ReturnType<typeof createWorkbench>) =>
   workbench.navigation.openTarget({
     kind: "panel",
-    panel: { kind: "page-slot", page, id: "artifact" },
+    panel,
     resource: artifact,
     open: "pin",
   });
@@ -19,34 +20,28 @@ const createHeaderWorkbench = () => {
   workbench.views.registerView({
     id: "library",
     title: "Library",
-    body: { kind: "react", render: () => <Text p="md">Library and artifact tabs share the same view.</Text> },
+    body: {
+      kind: "react",
+      render: () => <Text p="md">The library page and the artifact tab share the same view.</Text>,
+    },
   });
   workbench.pages.registerPage({
     id: "library",
     ref: page,
     path: "library",
     modeId: "project",
-    main: { kind: "panels", empty: { kind: "view", id: "library" } },
-    slots: [
-      {
-        id: "library",
-        region: "main",
-        item: { kind: "view", view: { kind: "view", id: "library" }, presence: "fixed" },
-      },
-      {
-        id: "artifact",
-        region: "main",
-        tab: { getSnapshot: () => ({ label: "Preview" }) },
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [{ kind: "resource-kind", id: "artifact" }],
-            view: { kind: "view", id: "library" },
-            cardinality: "many",
-          },
-        },
-      },
-    ],
+    view: { kind: "view", id: "library" },
+  });
+  workbench.modePlacements.registerPlacement({
+    id: panel.id,
+    ref: panel,
+    modeId: "project",
+    region: "side",
+    tab: { getSnapshot: () => ({ label: "Preview" }) },
+    item: {
+      kind: "binding",
+      binding: { kinds: [{ kind: "resource-kind", id: "artifact" }], view: { kind: "view", id: "library" } },
+    },
   });
   workbench.commands.registerCommand(
     { id: "publish-artifact", label: "Publish artifact" },

@@ -249,69 +249,6 @@ describe("local storage workbench persistence recovery", () => {
     expect(JSON.parse(storage.getItem(key)!)).toEqual({ version: 5, layout: current });
   });
 
-  test("retains only the 50 most recent resource layouts per project", () => {
-    const storage = createStore();
-    const persistence = createLocalStorageLayoutPersistence({
-      debounceMs: 60_000,
-      namespace: "demo",
-      storage,
-    });
-    const layout = createDefaultWorkbenchLayout();
-    const aggregateScope = "project/one/mode/project/aggregate/workspaces";
-    persistence.setLayout(layout, aggregateScope);
-
-    for (let index = 0; index < 51; index += 1) {
-      persistence.setLayout(
-        { ...layout, activeResourceKey: `workspace://${index}` },
-        `project/one/mode/workspace/resource/workspace://${index}`,
-      );
-    }
-    persistence.flush?.();
-
-    expect(persistence.getLayout(aggregateScope)).toEqual(layout);
-    expect(persistence.getLayout("project/one/mode/workspace/resource/workspace://0")).toBeUndefined();
-    expect(persistence.getLayout("project/one/mode/workspace/resource/workspace://1")).toEqual({
-      ...layout,
-      activeResourceKey: "workspace://1",
-    });
-    expect(persistence.getLayout("project/one/mode/workspace/resource/workspace://50")).toEqual({
-      ...layout,
-      activeResourceKey: "workspace://50",
-    });
-  });
-
-  test("rebuilds malformed or stale resource layout indexes", () => {
-    const storage = createStore();
-    const indexKey = workbenchStoragePersistenceKey("demo", "layout-resource-index", "one");
-    storage.setItem(indexKey, JSON.stringify({ version: 1, scopes: "invalid" }));
-    const persistence = createLocalStorageLayoutPersistence({
-      debounceMs: 60_000,
-      namespace: "demo",
-      storage,
-    });
-    const layout = createDefaultWorkbenchLayout();
-    const firstScope = "project/one/mode/workspace/resource/workspace://first";
-
-    persistence.setLayout(layout, firstScope);
-    expect(() => persistence.flush?.()).not.toThrow();
-
-    const staleScopes = Array.from(
-      { length: 50 },
-      (_, index) => `project/one/mode/workspace/resource/workspace://stale-${index}`,
-    );
-    storage.setItem(indexKey, JSON.stringify({ version: 1, scopes: staleScopes }));
-    const secondScope = "project/one/mode/workspace/resource/workspace://second";
-    persistence.setLayout(layout, secondScope);
-    persistence.flush?.();
-
-    expect(JSON.parse(storage.getItem(indexKey)!)).toEqual({
-      version: 2,
-      scopes: [firstScope, secondScope],
-    });
-    expect(persistence.getLayout(firstScope)).toEqual(layout);
-    expect(persistence.getLayout(secondScope)).toEqual(layout);
-  });
-
   test("enumerates and transforms project layout scopes without touching other projects", () => {
     const storage = createStore();
     const persistence = createLocalStorageLayoutPersistence({

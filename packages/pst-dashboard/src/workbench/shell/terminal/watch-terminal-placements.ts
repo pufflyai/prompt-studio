@@ -1,7 +1,6 @@
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCoreContributionContext, WorkbenchLayout } from "../../model";
 import { registerPlacementCloseGuard } from "../../model/controllers/composition/placement-close-guards";
-import { pageContextChanged } from "../../model/controllers/page-runtime/page-main-tabs";
 import { departingPagePreviews } from "../../model/controllers/page-runtime/page-preview-lifetime";
 import { captureTerminalBindingStop } from "../../model/controllers/terminal/terminal-binding-stops";
 import { getWorkbenchOperations, operationSubject } from "../../model/registries/mutations/operations";
@@ -109,13 +108,6 @@ export const watchClosedTerminalPlacements = (
     const closedPreviews = new Set(
       departingPagePreviews(page, previousPage, previousState.layout).map((tab) => tab.widgetId),
     );
-    const hiddenMain = new Set(
-      pageContextChanged(page, previousPage)
-        ? previousState.layout.regions.main.widgets
-            .filter((tab) => tab.tabRetention !== "preview")
-            .map((tab) => tab.widgetId)
-        : [],
-    );
     const closedProjectId = previousPage.projectId;
     previousPage = page;
     if (projectId && page.projectId !== projectId) return;
@@ -123,8 +115,7 @@ export const watchClosedTerminalPlacements = (
     const currentIds = new Set(placements(state.layout).map((placement) => placement.widgetId));
     for (const placement of placements(previousState.layout)) {
       const { widgetId } = placement;
-      if (hiddenMain.has(widgetId) || (scopeChanged && !closedPreviews.has(widgetId)) || currentIds.has(widgetId))
-        continue;
+      if ((scopeChanged && !closedPreviews.has(widgetId)) || currentIds.has(widgetId)) continue;
       void runUserAction(ctx, workbenchText("closeTerminal"), () => {
         const dispose = () => callbacks?.closePlacement?.(widgetId);
         let pending: Promise<void> | undefined;

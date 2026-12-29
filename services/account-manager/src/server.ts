@@ -1,4 +1,5 @@
 import { createServiceMonitoring, createServiceTelemetry, type ServiceFailure } from "pst-service-telemetry";
+import { readCloudAccess } from "./database";
 import { managedPackageObjectsFromEnvironment } from "./managed-package-objects";
 import { createManagerAuthentication } from "./manager-authentication";
 import { createManagerHandler } from "./manager-http";
@@ -27,6 +28,7 @@ const auth = createManagerAuthentication(
     previewServiceToken: process.env.WORKSPACES_PREVIEW_SERVICE_TOKEN,
     workspaceApiBaseUrl: process.env.WORKSPACES_API_BASE_URL || undefined,
     secret: process.env.BETTER_AUTH_SECRET ?? "",
+    cloudAccess: readCloudAccess(process.env.CLOUD_ACCESS),
     projectDeletionRelayToken: process.env.PROJECT_DELETION_RELAY_TOKEN || undefined,
     googleClientId: process.env.GOOGLE_CLIENT_ID,
     googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,

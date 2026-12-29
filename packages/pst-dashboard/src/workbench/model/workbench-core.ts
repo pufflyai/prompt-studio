@@ -11,20 +11,15 @@ import { createWorkbenchFocusController } from "./controllers/focus/focus-contro
 import { createMainFullscreen, isFullscreenRegionFocusable } from "./controllers/fullscreen/main-fullscreen";
 import { createActivePageLocationBrowser } from "./controllers/page-location/active-page-location-browser";
 import { createMemoryWorkbenchPageLocationBrowser } from "./controllers/page-location/page-location-memory";
-import { validatePageLanding } from "./controllers/page-runtime/page-panel-view";
 import { createLiveWorkbenchPageRegistry } from "./controllers/page-runtime/page-runtime";
-import {
-  createPageStateRestorer,
-  loadWorkbenchLocationLayout,
-} from "./controllers/page-runtime/page-state-restoration";
 import { createCoreLayoutCache } from "./controllers/page-runtime/workbench-layout-cache-input";
 import {
-  createPageLayoutCacheHandlers,
+  createPageHeaderHandlers,
   createShellLayoutContext,
+  loadWorkbenchLocationLayout,
 } from "./controllers/page-runtime/workbench-layout-context";
 import { createMenuHeaderSideResolver } from "./controllers/panel-menus/menu-header-settings";
 import { createWorkbenchPanelMenuStateController } from "./controllers/panel-menus/panel-menu-state-controller";
-import { createResourceViewerRuntime } from "./controllers/resource-viewers/displayed-viewers";
 import { createWorkbenchViewerController } from "./controllers/resource-viewers/resource-viewers";
 import { createWorkbenchShellController } from "./controllers/shell/shell-controller";
 import { createModeSidePanel } from "./controllers/side-panel/mode-side-panel";
@@ -218,14 +213,10 @@ export const createWorkbench = (input: createWorkbenchInput = {}) => {
 
   const pages = createLiveWorkbenchPageRegistry({
     getPanelMenuOpen,
-    ...createResourceViewerRuntime(() => core),
-    ...createPageLayoutCacheHandlers(layoutCache),
+    ...createPageHeaderHandlers(layoutCache),
     loadModeLayout: layoutCache.readMode,
     saveModeLayout: layoutCache.saveMode,
     beforeApply: createPagePersistenceScopeHandler(input, layout, panelMenuState),
-    restorePageState: createPageStateRestorer(cachedInput, layoutCache.loadPageLayout, layoutCache.hasPageMain),
-    validateLanding: (state, identity) => validatePageLanding(core, state, identity),
-
     revealRegion: (region) => revealPanelRegion(core, region),
     layout,
     modePlacements,

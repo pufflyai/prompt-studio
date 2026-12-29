@@ -14,6 +14,16 @@ import {
   validateDeletionReceipts,
 } from "./project-deletion-recovery";
 import {
+  captureProjectMoves,
+  conflictingKeys,
+  projectMoveSnapshotSchema,
+  restoreProjectMoves,
+  snapshotTeam,
+  spaceKeyIdentity,
+  teamSnapshotSchema,
+  withoutReplacedKeys,
+} from "./project-move-recovery";
+import {
   accounts,
   devices,
   projectMembers,
@@ -34,15 +44,6 @@ import {
   validateManagedSnapshot,
 } from "./team-managed-recovery";
 import { assertTeamUsersMatch } from "./team-recovery-users";
-import { teamNameSchema } from "./teams";
-
-const spaceKeyIdentity = (row: {
-  accountId: string;
-  workbenchId: string;
-  space: string;
-  ownerId?: string;
-  generation: number;
-}) => canonicalJson([row.accountId, row.workbenchId, row.space, row.ownerId ?? "", row.generation]);
 
 const snapshotShape = z.strictObject({
   ...managedSnapshotShape,
@@ -56,7 +57,7 @@ const snapshotShape = z.strictObject({
       state: z.enum(["active", "disabled"]),
     }),
   ),
-  teams: z.array(z.strictObject({ accountId: identitySchema, name: teamNameSchema })).optional(),
+  teams: teamSnapshotSchema.optional(),
   teamMembers: z
     .array(
       z.strictObject({
@@ -77,6 +78,7 @@ const snapshotShape = z.strictObject({
     .optional(),
   deletions: z.array(deletionReceiptSchema).optional(),
   workbenches: z.array(z.strictObject({ accountId: identitySchema, id: identitySchema })),
+  projectMoves: projectMoveSnapshotSchema.optional(),
   keys: z.array(
     spaceKeySchema.extend({
       accountId: identitySchema,
@@ -163,8 +165,10 @@ const validateKeys = (
     if (keyIds.has(key)) invalid(["keys", index], "Duplicate key identity");
     keyIds.add(key);
     if (!accountIds.has(row.accountId)) invalid(["keys", index], "Unknown key account");
-    const userScoped = row.space === "personal" && teamIds.has(row.accountId);
-    if (userScoped ? row.ownerId === undefined || !users.has(row.ownerId) : row.ownerId !== undefined)
+    // A project that came back from a team brings the private keys of the people who used it there.
+    const ownerRequired = row.space === "personal" && teamIds.has(row.accountId);
+    const ownerAllowed = row.space === "personal" && row.ownerId !== row.accountId;
+    if (row.ownerId === undefined ? ownerRequired : !ownerAllowed || !users.has(row.ownerId))
       invalid(["keys", index], "Invalid space key owner");
   }
 };
@@ -234,8 +238,13 @@ export const captureManager = (db: ManagerDatabase) =>
         accounts: accountRows,
         ...(deletions.length ? { deletions } : {}),
         workbenches: workbenchRows,
+        ...(await captureProjectMoves(transaction)),
         keys: keyRows.map(({ ownerId, ...row }) => ({ ...row, ...(ownerId && { ownerId }) })),
-        ...(teamRows.length && { teams: teamRows, teamMembers: teamGrants, projectMembers: projectGrants }),
+        ...(teamRows.length && {
+          teams: teamRows.map(snapshotTeam),
+          teamMembers: teamGrants,
+          projectMembers: projectGrants,
+        }),
         requests: requestRows,
       });
     },
@@ -253,11 +262,8 @@ const assertSnapshotFits = async (transaction: ManagerTransaction, snapshot: Sna
       throw new Error("Manager snapshot conflicts with a known request outcome");
   }
   // Replacing an existing key would make the data sealed with it unreadable.
-  const knownKeys = new Map((await transaction.select().from(spaceKeys)).map((row) => [spaceKeyIdentity(row), row]));
-  for (const row of snapshot.keys) {
-    const known = knownKeys.get(spaceKeyIdentity(row));
-    if (known && known.secret !== row.secret) throw new Error("Manager snapshot conflicts with a stored key");
-  }
+  if ((await conflictingKeys(transaction, snapshot.keys)).length)
+    throw new Error("Manager snapshot conflicts with a stored key");
 };
 
 // Bound each SQL statement while keeping the full restore in one transaction.
@@ -276,8 +282,8 @@ const insertBatches = async <T extends PgTable>(
 
 export const restoreManager = async (db: ManagerDatabase, requestId: string, input: unknown) => {
   const id = identitySchema.parse(requestId);
-  const snapshot = snapshotSchema.parse(input);
-  const digest = await fingerprint(snapshot);
+  const parsed = snapshotSchema.parse(input);
+  const digest = await fingerprint(parsed);
   await db.transaction(async (transaction) => {
     await transaction.execute(sql`SELECT pg_advisory_xact_lock(0, 0)`);
     const saved = (await transaction.select().from(restoreRequests).where(eq(restoreRequests.id, id)))[0];
@@ -285,6 +291,7 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
       if (saved.fingerprint !== digest) throw new Error("Manager restore identity reused with changed intent");
       return;
     }
+    const snapshot = await withoutReplacedKeys(transaction, parsed);
     await assertSnapshotFits(transaction, snapshot);
     await assertManagedSnapshotFits(transaction, snapshot);
     await assertTeamUsersMatch(transaction, snapshot);
@@ -321,13 +328,15 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
       (snapshot.teamMembers ?? []).filter(({ accountId }) => newTeamIds.has(accountId)),
     );
     const retired = await restoreProjectDeletionReceipts(transaction, snapshot.deletions ?? []);
+    const movedAway = await restoreProjectMoves(transaction, snapshot.projectMoves);
     await insertBatches(
       transaction,
       workbenches,
       snapshot.workbenches.filter(
         (row) =>
           (!snapshotTeamIds.has(row.accountId) || newTeamIds.has(row.accountId)) &&
-          !retired.has(projectScope(row.accountId, row.id)),
+          !retired.has(projectScope(row.accountId, row.id)) &&
+          !movedAway(row.accountId, row.id),
       ),
     );
     await insertBatches(
@@ -340,7 +349,11 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
     await insertBatches(
       transaction,
       spaceKeys,
-      snapshot.keys.filter((row) => retired.get(projectScope(row.accountId, row.workbenchId))?.state !== "completed"),
+      snapshot.keys.filter(
+        (row) =>
+          retired.get(projectScope(row.accountId, row.workbenchId))?.state !== "completed" &&
+          !movedAway(row.accountId, row.workbenchId),
+      ),
     );
     await insertBatches(transaction, requests, snapshot.requests);
     await transaction.insert(restoreRequests).values({ id, fingerprint: digest });

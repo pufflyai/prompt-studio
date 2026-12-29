@@ -1,5 +1,6 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import type { PlacementIdentity, RelatedResourceOpenings, ResourceRef } from "@pstdio/sdk/extensions";
+import type { RelatedResourceOpenings, ResourceRef } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { NavigationTarget } from "../navigation/navigation-registry";
 import { createResourcePreview, observeResourceRemoval } from "./resource-preview";
 

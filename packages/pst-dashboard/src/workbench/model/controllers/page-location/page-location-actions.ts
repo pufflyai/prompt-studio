@@ -1,5 +1,6 @@
-import type { NavigationTargetPage, PageLocation, PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { NavigationTargetPage, PageLocation, ResourceRef } from "@pstdio/sdk/extensions";
 import { isWorkbenchProjectUrl, normalizePageParams } from "pst-api-contracts";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import type { WorkbenchStore } from "../../shared/store/workbench-store";
 import type { createWorkbenchEvent } from "../../shared/workbench-event";
@@ -36,7 +37,6 @@ interface PageLocationControllerActionsInput<Value> {
   normalizeStored(location: PageLocation): ResolvedPageLocation;
   locationsEqual(left: PageLocation | undefined, right: PageLocation | undefined): boolean;
   replay(projectId: string, resolved: ResolvedPageLocation): WorkbenchPageNavigationResult;
-  select(projectId: string, resolved: ResolvedPageLocation): WorkbenchPageNavigationResult;
   replaceParams(projectId: string, resolved: ResolvedPageLocation): WorkbenchPageNavigationResult;
   commit(
     projectId: string,
@@ -45,7 +45,6 @@ interface PageLocationControllerActionsInput<Value> {
     action: string,
   ): WorkbenchPageNavigationResult;
   fail(source: WorkbenchPageLocationDiagnostic["source"], error: unknown): WorkbenchPageNavigationResult;
-  closePlacement(identity: PlacementIdentity): WorkbenchPageNavigationResult;
   removeResource(resource: ResourceRef, retained: readonly PlacementIdentity[], placementsChanged?: boolean): void;
   canGoBack(): boolean;
   canGoForward(): boolean;
@@ -196,12 +195,11 @@ export const createPageLocationControllerActions = <Value>(
         return actions.fail("history", error);
       }
     },
-    select(location) {
+    updateLocation(location) {
       const projectId = input.registry.store.getState().projectId;
-      if (!projectId)
-        return actions.fail("navigation", new Error("Cannot select a Main view before a project is active"));
+      if (!projectId) return actions.fail("navigation", new Error("Cannot update a page before a project is active"));
       try {
-        return actions.select(projectId, actions.normalizeStored(location));
+        return actions.commit(projectId, actions.normalizeStored(location), "replace", "updatePageLocation");
       } catch (error) {
         return actions.fail("navigation", error);
       }
@@ -236,7 +234,6 @@ export const createPageLocationControllerActions = <Value>(
         input.registry.setNavigationLocation(null);
       }),
     navigateToPreviousMode: () => actions.modeTrail.leave(openTarget),
-    closePlacement: actions.closePlacement,
     goBack() {
       if (actions.canGoBack()) input.browser.back();
       else if (inAppMode(input.registry.store.getState())) actions.modeTrail.leave(openTarget);

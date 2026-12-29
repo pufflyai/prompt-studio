@@ -1,13 +1,11 @@
 import type { ResourceConstraint, ResourceRef } from "@pstdio/sdk/extensions";
-import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import { resourceMatchesConstraint } from "./reference-id";
 
 export const canonicalResourceRef = (resource: ResourceRef): ResourceRef =>
   resource.extensionId && canonicalExtensionId(resource.extensionId) !== resource.extensionId
     ? { ...resource, extensionId: canonicalExtensionId(resource.extensionId) }
     : resource;
-export const historicalResourceRef = (resource: ResourceRef): ResourceRef =>
-  resource.extensionId ? { ...resource, extensionId: historicalExtensionId(resource.extensionId) } : resource;
 
 /** Resolve omitted link qualifiers from declared context, without rewriting persisted references. */
 export const contextualResourceRef = (

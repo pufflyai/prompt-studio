@@ -13,17 +13,16 @@ export const resolvePageGroupDefault = <Resolved extends ResolvedPageLocation>(
   const seen = new Set<string>();
   for (;;) {
     const page = pages.find((page) => page.id === resolved.pageId);
-    if (page?.main.kind !== "group") return resolved;
+    if (!page?.defaultPage) return resolved;
     if (seen.has(page.id)) throw new Error(`Page group default cycle reaches ${page.id}`);
     seen.add(page.id);
-    const ref = page.main.default;
+    const ref = page.defaultPage;
     const child = pages.find(
       (candidate) => candidate.ref.id === ref.id && candidate.ref.extensionId === ref.extensionId,
     );
     if (!child || child.parentId !== page.id || child.modeId !== page.modeId || child.resource)
       throw new Error(`Page group "${page.id}" requires an available default child in its mode without a resource`);
-    if (resolved.location.resource || resolved.open)
-      throw new Error(`Page group "${page.id}" does not accept a resource or open intent`);
+    if (resolved.location.resource) throw new Error(`Page group "${page.id}" does not accept a resource`);
     resolved = normalize({ kind: "page", page: ref, parent: pageLocationTarget(resolved.location) });
   }
 };

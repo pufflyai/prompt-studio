@@ -1,12 +1,8 @@
 import {
-  accountEvents,
-  type ControlValueMap,
   defineExtension,
   defineKeybinding,
   defineNavigationItem,
   defineNavigationTree,
-  definePage,
-  definePlacement,
   defineStatusBarItem,
   l10n,
   packageAsset,
@@ -16,25 +12,14 @@ import {
   workbenchResourceKinds,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
-import { defineComponentView } from "@pstdio/sdk/extensions/components";
-import { sessionBrowser } from "./refs";
-import { act } from "./src/actions";
 import { askAgent } from "./src/ask-agent";
-import {
-  browse,
-  browseHeader,
-  browsePage,
-  browseWidget,
-  browseWidgetPage,
-  pinDroppedSession,
-  search,
-} from "./src/browse";
+import { search } from "./src/browse";
 import { browseChangeHeads, changeHeads, readChange } from "./src/changes";
-import { connectionRefresh } from "./src/controls";
+import { conversation, links } from "./src/conversation";
 import { copySessionId } from "./src/copy-session-id";
 import { copySessionNickname } from "./src/copy-session-nickname";
 import { quotaHistory, quotas } from "./src/legacy-quotas";
-import { listSessionLinks } from "./src/linked-resources";
+import { list, widgetList } from "./src/lists";
 import { nativeSubmissionIndex } from "./src/native-submission";
 import {
   archive,
@@ -48,135 +33,14 @@ import {
   stop,
   switchConversation,
 } from "./src/navigation";
-import { actionBarPresentation, chatPresentation, treePresentation } from "./src/presentations";
+import { compose, draft, draftKind, session, sessions, viewer } from "./src/pages";
 import { quotaAvailability } from "./src/quota-availability";
 import { quotaRestart, quotaRestartHook } from "./src/quota-restart";
-import { renderConversation } from "./src/rich-views";
-import { pinSession, sessionPinsChanged, sessionPinsIndex } from "./src/session-pins";
-import { composerControls, readSnapshot } from "./src/snapshot";
+import { sessionActions } from "./src/session-actions";
+import { pinSession, sessionPinsIndex } from "./src/session-pins";
 import { suggestionSettingProperties, suggestionSettings, suggestionSettingsPanel } from "./src/suggestion-settings";
-import { conversationTab } from "./src/tab";
 import { watch } from "./src/watch";
 
-const draftKind = { kind: "resource-kind" as const, extensionId: "pstdio", id: "session-draft" };
-const conversation = defineComponentView({
-  id: "conversation",
-  title: l10n("conversation.title", "Session"),
-  icon: "message-circle",
-  presentation: chatPresentation,
-  source: {
-    draftKey: "draft",
-    browserDraft: {},
-    initial: {
-      messages: [],
-      readOnly: true,
-      nativeLinks: true,
-      operations: [connectionRefresh],
-      nativeHarnessAccount: { controlId: "harness" },
-      controls: composerControls,
-    },
-    refreshEvents: [viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged, accountEvents.changed],
-    query: (ctx, { renderer, values }) => readSnapshot(ctx, renderer.resource, values as ControlValueMap | undefined),
-    stream: watch.ref,
-    onAction: act,
-  },
-});
-const viewer = definePlacement({
-  id: "conversation",
-  mode: workbenchModes.project,
-  region: "side",
-  tab: conversationTab,
-  item: {
-    kind: "binding",
-    binding: {
-      kinds: [workbenchResourceKinds.session, draftKind],
-      view: conversation.ref,
-      cardinality: "many",
-      add: { kind: "command", target: { command: create.ref, params: { side: true } } },
-    },
-  },
-});
-const compose = definePage({
-  id: "compose",
-  title: l10n("commands.new", "New session"),
-  icon: "message-circle",
-  path: "conversations/compose",
-  mode: workbenchModes.project,
-  parent: sessionBrowser.pages.sessions,
-  main: { kind: "view", view: conversation.ref, cardinality: "one", presentation: "page", tab: conversationTab },
-  slots: [],
-});
-const sessions = definePage({
-  id: "browse",
-  title: l10n("sessions.title", "Sessions"),
-  icon: "messages-circle",
-  path: "conversations",
-  mode: workbenchModes.project,
-  main: { kind: "group", default: compose.ref },
-  slots: [],
-});
-const session = definePage({
-  id: "conversation",
-  title: l10n("conversation.title", "Session"),
-  icon: "message-circle",
-  path: "conversation",
-  mode: workbenchModes.project,
-  parent: sessions.ref,
-  resource: { kinds: [workbenchResourceKinds.session] },
-  main: { kind: "view", view: conversation.ref, cardinality: "one", presentation: "page", tab: conversationTab },
-  panelView: viewer.ref,
-  slots: [],
-});
-const draft = definePage({
-  id: "draft",
-  title: l10n("commands.new", "New session"),
-  icon: "message-circle",
-  path: "conversations/new",
-  mode: workbenchModes.project,
-  parent: sessions.ref,
-  resource: { kinds: [draftKind] },
-  main: { kind: "view", view: conversation.ref, cardinality: "one", presentation: "page", tab: conversationTab },
-  panelView: viewer.ref,
-  slots: [],
-});
-const listHeader = defineComponentView({
-  id: "list-header",
-  title: l10n("sessions.actions", "Session actions"),
-  presentation: actionBarPresentation,
-  source: { orientation: "horizontal", query: (_ctx, input) => browseHeader(input) },
-});
-const list = defineComponentView({
-  id: "list",
-  title: l10n("sessions.title", "Sessions"),
-  icon: "messages-circle",
-  presentation: treePresentation,
-  source: {
-    searchable: true,
-    searchPlaceholder: l10n("sessions.search", "Search sessions"),
-    defaultExpandedNodeIds: ["workspace-sessions"],
-    structure: [{ id: "sessions", label: l10n("sessions.title", "Sessions"), collapsible: false }],
-    refreshEvents: [viewDataEvents.sessionsChanged, sessionPinsChanged],
-    body: browse,
-    page: browsePage,
-    onMove: pinDroppedSession,
-  },
-});
-// Experiment behind the `sessions_widget_enabled` flag: global search covers sessions, so the widget has none.
-const widgetList = defineComponentView({
-  id: "widget-list",
-  title: l10n("sessions.title", "Sessions"),
-  icon: "messages-circle",
-  header: { view: listHeader.ref },
-  presentation: treePresentation,
-  source: {
-    defaultExpandedNodeIds: ["workspace-sessions"],
-    structure: [{ id: "sessions", collapsible: false }],
-    refreshEvents: [viewDataEvents.sessionsChanged, sessionPinsChanged],
-    body: browseWidget,
-    page: browseWidgetPage,
-    onMove: pinDroppedSession,
-  },
-});
 // The status bar shows "Sessions" with a new-activity dot. Its popover holds the list.
 const sessionsStatus = defineStatusBarItem({
   id: "sessions",
@@ -190,24 +54,8 @@ const sessionsStatus = defineStatusBarItem({
     refreshFields: ["change_positions", "archived"],
   },
   slot: workbenchSlots.statusBarLeading,
-  // TODO(SDK): drop the cast once the released SDK types optional `view`, `label` and `activity`.
-} as unknown as Parameters<typeof defineStatusBarItem>[0]);
-
-const links = defineComponentView({
-  id: "linked-resources",
-  title: l10n("links.related", "Related resources"),
-  icon: "link",
-  presentation: treePresentation,
-  source: {
-    body: listSessionLinks,
-    refreshEvents: [
-      viewDataEvents.resourceAnchorsChanged,
-      viewDataEvents.resourcesChanged,
-      viewDataEvents.sessionsChanged,
-      viewDataEvents.workspacesChanged,
-    ],
-  },
 });
+
 export default defineExtension({
   defaultLocale: "en",
   translations: {
@@ -247,7 +95,8 @@ export default defineExtension({
     resolve,
     watch,
   ],
-  views: [renderConversation(conversation, links.ref), list, widgetList, listHeader, links, suggestionSettings],
+  resourceKinds: [sessionActions],
+  views: [conversation, list, widgetList, links, suggestionSettings],
   pages: [sessions, compose, session, draft],
   placements: [viewer],
   statusBarItems: [sessionsStatus],
@@ -303,10 +152,7 @@ export default defineExtension({
       layer: "go",
       key: "S",
       sticky: true,
-      // TODO(SDK): drop the cast once the released SDK types the `status` navigation target.
-      action: { kind: "status", item: sessionsStatus.ref } as unknown as Parameters<
-        typeof defineKeybinding
-      >[0]["action"],
+      action: { kind: "status", item: sessionsStatus.ref },
     }),
   ],
 });

@@ -5,15 +5,14 @@ import {
   defineNavigationItem,
   definePage,
   definePlacement,
-  defineReactView,
   defineResourceKind,
+  defineView,
   type PlacementTabPresentation,
   packageAsset,
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-
-import { Live, NavigationAction, renderView, Section } from "@pstdio/sdk/extensions/components";
+import { Action, Include, Live } from "@pstdio/sdk/extensions/components";
 
 const note = defineResourceKind({ id: "note", label: "Note" });
 const draft = defineResourceKind({ id: "note-draft", label: "Draft" });
@@ -77,26 +76,33 @@ const readNotes = async (ctx: Pick<CommandContext, "storage">) => {
   });
 };
 
-const reader = defineReactView({
+const reader = defineView({
+  id: "reader",
+  title: "Note",
+  body: {
+    kind: "webview",
+    entry: packageAsset("./panel-view-entry.tsx", import.meta.url),
+    capabilities: ["commands.execute", "navigation.open"],
+  },
+});
+const editor = defineView({
   id: "editor",
   title: "Note",
-  entry: packageAsset("./panel-view-entry.tsx", import.meta.url),
-  capabilities: ["commands.execute", "navigation.open"],
-});
-const editor = renderView(reader, (body) => (
-  <>
-    <Live>
-      {async (ctx, { renderer }) => {
-        const from = renderer.resource;
-        const notes = await readNotes(ctx);
-        return (
-          <Section id="notes">
-            {notes.map(({ id, title }) => (
-              <NavigationAction
+  body: {
+    kind: "composed",
+    render: () => (
+      <>
+        <Include view={reader} />
+        <Live>
+          {async (ctx, { renderer }) => {
+            const from = renderer.resource;
+            const notes = await readNotes(ctx);
+            return notes.map(({ id, title }) => (
+              <Action
                 key={id}
                 id={id}
                 label={title}
-                action={{
+                open={{
                   kind: "viewer",
                   operation: "switch",
                   from,
@@ -104,14 +110,13 @@ const editor = renderView(reader, (body) => (
                   ...(!from ? { page: notePage } : {}),
                 }}
               />
-            ))}
-          </Section>
-        );
-      }}
-    </Live>
-    {body}
-  </>
-));
+            ));
+          }}
+        </Live>
+      </>
+    ),
+  },
+});
 const viewer = definePlacement({
   id: "notes",
   mode: workbenchModes.project,
@@ -122,7 +127,6 @@ const viewer = definePlacement({
     binding: {
       kinds: [note.ref, draft.ref],
       view: editor.ref,
-      cardinality: "many",
       add: { kind: "command", target: { command: newViewer.ref } },
     },
   },
@@ -132,9 +136,9 @@ const home = definePage({
   title: "Notes",
   path: "notes",
   mode: workbenchModes.project,
-  main: { kind: "view", presentation: "page", view: editor.ref, cardinality: "one", tab },
+  view: editor.ref,
+  tab,
   panelView: viewer.ref,
-  slots: [],
 });
 const detail = definePage({
   id: notePage.id,
@@ -143,13 +147,13 @@ const detail = definePage({
   parent: home.ref,
   mode: workbenchModes.project,
   resource: { kinds: [note.ref, draft.ref] },
-  main: { kind: "view", presentation: "page", view: editor.ref, cardinality: "many", tab },
+  view: editor.ref,
+  tab,
   panelView: viewer.ref,
-  slots: [],
 });
 export default defineExtension({
   resourceKinds: [note, draft],
-  views: [editor],
+  views: [reader, editor],
   pages: [home, detail],
   placements: [viewer],
   commands: [newViewer, createNote],

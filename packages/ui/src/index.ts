@@ -9,6 +9,8 @@ export type {
   ActivityFeedProps,
   ActivityHeaderProps,
   ActivityReplyProps,
+  ActivityResource,
+  ActivityResourcesProps,
   ActivityRootProps,
   ActivityTimelineProps,
 } from "@/components/activity";
@@ -21,6 +23,7 @@ export {
   ActivityFeed,
   ActivityHeader,
   ActivityReply,
+  ActivityResources,
   ActivityRoot,
   ActivityTimeline,
 } from "@/components/activity";

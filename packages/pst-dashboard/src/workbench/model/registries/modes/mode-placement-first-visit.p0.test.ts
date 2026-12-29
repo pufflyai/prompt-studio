@@ -27,8 +27,7 @@ const setup = () => {
           ref: page,
           path: "notes",
           modeId: "project",
-          main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one" },
-          slots: [],
+          view: { kind: "view", id: "editor" },
         });
         expect(workbench.pageLocations.navigate({ kind: "page", page }).ok).toBe(true);
       },

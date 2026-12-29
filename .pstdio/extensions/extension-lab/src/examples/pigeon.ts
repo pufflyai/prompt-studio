@@ -1,7 +1,7 @@
 import {
-  defineExtension,
   defineNavigationItem,
   definePage,
+  definePlacement,
   defineResourceKind,
   l10n,
   workbenchModes,
@@ -11,7 +11,7 @@ import { pigeonComposerView } from "../apps/pigeon-composer-view";
 import { pigeonInboxView } from "../apps/pigeon-inbox-view";
 import { pigeonMailboxesView } from "../apps/pigeon-mailboxes-view";
 import { pigeonFolders } from "../apps/pigeon-messages";
-import { pigeonReaderView } from "../apps/pigeon-reader-view";
+import { messageActions, pigeonReaderView } from "../apps/pigeon-reader-view";
 import { readPigeon } from "../apps/pigeon-storage";
 import { defineExampleEnvironment } from "../definition";
 import { pigeonComposer, pigeonDraftKind, pigeonHomePage, pigeonReader } from "../pigeon-refs";
@@ -41,37 +41,26 @@ const page = definePage({
   icon: "Feather",
   path: "pigeon",
   mode: environment.mode.ref,
-  main: {
-    kind: "view",
-    view: pigeonInboxView.ref,
-    cardinality: "one",
-    presentation: "page",
-    tab: {
-      refreshEvents: [examplesChanged],
-      query: async (ctx) => {
-        const { folder } = await readPigeon(ctx);
-        return { label: folder, icon: pigeonFolders.find(({ label }) => label === folder)?.icon };
-      },
+  view: pigeonInboxView.ref,
+  tab: {
+    refreshEvents: [examplesChanged],
+    query: async (ctx) => {
+      const { folder } = await readPigeon(ctx);
+      return { label: folder, icon: pigeonFolders.find(({ label }) => label === folder)?.icon };
     },
   },
-  slots: [
-    {
-      id: pigeonReader.id,
-      region: "side",
-      item: {
-        kind: "binding",
-        binding: { kinds: [environment.resourceKind.ref], view: pigeonReaderView.ref, cardinality: "one" },
-      },
-    },
-    {
-      id: pigeonComposer.id,
-      region: "side",
-      item: {
-        kind: "binding",
-        binding: { kinds: [draftKind.ref], view: pigeonComposerView.ref, cardinality: "one" },
-      },
-    },
-  ],
+});
+const reader = definePlacement({
+  id: pigeonReader.id,
+  mode: environment.mode.ref,
+  region: "side",
+  item: { kind: "binding", binding: { kinds: [environment.resourceKind.ref], view: pigeonReaderView.ref } },
+});
+const composer = definePlacement({
+  id: pigeonComposer.id,
+  mode: environment.mode.ref,
+  region: "side",
+  item: { kind: "binding", binding: { kinds: [draftKind.ref], view: pigeonComposerView.ref } },
 });
 const navigation = defineNavigationItem({
   id: "pigeon",
@@ -83,12 +72,16 @@ const navigation = defineNavigationItem({
   action: { kind: "page", page: page.ref },
 });
 export const example = { ...environment, page, navigation };
-export default defineExtension({
+export default {
   commands: Object.values(pigeonCommands),
   modes: [environment.mode],
   themes: [environment.theme],
-  resourceKinds: [{ ...environment.resourceKind, resolve: resolvePigeonMessage.ref }, draftKind],
+  resourceKinds: [
+    { ...environment.resourceKind, resolve: resolvePigeonMessage.ref, actions: messageActions },
+    draftKind,
+  ],
   pages: [page],
+  placements: [reader, composer],
   views: [pigeonMailboxesView, pigeonInboxView, pigeonReaderView, pigeonComposerView],
   navigationItems: [navigation],
-});
+};

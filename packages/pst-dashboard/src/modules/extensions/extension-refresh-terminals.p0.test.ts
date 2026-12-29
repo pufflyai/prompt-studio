@@ -30,8 +30,7 @@ test("keeps a Home terminal alive while an open Lab page receives fresh webview 
       ref: id === "home" ? dashboardHomePage : { extensionId: "pstdio", kind: "page", id },
       path: id,
       modeId: id === "home" ? "project" : "sessions",
-      main: { kind: "view", view: { kind: "view", id }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id },
     });
   }
   workbench.registerModule(createWorkbenchTerminalModule());

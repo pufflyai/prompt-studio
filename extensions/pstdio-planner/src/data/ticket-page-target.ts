@@ -1,4 +1,4 @@
-import type { NavigationTargetPage, ResourceRef } from "@pstdio/sdk/extensions";
+import type { NavigationTargetPage, NavigationTargetPanel, ResourceRef } from "@pstdio/sdk/extensions";
 import { ticketDocumentDeclaration } from "./document-selection";
 
 const plannerPage = (id: string, extensionId = "pstdio.planner") => ({ kind: "page" as const, id, extensionId });
@@ -62,3 +62,12 @@ export const ticketFileTarget = (resource: ResourceRef, file: { id: string; name
   resource: { ...resource, label: file.name, icon, metadata: { ...resource.metadata, documentId: file.id } },
   parent: ticketPageTarget(resource),
 });
+
+export const ATTENTION_PANEL = "needs-attention";
+/** Opens the ticket's requests beside the page that is open. */
+export const attentionPanelTarget = (resource: ResourceRef) =>
+  ({
+    kind: "panel",
+    panel: { kind: "placement", id: ATTENTION_PANEL, extensionId: "pstdio.planner" },
+    resource,
+  }) satisfies NavigationTargetPanel;

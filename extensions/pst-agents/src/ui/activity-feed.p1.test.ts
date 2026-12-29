@@ -59,6 +59,10 @@ test("six bubbles stay visible, seven collapse until expanded or the hidden part
   expect(threadRows(turns, undefined, focus)).toEqual(expanded);
   expect(threadRows(turns, false, focus)).toEqual(threadRows(turns));
   expect(threadRows(turns, undefined, { id: root.id, part: "prompt" })).toEqual(threadRows(turns));
+  root.unsent = "Offline";
+  expect(threadRows(turns)).toMatchObject({ expanded: false, additionalCount: 0 });
+  expect(parts()).not.toContain("expand");
+  root.unsent = undefined;
   root.isAutomated = true;
   reply.status = "running";
   expect(parts()).toEqual(["opening", "post-p", "post-more", "answer", "prompt", "answer", "status"]);

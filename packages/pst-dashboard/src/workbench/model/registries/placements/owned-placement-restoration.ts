@@ -1,6 +1,6 @@
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import type { WorkbenchWidgetPlacement } from "../layout/layout-types";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { OwnedPlacementState, WorkbenchOwnedPlacementItem } from "./owned-placement-lifecycle";
 
 export const restoreOwnedPlacementState = (input: {

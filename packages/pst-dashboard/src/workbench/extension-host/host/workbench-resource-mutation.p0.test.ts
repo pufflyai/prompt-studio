@@ -225,8 +225,7 @@ test("Planner Delete returns to the parent while the write is pending and restor
       ref,
       path: ref.id,
       modeId: "planner",
-      main: { kind: "view", view, cardinality: "one" },
-      slots: [],
+      view,
       ...(ref === page ? { parentId: board.id, resource: { kinds: [{ kind: "resource-kind", id: "ticket" }] } } : {}),
     });
   workbench.pageLocations.setProject(context.projectId);

@@ -1,9 +1,9 @@
 import { expect, setSystemTime, test } from "bun:test";
 import type { AutomationRun, CommandContext } from "@pstdio/sdk/extensions";
+import extension from "../extension";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit } from "./agent-ui";
 import { runsReconcile, runsRetry } from "./commands";
-import { editorViews } from "./editors";
 import { runsStop } from "./history-commands";
 import {
   agentIndex,
@@ -393,7 +393,7 @@ test("a confirmed admission refusal needs a new key instead of another dispatch 
   };
   await activityOpen.run(f.ctx, { itemId: wakeId, agentId: f.agent.id });
   expect(opened).toEqual([wakeId]);
-  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  const editor = extension.views.find(({ id }) => id === "run-reconciliation")?.body;
   if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
   const review = await editor.query(f.ctx, {
     renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },
@@ -499,7 +499,7 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   };
   await activityOpen.run(f.ctx, { itemId: wakeId, agentId: f.agent.id });
   expect(opened).toEqual([wakeId]);
-  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  const editor = extension.views.find(({ id }) => id === "run-reconciliation")?.body;
   if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
   const review = await editor.query(f.ctx, {
     renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },
@@ -784,7 +784,7 @@ test("retrying a saved wake through Activity publishes the final refusal", async
     activityUpdates.push((await readRun(f.ctx.storage, wakeId)).status);
     return { delivered: 1 };
   };
-  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  const editor = extension.views.find(({ id }) => id === "run-reconciliation")?.body;
   if (editor?.kind !== "controls" || !editor.onApply) throw new Error("Task reconciliation view is missing");
   f.ctx.commands.execute = async (command, input) => {
     if (command.id !== runsRetry.id) throw new Error("Unexpected command");
@@ -941,7 +941,7 @@ test("Activity still offers dismissal when it cannot read the saved wake task", 
   f.ctx.storage.assets.read = async () => {
     throw new Error("Missing task asset");
   };
-  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  const editor = extension.views.find(({ id }) => id === "run-reconciliation")?.body;
   if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
   const review = await editor.query(f.ctx, {
     renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },

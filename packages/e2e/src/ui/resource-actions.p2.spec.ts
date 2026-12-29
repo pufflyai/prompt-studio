@@ -101,15 +101,16 @@ test("shows the same ticket and workspace actions on rows and in open views", as
     await expect(page.getByRole("menuitem", { name: "Open terminal", exact: true })).toBeHidden();
 
     await workspaceRow.click();
-    // A workspace page keeps its Files and Changes tabs, so its open tab carries the workspace actions.
-    const workspaceTab = page
-      .locator('[data-workbench-tab-tray="main"]')
+    const files = page
+      .getByRole("region", { name: "Main", exact: true })
       .getByRole("tab", { name: "Files", exact: true });
-    await expect(workspaceTab).toHaveAttribute("aria-selected", "true");
+    await expect(files).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(
       (url) => defaultPageResourceCodec.fromUri(url.searchParams.get("resource") ?? "")?.id === attempt.workspace.id,
     );
-    await workspaceTab.click({ button: "right" });
+    await page
+      .getByRole("button", { name: `Actions for ${attempt.workspace.workspace_shorthand}`, exact: true })
+      .click();
     await expectMenuItems(page, ["Open terminal", "Rename workspace", "Delete workspace"]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "Open terminal", exact: true })).toBeHidden();
