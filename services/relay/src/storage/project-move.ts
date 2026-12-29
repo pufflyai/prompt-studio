@@ -3,13 +3,15 @@ import type { ProjectMoveJob } from "pst-sync-contracts";
 import { lockAccount, projectKey } from "./accounts";
 import type { RelayTransaction } from "./database";
 import { projectHomes, projectMoves, projectRetirements, syncProjects } from "./document-schema";
-import { projectAdvisoryKey } from "./project-access";
+import { claimProject, whenClaimed } from "./project-access";
 import { createProjectPurge, type DeletionOwners } from "./project-deletion";
 import { findProjectHome } from "./project-homes";
 import { projectRetiredChannel } from "./project-notices";
 
-const isLockTimeout = (error: unknown): boolean =>
-  error instanceof Error && ((error as { code?: unknown }).code === "55P03" || isLockTimeout(error.cause));
+// The project's new requests have to try again while a move waits, so the first waits are short. A project that
+// stays busy gets longer ones, until its running requests can end within one.
+const firstWaitMs = 1_000;
+const longestWaitMs = 10_000;
 
 const setHome = (tx: RelayTransaction, placeKey: string, key: string | null) =>
   tx
@@ -20,14 +22,15 @@ const setHome = (tx: RelayTransaction, placeKey: string, key: string | null) =>
 /**
  * Gives a project's stored data to another account. Nothing is copied or rewritten, so its history, positions and
  * logs stay valid for every device. Requests at the old place get the same answer as for a retired project.
- * Returns false while the project is in use, for example by a long download. The next run tries again.
+ * Returns false while the project is in use, for example by a long download. The next call waits longer.
  */
 export const createProjectMove = (owners: DeletionOwners) => {
   const purge = createProjectPurge(owners);
+  const waits = new Map<string, number>();
   return async (job: ProjectMoveJob, signal: AbortSignal): Promise<boolean> => {
     const from = projectKey(job.fromAccountId, job.workbenchId);
     const to = projectKey(job.toAccountId, job.workbenchId);
-    const found = await owners.control.run(async (db) => {
+    const found = await owners.background.run(async (db) => {
       const [finished] = await db.select().from(projectMoves).where(eq(projectMoves.operationId, job.operationId));
       if (finished) return;
       const [source, target] = [await findProjectHome(db, from), await findProjectHome(db, to)];
@@ -43,24 +46,29 @@ export const createProjectMove = (owners: DeletionOwners) => {
       return { source, target, stale: Boolean(stale || purging) };
     }, signal);
     if (!found) return true;
+    const waitMs = waits.get(job.operationId) ?? firstWaitMs;
+    const inUse = () => {
+      waits.set(job.operationId, Math.min(waitMs * 2, longestWaitMs));
+      return false;
+    };
     // An unrelated older copy in the new place. The project keeps syncing in its old place until this is gone.
     if (found.source && found.target && found.target !== found.source && found.stale)
-      await purge({ key: found.target, accountId: job.toAccountId, operationId: job.operationId }, signal);
+      if (
+        !(await purge({ key: found.target, accountId: job.toAccountId, operationId: job.operationId }, waitMs, signal))
+      )
+        return inUse();
 
-    const swap = owners.control.run(
+    const swap = owners.background.run(
       (db) =>
         db.transaction(async (tx) => {
-          // Every account shares these few connections, so a move never keeps one while it waits. The short wait
-          // lets the project's running requests finish, which a busy project needs before it can move at all.
-          await tx.execute(sql`SET LOCAL lock_timeout = '200ms'`);
           await tx.execute(
             sql`SELECT pg_advisory_xact_lock(hashtextextended(${`relay-project-move:${job.workbenchId}`}, 0))`,
           );
           const [finished] = await tx.select().from(projectMoves).where(eq(projectMoves.operationId, job.operationId));
-          if (finished) return;
+          if (finished) return true;
           const key = await findProjectHome(tx, from);
           if (key) {
-            await tx.execute(sql`SELECT pg_advisory_xact_lock(${projectAdvisoryKey(key)})`);
+            await claimProject(tx, key, waitMs);
             for (const accountId of [job.fromAccountId, job.toAccountId].sort()) await lockAccount(tx, accountId);
             await setHome(tx, to, key);
             await setHome(tx, from, null);
@@ -68,15 +76,12 @@ export const createProjectMove = (owners: DeletionOwners) => {
             await tx.execute(sql`SELECT pg_notify(${projectRetiredChannel}, ${key})`);
           }
           await tx.insert(projectMoves).values({ operationId: job.operationId });
+          return true;
         }),
       signal,
     );
-    return swap.then(
-      () => true,
-      (error) => {
-        if (isLockTimeout(error)) return false;
-        throw error;
-      },
-    );
+    if (!(await whenClaimed(swap))) return inUse();
+    waits.delete(job.operationId);
+    return true;
   };
 };

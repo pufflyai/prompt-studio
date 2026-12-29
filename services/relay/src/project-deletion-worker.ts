@@ -34,11 +34,14 @@ const requireSuccess = async (response: Response) => {
   throw new Error("Project deletion handoff unavailable");
 };
 
+const reportMoveAfterMs = 5 * 60 * 1000;
+
 /** Moves projects between accounts. A move that fails stays with the manager for the next run. */
 export const createProjectMoveWorker = (
   config: ManagerConfig & { moveProject: (job: ProjectMoveJob, signal: AbortSignal) => Promise<boolean> },
 ) => {
   const send = createManagerRequest(config, projectMoveServicePath);
+  const waitingSince = new Map<string, number>();
   return async (signal: AbortSignal) => {
     const response = await send({ signal });
     // An older account manager cannot move projects.
@@ -52,7 +55,14 @@ export const createProjectMoveWorker = (
     for (const job of jobs) {
       try {
         if (!(await report(job.operationId, "start"))) continue;
-        if (await config.moveProject(job, signal)) await report(job.operationId, "finish");
+        if (await config.moveProject(job, signal)) {
+          await report(job.operationId, "finish");
+          waitingSince.delete(job.operationId);
+          continue;
+        }
+        const since = waitingSince.get(job.operationId) ?? performance.now();
+        waitingSince.set(job.operationId, since);
+        if (performance.now() - since > reportMoveAfterMs) failures.push(new Error("A project stays in use"));
       } catch (error) {
         signal.throwIfAborted();
         failures.push(error);

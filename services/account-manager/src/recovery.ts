@@ -19,6 +19,7 @@ import {
   restoreProjectMoves,
   snapshotTeam,
   teamSnapshotSchema,
+  withoutReplacedKeys,
 } from "./project-move-recovery";
 import {
   accounts,
@@ -290,8 +291,8 @@ const insertBatches = async <T extends PgTable>(
 
 export const restoreManager = async (db: ManagerDatabase, requestId: string, input: unknown) => {
   const id = identitySchema.parse(requestId);
-  const snapshot = snapshotSchema.parse(input);
-  const digest = await fingerprint(snapshot);
+  const parsed = snapshotSchema.parse(input);
+  const digest = await fingerprint(parsed);
   await db.transaction(async (transaction) => {
     await transaction.execute(sql`SELECT pg_advisory_xact_lock(0, 0)`);
     const saved = (await transaction.select().from(restoreRequests).where(eq(restoreRequests.id, id)))[0];
@@ -299,6 +300,7 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
       if (saved.fingerprint !== digest) throw new Error("Manager restore identity reused with changed intent");
       return;
     }
+    const snapshot = await withoutReplacedKeys(transaction, parsed);
     await assertSnapshotFits(transaction, snapshot);
     await assertManagedSnapshotFits(transaction, snapshot);
     await assertTeamUsersMatch(transaction, snapshot);

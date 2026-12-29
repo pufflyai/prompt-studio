@@ -5,6 +5,31 @@ import { findProjectHome, requireProjectHome } from "./project-homes";
 
 export const projectAdvisoryKey = (key: string) => sql`hashtextextended(${`relay-project:${key}`}, 0)`;
 
+/** How long a request waits for a project that is moving or being deleted before the caller has to try again. */
+const admissionWaitMs = 2_000;
+const admissionRetryMs = 100;
+class ProjectBusy extends Error {}
+
+const isLockTimeout = (error: unknown): boolean =>
+  error instanceof Error && ((error as { code?: unknown }).code === "55P03" || isLockTimeout(error.cause));
+
+/**
+ * Waits until no request uses the project, then keeps new ones out until the transaction ends. New requests are
+ * also kept out while this waits, so even a busy project comes to rest. Use with `whenClaimed`.
+ */
+export const claimProject = async (tx: RelayTransaction, projectKey: string, waitMs: number) => {
+  await tx.execute(sql`SELECT set_config('lock_timeout', ${`${waitMs}ms`}, true)`);
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(${projectAdvisoryKey(projectKey)})`);
+  await tx.execute(sql`SELECT set_config('lock_timeout', '0', true)`);
+};
+
+/** Runs work that claims a project. Gives `undefined` when the project stays in use for longer than the claim waits. */
+export const whenClaimed = <T>(work: Promise<T>) =>
+  work.catch((error) => {
+    if (isLockTimeout(error)) return undefined;
+    throw error;
+  });
+
 export const tryLockProject = async (tx: RelayTransaction, projectKey: string) => {
   const lock = await tx.execute<{ acquired: boolean }>(
     sql`SELECT pg_try_advisory_xact_lock(${projectAdvisoryKey(projectKey)}) AS acquired`,
@@ -55,10 +80,28 @@ const releaseWithBody = (response: Response, release: () => void, signal: AbortS
 // that has to finish it. Shared admission holds until the request's work, including a download, drains.
 export const createProjectAccess = (connection: ReturnType<typeof connectRelay>) => {
   const admit = async (tx: RelayTransaction, key: string, placeKey?: string) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${projectAdvisoryKey(key)})`);
-    // The lock can wait for a move, and a request that named the old place must not follow the project out of it.
+    // Fails at once while a move or a deletion holds the project or waits for it.
+    const lock = await tx.execute<{ acquired: boolean }>(
+      sql`SELECT pg_try_advisory_xact_lock_shared(${projectAdvisoryKey(key)}) AS acquired`,
+    );
+    if (!lock.rows[0]!.acquired) throw new ProjectBusy();
+    // The project can move between the lookup and the lock. A request for the old place must not follow it.
     if (placeKey && (await findProjectHome(tx, placeKey)) !== key) throw rejection(410, "project-retired");
     await assertProjectActive(tx, key);
+  };
+  // Requests share few connections, so one that has to wait gives its connection back in the meantime.
+  const admitted = async <T>(attempt: () => Promise<T>, signal?: AbortSignal): Promise<T> => {
+    const deadline = performance.now() + admissionWaitMs;
+    while (true) {
+      try {
+        return await attempt();
+      } catch (error) {
+        if (!(error instanceof ProjectBusy)) throw error;
+        signal?.throwIfAborted();
+        if (performance.now() > deadline) throw rejection(503, "unavailable");
+        await Bun.sleep(admissionRetryMs);
+      }
+    }
   };
   return {
     /** The key that holds a place's data now. A write also passes the place, which is checked again under its lock. */
@@ -69,13 +112,17 @@ export const createProjectAccess = (connection: ReturnType<typeof connectRelay>)
       handle: () => Promise<T>,
       signal?: AbortSignal,
     ) =>
-      connection.run(
-        (db) =>
-          db.transaction(async (tx) => {
-            await admit(tx, projectKey, placeKey);
-            signal?.throwIfAborted();
-            return handle();
-          }),
+      admitted(
+        () =>
+          connection.run(
+            (db) =>
+              db.transaction(async (tx) => {
+                await admit(tx, projectKey, placeKey);
+                signal?.throwIfAborted();
+                return handle();
+              }),
+            signal,
+          ),
         signal,
       ),
     /** Looks the place up on the connection it already holds. A second one could wait for this one forever. */
@@ -98,7 +145,7 @@ export const createProjectAccess = (connection: ReturnType<typeof connectRelay>)
         result.resolve(releaseWithBody(response, released.resolve, signal));
         await released.promise;
       };
-      void connection.run((db) => db.transaction(serve), signal).catch(result.reject);
+      void admitted(() => connection.run((db) => db.transaction(serve), signal), signal).catch(result.reject);
       return result.promise;
     },
   };

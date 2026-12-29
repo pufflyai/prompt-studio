@@ -4,8 +4,8 @@ import { Pool } from "pg";
 import { createDatabaseLeases } from "../database-leases";
 import * as schema from "./document-schema";
 
-// The relay opens three such pools plus single-connection control pools and listeners, and shares the
-// server with the manager. Small pools queue a burst instead of exhausting the server's connection slots.
+// The relay opens three such pools plus single-connection control pools, a background connection and listeners,
+// and shares the server with the manager. Small pools queue a burst instead of exhausting the server's connection slots.
 export const defaultRelayPoolMax = 2;
 
 export const connectRelay = (databaseUrl: string, poolMax = defaultRelayPoolMax) => {

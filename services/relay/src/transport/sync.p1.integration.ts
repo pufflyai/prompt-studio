@@ -851,7 +851,8 @@ test("removing a disconnected team member cuts off the old lease and a replaceme
         `relay-project:${projectKey(accountId, projectId)}`,
       ]);
       const pending = relay.post({ ...route, operation: "read" }, { after: 0 }, memberLease.token);
-      await fixture.waitForBlockedData(1, AbortSignal.timeout(500));
+      // The request waits for the project without holding a database connection.
+      expect(await Promise.race([pending, Bun.sleep(200).then(() => "waiting")])).toBe("waiting");
       const wait = Math.max(0, Date.parse(memberLease.expiresAt) - Date.now());
       const expired = await Promise.race([pending, Bun.sleep(wait + 500).then(() => undefined)]);
       expect(expired?.status).toBe(401);

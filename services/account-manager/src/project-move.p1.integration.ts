@@ -339,3 +339,26 @@ test("a restored snapshot keeps where a project moved, and an older one cannot m
     await close();
   }
 });
+
+test("a snapshot from before a move replaced an unused copy can still be restored", async () => {
+  const { owner, manager, send, move, createTeam, close } = open();
+  try {
+    const accountId = await provisionAccount(owner);
+    const device = await connectDevice(owner, accountId, "replaced");
+    const team = await createTeam(device.token);
+    await manager.devices.addWorkbench(device.token, "replaced", team);
+    const [unused] = await manager.devices.workbenches(device.token, team);
+    await manager.devices.keys(device.token, "replaced", team, unused.grantId);
+    expect((await send(`/v1/workbenches/replaced/remove?accountId=${team}`, device.token, {})).status).toBe(200);
+    await manager.devices.keys(device.token, "replaced");
+    const older = await owner.snapshot();
+
+    expect((await move(device.token, "replaced", team)).body).toEqual({ state: "moved" });
+    const keysOf = (snapshot: typeof older) => snapshot.keys.filter((key) => key.workbenchId === "replaced");
+    const current = keysOf(await owner.snapshot());
+    await owner.restore("replaced-snapshot", older);
+    expect(keysOf(await owner.snapshot())).toEqual(current);
+  } finally {
+    await close();
+  }
+});

@@ -1,4 +1,4 @@
-import { asc, ne } from "drizzle-orm";
+import { asc, eq, ne } from "drizzle-orm";
 import { canonicalJson, identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import type { ManagerTransaction } from "./database";
@@ -36,6 +36,32 @@ export const captureProjectMoves = async (transaction: ManagerTransaction) => {
   return rows.length
     ? { projectMoves: rows.map((row) => ({ ...row, requestedAt: row.requestedAt.toISOString() })) }
     : {};
+};
+
+/**
+ * Leaves out the keys of a place that a project moved into after the snapshot. The move replaced the keys of an
+ * unrelated older copy there, so the snapshot's keys for that place open nothing any more.
+ */
+export const withoutReplacedKeys = async <
+  T extends {
+    keys: { accountId: string; workbenchId: string }[];
+    projectMoves?: z.infer<typeof projectMoveSnapshotSchema>;
+  },
+>(
+  transaction: ManagerTransaction,
+  snapshot: T,
+): Promise<T> => {
+  const known = new Set(
+    snapshot.projectMoves?.flatMap((row) => (row.state === "finished" ? [row.operationId] : [])) ?? [],
+  );
+  const rows = await transaction.select().from(projectMoves).where(eq(projectMoves.state, "finished"));
+  const replaced = new Set(
+    rows.flatMap((row) => (known.has(row.operationId) ? [] : [projectScope(row.toAccountId, row.workbenchId)])),
+  );
+  return {
+    ...snapshot,
+    keys: snapshot.keys.filter((key) => !replaced.has(projectScope(key.accountId, key.workbenchId))),
+  };
 };
 
 /** Returns whether a project moved away from a place, so an older snapshot cannot put it back there. */
