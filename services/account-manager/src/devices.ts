@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, not, or, sql } from "drizzle-orm";
 import { devicePresenceLeaseMs } from "pst-sync-contracts";
 import { relayEnabled } from "./account-features";
 import type { DeviceInput, DeviceRegistrationInput, WorkbenchInput } from "./contracts";
@@ -112,6 +112,22 @@ const teamGrantFor = (userId: string | typeof devices.accountId) =>
     eq(projectMembers.workbenchId, workbenches.id),
     eq(projectMembers.userId, userId),
   );
+
+/** Projects that would sync if the account had Cloud access. An app shows them as paused and not as local. */
+export const listPausedProjects = async (db: Reader, accountId: string, userId: string) => {
+  const rows = await db
+    .select({ id: workbenches.id })
+    .from(workbenches)
+    .where(
+      and(
+        eq(workbenches.accountId, accountId),
+        not(relayEnabled(db, accountId)),
+        userId === accountId ? undefined : canUseTeamProject(db, accountId, workbenches.id, userId),
+      ),
+    )
+    .orderBy(asc(workbenches.id));
+  return rows.map(({ id }) => id);
+};
 
 export const listWorkbenches = async (db: Reader, accountId: string, userId = accountId) => {
   const rows = await db

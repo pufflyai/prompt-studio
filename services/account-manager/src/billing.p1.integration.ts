@@ -35,6 +35,8 @@ const open = (withBilling = true) => {
       app,
       hasCloud: async (account = accountId) =>
         (await app("GET", `/v1/account?accountId=${account}`)).body.features.relay as boolean,
+      paused: async (account = accountId) =>
+        (await app("GET", `/v1/account?accountId=${account}`)).body.pausedProjects as string[] | undefined,
       status: async () => {
         const { status, body } = await app("GET", "/v1/billing");
         expect(status).toBe(200);
@@ -97,15 +99,26 @@ test("paying turns Cloud on for the owner, their teams and everyone in them, and
     // A member does not pay, and a team of a member is not part of the subscription.
     expect((await morgan.status()).state).toBe("none");
     expect(await morgan.hasCloud(await morgan.createTeam())).toBe(false);
+    for (const path of ["notes/move", `plans/move?accountId=${team}`])
+      expect((await alex.app("POST", `/v1/workbenches/${path}`, {})).status).toBe(200);
+    expect(await Promise.all([alex.paused(), morgan.paused(team)])).toEqual([undefined, undefined]);
 
     row.status = "canceled";
     expect(await notify("customer.subscription.deleted", row.customer)).toBe(200);
     expect(await Promise.all([alex.hasCloud(), alex.hasCloud(team), morgan.hasCloud()])).toEqual([false, false, false]);
     expect((await alex.status()).state).toBe("ended");
+    // Every device still knows where its projects belong.
+    expect(await Promise.all([alex.paused(), alex.paused(team), morgan.paused(team), morgan.paused()])).toEqual([
+      ["notes"],
+      ["plans"],
+      ["plans"],
+      undefined,
+    ]);
 
     const again = await subscribe(alex);
     expect(again.customer).toBe(row.customer);
     expect(await alex.hasCloud(team)).toBe(true);
+    expect(await alex.paused(team)).toBeUndefined();
     // The end of the first subscription is delivered again.
     expect(await notify("customer.subscription.deleted", row.customer)).toBe(200);
     expect(await alex.hasCloud(team)).toBe(true);

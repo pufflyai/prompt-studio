@@ -18,6 +18,7 @@ import {
   findDevice,
   heartbeatDeviceInTransaction,
   listDevices,
+  listPausedProjects,
   listWorkbenches,
   registerDeviceInTransaction,
   removeDeviceInTransaction,
@@ -109,6 +110,14 @@ const createProjectMove =
     apply(token, (transaction, { accountId: userId }) =>
       moveProject(transaction, userId, { accountId: destination ?? userId, workbenchId }, canClear),
     );
+
+const readAccount = async (transaction: ManagerTransaction, accountId: string, userId: string) => {
+  const pausedProjects = await listPausedProjects(transaction, accountId, userId);
+  return {
+    features: await readAccountFeatures(transaction, accountId),
+    ...(pausedProjects.length > 0 && { pausedProjects }),
+  };
+};
 
 // Every other native request carries the device credential. Devices of one account manage each other.
 export const createDeviceAccess = (
@@ -240,10 +249,7 @@ export const createDeviceAccess = (
     account: (token: string, selected?: string) =>
       scoped(token, selected, async (transaction, accountId, userId) => {
         const profile = await readProfile(transaction, userId);
-        return {
-          features: await readAccountFeatures(transaction, accountId),
-          ...(profile && { profile }),
-        };
+        return { ...(await readAccount(transaction, accountId, userId)), ...(profile && { profile }) };
       }),
     heartbeat: (token: string) =>
       apply(token, (transaction, device) => heartbeatDeviceInTransaction(transaction, device)),
