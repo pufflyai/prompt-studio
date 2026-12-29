@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { createAssetTransfersDBService } from "../services/asset-transfers/asset-transfers";
+import { createAssetTransfersDBService } from "../legacy/services/asset-transfers/asset-transfers";
 import { prepareAssetOwnerUpgrade } from "./asset-owner-upgrade";
 import { createDb } from "./connection.pglite";
 import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";

@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createProjectsDBService } from "../projects/projects";
 import { createSessionsDBService } from "./sessions";
 
 test("reimporting an existing session ignores an obsolete workspace assignment", async () => {
-  const store = await createDb({ path: ":memory:" });
+  const store = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(store.db).create({ name: "Idempotent import" });
     const service = createSessionsDBService(store.db);

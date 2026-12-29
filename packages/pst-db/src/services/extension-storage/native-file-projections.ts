@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt, isNotNull, or, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents } from "../../db/schemas/documents";
-import { file_projections as projections } from "../../db/schemas/file-projections";
-import { owners as storageOwners } from "../../db/schemas/owners";
+import type { DbClient } from "../../db/client";
+import { documents } from "../../db/sqlite/tables/documents";
+import { file_projections as projections } from "../../db/sqlite/tables/file-projections";
+import { owners as storageOwners } from "../../db/sqlite/tables/owners";
 import { assertStorageOwnerAdmitted, storageOwnerAdmissionPending } from "../../db/storage-admission";
 import { documentFilesFor, trackDocumentFiles } from "./document-files";
 import { ensureNativeSource } from "./native-document-files";
@@ -31,7 +31,7 @@ export const createNativeFileProjectionsDBService = (db: DbClient) => {
     assertStorageOwnerAdmitted(db, input.owner);
     await db.transaction(async (tx) => {
       const files = documentFilesFor(tx);
-      const [row] = await tx.select().from(projections).where(where(input)).for("update");
+      const [row] = await tx.select().from(projections).where(where(input));
       if (!row) return;
       trackDocumentFiles(tx, input.owner.workbenchId, row.document_id!);
       const reference = await files.put(input.owner.workbenchId, row.document_id!, "copy", input.state);
@@ -51,7 +51,7 @@ export const createNativeFileProjectionsDBService = (db: DbClient) => {
           and(
             eq(projections.owner_id, storageOwnerKey(owner)),
             eq(projections.path, documentKey),
-            sql`starts_with(${projections.root}, '["native",')`,
+            sql`instr(${projections.root}, '["native",')=1`,
           ),
         );
       return rows.map(({ root }) => (JSON.parse(root) as string[])[1]!);

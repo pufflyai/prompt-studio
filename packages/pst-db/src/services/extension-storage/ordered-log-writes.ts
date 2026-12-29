@@ -1,7 +1,7 @@
 import { and, inArray } from "drizzle-orm";
-import type { PgInsertValue } from "drizzle-orm/pg-core";
+import type { SQLiteInsertValue } from "drizzle-orm/sqlite-core";
 import { canonicalJson, fingerprint, type Json, type StorageLogEntry } from "pst-sync-contracts";
-import { storage_log_entries as entries } from "../../db/schemas.pg";
+import { storage_log_entries as entries } from "../../db/sqlite/tables";
 import {
   decodeLogPayload,
   encodeLogPayload,
@@ -18,7 +18,7 @@ export const validateEntry = (entry: StorageLogEntry) => {
   canonicalJson(entry.value);
 };
 
-const insertRows = async (tx: LogTransaction, rows: PgInsertValue<typeof entries>[]) => {
+const insertRows = async (tx: LogTransaction, rows: SQLiteInsertValue<typeof entries>[]) => {
   let offset = 0;
   while (offset < rows.length) {
     const page: typeof rows = [];
@@ -61,7 +61,7 @@ export const appendOrderedLogEntries = async (
     ),
   );
   const appended: StorageLogEntry[] = [];
-  const pending: PgInsertValue<typeof entries>[] = [];
+  const pending: SQLiteInsertValue<typeof entries>[] = [];
   for (const item of owned) {
     const id = item.id;
     const entry = known.get(id);
@@ -91,5 +91,5 @@ export const appendOrderedLogEntries = async (
     appended.push(created);
   }
   await insertRows(tx, pending);
-  return { entries: appended, count: pending.length };
+  return appended;
 };

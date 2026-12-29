@@ -1,8 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_log_streams as streams } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { storage_log_streams as streams } from "../../db/sqlite/tables";
 import { ensureStorageOwner, storageOwnerKey } from "./storage-owner-key";
 
 export type LogTransaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
@@ -42,7 +42,7 @@ export const logStreamKey = (input: OrderedLogAddress) =>
     AND log_name = ${input.name} AND scope = ${input.scope} AND stream = ${input.stream})`;
 export const logEntryAddress = (input: OrderedLogAddress) => ({ stream_id: logStreamKey(input) });
 export const logWhere = (
-  table: { stream_id: AnyPgColumn } | { [K in keyof ReturnType<typeof logAddress>]: AnyPgColumn },
+  table: { stream_id: AnySQLiteColumn } | { [K in keyof ReturnType<typeof logAddress>]: AnySQLiteColumn },
   input: OrderedLogAddress,
 ) =>
   "stream_id" in table
@@ -56,7 +56,7 @@ export const lockLogStream = async (tx: LogTransaction, input: OrderedLogAddress
     .insert(streams)
     .values({ ...logAddress(input), owner_id: ownerId })
     .onConflictDoNothing();
-  const [stream] = await tx.select().from(streams).where(logWhere(streams, input)).for("update");
+  const [stream] = await tx.select().from(streams).where(logWhere(streams, input));
   return stream!;
 };
 const encoder = new TextEncoder();

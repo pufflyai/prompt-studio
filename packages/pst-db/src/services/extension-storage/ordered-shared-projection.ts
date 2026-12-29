@@ -2,7 +2,7 @@ import { and, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { type OrderedOperation, type OrderedRecord, orderedBody, orderedProjection } from "pst-sync/records";
 import { jsonRows } from "../../db/json-rows";
-import { records as current, owners as projections } from "../../db/schemas.pg";
+import { records as current, owners as projections } from "../../db/sqlite/tables";
 import { jsonBatches } from "./json-batches";
 import { orderedCommitVersionColumns } from "./ordered-commit-cache";
 import { noteRecordPublication } from "./ordered-record-publication";
@@ -39,7 +39,7 @@ export const publishOrderedSharedProjection = async (input: {
   }
   // Other saves publish through canonical rebase or the full projection path.
   const records = await Promise.all(visible.map(orderedProjection));
-  // Read only the base's presence. An existing pending base stays inside PostgreSQL;
+  // Read only the base's presence. An existing pending base stays in SQLite;
   // only the first optimistic shared edit captures the unchanged confirmed view.
   const baseline = await tx
     .select({ id: current.record_id, pending: sql<boolean>`${current.base} IS NOT NULL`.mapWith(Boolean) })
@@ -67,15 +67,15 @@ export const publishOrderedSharedProjection = async (input: {
       : Buffer.from(confirmedRecordBase(before.get(record.recordId))).toString("hex"),
   }));
   for (const batch of jsonBatches(rows)) {
-    const changed = await tx.execute(sql`
+    const changed = await tx.all(sql`
       UPDATE records AS current SET shared = input.shared, revision = input.revision,
-        meta = input.meta, base = COALESCE(current.base, decode(input.base, 'hex'))
-      FROM ${jsonRows(batch, "input", "record_id text, shared jsonb, revision text, lifetime text, meta jsonb, base text")}
+        meta = input.meta, base = COALESCE(current.base, unhex(input.base))
+      FROM ${jsonRows(batch, "input", ["record_id", "revision", "lifetime", "base"], ["shared", "meta"])}
       WHERE current.owner_id = ${storageOwnerKey(owner)}
         AND current.record_id = input.record_id AND current.record_lifetime = input.lifetime AND NOT current.deleted AND current.revision IS NOT NULL
       RETURNING 1
     `);
-    projected += changed.rows.length;
+    projected += changed.length;
   }
   if (projected !== records.length) throw new Error("The shared record projection baseline changed");
   const [version] = await tx

@@ -1,10 +1,8 @@
 import type { DocumentStore, StorageOwner } from "pst-sync";
 import { type AssetReference, assetReferenceSchema } from "pst-sync-contracts";
-import type { createProjectionStatistics } from "./projection-statistics";
 import type { NumberChange } from "./resource-number-repair";
 
 export interface RecordStreamDependencies {
-  statistics: ReturnType<typeof createProjectionStatistics>;
   /** Notifies owner watchers after downloaded records change. */
   changed: (recordIds?: readonly string[]) => void;
   numbersChanged?: (events: NumberChange[]) => void;

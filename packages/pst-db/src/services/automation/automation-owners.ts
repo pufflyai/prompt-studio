@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { type automation_runs, preferences } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { type automation_runs, preferences } from "../../db/sqlite/tables";
 
 export type AutomationRunRecord = Omit<typeof automation_runs.$inferSelect, "principal"> & { principal_id: string };
 export const automationRunRecord = <T extends { principal: string }>(row: T) => {

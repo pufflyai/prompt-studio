@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { NativeTextTarget } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents } from "../../db/schemas/documents";
+import type { DbClient } from "../../db/client";
+import { documents } from "../../db/sqlite/tables/documents";
 import { ensureFileDocument, insertFileDocument } from "./document-file-persistence";
 import { documentFilesFor } from "./document-files";
 import { nativeDocumentId, roomDocumentId } from "./document-kind";

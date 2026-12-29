@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
 import { type OrderedRecord, observeOrderedRecord } from "pst-sync/records";
 import { canonicalJson } from "pst-sync-contracts";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { canonicalRecordFromRow, stableRecordColumns } from "./ordered-record-row";
 import { encodeOrderedJson } from "./ordered-sql";
 
@@ -62,8 +63,8 @@ test("canonical null and non-wrapper states survive without synthesizing channel
   }
 });
 
-test("canonical native source originals and text history survive actual PostgreSQL JSONB", async () => {
-  const connection = await createDb({ path: ":memory:" });
+test("canonical native source originals and text history survive SQLite JSON storage", async () => {
+  const connection = createDb({ path: ":memory:" });
   try {
     const input: OrderedRecord = {
       ...record({
@@ -77,10 +78,8 @@ test("canonical native source originals and text history survive actual PostgreS
       },
     };
     const row = { ...stableRecordColumns(input), record_id: input.recordId, base: null };
-    const { rows } = await connection.pglite.query<{ row: typeof row }>("SELECT $1::jsonb AS row", [
-      JSON.stringify(row),
-    ]);
-    const restored = canonicalRecordFromRow(rows[0]!.row);
+    const [result] = await connection.db.all<{ row: string }>(sql`SELECT json(${JSON.stringify(row)}) AS row`);
+    const restored = canonicalRecordFromRow(JSON.parse(result!.row));
     expect(restored).toEqual(input);
     expect(await observeOrderedRecord(restored)).toBe(await observeOrderedRecord(input));
   } finally {

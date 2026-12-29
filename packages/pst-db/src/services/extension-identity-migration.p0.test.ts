@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../db/connection.pglite";
-import * as s from "../db/schemas.pg";
+import { createSqliteDb as createDb } from "../db/sqlite/open";
+import * as s from "../db/sqlite/tables";
 import { migrateExtensionIdentities } from "./extension-identity-migration";
 import { createExtensionSettingsDBService } from "./extension-settings/extension-settings";
 import { readDocumentHistory, seedDocumentHistory } from "./extension-storage/document-history.fixture";
@@ -11,7 +11,7 @@ import { resourceLinkQuery } from "./resource-link-rows";
 const old = "pstdio.pstdio-notes";
 const next = "pstdio.notes";
 const setup = async () => {
-  const fixture = await createDb({ path: ":memory:" });
+  const fixture = createDb({ path: ":memory:" });
   const now = new Date().toISOString();
   await fixture.db
     .insert(s.projects)
@@ -97,7 +97,7 @@ test("migration retains complete owner history, immutable bytes, sequence positi
       .update(s.owners)
       .set({ epoch: "epoch", after: 42, joined: true, pending_bytes: 10, receipt_root: bytes })
       .where(eq(s.owners.id, orderedOwner.owner_id));
-    await db.insert(s.storage_ordered_operations).values({
+    await db.insert(s.operations).values({
       ...orderedOwner,
       operation_id: "save",
       fingerprint: "immutable",
@@ -129,14 +129,14 @@ test("migration retains complete owner history, immutable bytes, sequence positi
       folded_revision: 8,
     });
     expect((await readDocumentHistory(db)).updates[0]?.update).toEqual(bytes);
-    expect((await db.select().from(s.storage_ordered_operations))[0]).toMatchObject({
+    expect((await db.select().from(s.operations))[0]).toMatchObject({
       owner_id: orderedOwner.owner_id,
       operation_id: "save",
       fingerprint: "immutable",
       local_sequence: 19,
       envelope: bytes,
     });
-    expect((await db.select().from(s.storage_ordered_operations))[0]).toMatchObject({
+    expect((await db.select().from(s.operations))[0]).toMatchObject({
       owner_id: orderedOwner.owner_id,
       touches: ["note"],
       receipt: { epoch: { admissionFingerprint: "receipt", state: "accepted", indexed: true } },
@@ -186,9 +186,9 @@ test("migration retains complete owner history, immutable bytes, sequence positi
         })
       )?.value_json,
     ).toBe("retained");
-    const before = await db.select().from(s.storage_ordered_operations);
+    const before = await db.select().from(s.operations);
     await migrateExtensionIdentities(db);
-    expect(await db.select().from(s.storage_ordered_operations)).toEqual(before);
+    expect(await db.select().from(s.operations)).toEqual(before);
   } finally {
     await close();
   }

@@ -1,8 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
-import type { DbClient } from "../../db/connection.pglite";
-import { files, session_queue_entries, session_submissions, sessions, workspaces } from "../../db/schemas.pg";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import type { DbClient } from "../../db/client";
+import { files, session_queue_entries, session_submissions, sessions, workspaces } from "../../db/sqlite/tables";
+
 import { sessionColumns, workspaceColumns } from "../legacy-resource-links";
 import { createResourceLinksDBService } from "../resource-links";
 import { workspaceSessionLink } from "../workspace-sessions/workspace-sessions";
@@ -47,16 +47,15 @@ const removeCheckpoint = async (
         eq(files.file_kind, "session_messages"),
         eq(files.project_id, session.project_id!),
       ),
-    )
-    .for("update");
+    );
   if (!file || (file.owner !== null && file.owner !== "pstdio")) return;
-  const references = await tx.execute<{ used: boolean }>(sql`select
+  const references = await tx.all<{ used: boolean }>(sql`select
     exists(select 1 from sessions where session_file_id = ${file.id} or original_session_id = ${session.id})
     or exists(select 1 from workspaces where startup_log_file_id = ${file.id})
-    or exists(select 1 from session_queue_entries where ${dialectExpression(sql`attachments_json @> ${JSON.stringify([{ file_id: file.id }])}::jsonb`, sql`EXISTS (SELECT 1 FROM json_each(attachments_json) attachment WHERE attachment.value->>'file_id'=${file.id})`)})
+    or exists(select 1 from session_queue_entries where ${sql`EXISTS (SELECT 1 FROM json_each(attachments_json) attachment WHERE attachment.value->>'file_id'=${file.id})`})
     or exists(select 1 from resource_links where
       (source_kind = 'file' and source_id = ${file.id}) or (target_kind = 'file' and target_id = ${file.id})) as used`);
-  if (references.rows[0]?.used) return;
+  if (references[0]?.used) return;
   await prepare(file);
   await tx.delete(files).where(eq(files.id, file.id));
   return file.id;
@@ -68,7 +67,7 @@ export const removeSession = async (
   prepareCheckpoint: (file: typeof files.$inferSelect) => Promise<void>,
 ) =>
   db.transaction(async (tx) => {
-    const [session] = await tx.select().from(sessions).where(eq(sessions.id, id)).for("update");
+    const [session] = await tx.select().from(sessions).where(eq(sessions.id, id));
     if (!session) return { status: "missing" as const };
     const entries = await tx.select().from(session_queue_entries).where(eq(session_queue_entries.session_id, id));
     const pendingWork = entries.some((entry) => !entry.dispatch_started_at || entry.steering_delivery_json);

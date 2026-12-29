@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { DbClient } from "../../db/connection.pglite";
-import { createDb } from "../../db/connection.pglite";
-import { workspaces } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { workspaces } from "../../db/sqlite/tables";
 import { createProjectsDBService } from "../projects/projects";
 import { createWorkspacesDBService } from "./workspaces";
 
@@ -13,7 +13,7 @@ let projectId: string;
 const ticketAnchor = { type: "ticket", id: "planner-ticket-1", label: "PS-1", metadata: { shorthand: "PS-1" } };
 
 const setup = async () => {
-  const result = await createDb({ path: ":memory:" });
+  const result = createDb({ path: ":memory:" });
   close = result.close;
   db = result.db;
 

@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../../db/connection.pglite";
-import { preferences, projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { preferences, projects } from "../../db/sqlite/tables";
 import { createProjectsDBService } from "../projects/projects";
 import { createWebviewPreferencesDBService } from "./webview-preferences";
 
 test("project deletion removes project webview preferences and preserves personal preferences", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(db).create({ name: "Preferences project" });
     const service = createWebviewPreferencesDBService(db);
@@ -23,7 +23,7 @@ test("project deletion removes project webview preferences and preserves persona
 });
 
 test("server preferences share values across clients and isolate owners and scopes", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   try {
     const first = createWebviewPreferencesDBService(db);
     const second = createWebviewPreferencesDBService(db);
@@ -40,7 +40,7 @@ test("server preferences share values across clients and isolate owners and scop
 });
 
 test("preference writes enforce value and owner limits atomically", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   try {
     const service = createWebviewPreferencesDBService(db);
     const key = { extension_id: "acme.a", name: "large", scope_type: "user", scope_id: "" };
@@ -58,7 +58,7 @@ test("preference writes enforce value and owner limits atomically", async () => 
 });
 
 test("device preferences stay on this device, apart from project values, and leave with the project", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(db).create({ name: "Device preferences" });
     const service = createWebviewPreferencesDBService(db);

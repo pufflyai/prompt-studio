@@ -1,8 +1,8 @@
 import { and, eq, gt } from "drizzle-orm";
 import { type AssetReference, assetReferenceSchema } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { assetTransfers, owners, storage_current_records, storage_ordered_operations } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { assetTransfers, operations, owners, records } from "../../db/sqlite/tables";
 import { type AssetProof, dropAssetProof, findAssetProof, storeAssetProof } from "./asset-collection-proof";
 import { advanceRecoveryProof, recoveryPoints } from "./asset-collection-recovery";
 import { watchAssetCollectionRevision } from "./asset-collection-revision";
@@ -63,7 +63,6 @@ const transferPage = async (
 };
 
 const retainRecords = async (tx: OrderedTransaction, owner: StorageOwner, proof: AssetProof) => {
-  const records = storage_current_records;
   const page = await tx
     .select()
     .from(records)
@@ -82,7 +81,6 @@ const retainRecords = async (tx: OrderedTransaction, owner: StorageOwner, proof:
 };
 
 const retainPending = async (db: DbClient, proof: AssetProof) => {
-  const operations = storage_ordered_operations;
   const page = await db
     .select({ id: operations.operation_id, envelope: operations.envelope, admission: operations.admission })
     .from(operations)

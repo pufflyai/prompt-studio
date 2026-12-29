@@ -6,9 +6,9 @@ import {
   parseJsonPointer,
   readOrderedPath,
 } from "pst-sync/records";
-import type { OrderedJournal } from "../../services/extension-storage/ordered-journal";
-import { indexInitialCanonicalNumbers } from "../../services/extension-storage/ordered-number-canonical";
-import type { OrderedTransaction } from "../../services/extension-storage/ordered-sql";
+import type { OrderedJournal } from "../../legacy/services/extension-storage/ordered-journal";
+import { indexInitialCanonicalNumbers } from "../../legacy/services/extension-storage/ordered-number-canonical";
+import type { OrderedTransaction } from "../../legacy/services/extension-storage/ordered-sql";
 import { minimalLegacyPaths } from "./ordered-legacy-paths";
 
 const ordinaryRemovals = (record: OrderedRecord, paths: string[][]) => {

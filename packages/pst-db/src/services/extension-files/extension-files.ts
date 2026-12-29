@@ -1,6 +1,6 @@
 import { and, eq, isNull, or } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { files } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { files } from "../../db/sqlite/tables";
 import { getExtensionStorageOwner } from "../extension-storage/storage-owner";
 import { fileColumns } from "../files/files";
 

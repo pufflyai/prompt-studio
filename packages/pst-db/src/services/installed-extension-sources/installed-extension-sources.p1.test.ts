@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createInstalledExtensionSourcesDBService } from "./installed-extension-sources";
 
 let close: (() => Promise<void>) | undefined;
 let svc: ReturnType<typeof createInstalledExtensionSourcesDBService>;
 
 beforeEach(async () => {
-  const result = await createDb({ path: ":memory:" });
+  const result = createDb({ path: ":memory:" });
   close = result.close;
   svc = createInstalledExtensionSourcesDBService(result.db);
 });

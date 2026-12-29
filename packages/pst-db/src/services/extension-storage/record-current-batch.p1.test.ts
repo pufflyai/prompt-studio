@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
-import { drizzle } from "drizzle-orm/pglite";
 import { resolveCollectionIndexes } from "pst-api-contracts";
-import * as schema from "../../db/schemas.pg";
 import { attachDocumentFiles, documentFilesFor } from "./document-files";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { traceQueries } from "./sqlite-trace.fixture";
 
 for (const backend of ["database", "memory"] as const)
   test(`${backend} conditional batches guard the selected revision without replacing bodies`, async () => {
@@ -91,14 +90,9 @@ test("conditional saves compare revisions without materializing projected bodies
   const f = await createExtensionStorageFixture();
   try {
     const queries: string[] = [];
-    const db = drizzle(f.db.$client, {
-      schema,
-      logger: {
-        logQuery: (query) => {
-          if (query.startsWith("select") && query.includes('from "records"') && !query.includes('"confirmed_record"'))
-            queries.push(query);
-        },
-      },
+    const db = await traceQueries(f.db, (query) => {
+      if (query.startsWith("select") && query.includes('from "records"') && !query.includes('"confirmed_record"'))
+        queries.push(query);
     });
     attachDocumentFiles(db, documentFilesFor(f.db));
     const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };
@@ -123,7 +117,6 @@ test("conditional saves compare revisions without materializing projected bodies
         set: { "/archived": true },
       })),
     });
-    await service.flushStatistics();
     expect(saved?.state).toBe("saved-locally");
     expect(queries.length).toBeGreaterThan(0);
     expect(

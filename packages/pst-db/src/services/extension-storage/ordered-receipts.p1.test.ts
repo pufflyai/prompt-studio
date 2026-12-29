@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSyncSpace, openBlob, openState } from "pst-sync/encryption";
 import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame } from "pst-sync/relay";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import {
+  operations,
   projects,
   records,
-  storage_ordered_operations,
   owners as storage_ordered_owners,
   owners as storageOwners,
-} from "../../db/schemas.pg";
+} from "../../db/sqlite/tables";
 import { captureDocumentFiles, restoreDocumentBackup } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
 import { attachIndexNodeFiles, createIndexNodeFiles } from "./index-node-files";
@@ -34,7 +34,7 @@ const fixture = async () => {
   const documentId = await space.documentId(JSON.stringify([owner.extensionId, "record-stream"]));
   const relay = createRelay();
   const device = async (path = ":memory:") => {
-    const { db, close } = await createDb({ path });
+    const { db, close } = createDb({ path: path === ":memory:" ? path : join(path, "pstdio.db") });
     cleanup.push(close);
     // An on-disk device keeps its index nodes in a folder of its own, as the app does.
     if (path !== ":memory:") {
@@ -64,7 +64,6 @@ const fixture = async () => {
       sync: start(),
       restart: start,
       close: async () => {
-        await service.flushStatistics();
         cleanup.splice(cleanup.indexOf(close), 1);
         await close();
       },
@@ -94,7 +93,7 @@ const save = (operationId: string, model: string) => ({
 const capture = async (db: Awaited<ReturnType<typeof createDb>>["db"]) => ({
   storageOwners: await db.select().from(storageOwners),
   files: await captureDocumentFiles(db),
-  operations: await db.select().from(storage_ordered_operations),
+  operations: await db.select().from(operations),
   current: await db.select().from(records),
 });
 const restore = async (db: Awaited<ReturnType<typeof createDb>>["db"], backup: Awaited<ReturnType<typeof capture>>) => {
@@ -110,7 +109,7 @@ const restore = async (db: Awaited<ReturnType<typeof createDb>>["db"], backup: A
       return { ...row, owner_id: id };
     };
     await restoreDocumentBackup(tx, backup.files, ownerIds);
-    for (const row of backup.operations) await tx.insert(storage_ordered_operations).values(mapped(row));
+    for (const row of backup.operations) await tx.insert(operations).values(mapped(row));
     for (const row of backup.current) await tx.insert(records).values(mapped(row));
   });
 };
@@ -153,7 +152,7 @@ test("an older pre-admission backup settles a compacted refusal from its exact r
   f.relay.trim();
   const restored = await f.device();
   await restore(restored.db, backup);
-  await restored.db.update(storage_ordered_operations).set({ receipt: {}, receipt_epoch: null, receipt_indexed: true });
+  await restored.db.update(operations).set({ receipt: {}, receipt_epoch: null, indexed_at: null });
   const updates = f.relay.requests.updates;
   await restored.sync.synchronize();
   expect((await restored.records.outcome("careful"))?.state).toBe("refused");
@@ -263,9 +262,7 @@ test("founding settles an exact retained old receipt before replaying its immuta
   await author.records.commit(save("first-join", "base"));
   await author.sync.synchronize();
   await author.records.commit(save("old-save", "old"));
-  const original = (await author.db.select().from(storage_ordered_operations)).find(
-    (row) => row.operation_id === "old-save",
-  );
+  const original = (await author.db.select().from(operations)).find((row) => row.operation_id === "old-save");
   await author.sync.synchronize();
   await author.records.commit(save("later-save", "current"));
   await author.sync.synchronize();

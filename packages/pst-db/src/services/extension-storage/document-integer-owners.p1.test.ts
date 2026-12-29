@@ -21,21 +21,19 @@ test("document and record state follows owner deletion without reviving a facade
     }
     const stale = text(f.svc, owner);
     expect(await stale.read()).toBe("Before 🦉\u0000");
-    const before = await f.db.execute<{ owner_id: number }>(sql`SELECT owner_id FROM documents
+    const before = await f.db.all<{ owner_id: number }>(sql`SELECT owner_id FROM documents
       WHERE key='["text-file","same-file"]' AND owner_id=(SELECT id FROM owners
         WHERE project_id=${owner.workbenchId} AND extension_id=${owner.extensionId})`);
-    expect(before.rows[0]!.owner_id).toBeNumber();
-    await f.db.execute(
-      sql`DELETE FROM owners WHERE project_id=${owner.workbenchId} AND extension_id=${owner.extensionId}`,
-    );
+    expect(before[0]!.owner_id).toBeNumber();
+    await f.db.run(sql`DELETE FROM owners WHERE project_id=${owner.workbenchId} AND extension_id=${owner.extensionId}`);
     const fresh = createExtensionStorageDBService(f.db);
     await text(fresh, owner).save("After");
     // The old and new documents both have revision one; only the physical owner differs.
     expect(await stale.read()).toBe("After");
-    const after = await f.db.execute<{ owner_id: number }>(sql`SELECT owner_id FROM documents
+    const after = await f.db.all<{ owner_id: number }>(sql`SELECT owner_id FROM documents
       WHERE key='["text-file","same-file"]' AND owner_id=(SELECT id FROM owners
         WHERE project_id=${owner.workbenchId} AND extension_id=${owner.extensionId})`);
-    expect(after.rows[0]!.owner_id).not.toBe(before.rows[0]!.owner_id);
+    expect(after[0]!.owner_id).not.toBe(before[0]!.owner_id);
     const empty = await fresh.open({ owner });
     expect((await empty.records.read("same-record")).exists).toBe(false);
     for (const address of others) {
@@ -87,7 +85,7 @@ test("identity counts follow a recreated core owner before indexes are reinstall
     await allocate(f.svc);
     const query = { index: "things", groupBy: "state" };
     expect((await records.aggregate(query)).count).toBe(1);
-    await f.db.execute(sql`DELETE FROM owners WHERE project_id=${coreOwner.workbenchId} AND extension_id='pstdio'`);
+    await f.db.run(sql`DELETE FROM owners WHERE project_id=${coreOwner.workbenchId} AND extension_id='pstdio'`);
     expect((await records.aggregate(query)).count).toBe(0);
     await allocate(createExtensionStorageDBService(f.db));
     expect((await records.aggregate(query)).count).toBe(1);
@@ -99,7 +97,7 @@ test("identity counts follow a recreated core owner before indexes are reinstall
   }
 });
 
-test("purging an owner removes its generated query objects before deleting their declarations", async () => {
+test("purging an owner retains the declaration without preserving old records", async () => {
   const f = await createExtensionStorageFixture();
   const owner = { workbenchId: f.projectAId, extensionId: "example.purge-catalog" };
   try {
@@ -112,18 +110,15 @@ test("purging an owner removes its generated query objects before deleting their
     };
     await records.defineIndexes([index]);
     await records.commit({ operationId: "seed", edits: [{ recordId: "one", replace: { state: "open" } }] });
-    const {
-      rows: [saved],
-    } = await f.db.execute<{ name: string }>(
-      sql`SELECT record_indexes->'states'->>'database_name' AS name FROM owners WHERE project_id=${owner.workbenchId} AND extension_id=${owner.extensionId}`,
-    );
+    const declared = () =>
+      f.db.all(
+        sql`SELECT 1 FROM owners WHERE project_id=${owner.workbenchId} AND extension_id=${owner.extensionId} AND json_type(record_indexes,'$.states') IS NOT NULL`,
+      );
+    expect(await declared()).toHaveLength(1);
     await f.db.transaction((tx) => clearOwnerDocuments(tx, owner));
-    const objects = await f.db.execute(
-      sql`SELECT relname AS name FROM pg_class WHERE starts_with(relname,${saved!.name}) UNION ALL SELECT proname FROM pg_proc WHERE starts_with(proname,${saved!.name})`,
-    );
-    expect(objects.rows).toEqual([]);
+    expect(await declared()).toHaveLength(1);
     const fresh = (await createExtensionStorageDBService(f.db).open({ owner })).records;
-    await fresh.defineIndexes([index]);
+    expect((await fresh.query({ index: index.name })).records).toEqual([]);
     await fresh.commit({ operationId: "seed", edits: [{ recordId: "one", replace: { state: "new" } }] });
     expect((await fresh.aggregate({ index: index.name, groupBy: "state" })).groups).toEqual([
       { value: "new", count: 1 },
@@ -173,7 +168,7 @@ test("identity-order cursors reject a recreated core owner at the same revision"
     const first = await records.query(query);
     expect(first.records[0]?.recordId).toBe("one");
     expect(first.cursor).not.toBeNull();
-    await f.db.execute(sql`DELETE FROM owners WHERE project_id=${owner.workbenchId} AND extension_id='pstdio'`);
+    await f.db.run(sql`DELETE FROM owners WHERE project_id=${owner.workbenchId} AND extension_id='pstdio'`);
     await allocate(createExtensionStorageDBService(f.db), ["two"]);
     const fresh = await records.query(query);
     expect(fresh.records[0]?.recordId).toBe("two");

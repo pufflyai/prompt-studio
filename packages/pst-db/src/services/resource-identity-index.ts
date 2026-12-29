@@ -1,8 +1,12 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { ResourceIdentity } from "pst-api-contracts/extension-kernel";
 import { coreOwnerId } from "pst-sync/records";
-import type { DbClient } from "../db/connection.pglite";
-import { resource_numbers as aliases, resource_numbers as identities, owners as recordOwners } from "../db/schemas.pg";
+import type { DbClient } from "../db/client";
+import {
+  resource_numbers as aliases,
+  resource_numbers as identities,
+  owners as recordOwners,
+} from "../db/sqlite/tables";
 import { assertStorageOwnerAdmitted } from "../db/storage-admission";
 import { storageOwnerKey } from "./extension-storage/storage-owner-key";
 

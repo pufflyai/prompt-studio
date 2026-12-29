@@ -6,7 +6,12 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb as openWorker, sql } from "pst-db";
-import { createLegacyDb as createDb, retryPendingEdit as retry, seedClosedHome as seed } from "pst-db/tools";
+import {
+  createLegacyDb as createDb,
+  retryPendingEdit as retry,
+  retryLegacy,
+  seedClosedHome as seed,
+} from "pst-db/tools";
 import { hashExtensionSource } from "pst-extensions/authoring";
 import { assetBytePaths, createFilesStorageService, readableFilePath, resolveFileStoragePath } from "pst-storage";
 import { migrateBackup } from "./database-backup";
@@ -27,6 +32,11 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     await writeFile(join(installation, "package.json"), JSON.stringify({ name: "records", publisher: "example" }));
     const before = await createDb({ path: file(source) });
     try {
+      await before.pglite.exec(`
+        INSERT INTO operations(owner_id,operation_id,fingerprint,receipt,receipt_indexed)
+        SELECT id,op,'fp','{"remote":{"state":"accepted","admissionFingerprint":"a","indexed":false}}',false
+        FROM owners CROSS JOIN (VALUES ('receipt-1'),('receipt-2')) AS pending(op) WHERE extension_id='example.records'
+      `);
       await before.pglite.query(
         "INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,source_hash,created_at,updated_at) VALUES ('s','example','example.records','Records','local_path',$1,$2,now(),now())",
         [installation, hashExtensionSource(installation)],
@@ -45,21 +55,25 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     const connection = await openWorker({ path: file(next) });
     try {
       await retry(connection.db);
-      expect((await connection.db.execute(sql`SELECT source_path FROM extensions`)).rows).toEqual([
+      expect(await connection.db.all(sql`SELECT source_path FROM extensions`)).toEqual([
         { source_path: join(next, "extensions", "example") },
       ]);
-      const upload = (
-        await connection.db.execute<{ storage_path: string }>(sql`SELECT storage_path FROM files WHERE id='upload'`)
-      ).rows[0]!;
+      const upload = await connection.db.get<{ storage_path: string }>(
+        sql`SELECT storage_path FROM files WHERE id='upload'`,
+      );
       expect(upload.storage_path).toBe(resolveFileStoragePath(join(next, "storage"), "p", "upload"));
       const updated = Buffer.from("edited");
       uploads.writeFileAtPath(upload.storage_path, updated);
-      await connection.db.execute(sql`UPDATE files SET hash=${uploads.computeHash(updated)} WHERE id='upload'`);
+      await connection.db.run(sql`UPDATE files SET hash=${uploads.computeHash(updated)} WHERE id='upload'`);
       expect(await readFile(original, "utf8")).toBe("source");
       expect(await readFile(readable, "utf8")).toBe("source");
       expect(await readFile(await readableFilePath(upload.storage_path, "saved.txt"), "utf8")).toBe("edited");
-      await connection.db.execute(sql`UPDATE projects SET name='After'`);
-      await connection.db.execute(sql`INSERT INTO owners(project_id,extension_id) VALUES('p','example.new')`);
+      // Only the receipt is authoritative on SQLite. An update here must rebuild
+      // the old derived flag from the current facts when travelling back.
+      await connection.db.run(sql`UPDATE operations SET receipt=json_set(receipt,'$.remote.indexed',json('true'))
+        WHERE operation_id='receipt-1'`);
+      await connection.db.run(sql`UPDATE projects SET name='After'`);
+      await connection.db.run(sql`INSERT INTO owners(project_id,extension_id) VALUES('p','example.new')`);
       await rejects(migrateBackup("rollback", next, join(root, "active")), /Close/);
     } finally {
       await connection.close();
@@ -75,7 +89,14 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     expect(await readFile(join(legacy, "local-file"), "utf8")).toBe("updated");
     const restored = await createDb({ path: file(legacy) });
     try {
-      await retry(restored.db);
+      await retryLegacy(restored.db);
+      const receipt = await restored.pglite.query(
+        "SELECT receipt_indexed, receipt->'remote'->'indexed' AS indexed FROM operations WHERE operation_id LIKE 'receipt-%' ORDER BY operation_id",
+      );
+      expect(receipt.rows).toEqual([
+        { receipt_indexed: true, indexed: true },
+        { receipt_indexed: false, indexed: false },
+      ]);
       expect((await restored.pglite.query("SELECT source_path FROM extensions")).rows).toEqual([
         { source_path: join(legacy, "extensions", "example") },
       ]);
@@ -158,7 +179,7 @@ test("rollback of a closed installed upgrade carries subsequent SQLite edits bac
     const upgraded = await openWorker({ path });
     try {
       await retry(upgraded.db);
-      await upgraded.db.execute(sql`UPDATE projects SET name='After switch' WHERE id='p'`);
+      await upgraded.db.run(sql`UPDATE projects SET name='After switch' WHERE id='p'`);
     } finally {
       await upgraded.close();
     }
@@ -168,15 +189,13 @@ test("rollback of a closed installed upgrade carries subsequent SQLite edits bac
       expect((await prior.pglite.query("SELECT name FROM projects WHERE id='p'")).rows).toEqual([
         { name: "After switch" },
       ]);
-      await retry(prior.db);
+      await retryLegacy(prior.db);
     } finally {
       await prior.close();
     }
     const again = await openWorker({ path: join(ready, "pstdio.db") });
     try {
-      expect((await again.db.execute(sql`SELECT name FROM projects WHERE id='p'`)).rows).toEqual([
-        { name: "After switch" },
-      ]);
+      expect(await again.db.all(sql`SELECT name FROM projects WHERE id='p'`)).toEqual([{ name: "After switch" }]);
       await retry(again.db);
     } finally {
       await again.close();

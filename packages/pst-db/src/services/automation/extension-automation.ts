@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { type AutomationRunStatus, automation_runs } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { type AutomationRunStatus, automation_runs } from "../../db/sqlite/tables";
 import { automationRunRecord, getExtensionAutomationOwner } from "./automation-owners";
 
 export const createExtensionAutomationDBService = (db: DbClient) => {

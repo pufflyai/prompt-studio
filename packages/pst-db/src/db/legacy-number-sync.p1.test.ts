@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { createSyncSpace } from "pst-sync/encryption";
 import { coreOwnerId, rememberResourceNumber, resourceNumbers, resourceNumbersDocumentId } from "pst-sync/records";
 import { createRecordStreamSync } from "pst-sync/relay";
-import { createExtensionResourceSequencesDBService } from "../services/extension-resource-sequences";
-import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
+import { createExtensionResourceSequencesDBService } from "../legacy/services/extension-resource-sequences";
+import { createDocumentStorageDBService } from "../legacy/services/extension-storage/document-storage";
+import { createProjectsDBService } from "../legacy/services/projects/projects";
 import { createRelay } from "../services/extension-storage/record-stream-relay.fixture";
-import { createProjectsDBService } from "../services/projects/projects";
 import { createDb } from "./connection.pglite";
 
 test("a refused newer pending creation cannot remove the independently migrated old allocation floor", async () => {

@@ -1,5 +1,5 @@
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import type { watchAssetCollectionRevision } from "./asset-collection-revision";
 
 const proofLifetimeMs = 5 * 60_000;

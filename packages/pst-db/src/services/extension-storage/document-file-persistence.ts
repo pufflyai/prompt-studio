@@ -1,9 +1,8 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents } from "../../db/schemas/documents";
-import { isSqlite } from "../../db/sqlite/driver";
+import type { DbClient } from "../../db/client";
+import { documents } from "../../db/sqlite/tables/documents";
 import { withDocumentFileBatch } from "./document-file-context";
 import { type DocumentFileHead, documentFilesFor, trackDocumentFiles } from "./document-files";
 import { ensureStorageOwner, storageOwnerKey } from "./storage-owner-key";
@@ -86,8 +85,7 @@ export const saveLocalFileDocumentStates = async (
   const rows = await tx
     .select()
     .from(documents)
-    .where(and(eq(documents.owner_id, ownerId), inArray(documents.key, [...states.keys()])))
-    .for("update");
+    .where(and(eq(documents.owner_id, ownerId), inArray(documents.key, [...states.keys()])));
   if (rows.some((row) => row.kind !== "local")) throw new Error("Only local documents can be saved as markers");
 
   const replacements = await withDocumentFileBatch(
@@ -99,7 +97,7 @@ export const saveLocalFileDocumentStates = async (
     }),
   );
   if (replacements.length)
-    await tx.execute(sql`WITH incoming(id, revision, state_sha256, state_bytes) AS (VALUES ${sql.join(replacements, sql`, `)}) UPDATE documents AS document
+    await tx.all(sql`WITH incoming(id, revision, state_sha256, state_bytes) AS (VALUES ${sql.join(replacements, sql`, `)}) UPDATE documents AS document
       SET revision = incoming.revision, folded_revision = incoming.revision,
           state_sha256 = incoming.state_sha256, state_bytes = incoming.state_bytes
       FROM incoming
@@ -123,7 +121,7 @@ export const ensureFileDocument = async (
 ) => {
   if (input.key.startsWith('["editor-room",'))
     throw new Error("Private editor rooms cannot be opened as shared documents");
-  const [existing] = await tx.select().from(documents).where(fileDocumentWhere(input.owner, input.key)).for("update");
+  const [existing] = await tx.select().from(documents).where(fileDocumentWhere(input.owner, input.key));
   if (existing) {
     if (existing.kind === "room") throw new Error("A private editor room cannot be opened as a shared document");
     if (existing.kind === "local" && input.kind === "shared" && input.key.startsWith('["native-markdown",')) {
@@ -196,20 +194,14 @@ export const insertFileDocuments = async (tx: Transaction, files: Files, inputs:
   if (!inputs.length) return [];
   // Sibling saves in this transaction can overlap during file preparation.
   // Reserve the entire range first. sqlite_sequence has no unique index on name.
-  const allocated = isSqlite(tx)
-    ? await tx
-        .execute<{ seq: number }>(sql`
+  const allocated = await tx
+    .all<{ seq: number }>(sql`
           INSERT INTO sqlite_sequence(rowid, name, seq)
           VALUES ((SELECT rowid FROM sqlite_sequence WHERE name='documents'), 'documents', ${inputs.length})
           ON CONFLICT(rowid) DO UPDATE SET seq = seq + excluded.seq
           RETURNING seq
         `)
-        .then(({ rows }) => inputs.map((_, index) => ({ id: rows[0]!.seq - inputs.length + index + 1 })))
-    : (
-        await tx.execute<{ id: string }>(
-          sql`SELECT nextval(pg_get_serial_sequence('documents','id'))::text AS id FROM generate_series(1,${inputs.length})`,
-        )
-      ).rows;
+    .then((rows) => inputs.map((_, index) => ({ id: rows[0]!.seq - inputs.length + index + 1 })));
   const values = await withDocumentFileBatch(
     files,
     inputs.map((input, index) => (writer) => prepareFileDocument(tx, writer, input, Number(allocated[index]!.id))),

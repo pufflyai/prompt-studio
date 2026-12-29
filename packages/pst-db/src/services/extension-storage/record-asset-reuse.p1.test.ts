@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createRecordStreamSync } from "pst-sync/relay";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createAssets, createRelay } from "./record-stream-relay.fixture";
 
@@ -27,7 +27,7 @@ const device = async (
   fixture: ReturnType<typeof createRelay>,
   options: { limits?: { bytes: number; updates: number } } = {},
 ) => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const timestamp = new Date().toISOString();
   await db

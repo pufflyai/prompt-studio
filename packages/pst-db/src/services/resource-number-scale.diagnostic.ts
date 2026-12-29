@@ -6,7 +6,7 @@ import { createSyncSpace, sealUpdate } from "pst-sync/encryption";
 import { editResourceDocument } from "pst-sync/records";
 import { createRecordStreamSync, encodeRecordFrame } from "pst-sync/relay";
 import { completeBenchmarkWorker, measure, runBenchmarkCase } from "storage-scale-fixture";
-import { createDb } from "../db/connection.pglite";
+import { createDb } from "../db/sqlite/remote";
 import { createExtensionResourceSequencesDBService } from "./extension-resource-sequences";
 import { createDocumentStorageDBService } from "./extension-storage/document-storage";
 import { createRelay } from "./extension-storage/record-stream-relay.fixture";
@@ -33,14 +33,12 @@ const prepare = async (root: string) => {
       });
       emit("fixture-progress", { records: offset + 1_000, acceptedTiming: false });
     }
-    await documents.flushStatistics();
-    const result = await connection.db.execute<{ records: number }>(
-      sql`SELECT count(*)::int AS records FROM resource_numbers WHERE current AND project_id = ${project.id}`,
+    const result = await connection.db.all<{ records: number }>(
+      sql`SELECT count(*) AS records FROM resource_numbers WHERE current AND project_id = ${project.id}`,
     );
-    assert.equal(result.rows[0]!.records, count);
+    assert.equal(result[0]!.records, count);
     await writeFile(join(root, "fixture.json"), JSON.stringify({ projectId: project.id, count }));
   } finally {
-    await documents.flushStatistics();
     await connection.close();
   }
 };
@@ -142,10 +140,10 @@ const sample = async (root: string) => {
     const downloaded = await measure(() => download.synchronize());
     const requests = { reads: relay.requests.reads - before.reads, blobs: relay.requests.blobs - before.blobs };
     assert(requests.reads + requests.blobs < 1_000);
-    const result = await target.db.execute<{ records: number }>(
-      sql`SELECT count(*)::int AS records FROM resource_numbers WHERE current AND project_id = ${owner.workbenchId}`,
+    const result = await target.db.all<{ records: number }>(
+      sql`SELECT count(*) AS records FROM resource_numbers WHERE current AND project_id = ${owner.workbenchId}`,
     );
-    assert.equal(result.rows[0]!.records, count + 3);
+    assert.equal(result[0]!.records, count + 3);
     assert.deepEqual(
       await targetNumbers.identity({ projectId: metadata.projectId, extensionId, kind: "item", id: collisionId }),
       {
@@ -156,10 +154,8 @@ const sample = async (root: string) => {
       },
     );
     assert((await download.status()).downloaded);
-    emit("new-device-download", { ...downloaded, value: undefined, requests, records: result.rows[0]!.records });
+    emit("new-device-download", { ...downloaded, value: undefined, requests, records: result[0]!.records });
   } finally {
-    await documents.flushStatistics();
-    await targetDocuments?.flushStatistics();
     await target?.close();
     await source.close();
   }

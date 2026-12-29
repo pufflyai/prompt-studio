@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { resource_links, sessions, workspaces } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { resource_links, sessions, workspaces } from "../../db/sqlite/tables";
 import { ensureStorageOwner } from "../extension-storage/storage-owner-key";
 import { sessionColumns, workspaceColumns } from "../legacy-resource-links";
 
@@ -45,7 +45,7 @@ export const retainSessionWorkspaceContext = async (
 export const createWorkspaceSessionsDBService = (db: DbClient) => {
   const link = (workspaceId: string, sessionId: string) =>
     db.transaction(async (tx) => {
-      const [session] = await tx.select().from(sessions).where(eq(sessions.id, sessionId)).for("update");
+      const [session] = await tx.select().from(sessions).where(eq(sessions.id, sessionId));
       const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.id, workspaceId));
       if (!session || !workspace || workspace.project_id !== session.project_id)
         throw new Error("Workspace does not belong to the session project.");

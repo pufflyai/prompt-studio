@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { drizzle } from "drizzle-orm/pglite";
-import { pruneDocumentFiles } from "../../services/extension-storage/document-file-retention";
+import { pruneDocumentFiles } from "../../legacy/services/extension-storage/document-file-retention";
 import { attachDocumentCollector, documentFilesFor } from "../../services/extension-storage/document-files";
 import {
   attachIndexNodeFiles,

@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, inArray, not, or, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { board_views } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { board_views } from "../../db/sqlite/tables";
 import { type PageQuery, pageBoundary, pageLimit, queryPage } from "../query-page";
 import {
   type BoardScope,

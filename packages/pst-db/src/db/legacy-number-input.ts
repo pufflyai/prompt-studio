@@ -4,9 +4,9 @@ import { isDeepStrictEqual } from "node:util";
 import { sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { resourceNumbersDocumentId } from "pst-sync/records";
-import { exportDocumentFiles } from "../services/extension-storage/document-file-export";
+import { exportDocumentFiles } from "../legacy/services/extension-storage/document-file-export";
+import { storageOwnerKey } from "../legacy/services/extension-storage/storage-owner-key";
 import { withDocumentFileTransaction } from "../services/extension-storage/document-files";
-import { storageOwnerKey } from "../services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import type { documents } from "./schemas/documents";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";
@@ -40,26 +40,32 @@ export const prepareLegacyNumberInput = async (db: DbClient, database: string, o
       archive: () => `legacy-number-${id}-${graphHash}-documents`,
     },
     async (input) =>
-      withDocumentFileTransaction(db, async (tx) => {
-        const {
-          rows: [current],
-        } = await tx.execute<Record<string, unknown>>(
-          sql`SELECT * FROM documents WHERE owner_id=${id} AND key=${resourceNumbersDocumentId}`,
-        );
-        const { source_owner, files, ...original } = input;
-        if (
-          !isDeepStrictEqual(source_owner, owner) ||
-          !current ||
-          !isDeepStrictEqual(normalize(current), original) ||
-          !isDeepStrictEqual(await exportDocumentFiles(tx, owner.workbenchId, normalize(current)), files)
-        )
-          throw new Error("Legacy number input changed during admission");
-      }),
+      withDocumentFileTransaction(
+        db,
+        async (tx: import("../legacy/services/extension-storage/ordered-sql").OrderedTransaction) => {
+          const {
+            rows: [current],
+          } = await tx.execute<Record<string, unknown>>(
+            sql`SELECT * FROM documents WHERE owner_id=${id} AND key=${resourceNumbersDocumentId}`,
+          );
+          const { source_owner, files, ...original } = input;
+          if (
+            !isDeepStrictEqual(source_owner, owner) ||
+            !current ||
+            !isDeepStrictEqual(normalize(current), original) ||
+            !isDeepStrictEqual(await exportDocumentFiles(tx, owner.workbenchId, normalize(current)), files)
+          )
+            throw new Error("Legacy number input changed during admission");
+        },
+      ),
     async (input) =>
-      withDocumentFileTransaction(db, async (tx) => {
-        const row = normalize(input);
-        return { ...row, source_owner: owner, files: await exportDocumentFiles(tx, owner.workbenchId, row) };
-      }),
+      withDocumentFileTransaction(
+        db,
+        async (tx: import("../legacy/services/extension-storage/ordered-sql").OrderedTransaction) => {
+          const row = normalize(input);
+          return { ...row, source_owner: owner, files: await exportDocumentFiles(tx, owner.workbenchId, row) };
+        },
+      ),
   );
   if (!snapshot) return async () => {};
   if (database !== ":memory:") {

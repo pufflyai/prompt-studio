@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { ExtensionConnectionSignInScope } from "pst-api-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import type { ExtensionConnectionCheck } from "../../db/schemas/credentials";
-import { preferences } from "../../db/schemas/preferences";
-import type { JsonObject } from "../../db/schemas/types";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import type { DbClient } from "../../db/client";
+import type { ExtensionConnectionCheck } from "../../db/sqlite/tables/credentials";
+import { preferences } from "../../db/sqlite/tables/preferences";
+import type { JsonObject } from "../../db/sqlite/tables/types";
+
 import {
   type CredentialKey,
   createExtensionCredentialsDBService,
@@ -53,7 +53,7 @@ const wherePreference = (key: ReturnType<typeof connectionPreference>) =>
     eq(preferences.key, key.key),
   );
 const whereKey = (key: ConnectionKey) => wherePreference(connectionPreference(key));
-const connectionRows = sql`starts_with(${preferences.key}, 'connection:') AND ${preferences.scope} IN ('project', 'global')`;
+const connectionRows = sql`instr(${preferences.key}, 'connection:')=1 AND ${preferences.scope} IN ('project', 'global')`;
 
 const selectRevocationCredential = async (
   store: ReturnType<typeof createExtensionCredentialsDBService>,
@@ -140,10 +140,7 @@ export const createExtensionConnectionsDBService = (db: DbClient) => {
         .onConflictDoUpdate({
           target: [preferences.scope, preferences.scope_id, preferences.extension_id, preferences.key],
           set: {
-            value: dialectExpression(
-              sql`${preferences.value} || ${JSON.stringify({ base_url: value.base_url, auth_type: value.auth_type, auth_header_name: value.auth_header_name })}::jsonb`,
-              sql`json_set(${preferences.value},'$.base_url',${value.base_url},'$.auth_type',${value.auth_type},'$.auth_header_name',${value.auth_header_name ?? null})`,
-            ),
+            value: sql`json_set(${preferences.value},'$.base_url',${value.base_url},'$.auth_type',${value.auth_type},'$.auth_header_name',${value.auth_header_name ?? null})`,
             updated_at: stamp,
           },
         });

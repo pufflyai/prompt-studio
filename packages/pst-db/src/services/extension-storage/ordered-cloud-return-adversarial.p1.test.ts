@@ -3,8 +3,8 @@ import { and, isNotNull, isNull, sql } from "drizzle-orm";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createRecordStreamSync } from "pst-sync/relay";
 import type { Json } from "pst-sync-contracts";
-import { createDb } from "../../db/connection.pglite";
-import { storage_ordered_operations as operations, projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { operations, projects } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createOrderedCloudReturn } from "./ordered-cloud-return";
 import { orderedReturnLimits, readOrderedReturnState } from "./ordered-return";
@@ -27,7 +27,7 @@ const network = async (count: number) => {
   const documentId = await space.documentId(JSON.stringify([owner.extensionId, "record-stream"]));
   const { relay } = createRelay();
   const device = async () => {
-    const { db, close } = await createDb({ path: ":memory:" });
+    const { db, close } = createDb({ path: ":memory:" });
     cleanup.push(close);
     const now = new Date().toISOString();
     await db
@@ -47,7 +47,7 @@ const network = async (count: number) => {
     });
     const pending = async () => {
       const [row] = await db
-        .select({ count: sql<number>`count(*)::int` })
+        .select({ count: sql<number>`count(*)` })
         .from(operations)
         .where(
           and(orderedOwnerWhere(operations, owner), isNotNull(operations.envelope), isNull(operations.settled_epoch)),
@@ -141,11 +141,11 @@ test("a crash between sign-out fold pages loses nothing and the next sign-out fi
   const [laptop, desktop] = devices as [(typeof devices)[0], (typeof devices)[0]];
   await desktop.save("seed", { replace: { title: "seed" } });
   await syncAll();
-  // 450 unsent single-record saves span three fold pages of 200 records; two saves per record for 50 of them.
+  // Two saves per record ensure every page has work regardless of traversal order.
   const count = 450;
   for (let index = 0; index < count; index += 1) await laptop.save(`R${index}`, { replace: { n: index } });
-  for (let index = 0; index < 50; index += 1) await laptop.save(`R${index}`, { set: { "/n": index + 1000 } });
-  expect(await laptop.pending()).toBe(count + 50);
+  for (let index = 0; index < count; index += 1) await laptop.save(`R${index}`, { set: { "/n": index + 1000 } });
+  expect(await laptop.pending()).toBe(count * 2);
   // Crash on the third transaction: marker + first page commit, the second page never does.
   let transactions = 0;
   const crashing = new Proxy(laptop.db, {
@@ -162,23 +162,20 @@ test("a crash between sign-out fold pages loses nothing and the next sign-out fi
   await expect(createOrderedCloudReturn(crashing as never, { changed: () => {} }).signOut()).rejects.toThrow();
   expect(await laptop.state()).toBe("signed-out");
   const partial = await laptop.pending();
-  expect(partial).toBeLessThan(count + 50);
+  expect(partial).toBeLessThan(count * 2);
   expect(partial).toBeGreaterThan(count);
-  for (const index of [0, 49, 50, 449])
-    expect(await laptop.value(`R${index}`)).toEqual({ n: index < 50 ? index + 1000 : index });
+  for (const index of [0, 49, 50, 449]) expect(await laptop.value(`R${index}`)).toEqual({ n: index + 1000 });
   // Restart: still signed out, so the account refresh signs out again.
   await laptop.service.cloudReturn.signOut();
   expect(await laptop.pending()).toBe(count);
-  for (const index of [0, 49, 50, 449])
-    expect(await laptop.value(`R${index}`)).toEqual({ n: index < 50 ? index + 1000 : index });
+  for (const index of [0, 49, 50, 449]) expect(await laptop.value(`R${index}`)).toEqual({ n: index + 1000 });
   // Signing back in: 450 created records exceed the hold limit, so apply first.
   await laptop.service.cloudReturn.release([owner.workbenchId]);
   await syncAll();
   if ((await laptop.state()) === "held") await laptop.service.cloudReturn.apply(owner.workbenchId);
   await syncAll();
   expect(await laptop.pending()).toBe(0);
-  for (const index of [0, 49, 50, 449])
-    expect(await desktop.value(`R${index}`)).toEqual({ n: index < 50 ? index + 1000 : index });
+  for (const index of [0, 49, 50, 449]) expect(await desktop.value(`R${index}`)).toEqual({ n: index + 1000 });
 }, 120_000);
 
 test("a device that never left is not held for review after a burst of saves", async () => {

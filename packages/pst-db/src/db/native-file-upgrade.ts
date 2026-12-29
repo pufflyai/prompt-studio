@@ -3,12 +3,12 @@ import { isDeepStrictEqual } from "node:util";
 import { eq, inArray, sql } from "drizzle-orm";
 import type { NativeTextTarget } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
-import { withDocumentFileBatch } from "../services/extension-storage/document-file-context";
 import {
   type FileDocumentInput,
   insertFileDocuments,
   readFileDocumentHead,
-} from "../services/extension-storage/document-file-persistence";
+} from "../legacy/services/extension-storage/document-file-persistence";
+import { withDocumentFileBatch } from "../services/extension-storage/document-file-context";
 import { documentFilesFor, trackDocumentFiles } from "../services/extension-storage/document-files";
 import { nativeDocumentId, roomDocumentId } from "../services/extension-storage/document-kind";
 import type { DbClient } from "./connection.pglite";

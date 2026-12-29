@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { eq, getTableColumns, getTableName, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import {
   storage_ordered_operations,

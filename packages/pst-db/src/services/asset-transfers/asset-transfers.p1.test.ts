@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import { projects } from "../../db/schemas.pg";
+import { projects } from "../../db/sqlite/tables";
 import { createExtensionStorageFixture } from "../extension-storage/extension-storage.fixture";
 import { createAssetTransfersDBService } from "./asset-transfers";
 
@@ -20,11 +20,11 @@ test("transfer retries and cancellation belong to an integer owner and clear whe
     expect(cancelled?.cancelled_at).toBeString();
     expect(await transfers.cancel(owner, "same-operation")).toEqual(cancelled);
     expect((await transfers.get(otherProject, "same-operation"))?.cancelled_at).toBeNull();
-    const rows = await fixture.db.execute<{ id: number; project_id: string; extension_id: string }>(sql`
+    const rows = await fixture.db.all<{ id: number; project_id: string; extension_id: string }>(sql`
       SELECT owners.id, owners.project_id, owners.extension_id FROM asset_transfers
       JOIN owners ON asset_transfers.owner_id=owners.id ORDER BY owners.id`);
-    expect(rows.rows).toHaveLength(3);
-    expect(new Set(rows.rows.map((row) => row.id)).size).toBe(3);
+    expect(rows).toHaveLength(3);
+    expect(new Set(rows.map((row) => row.id)).size).toBe(3);
     await fixture.db.delete(projects).where(eq(projects.id, fixture.projectAId));
     const stamp = new Date().toISOString();
     await fixture.db.insert(projects).values({

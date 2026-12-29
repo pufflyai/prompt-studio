@@ -1,15 +1,16 @@
 import { and, eq } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { coreOwnerId, resourceNumbersDocumentId } from "pst-sync/records";
-import { runDocumentTransaction } from "../services/extension-storage/document-persistence";
-import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
-import { storageOwnerKey } from "../services/extension-storage/storage-owner-key";
+import { runDocumentTransaction } from "../legacy/services/extension-storage/document-persistence";
+import { ensureOrderedOwner } from "../legacy/services/extension-storage/ordered-owner";
+import { createOrderedWriter, readOrderedRecords } from "../legacy/services/extension-storage/ordered-writer";
+import { storageOwnerKey } from "../legacy/services/extension-storage/storage-owner-key";
 import {
   legacyNumberBatches,
   numberEditBatches,
   planResourceNumberBatch,
   saveResourceNumberEdits,
-} from "../services/resource-number-upgrade";
+} from "../legacy/services/resource-number-upgrade";
 import type { DbClient } from "./connection.pglite";
 import { retainLegacyNumberHistory } from "./legacy-number-history";
 import { prepareLegacyNumberInput } from "./legacy-number-input";
@@ -43,16 +44,18 @@ export const convertLegacyNumbers = async (
       async () => {},
     ),
   );
-  const documents = createDocumentStorageDBService(db);
+
   try {
     const archive = await prepareLegacyNumberInput(db, database, owner);
     await rebuildLegacyNumberProjection(db, owner, signal);
-    const records = documents.open({ owner }).records;
+    await ensureOrderedOwner(db, owner);
+    const { commit } = createOrderedWriter(db, owner);
+    const records = { readMany: (ids: string[]) => readOrderedRecords(db, owner, ids) };
     for (const batch of legacyNumberBatches(loaded.document)) {
       signal?.throwIfAborted();
       for (const edits of numberEditBatches(await planResourceNumberBatch(records, batch))) {
         signal?.throwIfAborted();
-        await records.transaction((transaction) => saveResourceNumberEdits(transaction, edits));
+        await saveResourceNumberEdits({ commit }, edits);
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
@@ -62,6 +65,5 @@ export const convertLegacyNumbers = async (
     await db.delete(storage_documents).where(where);
   } finally {
     loaded.document.destroy();
-    await documents.flushStatistics();
   }
 };

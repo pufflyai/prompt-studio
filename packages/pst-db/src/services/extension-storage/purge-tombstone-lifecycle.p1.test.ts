@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { createSyncSpace } from "pst-sync/encryption";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { compactOrderedTombstones } from "./compact-tombstones";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
@@ -92,7 +92,7 @@ test("a SQL-purged native deleted value restores after a disk restart without Cl
     expect((await purgeOrderedTombstones(f.db, owner, new Date(Date.now() + 31 * 86_400_000))).removed).toBe(1);
     await f.close();
     firstClosed = true;
-    const connection = await createDb({ path });
+    const connection = createDb({ path });
     const service = createDocumentStorageDBService(connection.db);
     try {
       const reopened = service.open({ owner, textFields: [{ prefix: "card", fields: ["/description"] }] }).records;
@@ -100,7 +100,6 @@ test("a SQL-purged native deleted value restores after a disk restart without Cl
       await reopened.commit({ operationId: "restore-native-purge", edits: [{ recordId: "card", deleted: false }] });
       expect((await reopened.read("card")).value).toEqual({ description: "edited 日本語 before deletion" });
     } finally {
-      await service.flushStatistics();
       await connection.close();
     }
   } finally {
@@ -144,8 +143,6 @@ test("a founding checkpoint carries SQL-purged deletion authority into another d
     await records.commit({ operationId: "restore-cold-checkpoint", edits: [{ recordId: "card", deleted: false }] });
     expect((await records.read("card")).value).toEqual(value);
   } finally {
-    await service.flushStatistics();
-    await target.svc.flushStatistics();
     await target.close();
     await f.close();
   }
@@ -158,15 +155,12 @@ test("purge rollback and damaged cold authority never fabricate absence or parti
     await f.records.commit({ operationId: "delete-atomic-purge", edits: [{ recordId: "card", deleted: true }] });
     const before = await f.records.read("card");
     await compactOrderedTombstones(f.db, f.owner);
-    await f.db.execute(
-      sql`CREATE FUNCTION reject_purge() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'purge interrupted'; END $$`,
-    );
-    await f.db.execute(
-      sql`CREATE TRIGGER reject_purge BEFORE DELETE ON records FOR EACH ROW EXECUTE FUNCTION reject_purge()`,
+    await f.db.run(
+      sql`CREATE TRIGGER reject_purge BEFORE DELETE ON records BEGIN SELECT RAISE(ABORT,'purge interrupted'); END`,
     );
     await expect(purgeOrderedTombstones(f.db, f.owner, new Date(Date.now() + 31 * 86_400_000))).rejects.toThrow();
     expect(await f.records.read("card")).toEqual(before);
-    await f.db.execute(sql`DROP TRIGGER reject_purge ON records`);
+    await f.db.run(sql`DROP TRIGGER reject_purge`);
     expect((await purgeOrderedTombstones(f.db, f.owner, new Date(Date.now() + 31 * 86_400_000))).removed).toBe(1);
     const saved = await withOrderedOwner(f.db, f.owner, async (_journal, tx) => {
       const pages = createRetainedPages<RetainedRecord>(tx, f.owner, "tombstones");

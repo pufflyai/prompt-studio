@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { sql, storage_ordered_operations } from "pst-db";
+import { operations, sql } from "pst-db";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { artifactFilesFixture } from "./artifact-files.fixture";
 import { withStorageObservation } from "./storage-observation";
@@ -12,8 +12,7 @@ test("projecting native file bytes does not author redundant ordered metadata sa
     const recordId = f.recordId("documents/note.md");
     const source = await f.storage.records.bindText({ recordId, documentKey: "e".repeat(64), content: "original" });
     const text = f.deps.extensionStorageService.openNativeTextDocument({ owner: f.owner, fileId: source.documentKey });
-    const authored = async () =>
-      (await f.db.select({ count: sql<number>`count(*)` }).from(storage_ordered_operations))[0]!.count;
+    const authored = async () => (await f.db.select({ count: sql<number>`count(*)` }).from(operations))[0]!.count;
     const before = await authored();
     const observed = await withStorageObservation({}, () => mount.readText("note.md"));
     await withStorageObservation(observed.versions, async () => {

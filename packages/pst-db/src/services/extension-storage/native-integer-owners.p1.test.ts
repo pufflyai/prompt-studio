@@ -38,16 +38,14 @@ test("native rooms and unfinished file saves follow owner deletion and recreatio
       }
     };
     expect(await read(first, rooms[0]!.id)).toBe("Before 🦉");
-    const before = await f.db.execute<{ owner_id: number }>(sql`SELECT owner_id FROM documents
+    const before = await f.db.all<{ owner_id: number }>(sql`SELECT owner_id FROM documents
       WHERE key=${roomDocumentId(rooms[0]!.id)}`);
-    expect(before.rows[0]!.owner_id).toBeNumber();
-    await f.db.execute(sql`DELETE FROM owners WHERE project_id=${first.workbenchId}
+    expect(before[0]!.owner_id).toBeNumber();
+    await f.db.run(sql`DELETE FROM owners WHERE project_id=${first.workbenchId}
       AND extension_id=${first.extensionId}`);
     expect(
-      (
-        await f.db.execute(sql`SELECT 1 FROM file_projections
-      WHERE owner_id=${before.rows[0]!.owner_id}`)
-      ).rows,
+      await f.db.all(sql`SELECT 1 FROM file_projections
+      WHERE owner_id=${before[0]!.owner_id}`),
     ).toEqual([]);
     await expect(read(first, rooms[0]!.id)).rejects.toThrow("not found");
     expect(await f.svc.nativeFileProjections.read({ owner: first, documentKey })).toBeUndefined();
@@ -55,13 +53,11 @@ test("native rooms and unfinished file saves follow owner deletion and recreatio
     expect(await read(other, rooms[1]!.id)).toBe("Before 🦉");
     const fresh = await f.svc.nativeRooms.create({ owner: first, documentKey, target, state: await state("After") });
     // A restored room may reuse its stable room ID and revision under the recreated owner.
-    await f.db.execute(
-      sql`UPDATE documents SET key=${roomDocumentId(rooms[0]!.id)} WHERE key=${roomDocumentId(fresh.id)}`,
-    );
+    await f.db.run(sql`UPDATE documents SET key=${roomDocumentId(rooms[0]!.id)} WHERE key=${roomDocumentId(fresh.id)}`);
     expect(await read(first, rooms[0]!.id)).toBe("After");
-    const after = await f.db.execute<{ owner_id: number }>(sql`SELECT owner_id FROM documents
+    const after = await f.db.all<{ owner_id: number }>(sql`SELECT owner_id FROM documents
       WHERE key=${roomDocumentId(rooms[0]!.id)}`);
-    expect(after.rows[0]!.owner_id).not.toBe(before.rows[0]!.owner_id);
+    expect(after[0]!.owner_id).not.toBe(before[0]!.owner_id);
     expect((await Array.fromAsync(f.svc.nativeRooms.pending())).map((row) => row.owner)).toEqual(
       expect.arrayContaining([first, other]),
     );

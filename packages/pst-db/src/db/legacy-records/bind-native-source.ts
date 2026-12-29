@@ -13,12 +13,12 @@ import {
   recordTextBindingUpdate,
 } from "pst-sync/records";
 import { importTextSource } from "pst-sync/text";
-import { runDocumentTransaction } from "../../services/extension-storage/document-persistence";
-import { nativeDocumentId, readNativeTextIn } from "../../services/extension-storage/native-record-projection";
-import { lockRecordOwner, saveRecordChanges } from "../../services/extension-storage/record-changes";
-import { readProjectedRecords } from "../../services/extension-storage/record-queries";
-import { resourceDocumentId } from "../../services/extension-storage/resource-document-persistence";
-import { storageOwnerKey } from "../../services/extension-storage/storage-owner-key";
+import { runDocumentTransaction } from "../../legacy/services/extension-storage/document-persistence";
+import { nativeDocumentId, readNativeTextIn } from "../../legacy/services/extension-storage/native-record-projection";
+import { lockRecordOwner, saveRecordChanges } from "../../legacy/services/extension-storage/record-changes";
+import { readProjectedRecords } from "../../legacy/services/extension-storage/record-point-queries";
+import { resourceDocumentId } from "../../legacy/services/extension-storage/resource-document-persistence";
+import { storageOwnerKey } from "../../legacy/services/extension-storage/storage-owner-key";
 import type { DbClient } from "../connection.pglite";
 import { documents } from "../schemas/documents";
 import { nativeSourceAddressIn } from "./native-source-address";

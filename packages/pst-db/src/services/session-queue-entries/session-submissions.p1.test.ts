@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../../db/connection.pglite";
-import { session_submissions } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { session_submissions } from "../../db/sqlite/tables";
 import { createProjectsDBService } from "../projects/projects";
 import { createSessionsDBService } from "../sessions/sessions";
 import { createSessionQueueEntriesDBService } from "./session-queue-entries";
@@ -18,7 +18,7 @@ let identity: {
   fingerprint: string;
 };
 beforeEach(async () => {
-  connection = await createDb({ path: ":memory:" });
+  connection = createDb({ path: ":memory:" });
   sessions = createSessionsDBService(connection.db);
   queue = createSessionQueueEntriesDBService(connection.db);
   const project = await createProjectsDBService(connection.db).create({ name: "Receipts" });

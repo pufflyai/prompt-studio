@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { projects, storage_personal_history } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects, storage_personal_history } from "../../db/sqlite/tables";
 import { createPersonalHistoryIndex } from "./personal-history-index";
+import { traceQueries } from "./sqlite-trace.fixture";
 import { ensureStorageOwner } from "./storage-owner-key";
 
 test("a cold personal-history point read does not hydrate the owner's history", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   try {
     const now = new Date().toISOString();
     await db
@@ -33,14 +34,11 @@ test("a cold personal-history point read does not hydrate the owner's history", 
           },
         })),
       );
-    const query = db.$client.query.bind(db.$client);
     let hydrated = 0;
-    db.$client.query = async <T>(...args: Parameters<typeof query>) => {
-      const result = await query<T>(...args);
-      if (String(args[0]).includes('from "history_rows"')) hydrated += result.rows.length;
-      return result;
-    };
-    const index = createPersonalHistoryIndex(db);
+    const traced = await traceQueries(db, (query, _params, count) => {
+      if (query.includes('from "history_rows"')) hydrated += count;
+    });
+    const index = createPersonalHistoryIndex(traced);
     const owner = { workbenchId: "history-scale", extensionId: "private" };
     expect(await index.get(owner, "sessions", "session-0002")).toMatchObject({ id: "session-0002" });
     expect(hydrated).toBeLessThanOrEqual(1);

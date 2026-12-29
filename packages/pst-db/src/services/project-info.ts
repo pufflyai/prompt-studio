@@ -6,7 +6,7 @@ import {
   writeProjectInfo,
 } from "pst-sync/records";
 import * as Y from "yjs";
-import type { DbClient } from "../db/connection.pglite";
+import type { DbClient } from "../db/client";
 import { createDocumentStorageDBService } from "./extension-storage/document-storage";
 
 /** The synced name and git remote of each project, owned by core like resource numbers. */

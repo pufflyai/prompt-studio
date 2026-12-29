@@ -1,11 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, sql } from "drizzle-orm";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
-import { formatDatabasePrefix } from "../services/extension-storage/record-format-key";
-import { dropRecordIndexObjects, queryDefinitionName } from "../services/extension-storage/record-index-lifecycle";
-import { recordIndexRows, saveRecordIndexRow } from "../services/extension-storage/record-index-rows";
+import { formatDatabasePrefix } from "../legacy/services/extension-storage/record-format-key";
+import {
+  dropRecordIndexObjects,
+  queryDefinitionName,
+} from "../legacy/services/extension-storage/record-index-lifecycle";
+import { recordIndexRows, saveRecordIndexRow } from "../legacy/services/extension-storage/record-index-rows";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
 import { decodeProjectionValue } from "../services/extension-storage/record-projection-codec";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import { readUpgradeRows } from "./upgrade-rows";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";

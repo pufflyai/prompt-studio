@@ -8,21 +8,21 @@ import {
   type StorageGroup,
   type StorageSaveOutcome,
 } from "pst-sync-contracts";
-import { createCommitQueue } from "../../services/extension-storage/commit-queue";
-import { dataMigrationContext } from "../../services/extension-storage/data-migration-context";
-import { readDocumentRetry, rememberDocumentRetry } from "../../services/extension-storage/document-retries";
-import { lockRecordOwner, saveRecordChanges } from "../../services/extension-storage/record-changes";
-import type { RecordDependencies } from "../../services/extension-storage/record-dependencies";
+import { readDocumentRetry, rememberDocumentRetry } from "../../legacy/services/extension-storage/document-retries";
+import { lockRecordOwner, saveRecordChanges } from "../../legacy/services/extension-storage/record-changes";
+import type { RecordDependencies } from "../../legacy/services/extension-storage/record-dependencies";
 import {
   createRecordQueries,
   listProjectedRecords,
   readProjectedRecords,
-} from "../../services/extension-storage/record-queries";
+} from "../../legacy/services/extension-storage/record-queries";
 import {
   loadResourceDocuments,
   resourceDocumentId,
-} from "../../services/extension-storage/resource-document-persistence";
-import type { NumberChange } from "../../services/extension-storage/resource-number-repair";
+} from "../../legacy/services/extension-storage/resource-document-persistence";
+import type { NumberChange } from "../../legacy/services/extension-storage/resource-number-repair";
+import { createCommitQueue } from "../../services/extension-storage/commit-queue";
+import { dataMigrationContext } from "../../services/extension-storage/data-migration-context";
 import type { DbClient } from "../connection.pglite";
 import { bindNativeRecordSource } from "./bind-native-source";
 import { prepareNativeRecordWrite } from "./native-record-write";

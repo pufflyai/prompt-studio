@@ -1,5 +1,5 @@
 import { type SQLWrapper, sql } from "drizzle-orm";
-import type { DbClient } from "../db/connection.pglite";
+import type { DbClient } from "../db/client";
 
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 // Text files have independent histories. Any other owner state needs explicit conflict resolution.
@@ -22,7 +22,7 @@ export const textOnlyOwnerSql = (alias: string) => {
     AND ${owner}.state_bytes = 0 AND NOT ${owner}.skipped AND ${owner}.receipt_root IS NULL
     AND NOT EXISTS (SELECT 1 FROM records r WHERE r.owner_id=${owner}.id)
     AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.owner_id=${owner}.id
-      AND (d.kind <> 'shared' OR NOT starts_with(d.key, '["text-file",')))
+      AND (d.kind <> 'shared' OR NOT instr(d.key, '["text-file",')=1))
     AND NOT EXISTS (SELECT 1 FROM resource_links l WHERE l.source_owner=${owner}.id OR l.target_owner=${owner}.id)
     AND ${sql.join(
       otherStorage.map(
@@ -45,12 +45,12 @@ export const mergeTextOwnerHistories = async (
   to: string,
   excluded: readonly string[] = [],
 ) => {
-  const { rows } = await tx.execute<{ previous: number; canonical: number }>(sql`
+  const rows = await tx.all<{ previous: number; canonical: number }>(sql`
     SELECT a.id AS previous,b.id AS canonical FROM owners a JOIN owners b USING (project_id)
     WHERE a.extension_id=${from} AND b.extension_id=${to}
       AND ${availableIdentityProject(sql`a.project_id`, excluded)}`);
   for (const { previous, canonical } of rows) {
-    await tx.execute(sql`UPDATE documents SET owner_id=${canonical} WHERE owner_id=${previous}`);
-    await tx.execute(sql`DELETE FROM owners WHERE id=${previous}`);
+    await tx.run(sql`UPDATE documents SET owner_id=${canonical} WHERE owner_id=${previous}`);
+    await tx.run(sql`DELETE FROM owners WHERE id=${previous}`);
   }
 };

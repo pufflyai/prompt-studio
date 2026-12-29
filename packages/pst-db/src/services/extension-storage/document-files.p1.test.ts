@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createNativeDocumentKey } from "pst-api-contracts";
 import { seedTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createExtensionStorageDBService } from "./extension-storage";
 import { populateExtensionStorageFixture } from "./extension-storage.fixture";
 
@@ -17,7 +17,7 @@ test("saved text and private editor history reopen from files without document b
   let storage: ReturnType<typeof createExtensionStorageDBService> | undefined;
   const author = new Y.Doc();
   try {
-    connection = await createDb({ path });
+    connection = createDb({ path });
     const fixture = await populateExtensionStorageFixture(connection);
     storage = fixture.svc;
     const owner = { workbenchId: fixture.projectAId, extensionId: "ext.example" };
@@ -30,16 +30,11 @@ test("saved text and private editor history reopen from files without document b
     const before = Y.encodeStateVector(author);
     author.getText("content").insert(author.getText("content").length, " 🦉");
     await storage.nativeRooms.apply({ owner, roomId: room.id, update: Y.encodeStateAsUpdate(author, before) });
-    const { rows } = await connection.pglite.query(
-      `SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public'
-      AND data_type='bytea' AND table_name IN ('storage_documents','storage_document_updates',
-      'native_document_rooms','native_document_room_updates','documents') ORDER BY table_name,column_name`,
-    );
+    const rows = await connection.db.all(`SELECT name FROM pragma_table_info('documents') WHERE type='BLOB'`);
     expect(rows).toEqual([]);
     expect(existsSync(`${path}-documents`)).toBe(true);
-    await storage.flushStatistics();
     await connection.close();
-    connection = await createDb({ path });
+    connection = createDb({ path });
     storage = createExtensionStorageDBService(connection.db);
     expect(await storage.openTextDocument({ owner, fileId: "notes" }).read()).toBe(text);
     const saved = await storage.nativeRooms.read({ owner, roomId: room.id });
@@ -51,7 +46,6 @@ test("saved text and private editor history reopen from files without document b
     }
   } finally {
     author.destroy();
-    await storage?.flushStatistics();
     await connection?.close();
     await rm(root, { recursive: true, force: true });
   }

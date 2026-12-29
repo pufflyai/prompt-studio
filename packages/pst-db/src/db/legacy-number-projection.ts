@@ -1,9 +1,9 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import { createOrderedJournal } from "../services/extension-storage/ordered-journal";
-import { markOrderedNumberProjectionCurrent } from "../services/extension-storage/ordered-number-projection";
-import { rebaseOrderedProjection } from "../services/extension-storage/ordered-rebase";
-import { storageOwnerKey } from "../services/extension-storage/storage-owner-key";
+import { createOrderedJournal } from "../legacy/services/extension-storage/ordered-journal";
+import { markOrderedNumberProjectionCurrent } from "../legacy/services/extension-storage/ordered-number-projection";
+import { rebaseOrderedProjection } from "../legacy/services/extension-storage/ordered-rebase";
+import { storageOwnerKey } from "../legacy/services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import { records as current, resource_numbers as numbers } from "./schemas.pg";
 

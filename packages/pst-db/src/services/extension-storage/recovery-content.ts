@@ -5,15 +5,15 @@ import type { StorageOwner } from "pst-sync";
 import { coreOwnerId, projectInfoDocumentId, readProjectInfo } from "pst-sync/records";
 import { publishedExtensionsId } from "pst-sync-contracts";
 import * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents as storage_documents } from "../../db/schemas/documents";
-import { owners as storageOwners } from "../../db/schemas/owners";
+import type { DbClient } from "../../db/client";
 import {
   installed_extension_sources,
   project_extensions,
   owners as recordOwners,
   recovery_point_owners,
-} from "../../db/schemas.pg";
+} from "../../db/sqlite/tables";
+import { documents as storage_documents } from "../../db/sqlite/tables/documents";
+import { owners as storageOwners } from "../../db/sqlite/tables/owners";
 import { fileDocumentWhere, loadFileDocument } from "./document-file-persistence";
 import { documentFilesFor } from "./document-files";
 import { listProjectedRecords } from "./record-queries";
@@ -145,7 +145,6 @@ export const readProjectContent = async (
         })
         .from(recordOwners)
         .where(eq(storageOwners.project_id, projectId))
-        .for("share")
     ).map((row) => [row.id, row]),
   );
   const content: RecoveryOwnerContent[] = [];

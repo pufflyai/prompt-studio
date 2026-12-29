@@ -1,6 +1,6 @@
-import { createDb as createLegacyDb, type DbClient } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
 import { createSqliteDb as openFixtureDatabase } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
 import { createExtensionStorageDBService } from "./extension-storage";
@@ -45,6 +45,5 @@ export const populateExtensionStorageFixture = async <T extends DbClient>({
 export { openFixtureDatabase };
 
 export const createExtensionStorageFixture = async (path = ":memory:") =>
-  populateExtensionStorageFixture(await createLegacyDb({ path }));
-export const createSharedStorageFixture = async (path = ":memory:") =>
-  populateExtensionStorageFixture(await openFixtureDatabase({ path }));
+  populateExtensionStorageFixture(openFixtureDatabase({ path }));
+export { createExtensionStorageFixture as createSharedStorageFixture };

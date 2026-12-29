@@ -8,7 +8,7 @@ import {
   planCatchUpMoves,
   prepareCatchUpMoves,
 } from "pst-sync/records";
-import { records as current } from "../../db/schemas.pg";
+import { records as current } from "../../db/sqlite/tables";
 import type { OrderedJournal } from "./ordered-journal";
 import { rememberMoveOrigins, takeMoveOrigins } from "./ordered-move-lineage";
 import { rememberOrderedTextGeneration } from "./ordered-native-recovery";

@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createEncryptedManifestNodes } from "pst-sync/relay";
-import { createDb } from "../../db/connection.pglite";
-import { projects, documents as storage_documents } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects, documents as storage_documents } from "../../db/sqlite/tables";
 import { createIndexNodeFiles } from "./index-node-files";
 import { collectOrderedReceiptNodes, createOrderedManifestCache } from "./ordered-receipts-blobs";
 import { createRelay } from "./record-stream-relay.fixture";
 
 const setup = async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   const folder = await mkdtemp(join(tmpdir(), "index-nodes-"));
   const id = crypto.randomUUID();
   const owner = { workbenchId: id, extensionId: "example.records" };

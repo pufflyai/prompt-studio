@@ -37,10 +37,10 @@ test("a failed database commit restores the checkpoint bytes and emits no remova
     });
     await raw.update(session.id, { session_file_id: file.id });
     // A deferred reference fails at COMMIT, after the file operation has run.
-    await db.execute(
+    await db.run(
       sql`CREATE TABLE held_session (session_id TEXT REFERENCES sessions(id) DEFERRABLE INITIALLY DEFERRED)`,
     );
-    await db.execute(sql`INSERT INTO held_session VALUES (${session.id})`);
+    await db.run(sql`INSERT INTO held_session VALUES (${session.id})`);
     const removals: unknown[] = [];
     bus.subscribe((event) => removals.push(event));
     await expectRejection(service.remove(session.id, files)).toThrow("FOREIGN KEY constraint failed");

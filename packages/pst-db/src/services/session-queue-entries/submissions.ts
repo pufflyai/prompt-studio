@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries, session_submissions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { session_queue_entries, session_submissions } from "../../db/sqlite/tables";
 import type { OrderedTransaction } from "../extension-storage/ordered-sql";
 import { lockRecordOwner } from "../extension-storage/record-changes";
 import { readProjectedRevisions } from "../extension-storage/record-point-queries";

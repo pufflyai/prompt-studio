@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { type OrderedRecord, verifyOrderedRecord } from "pst-sync/records";
-import { documents } from "../../db/schemas/documents";
+import { documents } from "../../db/sqlite/tables/documents";
 import { trackDocumentFiles } from "./document-files";
 import { type CanonicalRecordRow, canonicalRecordFromRow, isCompactedCanonicalMeta } from "./ordered-record-row";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
@@ -82,10 +82,7 @@ export const clearRetainedRecords = async (tx: OrderedTransaction, owner: Storag
       .select({ id: documents.id })
       .from(documents)
       .where(
-        and(
-          orderedOwnerWhere(documents, owner),
-          sql`starts_with(${documents.key}, '["ordered-retention","tombstones",')`,
-        ),
+        and(orderedOwnerWhere(documents, owner), sql`instr(${documents.key}, '["ordered-retention","tombstones",')=1`),
       )
       .orderBy(documents.id)
       .limit(100);

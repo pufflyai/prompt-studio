@@ -7,7 +7,7 @@ import { createDb } from "../connection.pglite";
 import { openPglite } from "../open-pglite";
 import { pgliteIdentity } from "../pglite-identity";
 import { acquirePgliteLock } from "../pglite-lock";
-import { retry, seed } from "./closed-switch.fixture";
+import { retry, retryLegacy, seed } from "./closed-switch.fixture";
 import { sqliteRead } from "./driver";
 import { createSqliteDb } from "./open";
 import { initialize } from "./schema";
@@ -102,7 +102,7 @@ async function generatedSwitch(root: string) {
   await cp(backup, rollback, { recursive: true });
   const original = await createDb({ path: dbPath(rollback) });
   try {
-    await retry(original.db);
+    await retryLegacy(original.db);
     expect((await original.pglite.query("SELECT encode(envelope,'hex') AS pending FROM operations")).rows).toEqual([
       { pending: envelope.toString("hex") },
     ]);

@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../db/connection.pglite";
+import { createSqliteDb as createDb } from "../db/sqlite/open";
 import { createProjectsDBService } from "./projects/projects";
 import { createResourceLinksDBService, writeResourceLinks } from "./resource-links";
 
 test("related resources deduplicate before paging across both directions and preserve owner scopes", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(db).create({ name: "Related" });
     const links = createResourceLinksDBService(db);

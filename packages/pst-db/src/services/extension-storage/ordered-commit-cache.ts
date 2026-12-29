@@ -1,7 +1,7 @@
 import type { StorageOwner } from "pst-sync";
 import { coreOwnerId, type OrderedRecord } from "pst-sync/records";
-import type { DbClient } from "../../db/connection.pglite";
-import { owners } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { owners } from "../../db/sqlite/tables";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 
 type Entry = { owner: string; version: string; ids: Set<string>; views: Map<string, OrderedRecord> };

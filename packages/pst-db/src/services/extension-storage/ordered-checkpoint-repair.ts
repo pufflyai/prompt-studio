@@ -9,7 +9,7 @@ import {
 } from "pst-sync/records";
 import type { createOrderedReceiptIndex, OrderedIndexReference } from "pst-sync/relay";
 import { fingerprint, type Json } from "pst-sync-contracts";
-import { storage_ordered_records as canonical } from "../../db/schemas.pg";
+import { records as canonical } from "../../db/sqlite/tables";
 import type { OrderedJournal } from "./ordered-journal";
 import { canonicalRecordPredicate } from "./ordered-record-row";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";

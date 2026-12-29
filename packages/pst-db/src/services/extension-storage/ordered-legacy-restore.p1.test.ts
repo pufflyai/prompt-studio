@@ -6,7 +6,10 @@ import {
   storage_record_sync as sync,
 } from "../../db/legacy-records-schema";
 import { records as current, documents, owners as projections } from "../../db/schemas.pg";
-import { captureDocumentFiles, restoreDocumentBackup } from "./document-history.fixture";
+import {
+  captureDocumentFiles,
+  restoreDocumentBackup,
+} from "../../legacy/services/extension-storage/document-history.fixture";
 import { peers } from "./ordered-legacy-pending.fixture";
 
 test("a restored old pending frontier cannot reuse a known raw-frame identity with a new effective payload", async () => {

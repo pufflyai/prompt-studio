@@ -12,8 +12,8 @@ import {
 import { fingerprint } from "pst-sync-contracts";
 import { createRow, owners, scaleStorageIndexes, seedOwner, type Workload, workload } from "storage-scale-fixture";
 import type { DbClient } from "../../db/client";
-import { createDb as openPglite } from "../../db/open-database";
-import { projects, owners as recordOwners, storage_ordered_operations } from "../../db/schemas.pg";
+import { createDb } from "../../db/sqlite/remote";
+import { operations, projects, owners as recordOwners } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createOrderedJournal } from "./ordered-journal";
 import { operationReceipt } from "./ordered-receipt-values";
@@ -48,10 +48,7 @@ const seedTarget = (records: Records) => ({
     }),
 });
 const verifyReceipts = async (db: DbClient, kind: Workload, count: number, churn: boolean) => {
-  const receipts = await db
-    .select()
-    .from(storage_ordered_operations)
-    .where(orderedOwnerWhere(storage_ordered_operations, databaseFixtureOwner));
+  const receipts = await db.select().from(operations).where(orderedOwnerWhere(operations, databaseFixtureOwner));
   const actual = new Map(receipts.map((row) => [row.operation_id, row]));
   const views = new Map<string, OrderedRecord>();
   let seedCommits = 0;
@@ -139,7 +136,7 @@ export const prepareDatabaseFixture = async (
   root: string,
   churn: boolean,
   emit: (event: object) => void,
-  open: (options: { path: string }) => Promise<{ db: DbClient; close: () => Promise<void> }> = openPglite,
+  open: (options: { path: string }) => Promise<{ db: DbClient; close: () => Promise<void> }> = createDb,
 ) => {
   const opened = await open({ path: join(root, "database") });
   const service = createDocumentStorageDBService(opened.db);
@@ -161,12 +158,10 @@ export const prepareDatabaseFixture = async (
         );
       if (index) assert.equal((await records.aggregate({ index: "scale-rows" })).count, rows, `Owner ${index} rows`);
     }
-    await service.flushStatistics();
     const verification = await verifyDatabaseFixture(opened.db, kind, count, churn);
     emit({ phase: "fixture-verified", ...verification, acceptedTiming: false });
     return verification;
   } finally {
-    // Canonical/pending writes commit atomically; flushStatistics finished deferred query statistics.
     await opened.close();
   }
 };

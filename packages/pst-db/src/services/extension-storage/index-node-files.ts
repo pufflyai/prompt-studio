@@ -2,7 +2,7 @@ import { link, mkdir, open, readdir, readFile, rm, stat, utimes, writeFile } fro
 import { dirname, join, relative } from "node:path";
 import type { StorageOwner } from "pst-sync";
 import { type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
-import type { DbClient } from "../../db/connection.pglite";
+
 import { flushDirectory } from "../../db/pglite-home-recovery";
 import { renameWithWindowsSharing } from "../../db/rename-with-windows-sharing";
 
@@ -343,14 +343,14 @@ export const createMemoryIndexNodeFiles = (): IndexNodeFiles => {
   };
 };
 
-const attached = new WeakMap<DbClient, IndexNodeFiles>();
+const attached = new WeakMap<object, IndexNodeFiles>();
 
 /** `createDb` attaches the folder that belongs to its database; every storage service shares it. */
-export const attachIndexNodeFiles = (db: DbClient, files: IndexNodeFiles) => {
+export const attachIndexNodeFiles = (db: object, files: IndexNodeFiles) => {
   attached.set(db, files);
 };
 
-export const indexNodeFilesFor = (db: DbClient) => {
+export const indexNodeFilesFor = (db: object) => {
   const files = attached.get(db);
   if (!files) throw new Error("Index node files are not attached to this database");
   return files;

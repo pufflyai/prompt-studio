@@ -8,7 +8,7 @@ declare const self: Worker;
 export type Command = { type: "open"; path: string; storageRoot?: string } | { type: "close" } | Request;
 export type Reply =
   | { type: "locked" }
-  | { type: "phase"; phase: import("../connection.pglite").DbOpenPhase }
+  | { type: "phase"; phase: import("../client").DbOpenPhase }
   | { type: "success"; result: unknown }
   | { type: "failure"; error: ReturnType<typeof serializeDatabaseError> };
 

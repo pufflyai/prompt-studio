@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { owners } from "../../db/schemas/owners";
+import type { DbClient } from "../../db/client";
+import { owners } from "../../db/sqlite/tables/owners";
 
 export const storageOwnerWhere = (owner: StorageOwner) =>
   and(eq(owners.project_id, owner.workbenchId), eq(owners.extension_id, owner.extensionId));

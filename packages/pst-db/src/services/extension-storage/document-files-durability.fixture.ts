@@ -105,10 +105,10 @@ if (mode === "collection") {
     },
   }));
 }
-const { createDb } = await import("../../db/connection.pglite");
+const { createSqliteDb: createDb } = await import("../../db/sqlite/open");
 const { documentFilesFor, trackDocumentFiles } = await import("./document-files");
 const context = await import("./document-file-context");
-const connection = await createDb({ path: database });
+const connection = createDb({ path: database });
 try {
   if (mode === "batch") assert.equal(typeof context.withDocumentFileBatch, "function");
   if (mode === "collection") {

@@ -8,8 +8,8 @@ import {
   logPageLimit,
 } from "pst-sync/logs";
 import type { StorageLogEntry, StorageLogRead } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_log_entries as entries, storage_log_streams as streams } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { storage_log_entries as entries, storage_log_streams as streams } from "../../db/sqlite/tables";
 import { decodeLogPayload, logAddressKey, logCutoff, logWhere, type OrderedLogAddress } from "./ordered-log-sql";
 
 const metadata = {
@@ -109,10 +109,7 @@ export const planOrderedLog = async (
   input: OrderedLogAddress,
   options: StorageLogRead = {},
 ): Promise<LogReadPlan> => {
-  const selected = await db.transaction((tx) => selectedMetadata(tx, input, structuredClone(options)), {
-    isolationLevel: "repeatable read",
-    accessMode: "read only",
-  });
+  const selected = await db.transaction((tx) => selectedMetadata(tx, input, structuredClone(options)), {});
   const known = new Map(selected.rows.map((row) => [row.id, row]));
   let position = { ...selected.cursor };
   return {

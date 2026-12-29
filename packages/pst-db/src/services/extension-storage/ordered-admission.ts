@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { type OrderedAdmission, verifyOrderedAdmission } from "pst-sync/records";
 import { fingerprint, type Json } from "pst-sync-contracts";
-import { operations } from "../../db/schemas.pg";
+import { operations } from "../../db/sqlite/tables";
 import { encodeOrderedJson, type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 
 export const identifyOrderedAdmission = async (input: OrderedAdmission) => {

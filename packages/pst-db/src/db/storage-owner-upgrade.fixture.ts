@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
-import { dropRecordIndexes } from "../services/extension-storage/record-index-lifecycle";
+import { dropRecordIndexes } from "../legacy/services/extension-storage/record-index-lifecycle";
 import type { createDb } from "./connection.pglite";
 import { releasedDocumentRows } from "./released-document-rows.fixture";
 import { releasedOperationQuery } from "./released-operation-rows.fixture";

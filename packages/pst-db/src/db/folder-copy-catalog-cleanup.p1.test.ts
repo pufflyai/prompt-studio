@@ -3,10 +3,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
-import { createExtensionStorageFixture } from "../services/extension-storage/extension-storage.fixture";
+import { createStorageCleanup } from "../legacy/db/retired-storage-cleanup";
+import { createDocumentStorageDBService } from "../legacy/services/extension-storage/document-storage";
+import { createExtensionStorageFixture } from "../legacy/services/extension-storage/extension-storage.fixture";
 import { createDb } from "./connection.pglite";
-import { createStorageCleanup } from "./retired-storage-cleanup";
 import { documents, owners } from "./schemas.pg";
 
 for (const mode of ["startup", "deferred"] as const)

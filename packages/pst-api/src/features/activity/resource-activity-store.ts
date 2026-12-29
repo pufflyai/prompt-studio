@@ -92,7 +92,7 @@ export const createResourceActivityStore = (
   const records = async () => {
     opened ??= service.open({ owner, assets: content?.assets });
     const store = (await opened).records;
-    ready ??= service.installIndexes([{ owner, definitions: resourceActivityIndexes, hostManaged: true }]);
+    ready ??= service.installIndexes([{ owner, definitions: resourceActivityIndexes }]);
     await ready;
     return store;
   };

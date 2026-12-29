@@ -16,10 +16,10 @@ import { isDeepStrictEqual } from "node:util";
 import { isLocaleQueryText } from "pst-sync/records";
 
 import { attachFiles, idleCollection } from "../attach-files";
-import { scheduleCleanup } from "../dead-row-cleanup";
 import { acquirePgliteLock as acquireHomeLock } from "../pglite-lock";
 import { createStorageCleanup } from "../retired-storage-cleanup";
-import { timestampSortKey } from "../schemas/iso-timestamp";
+import { scheduleCleanup } from "../schedule-cleanup";
+import { timestampSortKey } from "../time";
 import { client } from "./driver";
 import { type Connection, execute } from "./requests";
 import { applicationId, initialize, verifySchema, version } from "./schema";
@@ -97,7 +97,7 @@ type OpenOptions = { path: string; onLocked?: () => void };
 export async function openWorkerFile(
   options: OpenOptions & {
     storageRoot?: string;
-    onPhase?: (phase: import("../connection.pglite").DbOpenPhase) => void;
+    onPhase?: (phase: import("../client").DbOpenPhase) => void;
   },
 ) {
   if (options.path === ":memory:") return openFile(options);
@@ -169,11 +169,7 @@ function openLockedFile(options: OpenOptions, release: () => void) {
     sqlite.function("merge_objects", (base, patch) =>
       JSON.stringify({ ...JSON.parse(String(base)), ...JSON.parse(String(patch)) }),
     );
-    sqlite.function("array_contains", (data, item) => Number(JSON.parse(String(data)).includes(item)));
     sqlite.function("unicode_lower", (text) => (text === null ? null : String(text).toLowerCase()));
-    sqlite.function("greatest", { varargs: true }, (...values) =>
-      values.reduce((best, value) => (best === null || (value !== null && value > best) ? value : best), null),
-    );
     sqlite.function("next_run_start", (time, last) => {
       const now = `${timestampSortKey(String(time))}Z`;
       if (last === null) return now;
@@ -186,14 +182,6 @@ function openLockedFile(options: OpenOptions, release: () => void) {
       const value = Buffer.from(hex, "hex").toString("utf16le");
       return isLocaleQueryText(value) ? value : null;
     });
-    sqlite.function("decode", (data, format) => {
-      if (data === null) return null;
-      if (typeof data !== "string" || format !== "hex") throw Error("Unsupported binary payload");
-      return Buffer.from(data, "hex");
-    });
-    sqlite.function("starts_with", (value, prefix) =>
-      value === null || prefix === null ? null : Number(String(value).startsWith(String(prefix))),
-    );
     checkpoint = !memory;
     return { sqlite, dispose, path };
   } catch (error) {
@@ -222,7 +210,7 @@ export function attachConnection(path: string, connection: Connection, dispose: 
     const files = idleCollection(db, indexNodes);
     // Receipt rows have already moved during conversion. SQLite reuses free pages
     // directly and has no PGlite maintenance marker to invalidate.
-    const cleanup = createStorageCleanup(db, null, [], true, files.run);
+    const cleanup = createStorageCleanup(db, files.run);
     const cancel = scheduleCleanup(isQuiet, onError, cleanup.run);
     let stopped: Promise<void> | undefined;
     stop = () =>

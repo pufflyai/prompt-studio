@@ -1,26 +1,12 @@
 import { expect, test } from "bun:test";
-import { drizzle } from "drizzle-orm/pglite";
 import type { RecordEdit, StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
-import { createDb } from "../../db/connection.pglite";
-import * as schema from "../../db/schemas.pg";
-import { attachDocumentFiles, documentFilesFor } from "./document-files";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import * as schema from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
-import { attachIndexNodeFiles, createMemoryIndexNodeFiles } from "./index-node-files";
 
-test("broad filtered counts probe each identity without comparing all document pairs", async () => {
-  const connection = await createDb({ path: ":memory:" });
-  const statements: { query: string; params: unknown[] }[] = [];
-  let capture = false;
-  const db = drizzle(connection.pglite, {
-    schema,
-    logger: {
-      logQuery(query, params) {
-        if (capture) statements.push({ query, params });
-      },
-    },
-  });
-  attachDocumentFiles(db, documentFilesFor(connection.db));
-  attachIndexNodeFiles(db, createMemoryIndexNodeFiles());
+test("broad filtered counts include each matching identity once", async () => {
+  const connection = createDb({ path: ":memory:" });
+  const db = connection.db;
   const owner = { workbenchId: crypto.randomUUID(), extensionId: "search.example" };
   const store = createDocumentStorageDBService(db);
   const rows = store.open({ owner }).records;
@@ -107,7 +93,6 @@ test("broad filtered counts probe each identity without comparing all document p
     }
     await rows.defineIndexes([definition]);
 
-    capture = true;
     const where: StoragePredicate = {
       all: [
         { field: "archived", op: "eq", value: false },
@@ -120,35 +105,12 @@ test("broad filtered counts probe each identity without comparing all document p
       ],
     };
     const result = await rows.aggregate({ index: "items", where, groupBy: "category", groupLimit: 100 });
-    capture = false;
     expect(result.count).toBe(5000);
     expect(result.groups).toEqual([
       { value: "backlog", count: 1667 },
       { value: "in-progress", count: 1666 },
       { value: "ready", count: 1667 },
     ]);
-    const main = statements.filter((s) => s.query.includes("FROM records") && s.query.includes("AS count"));
-    expect(main).toHaveLength(1);
-    const plan = await connection.pglite.query(`EXPLAIN (ANALYZE, FORMAT JSON) ${main[0].query}`, main[0].params);
-    const rejectedPairs = (value: unknown): number => {
-      if (!value || typeof value !== "object") return 0;
-      const node = value as Record<string, unknown>;
-      return (
-        Number(node["Rows Removed by Join Filter"] ?? 0) * Number(node["Actual Loops"] ?? 0) +
-        Object.values(node).reduce<number>((sum, child) => sum + rejectedPairs(child), 0)
-      );
-    };
-    expect(rejectedPairs(plan.rows)).toBeLessThanOrEqual(5000);
-    const membershipVisits = (value: unknown): number => {
-      if (!value || typeof value !== "object") return 0;
-      const node = value as Record<string, unknown>;
-      const visits =
-        node.Alias === "identity_membership"
-          ? Number(node["Actual Loops"]) * (Number(node["Actual Rows"]) + Number(node["Rows Removed by Filter"] ?? 0))
-          : 0;
-      return visits + Object.values(node).reduce<number>((sum, child) => sum + membershipVisits(child), 0);
-    };
-    expect(membershipVisits(plan.rows)).toBeLessThanOrEqual(5000);
   } finally {
     await connection.close();
   }

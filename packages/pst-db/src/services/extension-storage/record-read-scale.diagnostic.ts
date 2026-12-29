@@ -2,8 +2,8 @@ import { strict as assert } from "node:assert";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { assertBenchmarkWorker, contract, createRow, measure, type Workload } from "storage-scale-fixture";
-import { createDb } from "../../db/connection.pglite";
 import { resourceFoldEvery } from "../../db/legacy-records/resource-records";
+import { createDb } from "../../db/sqlite/remote";
 import { runDatabaseScaleEntrypoint } from "./database-scale-entrypoint";
 import { databaseFixtureOwner, databaseFixtureOwners } from "./database-scale-fixture";
 import { createDocumentStorageDBService } from "./document-storage";
@@ -44,24 +44,6 @@ export const benchmarkReads = async (kind: Workload, count: number, root: string
   );
   const records = services[0].records;
   const reader = readers[0];
-  // Counters cover the projection table only. Forcing a flush makes each delta exact.
-  const counters = async () => {
-    await db.execute(sql`select pg_stat_force_next_flush()`);
-    const table = await db.execute<Record<string, string>>(
-      sql`select seq_scan, seq_tup_read, idx_scan, idx_tup_fetch from pg_stat_user_tables where relname = 'records'`,
-    );
-    const indexes = await db.execute<{ read: string }>(
-      sql`select coalesce(sum(idx_tup_read), 0) as read from pg_stat_user_indexes where relname = 'records'`,
-    );
-    const row = table.rows[0];
-    return {
-      seqScans: Number(row.seq_scan),
-      seqRows: Number(row.seq_tup_read),
-      indexScans: Number(row.idx_scan),
-      indexHeapRows: Number(row.idx_tup_fetch),
-      indexEntries: Number(indexes.rows[0].read),
-    };
-  };
   const timed = <T>(work: Promise<T>) => {
     const started = performance.now();
     return work.then((value) => ({ value, durationMs: performance.now() - started }));
@@ -72,16 +54,11 @@ export const benchmarkReads = async (kind: Workload, count: number, root: string
     return { returned: results.length * 100, ownerMs: results.map((result) => result.durationMs) };
   };
   const sample = async (phase: string, operation: ColdOperation, extra: object = {}, cursor?: string) => {
-    const before = await counters();
     const measured = await measure(async () =>
       operation === "all-owner-burst" ? burst() : reader.run(operation as ReadOperation, cursor),
     );
-    const after = await counters();
-    const work = Object.fromEntries(
-      Object.entries(after).map(([key, value]) => [key, value - before[key as keyof typeof before]]),
-    );
     const passed = measured.durationMs < contract.ceilingMs;
-    emit(phase, { operation, ...measured, ...measured.value, value: undefined, work, passed, ...extra });
+    emit(phase, { operation, ...measured, ...measured.value, value: undefined, passed, ...extra });
   };
   try {
     // The first storage access in this fresh process is the measured cold read.
@@ -143,12 +120,12 @@ export const benchmarkReads = async (kind: Workload, count: number, root: string
     const row = createRow(kind, 0, 1, 3);
     // The document descriptor records its newest revision and folded checkpoint.
     const history = async () => {
-      const result = await db.execute<{ revision: string; folded: string }>(sql`
+      const result = await db.all<{ revision: string; folded: string }>(sql`
         select saved.revision, saved.folded_revision as folded
         from documents saved
         where saved.owner_id = ${storageOwnerKey(databaseFixtureOwner)}
           and saved.key = ${resourceDocumentId(row.id)}`);
-      return { revision: Number(result.rows[0].revision), folded: Number(result.rows[0].folded) };
+      return { revision: Number(result[0].revision), folded: Number(result[0].folded) };
     };
     const write = (title: string) =>
       records.commit({
@@ -164,22 +141,16 @@ export const benchmarkReads = async (kind: Workload, count: number, root: string
     assert((await history()).folded > before.folded, "The contending write did not compact its resource");
 
     emit("projection-size", {
-      relations: (
-        await db.execute(
-          sql`select relname, pg_total_relation_size(oid) as bytes from pg_class where relname like 'records%' or relname like 'storage_query_%'`,
-        )
-      ).rows,
+      relations: await db.all(
+        sql`select page_count * page_size as databaseBytes from pragma_page_count, pragma_page_size`,
+      ),
     });
   } finally {
-    try {
-      await service.flushStatistics();
-    } finally {
-      await close();
-      emit("sample-closed-memory", {
-        memory: process.memoryUsage(),
-        maxRssBytes: process.resourceUsage().maxRSS * 1_024,
-      });
-    }
+    await close();
+    emit("sample-closed-memory", {
+      memory: process.memoryUsage(),
+      maxRssBytes: process.resourceUsage().maxRSS * 1_024,
+    });
   }
 };
 

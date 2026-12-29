@@ -3,10 +3,10 @@ import { convertLegacyOwner } from "../../db/legacy-record-conversion";
 import { openReleasedNativeText } from "../../db/legacy-records/native-text.fixture";
 import { createResourceRecords as createLegacyRecords } from "../../db/legacy-records/resource-records";
 import { createUnadmittedLegacyFixture } from "../../db/legacy-records/unadmitted.fixture";
-import { createDocumentStorageDBService } from "./document-storage";
-import { populateExtensionStorageFixture } from "./extension-storage.fixture";
-import { createOrderedLogStore } from "./ordered-log-store";
-import { createProjectionStatistics } from "./projection-statistics";
+import { createDocumentStorageDBService } from "../../legacy/services/extension-storage/document-storage";
+import { populateExtensionStorageFixture } from "../../legacy/services/extension-storage/extension-storage.fixture";
+import { createOrderedLogStore } from "../../legacy/services/extension-storage/ordered-log-store";
+import { createProjectionStatistics } from "../../legacy/services/extension-storage/projection-statistics";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {

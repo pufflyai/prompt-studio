@@ -7,12 +7,15 @@ import { resourceActivityOwnerId } from "pst-api-contracts";
 import { fingerprint, type Json, type StorageRecordIndex } from "pst-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import { createExtensionIndexCleanup } from "../../db/retire-extension-indexes";
-import { createProjectsDBService } from "../projects/projects";
-import { createDocumentStorageDBService } from "./document-storage";
-import { createExtensionStorageFixture } from "./extension-storage.fixture";
-import { defineRecordIndexes } from "./record-index-definition";
-import { saveRecordIndexRow, recordIndexRows as storage_record_indexes } from "./record-index-rows";
-import { storageOwnerKey } from "./storage-owner-key";
+import { createDocumentStorageDBService } from "../../legacy/services/extension-storage/document-storage";
+import { createExtensionStorageFixture } from "../../legacy/services/extension-storage/extension-storage.fixture";
+import { defineRecordIndexes } from "../../legacy/services/extension-storage/record-index-definition";
+import {
+  saveRecordIndexRow,
+  recordIndexRows as storage_record_indexes,
+} from "../../legacy/services/extension-storage/record-index-rows";
+import { storageOwnerKey } from "../../legacy/services/extension-storage/storage-owner-key";
+import { createProjectsDBService } from "../../legacy/services/projects/projects";
 
 // A saved home keeps its public definitions across physical query-layout upgrades.
 test.each([

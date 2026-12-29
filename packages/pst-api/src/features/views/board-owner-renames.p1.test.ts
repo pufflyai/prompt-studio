@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { createExtensionUserDataDBService } from "pst-db";
-import { createLegacyDb as createDb } from "pst-db/tools";
+import { createDb, createExtensionUserDataDBService, sql } from "pst-db";
 import { createAppDatabaseServices } from "../../app-database";
 import { createExtensionService } from "../../services/extension-service";
 import { createProjectService } from "../../services/project-service";
@@ -31,10 +30,9 @@ for (const action of ["register", "reload"] as const)
       const stamp = "2026-11-20T00:00:00.000Z";
       await dbs.boardViewsDBService.setDefault(scope, view.id);
       await dbs.boardViewsDBService.setDefault({ ...scope, board_id: "built-in-only" }, "builtin");
-      await store.pglite.query(
-        `INSERT INTO extensions (id,extension_id,install_name,display_name,source_path,source_kind,manifest_json,status,last_error_json,created_at,updated_at)
-        VALUES ('source','pstdio.notes','notes','Notes','/probe/notes','local_path','{"name":"notes","publisher":"pstdio"}','error','{"code":"extension_identity_conflict"}',$1,$1)`,
-        [stamp],
+      await store.db.run(
+        sql`INSERT INTO extensions (id,extension_id,install_name,display_name,source_path,source_kind,manifest_json,status,last_error_json,created_at,updated_at)
+        VALUES ('source','pstdio.notes','notes','Notes','/probe/notes','local_path','{"name":"notes","publisher":"pstdio"}','error','{"code":"extension_identity_conflict"}',${stamp},${stamp})`,
       );
       const initial = await sync.getFullState();
       const cache = {

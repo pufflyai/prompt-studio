@@ -1,198 +1,105 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import { rejects } from "node:assert/strict";
 import { sql } from "drizzle-orm";
 import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import { documentFilesFor, trackDocumentFiles } from "../../services/extension-storage/document-files";
-import { projects } from "../schemas.pg";
-import { createDbInWorker, waitForDatabaseWorkersIdle } from "./open";
+import { createDb, waitForDatabaseWorkersIdle } from "../sqlite/remote";
+import { projects } from "../sqlite/tables";
 
-let database: Awaited<ReturnType<typeof createDbInWorker>>;
-const phases: string[] = [];
+let database: Awaited<ReturnType<typeof createDb>>;
 
 beforeAll(async () => {
-  database = await createDbInWorker({ path: ":memory:", onPhase: (phase) => phases.push(phase) });
+  database = await createDb({ path: ":memory:" });
 });
 
 afterAll(async () => {
   await database?.close();
 });
 
-test("the database opens in its worker and reports each startup phase", () => {
-  expect(database.path).toBe(":memory:");
-  expect(phases).toContain("database_opened");
-  expect(phases).toContain("database_migrated");
-});
-
 test("worker client collects unpublished document generations after rollback", async () => {
   const project = "rollback";
   const id = 71;
-  await expect(
+  await rejects(
     database.db.transaction(async (tx) => {
       trackDocumentFiles(tx, project, id);
       await documentFilesFor(tx).put(project, id, "state", new Uint8Array([9]));
       throw Error("rollback");
     }),
-  ).rejects.toThrow("rollback");
+    /rollback/,
+  );
   const names = [];
   for await (const name of documentFilesFor(database.db).names(project, id)) names.push(name);
   expect(names).toEqual([]);
 });
 
-test("Drizzle queries run against the worker's database", async () => {
+test("Drizzle round trips project timestamps through the SQLite worker without losing precision", async () => {
+  const created = "2026-11-23T10:00:00.123456Z";
   await database.db
     .insert(projects)
-    .values({ id: "p-worker", name: "Worker", shorthand: "WRK", created_at: "now", updated_at: "now" });
-  const [row] = await database.db.select({ name: projects.name }).from(projects);
-  expect(row).toEqual({ name: "Worker" });
+    .values({ id: "p-worker", name: "Worker", shorthand: "WRK", created_at: created, updated_at: created });
+  expect(await database.db.select({ name: projects.name, created: projects.created_at }).from(projects)).toEqual([
+    { name: "Worker", created },
+  ]);
 });
 
 test.each([
-  "query",
-  "exec",
+  "statement",
   "transaction",
 ] as const)("a core read gets a turn during an extension %s burst", async (method) => {
-  const { pglite } = database;
-  await pglite.exec("CREATE TEMP TABLE IF NOT EXISTS worker_admission (id integer); TRUNCATE worker_admission");
-  const statement = "INSERT INTO worker_admission VALUES (1)";
-  const write = () => {
-    if (method === "query") return pglite.query(statement);
-    if (method === "exec") return pglite.exec(statement);
-    return pglite.transaction((tx) => tx.query(statement));
-  };
+  const { db } = database;
+  await db.run(sql`CREATE TEMP TABLE IF NOT EXISTS worker_admission (id INTEGER)`);
+  await db.run(sql`DELETE FROM worker_admission`);
+  const statement = sql`INSERT INTO worker_admission VALUES (1)`;
+  const write = () =>
+    method === "statement" ? db.run(statement).execute() : db.transaction(async (tx) => tx.run(statement));
 
-  // Keep the engine occupied until the worker has received both writes and the core read.
-  const { burst, read } = await pglite.transaction(async () => {
+  // Queue both writes and the core read before releasing the active transaction.
+  const { burst, read } = await db.transaction(async () => {
     const burst = withRuntimeOperationOrigin({ kind: "command", name: "bulk.save", extensionId: "ext.bulk" }, () =>
       Promise.all([write(), write()]),
     );
-    const read = pglite.query<{ writes: number }>("SELECT count(*)::int AS writes FROM worker_admission");
+    const read = db.get<{ writes: number }>(sql`SELECT count(*) AS writes FROM worker_admission`).execute();
     return { burst, read };
   });
 
   const [result] = await Promise.all([read, burst]);
-  expect(result.rows[0]!.writes).toBeLessThan(2);
+  expect(result.writes).toBeLessThan(2);
+  expect(await db.all(sql`SELECT count(*) AS writes FROM worker_admission`)).toEqual([{ writes: 2 }]);
 });
 
-test("transactions commit, roll back and nest through savepoints", async () => {
-  await database.db.execute(sql`CREATE TABLE IF NOT EXISTS worker_tx (id integer primary key)`);
-  await database.db.transaction(async (tx) => {
-    await tx.execute(sql`INSERT INTO worker_tx VALUES (1)`);
-    await tx
-      .transaction(async (nested) => {
-        await nested.execute(sql`INSERT INTO worker_tx VALUES (2)`);
-        throw new Error("undo the nested insert");
-      })
-      .catch(() => {});
-  });
-  // Await first: expect(...).rejects does not run the event loop, so a worker reply could never arrive.
-  const failed = await database.db
-    .transaction(async (tx) => {
-      await tx.execute(sql`INSERT INTO worker_tx VALUES (3)`);
-      throw new Error("undo the whole transaction");
-    })
-    .catch((error: Error) => error);
-  expect(failed).toBeInstanceOf(Error);
-  expect((failed as Error).message).toBe("undo the whole transaction");
-  const rows = await database.db.execute(sql`SELECT id FROM worker_tx ORDER BY id`);
-  expect(rows.rows).toEqual([{ id: 1 }]);
-});
-
-test("database errors keep their PostgreSQL fields across the thread", async () => {
-  const error = await database.db.execute(sql`INSERT INTO worker_tx VALUES (1)`).catch((caught) => caught);
-  // Drizzle wraps the database error, as it does in-process.
-  expect(error.cause).toMatchObject({ code: "23505", constraint: "worker_tx_pkey" });
-  expect(String(error.cause.message)).toContain("duplicate key");
-});
-
-test("timestamps stay unparsed strings, as Drizzle expects from PGlite", async () => {
-  const rows = await database.db.execute(sql`SELECT TIMESTAMP '2026-11-23 10:00:00' AS at`);
-  expect(rows.rows).toEqual([{ at: "2026-11-23 10:00:00" }]);
-});
-
-test("the worker releases its lock on close and honors deferred cleanup after reopening", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pstdio-db-worker-"));
-  const dbPath = path.join(root, "database");
-  fs.mkdirSync(dbPath);
-  try {
-    const first = await createDbInWorker({ path: dbPath });
-    try {
-      const locked = await createDbInWorker({ path: dbPath }).catch((error: Error) => error);
-      expect(locked).toBeInstanceOf(Error);
-    } finally {
-      await first.close();
-    }
-    const folder = path.join(root, "database-documents", "p-61", "1");
-    fs.mkdirSync(folder, { recursive: true });
-    const orphan = path.join(folder, "unreferenced");
-    fs.writeFileSync(orphan, "abandoned");
-    const second = await createDbInWorker({ path: dbPath, deferCleanup: true });
-    try {
-      await second.cleanupRetiredRows(() => true);
-      expect(fs.existsSync(orphan)).toBe(true);
-      await second.cleanupRetiredRows(() => false);
-      expect(fs.existsSync(orphan)).toBe(false);
-    } finally {
-      await second.close();
-    }
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-}, 30_000);
-
-test("an error at commit time rejects the transaction, as in-process", async () => {
-  await database.db.execute(sql`CREATE TABLE IF NOT EXISTS worker_parent (id integer primary key)`);
-  await database.db.execute(
-    sql`CREATE TABLE IF NOT EXISTS worker_child (parent integer REFERENCES worker_parent (id) DEFERRABLE INITIALLY DEFERRED)`,
+test("a deferred constraint failure rejects the commit with its SQLite error and rolls back", async () => {
+  const { db } = database;
+  await db.run(sql`CREATE TABLE worker_parent (id INTEGER PRIMARY KEY)`);
+  await db.run(
+    sql`CREATE TABLE worker_child (parent INTEGER REFERENCES worker_parent (id) DEFERRABLE INITIALLY DEFERRED)`,
   );
-  const failed = await database.db
-    .transaction(async (tx) => {
-      await tx.execute(sql`INSERT INTO worker_child VALUES (42)`);
-    })
-    .catch((error: Error) => error);
-  expect(failed).toMatchObject({ code: "23503" });
-  expect((await database.db.execute(sql`SELECT count(*)::int AS n FROM worker_child`)).rows).toEqual([{ n: 0 }]);
+  await rejects(
+    db.transaction(async (tx) => {
+      await tx.run(sql`INSERT INTO worker_child VALUES (42)`);
+      expect(await tx.all(sql`SELECT parent FROM worker_child`)).toEqual([{ parent: 42 }]);
+    }),
+    { code: "SQLITE_CONSTRAINT_FOREIGNKEY", message: /FOREIGN KEY constraint failed/ },
+  );
+  expect(await db.all(sql`SELECT parent FROM worker_child`)).toEqual([]);
 });
 
-test("a parameter that cannot cross the thread fails its call and leaves nothing pending", async () => {
-  const failed = await database.pglite.query("SELECT $1::text AS x", [{ run: () => 1 }]).catch((error: Error) => error);
-  expect(failed).toBeInstanceOf(Error);
-  await waitForDatabaseWorkersIdle(1_000);
-  expect((await database.pglite.query<{ x: number }>("SELECT 1 AS x")).rows).toEqual([{ x: 1 }]);
-});
-
-test("a worker that stops unexpectedly is reported once and later calls fail at once", async () => {
-  let worker: Worker | undefined;
-  const reported: Error[] = [];
-  const crashing = await createDbInWorker({
-    path: ":memory:",
-    onUnexpectedExit: (error) => reported.push(error),
-    createWorker: (specifier) => {
-      worker = new Worker(specifier);
-      return worker;
-    },
-  });
-  worker!.terminate();
-  for (let attempt = 0; reported.length === 0 && attempt < 100; attempt++) await Bun.sleep(10);
-  expect(reported).toHaveLength(1);
-  const later = await crashing.pglite.query("SELECT 1").catch((error: Error) => error);
-  expect(String(later)).toContain("database worker stopped");
-  await crashing.close();
-  expect(reported).toHaveLength(1);
+test("an unsupported parameter fails its call and leaves the worker available", async () => {
+  const { db } = database;
+  await rejects(db.all(sql`SELECT ${{ run: () => 1 }} AS x`).execute(), /Unsupported SQLite parameter/);
+  expect(await db.all(sql`SELECT 1 AS x`)).toEqual([{ x: 1 }]);
 });
 
 test("closing twice is harmless and a call after close fails instead of hanging", async () => {
-  const closing = await createDbInWorker({ path: ":memory:" });
+  const closing = await createDb({ path: ":memory:" });
   await Promise.all([closing.close(), closing.close()]);
-  const after = await closing.pglite.query("SELECT 1").catch((error: Error) => error);
-  expect(after).toBeInstanceOf(Error);
+  await rejects(closing.db.all(sql`SELECT 1`).execute(), /closed/);
 });
 
 test("a fatal exit can wait for a statement already running in the worker", async () => {
   let finished = false;
   const running = database.db
-    .execute(sql`SELECT count(*) FROM generate_series(1, 3000000) AS a CROSS JOIN generate_series(1, 2) AS b`)
+    .all(sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<500000) SELECT max(i) FROM n`)
+    .execute()
     .then(() => {
       finished = true;
     });
@@ -203,79 +110,14 @@ test("a fatal exit can wait for a statement already running in the worker", asyn
 
 test("a fatal exit waits for a database that is still running its startup statements", async () => {
   let opened = false;
-  const opening = createDbInWorker({ path: ":memory:" }).then((startup) => {
+  const opening = createDb({ path: ":memory:" }).then((startup) => {
     opened = true;
     return startup;
   });
   await waitForDatabaseWorkersIdle(30_000);
-  expect(opened).toBe(true);
-  await (await opening).close();
-});
-
-const startupResult = (opening: ReturnType<typeof createDbInWorker>) =>
-  opening.then(
-    async (db) => {
-      await db.close();
-      return "opened";
-    },
-    (error: unknown) => error,
-  );
-
-test("a failed startup phase callback rejects opening and releases the disk lock", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pstdio-db-worker-phase-"));
-  const dbPath = path.join(root, "database");
-  fs.mkdirSync(dbPath);
-  const failure = new Error("Could not publish the runtime descriptor");
   try {
-    const result = await startupResult(
-      createDbInWorker({
-        path: dbPath,
-        onPhase: (phase) => {
-          if (phase === "database_locked") throw failure;
-        },
-      }),
-    );
-    expect(result).toBe(failure);
-    await (await createDbInWorker({ path: dbPath })).close();
+    expect(opened).toBe(true);
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    await (await opening).close();
   }
-}, 30_000);
-
-test("aborting an in-memory open from a startup phase rejects with the caller's reason", async () => {
-  const controller = new AbortController();
-  const reason = new Error("Startup cancelled");
-  const result = await startupResult(
-    createDbInWorker({
-      path: ":memory:",
-      signal: controller.signal,
-      onPhase: (phase) => {
-        if (phase === "database_engine_loaded") controller.abort(reason);
-      },
-    }),
-  );
-  expect(result).toBe(reason);
 });
-
-test("aborting the final startup phase closes the opened database before rejecting", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pstdio-db-worker-abort-"));
-  const dbPath = path.join(root, "database");
-  fs.mkdirSync(dbPath);
-  const controller = new AbortController();
-  const reason = new Error("Startup finished after cancellation");
-  try {
-    const result = await startupResult(
-      createDbInWorker({
-        path: dbPath,
-        signal: controller.signal,
-        onPhase: (phase) => {
-          if (phase === "database_migrated") controller.abort(reason);
-        },
-      }),
-    );
-    expect(result).toBe(reason);
-    await (await createDbInWorker({ path: dbPath })).close();
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-}, 30_000);

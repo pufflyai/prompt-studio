@@ -93,8 +93,8 @@ if (process.argv[2] === "--seed") {
             edits: maintenanceRows.map((value) => ({ recordId: value.id, replace: value })),
           });
           // SQLite compacts the entire file and refreshes the projection statistics separately.
-          await db.execute(sql`VACUUM`);
-          await db.execute(sql`ANALYZE records`);
+          await db.all(sql`VACUUM`);
+          await db.all(sql`ANALYZE records`);
           maintenanceDone = true;
         })();
         void maintenance.catch(() => {});
@@ -109,7 +109,6 @@ if (process.argv[2] === "--seed") {
           actual.map((value) => value.value),
           maintenanceRows,
         );
-        await service.flushStatistics();
         capture.detail("maintenance", {
           writes: unavailable,
           submittedRecords: 1 + fixture.maintenanceRecords,

@@ -1,11 +1,11 @@
 import type { StorageOwner } from "pst-sync";
-import { saveLocalFileDocumentStates } from "../../services/extension-storage/document-file-persistence";
+import { saveLocalFileDocumentStates } from "../../legacy/services/extension-storage/document-file-persistence";
 import {
   readOrderedMarker,
   readOrderedMarkers,
   saveOrderedMarker,
-} from "../../services/extension-storage/ordered-native-metadata";
-import { encodeOrderedJson, type OrderedTransaction } from "../../services/extension-storage/ordered-sql";
+} from "../../legacy/services/extension-storage/ordered-native-metadata";
+import { encodeOrderedJson, type OrderedTransaction } from "../../legacy/services/extension-storage/ordered-sql";
 export const conversionId = '["ordered-conversion"]';
 export const conversionFrameId = (sequence: number) => JSON.stringify(["ordered-conversion-frame", sequence]);
 export const conversionRecordId = (id: string) => JSON.stringify(["ordered-conversion-record", id]);

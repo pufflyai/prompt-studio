@@ -42,8 +42,6 @@ const fixture = async () => {
     owner,
     device,
     close: async () => {
-      for (const service of services) await service.flushStatistics();
-      await f.svc.flushStatistics();
       await f.close();
     },
   };
@@ -69,28 +67,23 @@ test("a founding checkpoint carries a compacted deleted value so another databas
     const snapshot = await device.store.snapshot({ found: true, relayEmpty: true });
     const targetOwner = { workbenchId: second.projectAId, extensionId: first.owner.extensionId };
     const target = createDocumentStorageDBService(second.db);
-    try {
-      const store = target.documents.recordStream(targetOwner);
-      await store.connect!(space, relay);
-      await store.merge(new Map(snapshot.records.map((record) => [record.recordId, [record.bytes]])), "adopt", {
-        joined: true,
-        after: 0,
-        stateId: "checkpoint",
-        through: 0,
-        pendingBytes: 0,
-        stateBytes: 1,
-        skipped: false,
-      });
-      const records = target.open({ owner: targetOwner }).records;
-      expect((await records.read("card")).deleted).toBe(true);
-      await records.commit({ operationId: "restore-checkpoint", edits: [{ recordId: "card", deleted: false }] });
-      expect((await records.read("card")).value).toEqual(value);
-    } finally {
-      await target.flushStatistics();
-    }
+    const store = target.documents.recordStream(targetOwner);
+    await store.connect!(space, relay);
+    await store.merge(new Map(snapshot.records.map((record) => [record.recordId, [record.bytes]])), "adopt", {
+      joined: true,
+      after: 0,
+      stateId: "checkpoint",
+      through: 0,
+      pendingBytes: 0,
+      stateBytes: 1,
+      skipped: false,
+    });
+    const records = target.open({ owner: targetOwner }).records;
+    expect((await records.read("card")).deleted).toBe(true);
+    await records.commit({ operationId: "restore-checkpoint", edits: [{ recordId: "card", deleted: false }] });
+    expect((await records.read("card")).value).toEqual(value);
   } finally {
     await first.close();
-    await second.svc.flushStatistics();
     await second.close();
   }
 });

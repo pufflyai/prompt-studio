@@ -5,12 +5,12 @@ import { join } from "node:path";
 import { eq, like } from "drizzle-orm";
 import { createDb } from "../../db/connection.pglite";
 import { projects, documents as storage_documents, owners as storage_ordered_owners } from "../../db/schemas.pg";
-import { seedDocumentHistory } from "./document-history.fixture";
+import { seedDocumentHistory } from "../../legacy/services/extension-storage/document-history.fixture";
+import { upgradeIndexNodesToFiles } from "../../legacy/services/extension-storage/index-node-upgrade";
+import { encodeOrderedJson } from "../../legacy/services/extension-storage/ordered-sql";
+import { ensureStorageOwner } from "../../legacy/services/extension-storage/storage-owner-key";
 import { createIndexNodeFiles, createMemoryIndexNodeFiles } from "./index-node-files";
-import { upgradeIndexNodesToFiles } from "./index-node-upgrade";
 import { orderedIndexBlobDocumentId } from "./ordered-receipts-blobs";
-import { encodeOrderedJson } from "./ordered-sql";
-import { ensureStorageOwner } from "./storage-owner-key";
 
 // Blob ids are at least 16 characters; padding keeps the readable names distinct.
 const id = (name: string) => name.padEnd(16, "x");

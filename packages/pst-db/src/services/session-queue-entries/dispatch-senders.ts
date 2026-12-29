@@ -1,6 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { session_queue_entries } from "../../db/sqlite/tables";
 
 export const setDispatchSenderBoundary = (db: DbClient, position: number, afterTurn: number, runStartedAt: string) =>
   db.transaction(async (tx) => {
@@ -9,8 +9,7 @@ export const setDispatchSenderBoundary = (db: DbClient, position: number, afterT
       .from(session_queue_entries)
       .where(
         and(eq(session_queue_entries.queue_position, position), isNotNull(session_queue_entries.dispatch_started_at)),
-      )
-      .for("update");
+      );
     if (!entry?.sender_json) return null;
     if (entry.sender_json.afterTurn !== undefined) return { entry, created: false };
     const [updated] = await tx

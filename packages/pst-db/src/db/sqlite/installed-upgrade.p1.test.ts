@@ -25,13 +25,13 @@ test("the installed worker upgrades once under the home lock and preserves pendi
       expect(statSync(path).isFile()).toBe(true);
       expect(statSync(path + ".before-sqlite").isDirectory()).toBe(true);
       await retry(first.db);
-      await first.db.execute(sql`UPDATE projects SET name='After' WHERE id='p'`);
+      await first.db.run(sql`UPDATE projects SET name='After' WHERE id='p'`);
     } finally {
       await first.close();
     }
     const second = await createDb({ path });
     try {
-      expect((await second.db.execute(sql`SELECT name FROM projects`)).rows).toEqual([{ name: "After" }]);
+      expect(await second.db.all(sql`SELECT name FROM projects`)).toEqual([{ name: "After" }]);
     } finally {
       await second.close();
     }
@@ -82,9 +82,9 @@ test("an interrupted switch verifies the pending file before resuming, never sta
     const resumed = await createDb({ path });
     try {
       await retry(resumed.db);
-      expect(
-        (await resumed.db.execute(sql`SELECT shorthand FROM resource_numbers WHERE resource_id='r'`)).rows,
-      ).toEqual([{ shorthand: "P-42" }]);
+      expect(await resumed.db.all(sql`SELECT shorthand FROM resource_numbers WHERE resource_id='r'`)).toEqual([
+        { shorthand: "P-42" },
+      ]);
     } finally {
       await resumed.close();
     }
@@ -139,12 +139,10 @@ test("migrated Activity indexes cannot run PostgreSQL DDL when an owner is clear
       await connection.db.transaction((tx) =>
         clearOwnerDocuments(tx, { workbenchId: "p", extensionId: resourceActivityOwnerId }),
       );
-      const catalog = (
-        await connection.db.execute<{ name: string }>(
-          sql`SELECT json_extract(record_indexes,'$.byScope.database_name') AS name FROM owners WHERE extension_id=${resourceActivityOwnerId}`,
-        )
-      ).rows;
-      expect(catalog[0]!.name).toStartWith("storage_view_");
+      const catalog = await connection.db.get<{ record_indexes: string }>(
+        sql`SELECT record_indexes FROM owners WHERE extension_id=${resourceActivityOwnerId}`,
+      );
+      expect(JSON.parse(catalog.record_indexes)).toEqual({ byScope: index });
     } finally {
       await connection.close();
     }
@@ -174,8 +172,10 @@ test("numbered records stay visible after rollback when identities are added or 
   const { createDocumentStorageDBService } = await import("../../services/extension-storage/document-storage");
   const { restoreLegacy } = await import("./restore-legacy");
   const { Database } = await import("bun:sqlite");
-  const open = (db: import("../client").DbClient) => {
-    const svc = createDocumentStorageDBService(db);
+  const { createDocumentStorageDBService: createLegacyStorage } = await import(
+    "../../legacy/services/extension-storage/document-storage"
+  );
+  const open = (svc: ReturnType<typeof createDocumentStorageDBService> | ReturnType<typeof createLegacyStorage>) => {
     const get = (extensionId: string) => svc.open({ owner: { workbenchId: "p", extensionId } }).records;
     const core = get("pstdio"),
       records = get("example.fixture");
@@ -193,7 +193,7 @@ test("numbered records stay visible after rollback when identities are added or 
     };
     const read = async () =>
       (await records.query({ index: "items", limit: 10 })).records.map((r) => r.fields.shorthand).sort();
-    return { svc, core, records, add, read };
+    return { core, records, add, read };
   };
   try {
     const source = await legacy({ path });
@@ -201,7 +201,8 @@ test("numbered records stay visible after rollback when identities are added or 
       await source.pglite.exec(
         "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','example','P',now(),now())",
       );
-      const t = open(source.db);
+      const service = createLegacyStorage(source.db);
+      const t = open(service);
       await t.records.defineIndexes([
         {
           name: "items",
@@ -215,20 +216,19 @@ test("numbered records stay visible after rollback when identities are added or 
       ]);
       await t.add("a", 1);
       expect(await t.read()).toEqual(["T-1"]);
-      await t.svc.flushStatistics();
+      await service.flushStatistics();
     } finally {
       await source.close();
     }
     const candidate = await createDb({ path });
     try {
-      const t = open(candidate.db);
+      const t = open(createDocumentStorageDBService(candidate.db));
       await t.add("b", 2);
       await t.core.commit({
         operationId: "renumber",
         edits: [{ recordId: "a", set: { "/value": 3, "/aliases": ["T-1"] } }],
       });
       expect(await t.read()).toEqual(["T-2", "T-3"]);
-      await t.svc.flushStatistics();
     } finally {
       await candidate.close();
     }
@@ -236,9 +236,10 @@ test("numbered records stay visible after rollback when identities are added or 
     const sqlite = new Database(path, { readonly: true });
     try {
       await restoreLegacy(sqlite, prior.pglite);
-      const t = open(prior.db);
+      const service = createLegacyStorage(prior.db);
+      const t = open(service);
       expect(await t.read()).toEqual(["T-2", "T-3"]);
-      await t.svc.flushStatistics();
+      await service.flushStatistics();
     } finally {
       sqlite.close();
       await prior.close();
@@ -253,7 +254,7 @@ test("only catalogued PostgreSQL count caches are disposable during upgrade", as
   const path = join(root, "pstdio.db");
   const owner = { workbenchId: "p", extensionId: "example.count" };
   const { createDb: legacy } = await import("../connection.pglite");
-  const { installRecordIndex } = await import("../../services/extension-storage/record-index-lifecycle");
+  const { installRecordIndex } = await import("../../legacy/services/extension-storage/record-index-lifecycle");
   const { createDocumentStorageDBService } = await import("../../services/extension-storage/document-storage");
   try {
     await seed(path);
@@ -320,7 +321,7 @@ test("an interrupted 0.45 retirement resumes from its export and verified candid
     expect(existsSync(path)).toBe(false);
     const resumed = await createDb({ path });
     try {
-      expect((await resumed.db.execute(sql`SELECT id FROM projects`)).rows).toEqual([]);
+      expect(await resumed.db.all(sql`SELECT id FROM projects`)).toEqual([]);
     } finally {
       await resumed.close();
     }

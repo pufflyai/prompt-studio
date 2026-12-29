@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { records as rows } from "../../db/schemas.pg";
+import { records as rows } from "../../db/sqlite/tables";
 import { createExtensionUserDataDBService } from "../extension-user-data/extension-user-data";
 import { compactOrderedTombstones } from "./compact-tombstones";
 import { createOperationRetentionFixture } from "./operation-retention.fixture";

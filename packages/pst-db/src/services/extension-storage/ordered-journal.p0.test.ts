@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type OrderedAdmission, type OrderedDecision, prepareOrderedOperation } from "pst-sync/records";
 import { fingerprint, type Json } from "pst-sync-contracts";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { withOrderedOwner } from "./ordered-journal";
 
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -13,7 +13,7 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 const fixture = async (path = ":memory:", projectId = crypto.randomUUID()) => {
-  const connection = await createDb({ path });
+  const connection = createDb({ path });
   cleanup.push(connection.close);
   const now = new Date().toISOString();
   await connection.db
@@ -71,13 +71,13 @@ test("a reserved operation identity queues once and rejected reuse leaves its sa
 test("a pre-open save survives restart and delivery acknowledgement retains its immutable envelope", async () => {
   const directory = await mkdtemp(join(tmpdir(), "ordered-journal-"));
   cleanup.push(() => rm(directory, { recursive: true, force: true }));
-  const first = await fixture(directory);
+  const first = await fixture(join(directory, "pstdio.db"));
   const input = await operation();
   const request = await fingerprint({ request: "original" });
   await first.run((journal) => journal.queue(input, request));
   await first.close();
   cleanup.pop();
-  const reopened = await fixture(directory, first.owner.workbenchId);
+  const reopened = await fixture(join(directory, "pstdio.db"), first.owner.workbenchId);
   const admission = { epoch: "first", operation: input, dependencies: [] };
   await reopened.run(async (journal) => {
     expect(await journal.pending()).toMatchObject([{ operation: input, requestFingerprint: request, admission: null }]);
@@ -206,7 +206,7 @@ test("a fresh local admission settles with its exact receipt in the same journal
   });
 });
 
-test("canonical JSON survives PostgreSQL with literal keys, NUL, Unicode and lone surrogates", async () => {
+test("canonical JSON survives SQLite with literal keys, NUL, Unicode and lone surrogates", async () => {
   const f = await fixture();
   const value = JSON.parse('{"__proto__":{"safe":true},"a/b":"\\u0000😀\\ud800","":"empty"}');
   const record = {

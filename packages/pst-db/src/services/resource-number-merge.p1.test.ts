@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../db/connection.pglite";
+import { createSqliteDb as createDb } from "../db/sqlite/open";
 import { createExtensionResourceSequencesDBService } from "./extension-resource-sequences";
 import { createDocumentStorageDBService } from "./extension-storage/document-storage";
 import { createProjectsDBService } from "./projects/projects";
 
 const fixture = async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const project = await createProjectsDBService(connection.db).create({ name: "Prompt Studio" });
   const documents = createDocumentStorageDBService(connection.db);
   const service = createExtensionResourceSequencesDBService(connection.db, documents);
@@ -42,7 +42,6 @@ test("repair skips occupied numbers and leaves another kind's prefix alone", asy
     ]);
     expect((await f.service.identity({ ...f.input, kind: "report", id: "report" }))?.shorthand).toBe("RP-31");
   } finally {
-    await f.documents.flushStatistics();
     await f.close();
   }
 });
@@ -116,7 +115,6 @@ for (const initialValue of [1, 50]) {
       await records.commit({ operationId: "delete-repair", edits: [{ recordId: "z", deleted: true }] });
       expect((await f.service.allocate(f.input)).shorthand).toBe(`PS-${initialValue + 6}`);
     } finally {
-      await f.documents.flushStatistics();
       await f.close();
     }
   });
@@ -145,7 +143,6 @@ test("core records with malformed number aliases save without entering the numbe
     expect(await f.service.findByShorthand({ ...f.input, shorthand: "PS-1" })).toEqual([]);
     expect((await f.service.allocate(f.input)).shorthand).toBe("PS-1");
   } finally {
-    await f.documents.flushStatistics();
     await f.close();
   }
 });
@@ -194,7 +191,6 @@ test("allocation rejects exhausted number ranges without saving an unindexed res
     }
     expect(await records.list()).toHaveLength(savedCount);
   } finally {
-    await f.documents.flushStatistics();
     await f.close();
   }
 });
@@ -224,7 +220,6 @@ test("an alias raises only the allocation floor for its own prefix", async () =>
       (await f.service.findByShorthand({ ...f.input, shorthand: "OLD-50" })).map((resource) => resource.id),
     ).toEqual(["old"]);
   } finally {
-    await f.documents.flushStatistics();
     await f.close();
   }
 });

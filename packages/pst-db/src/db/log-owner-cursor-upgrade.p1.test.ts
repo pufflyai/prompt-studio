@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodeLogCursor } from "pst-sync/logs";
-import { createOrderedLogStore } from "../services/extension-storage/ordered-log-store";
+import { createOrderedLogStore } from "../legacy/services/extension-storage/ordered-log-store";
 import { createDb } from "./connection.pglite";
 import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";
 

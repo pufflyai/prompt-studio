@@ -153,6 +153,8 @@ try {
     }),
   );
   const statistics = async () => {
+    // Only historical PostgreSQL hosts expose row visit counters.
+    if (typeof fixture.db.execute !== "function") return null;
     await fixture.db.execute(sql`select pg_stat_force_next_flush()`);
     const result = await fixture.db.execute(
       sql`select coalesce(sum(seq_tup_read),0) as sequential, coalesce(sum(idx_tup_fetch),0) as indexed from pg_stat_user_tables where relname='storage_current_records'`,
@@ -182,10 +184,13 @@ try {
         cpuMs: (used.user + used.system) / 1000,
         materialized: counts,
         ticketRows: tree.tickets.length,
-        visitedRows: {
-          sequential: statsAfter.sequential - statsBefore.sequential,
-          indexed: statsAfter.indexed - statsBefore.indexed,
-        },
+        visitedRows:
+          statsBefore && statsAfter
+            ? {
+                sequential: statsAfter.sequential - statsBefore.sequential,
+                indexed: statsAfter.indexed - statsBefore.indexed,
+              }
+            : null,
       }),
     );
   }

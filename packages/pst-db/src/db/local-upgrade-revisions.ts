@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { OrderedTransaction } from "../services/extension-storage/ordered-sql";
+import type { OrderedTransaction } from "../legacy/services/extension-storage/ordered-sql";
 
 /** Released ordered observations embed the save ancestry of every field in the public read token. */
 export function localRevision(revision: string) {

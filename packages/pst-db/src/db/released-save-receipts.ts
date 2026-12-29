@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import { type OrderedAdmission, type OrderedOperation, operationDependencies } from "pst-sync/records";
-import { decodeOrderedJson } from "../services/extension-storage/ordered-sql";
+import { decodeOrderedJson } from "../legacy/services/extension-storage/ordered-sql";
 import type { DbClient } from "./connection.pglite";
 import { hasUpgradeSnapshots, prepareUpgradeSnapshot } from "./upgrade-snapshot";
 

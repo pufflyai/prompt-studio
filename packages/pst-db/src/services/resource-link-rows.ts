@@ -1,7 +1,7 @@
 import { eq, getTableColumns, inArray, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
-import type { DbClient } from "../db/connection.pglite";
-import { resource_links as edges, owners } from "../db/schemas.pg";
+import { alias } from "drizzle-orm/sqlite-core";
+import type { DbClient } from "../db/client";
+import { resource_links as edges, owners } from "../db/sqlite/tables";
 
 export const sourceOwner = alias(owners, "link_source_owner");
 export const targetOwner = alias(owners, "link_target_owner");

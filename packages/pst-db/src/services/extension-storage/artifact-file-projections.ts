@@ -3,10 +3,10 @@ import type { ArtifactFileProjection } from "pst-api-contracts";
 import { canonicalOwner } from "pst-api-contracts/extension-host";
 import type { StorageOwner } from "pst-sync";
 import { assertArtifactProjectionAdmitted } from "../../db/artifact-projection-admission";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { jsonRows } from "../../db/json-rows";
-import { file_projections as projections } from "../../db/schemas/file-projections";
-import { installed_extension_sources, project_extensions, workspaces } from "../../db/schemas.pg";
+import { installed_extension_sources, project_extensions, workspaces } from "../../db/sqlite/tables";
+import { file_projections as projections } from "../../db/sqlite/tables/file-projections";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { jsonBatches } from "./json-batches";
 import { ensureStorageOwner, storageOwnerKey } from "./storage-owner-key";
@@ -14,10 +14,10 @@ import { ensureStorageOwner, storageOwnerKey } from "./storage-owner-key";
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 const write = async (tx: Transaction, ownerId: number, root: string, state: ArtifactFileProjection) => {
   for (const batch of jsonBatches(Object.entries(state).map(([path, state]) => ({ path, state }))))
-    await tx.execute(sql`
+    await tx.all(sql`
       INSERT INTO file_projections (owner_id,root,path,state)
       SELECT ${ownerId},${root},entry.path,entry.state
-      FROM ${jsonRows(batch, "entry", "path text, state jsonb")} WHERE true
+      FROM ${jsonRows(batch, "entry", ["path"], ["state"])} WHERE true
       ON CONFLICT (owner_id,root,path) DO UPDATE SET state=excluded.state
       WHERE file_projections.state IS DISTINCT FROM excluded.state`);
 };
@@ -26,7 +26,7 @@ const pathSelection = (paths?: string[], descendantsOf?: string) =>
   paths
     ? or(
         paths.length ? inArray(projections.path, paths) : undefined,
-        descendantsOf ? sql`starts_with(${projections.path}, ${`${descendantsOf}/`})` : undefined,
+        descendantsOf ? sql`instr(${projections.path}, ${`${descendantsOf}/`})=1` : undefined,
       )
     : undefined;
 

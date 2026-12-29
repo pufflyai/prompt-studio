@@ -2,9 +2,9 @@ import type { Database } from "bun:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { timestampSortKey } from "../schemas/iso-timestamp";
-import { countCaches, normalizeIndexNames } from "./legacy-indexes";
+import { countCaches, importDeclarations } from "./legacy-indexes";
 
-// Work exclusively on a private, closed clone. Reject differences in the table or column set.
+// Work exclusively on a private, closed clone. Reject unmapped tables and columns.
 export const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 export type Field = { name: string; kind: string; enumeration: boolean };
 
@@ -53,18 +53,35 @@ export async function tableFields(tx: Transaction, db: Database, table: string) 
     [table],
   );
   const name = quote(table);
-  const actual = db
+  const writable = db
     .query<{ name: string }, []>(`PRAGMA table_info(${name})`)
     .all()
     .map((row) => row.name);
-  if (!isDeepStrictEqual(actual.sort(), fields.map((f) => f.name).sort())) throw Error(`Column mismatch for ${name}`);
+  const legacyOnly = table === "operations" ? "receipt_indexed" : undefined;
+  const derived = table === "resource_numbers" ? "shorthand" : legacyOnly;
+  const stored = fields.filter((field) => field.name !== derived);
+  if (
+    !isDeepStrictEqual(writable.sort(), stored.map((field) => field.name).sort()) ||
+    (derived && !fields.some((field) => field.name === derived))
+  )
+    throw Error(`Column mismatch for ${name}`);
   const columns = fields.map((f) => quote(f.name)).join(",");
-  return { fields, columns, name };
+  const selection = fields
+    .map((field) =>
+      field.name === legacyOnly
+        ? "NOT EXISTS (SELECT 1 FROM json_each(receipt) fact WHERE NOT json_extract(fact.value,'$.indexed')) AS receipt_indexed"
+        : quote(field.name),
+    )
+    .join(",");
+  return { fields, columns, name, stored, selection };
 }
 async function transfer(tx: Transaction, db: Database, table: string) {
-  const { fields, columns, name } = await tableFields(tx, db, table);
-  const insert = db.prepare(`INSERT INTO ${name}(${columns}) VALUES (${fields.map(() => "?").join(",")})`);
-  const check = db.prepare(`SELECT ${columns} FROM ${name} WHERE rowid=?`);
+  const { fields, name, stored, selection } = await tableFields(tx, db, table);
+  const columns = stored.map((f) => quote(f.name)).join(",");
+  const insert = db.prepare(
+    `INSERT INTO ${name}(${columns}) VALUES (${stored.map(() => "?").join(",")}) RETURNING ${selection}`,
+  );
+  const bindings = stored.map((field) => fields.indexOf(field));
   try {
     await tx.exec(
       `DECLARE snapshot_rows NO SCROLL CURSOR FOR SELECT ${fields.map(projection).join(",")} FROM public.${name}`,
@@ -74,15 +91,13 @@ async function transfer(tx: Transaction, db: Database, table: string) {
       if (!page.rows.length) break;
       for (const row of page.rows) {
         const expected = fields.map((field) => encode(field, row[field.name]!));
-        const result = insert.run(...expected);
-        const read = check.values(result.lastInsertRowid)[0];
+        const read = insert.values(...bindings.map((i) => expected[i]!))[0];
         if (!isDeepStrictEqual(read, expected)) throw Error(`Copied value mismatch for ${name}`);
       }
     }
     await tx.exec("CLOSE snapshot_rows");
   } finally {
     insert.finalize();
-    check.finalize();
   }
 }
 
@@ -137,7 +152,7 @@ export async function copySnapshot(source: PGlite, db: Database) {
       }
       for (const table of tables) await transfer(tx, db, table);
       await sequences(tx, db);
-      await normalizeIndexNames(db);
+      importDeclarations(db);
       if (db.query("PRAGMA foreign_key_check").get()) throw Error("Invalid foreign key");
       if (!isDeepStrictEqual(db.query("PRAGMA integrity_check").values(), [["ok"]])) throw Error("Invalid stage");
       db.exec("COMMIT");

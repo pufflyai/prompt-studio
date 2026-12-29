@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, lt, lte, or } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { activity_events } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { activity_events } from "../../db/sqlite/tables";
 
 export const ACTIVITY_ACTOR_TYPES = ["user", "agent", "system"] as const;
 export const ACTIVITY_EVENT_SOURCES = ["ui", "api", "hook", "system", "agent"] as const;

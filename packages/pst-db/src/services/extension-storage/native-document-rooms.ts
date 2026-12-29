@@ -1,12 +1,12 @@
 import { and, eq, gt, ne } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { alias } from "drizzle-orm/sqlite-core";
 import { type NativeTextTarget, nativeTextTargetSchema } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
 import { applyTextEditorUpdate, readTextDocumentSeed } from "pst-sync/text";
 import * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents } from "../../db/schemas/documents";
-import { owners as storageOwners } from "../../db/schemas/owners";
+import type { DbClient } from "../../db/client";
+import { documents } from "../../db/sqlite/tables/documents";
+import { owners as storageOwners } from "../../db/sqlite/tables/owners";
 import { assertStorageOwnerAdmitted, storageOwnerAdmissionPending } from "../../db/storage-admission";
 import { createDocumentCache } from "./document-cache";
 import { fileDocumentWhere, loadFileDocument, saveFileDocument } from "./document-file-persistence";
@@ -53,8 +53,7 @@ export const createNativeDocumentRoomsDBService = (db: DbClient) => {
             source,
             and(eq(source.id, documents.room_of), eq(source.owner_id, documents.owner_id), ne(source.kind, "room")),
           )
-          .where(roomWhere(input))
-          .for("update");
+          .where(roomWhere(input));
         if (!saved) throw new NativeDocumentRoomError("not_found", "Editor room not found");
         const row = saved.room;
         key = JSON.stringify([row.owner_id, input.roomId]);

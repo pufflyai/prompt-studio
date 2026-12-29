@@ -3,8 +3,8 @@ import { prepareRecordTextEdit, readNativeRecordSources } from "pst-sync/records
 import { readTextDocumentSeed, saveTextDocument } from "pst-sync/text";
 import type { StorageGroup } from "pst-sync-contracts";
 import * as Y from "yjs";
-import { runDocumentTransaction } from "../../services/extension-storage/document-persistence";
-import { nativeDocumentId } from "../../services/extension-storage/native-record-projection";
+import { runDocumentTransaction } from "../../legacy/services/extension-storage/document-persistence";
+import { nativeDocumentId } from "../../legacy/services/extension-storage/native-record-projection";
 import type { DbClient } from "../connection.pglite";
 
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];

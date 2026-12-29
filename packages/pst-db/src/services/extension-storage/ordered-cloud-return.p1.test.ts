@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
-import { and, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createRecordStreamSync } from "pst-sync/relay";
 import type { Json } from "pst-sync-contracts";
-import { createDb } from "../../db/connection.pglite";
-import { storage_ordered_operations as operations, owners, projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { operations, owners, projects } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { withOrderedOwner } from "./ordered-journal";
 import { orderedReturnLimits, readOrderedReturnState, setOrderedReturnState } from "./ordered-return";
@@ -28,7 +28,7 @@ const devices = async () => {
   const documentId = await space.documentId(JSON.stringify([owner.extensionId, "record-stream"]));
   const { relay } = createRelay();
   const device = async () => {
-    const { db, close } = await createDb({ path: ":memory:" });
+    const { db, close } = createDb({ path: ":memory:" });
     cleanup.push(close);
     const now = new Date().toISOString();
     await db
@@ -62,7 +62,7 @@ const devices = async () => {
     });
     const pending = async () => {
       const [row] = await db
-        .select({ count: sql<number>`count(*)::int` })
+        .select({ count: sql<number>`count(*)` })
         .from(operations)
         .where(
           and(orderedOwnerWhere(operations, owner), isNotNull(operations.envelope), isNull(operations.settled_epoch)),
@@ -306,10 +306,15 @@ test("repeated status reads reuse the unsent-save summary until a pending save c
   const pending = and(isNotNull(operations.envelope), isNull(operations.settled_epoch));
   const [original] = await laptop.db.select().from(operations).where(pending).orderBy(operations.local_sequence);
   await laptop.save("PS-1", { set: { "/status": "Done" } });
+  // The retired operation still owns its sequence as a receipt. Free that position for the replacement.
+  await laptop.db
+    .update(operations)
+    .set({ local_sequence: sql`(SELECT max(local_sequence)+1 FROM operations)` })
+    .where(and(eq(operations.local_sequence, original!.local_sequence), isNull(operations.envelope)));
   const rewritten = await laptop.db
     .update(operations)
     .set({ local_sequence: original!.local_sequence })
-    .where(and(pending, sql`'PS-1' = ANY(${operations.touches})`))
+    .where(and(pending, sql`'PS-1' IN (SELECT value FROM json_each(${operations.touches}))`))
     .returning();
   expect(rewritten).toHaveLength(1);
   expect(rewritten[0]!.operation_id).not.toBe(original!.operation_id);

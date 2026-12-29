@@ -4,9 +4,9 @@ import { access, open, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { and, asc, eq, sql } from "drizzle-orm";
-import type { DbClient } from "./connection.pglite";
+import type { DbClient } from "./client";
 import { flushDirectory } from "./pglite-home-recovery";
-import { file_projections } from "./schemas/file-projections";
+import { file_projections } from "./sqlite/tables/file-projections";
 
 // Retain admission decisions beside the exact migration archive. A later explicit
 // user-data purge removes initialized markers; it must not undo successful admission.

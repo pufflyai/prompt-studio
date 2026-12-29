@@ -1,8 +1,11 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 import { resourceActivityOwnerId } from "pst-api-contracts";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
-import { dropRecordIndexObjects, queryDefinitionName } from "../services/extension-storage/record-index-lifecycle";
-import { recordIndexRows, saveRecordIndexRow } from "../services/extension-storage/record-index-rows";
+import {
+  dropRecordIndexObjects,
+  queryDefinitionName,
+} from "../legacy/services/extension-storage/record-index-lifecycle";
+import { recordIndexRows, saveRecordIndexRow } from "../legacy/services/extension-storage/record-index-rows";
 import { decodeProjectionValue } from "../services/extension-storage/record-projection-codec";
 import type { DbClient } from "./connection.pglite";
 import { owners } from "./schemas/owners";

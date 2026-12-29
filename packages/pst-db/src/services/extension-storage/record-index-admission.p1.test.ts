@@ -1,23 +1,17 @@
 import { expect, test } from "bun:test";
-import { drizzle } from "drizzle-orm/pglite";
-import * as schema from "../../db/schemas.pg";
 import { attachDocumentFiles, documentFilesFor } from "./document-files";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { traceQueries } from "./sqlite-trace.fixture";
 
-test("unchanged index admission checks catalog identities without reloading every definition", async () => {
+test("unchanged query declarations leave the stored catalog untouched", async () => {
   const f = await createExtensionStorageFixture();
   try {
     const catalog: string[] = [];
     const maintenance: string[] = [];
-    const db = drizzle(f.db.$client, {
-      schema,
-      logger: {
-        logQuery: (query) => {
-          if (/^analyze/i.test(query)) maintenance.push(query);
-          if (query.startsWith("select") && query.includes('"record_index_rows"')) catalog.push(query);
-        },
-      },
+    const db = await traceQueries(f.db, (query) => {
+      if (/^analyze/i.test(query)) maintenance.push(query);
+      if (query.startsWith("update") && query.includes('"record_indexes"')) catalog.push(query);
     });
     attachDocumentFiles(db, documentFilesFor(f.db));
     const records = createDocumentStorageDBService(db).open({
@@ -36,8 +30,7 @@ test("unchanged index admission checks catalog identities without reloading ever
     });
     catalog.length = 0;
     await records.defineIndexes([definition]);
-    expect(catalog).toHaveLength(1);
-    expect(catalog[0].split(" from ")[0]).not.toContain('"definition"');
+    expect(catalog).toHaveLength(0);
     expect((await records.query({ index: "items" })).records.map(({ recordId }) => recordId)).toEqual(["first/item"]);
     await records.defineIndexes([{ ...definition, prefix: "second/" }]);
     expect((await records.query({ index: "items" })).records.map(({ recordId }) => recordId)).toEqual(["second/item"]);

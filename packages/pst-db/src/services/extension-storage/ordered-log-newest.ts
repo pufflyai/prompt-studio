@@ -1,8 +1,8 @@
 import { and, desc, eq, gte, isNotNull, isNull } from "drizzle-orm";
 import { decodeLogCursor, encodeLogCursor, logBatchEnd, logPageLimit } from "pst-sync/logs";
 import type { StorageLogEntry, StorageLogRead } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_log_entries as entries, storage_log_streams as streams } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { storage_log_entries as entries, storage_log_streams as streams } from "../../db/sqlite/tables";
 import { decodeLogPayload, logAddressKey, logCutoff, logWhere, type OrderedLogAddress } from "./ordered-log-sql";
 
 export const readNewestOrderedLog = async (

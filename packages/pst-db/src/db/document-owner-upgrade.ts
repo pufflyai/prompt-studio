@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
 import { getTableColumns, getTableName, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { pruneDocumentFiles } from "../services/extension-storage/document-file-retention";
+import { pruneDocumentFiles } from "../legacy/services/extension-storage/document-file-retention";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
 import { documentFilesFor } from "../services/extension-storage/document-files";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import { restoreDocumentFileBatch } from "./document-file-upgrade";
 import { storage_resource_aliases, storage_resource_identities } from "./legacy-number-schema";

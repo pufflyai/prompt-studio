@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { sql } from "drizzle-orm";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import { resource_links } from "./schemas.pg";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";

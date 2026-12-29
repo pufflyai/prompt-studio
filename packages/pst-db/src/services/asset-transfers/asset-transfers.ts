@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { AssetOwner, AssetReference } from "pst-api-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { assetTransfers } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { assetTransfers } from "../../db/sqlite/tables";
 import {
   type AssetCollectionActions,
   type AssetCollectionInput,

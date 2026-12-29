@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { sessions, workspaces } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { sessions, workspaces } from "../../db/sqlite/tables";
 import { sessionColumns } from "../legacy-resource-links";
 import { workspaceSessionLink } from "../workspace-sessions/workspace-sessions";
 

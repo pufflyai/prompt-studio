@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { createSyncSpace, sealUpdate } from "pst-sync/encryption";
 import { createLegacyRecordStorage, moveCollection, storageRecordId } from "pst-sync/records";
 import { createRecordStreamSync, encodeRecordFrame, recordFrameLimit } from "pst-sync/relay";
-import { createDb } from "../../db/connection.pglite";
-import { projects, records, storage_ordered_operations, owners as storageOwners } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { operations, projects, records, owners as storageOwners } from "../../db/sqlite/tables";
 import { captureDocumentFiles, restoreDocumentBackup } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createRelay } from "./record-stream-relay.fixture";
@@ -25,7 +25,7 @@ const peers = async (count = 2, options: { checkpoints?: boolean } = {}) => {
   const wire = createRelay();
   const { relay } = wire;
   const device = async () => {
-    const { db, close } = await createDb({ path: ":memory:" });
+    const { db, close } = createDb({ path: ":memory:" });
     cleanup.push(close);
     const now = new Date().toISOString();
     await db
@@ -224,7 +224,7 @@ test("two devices that move under different key prefixes end with every item und
 });
 
 // Copies a device's ordered storage, without receipts, as a backup taken before its pending save uploaded.
-const tables = [records, storage_ordered_operations] as const;
+const tables = [records, operations] as const;
 const copyStorage = async (from: Device["db"], to: Device["db"]) => {
   const files = await captureDocumentFiles(from);
   await to.transaction(async (tx) => {
@@ -237,8 +237,7 @@ const copyStorage = async (from: Device["db"], to: Device["db"]) => {
       for (const row of await from.select().from(table)) {
         const copy = "owner_id" in row ? { ...row, owner_id: ownerIds.get(row.owner_id) } : row;
         // This backup predates receipt capture, even though the facts now share one row.
-        if (table === storage_ordered_operations)
-          Object.assign(copy, { receipt: {}, receipt_epoch: null, receipt_indexed: true });
+        if (table === operations) Object.assign(copy, { receipt: {}, receipt_epoch: null, receipt_indexed: true });
         await tx.insert(table).values(copy as never);
       }
     await restoreDocumentBackup(tx, files, ownerIds);
@@ -259,9 +258,9 @@ test("an offline write that a compacted checkpoint refuses still reaches the mov
   devices.wire.trim();
   // A copy from before the upload learns that refusal only from the compacted checkpoint, which
   // settles it without the stream path, and must forward the write itself.
-  const copied = new Set((await restored.db.select().from(storage_ordered_operations)).map((row) => row.operation_id));
+  const copied = new Set((await restored.db.select().from(operations)).map((row) => row.operation_id));
   await restored.sync.synchronize();
-  const authored = (await restored.db.select().from(storage_ordered_operations)).filter(
+  const authored = (await restored.db.select().from(operations)).filter(
     (row) => !copied.has(row.operation_id) && !row.operation_id.startsWith("move:"),
   );
   expect(authored.length).toBeGreaterThan(0);

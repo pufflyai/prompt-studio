@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../../db/connection.pglite";
-import { sessions } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { sessions } from "../../db/sqlite/tables";
 import { createProjectsDBService } from "../projects/projects";
 import { createResourceLinksDBService } from "../resource-links";
 import { createWorkspaceSessionsDBService } from "../workspace-sessions/workspace-sessions";
@@ -12,7 +12,7 @@ let conn: Awaited<ReturnType<typeof createDb>>;
 let service: ReturnType<typeof createSessionsDBService>;
 let projectId: string;
 beforeEach(async () => {
-  conn = await createDb({ path: ":memory:" });
+  conn = createDb({ path: ":memory:" });
   service = createSessionsDBService(conn.db);
   projectId = (await createProjectsDBService(conn.db).create({ name: "query" })).id;
 });

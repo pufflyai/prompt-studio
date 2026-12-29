@@ -1,17 +1,15 @@
 import { expect, test } from "bun:test";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { StorageRecordIndex } from "pst-sync-contracts";
-import { owners as recordOwners, records } from "../../db/schemas.pg";
+import { owners as recordOwners, records } from "../../db/sqlite/tables";
 import { migrateExtensionIdentities } from "../extension-identity-migration";
 import { seedDocumentHistory } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { defineRecordIndexes } from "./record-index-definition";
-import { installRecordIndex } from "./record-index-lifecycle";
-import { recordIndexRows as storage_record_indexes } from "./record-index-rows";
 import { ensureStorageOwner } from "./storage-owner-key";
 
-test("reinstalling unchanged indexes after an owner rename restores the current owner's partial indexes", async () => {
+test("reinstalling unchanged indexes after an owner rename keeps the query usable", async () => {
   const fixture = await createExtensionStorageFixture();
   try {
     const service = createDocumentStorageDBService(fixture.db);
@@ -27,23 +25,10 @@ test("reinstalling unchanged indexes after an owner rename restores the current 
       orderBy: [{ field: "id", direction: "asc" }],
     };
     // Recreate an index installed by a host predating canonical owner names.
-    await installRecordIndex(fixture.db, owner, index);
-    const [before] = await fixture.db
-      .select()
-      .from(storage_record_indexes)
-      .where(eq(storage_record_indexes.name, index.name));
+    await defineRecordIndexes(fixture.db, owner, [index]);
     await migrateExtensionIdentities(fixture.db, { extensionId: "pstdio.planner" });
     const renamed = service.open({ owner: { ...owner, extensionId: "pstdio.planner" } }).records;
-    await defineRecordIndexes(fixture.db, { ...owner, extensionId: "pstdio.planner" }, [index], "host-index");
-    const [after] = await fixture.db
-      .select()
-      .from(storage_record_indexes)
-      .where(eq(storage_record_indexes.name, index.name));
-    expect(after.database_name).not.toBe(before.database_name);
-    const definition = await fixture.db.execute<{ indexdef: string }>(
-      sql`SELECT indexdef FROM pg_indexes WHERE indexname = ${after.database_name}`,
-    );
-    expect(definition.rows[0].indexdef).toContain(`owner_id = ${after.owner_id}`);
+    await defineRecordIndexes(fixture.db, { ...owner, extensionId: "pstdio.planner" }, [index]);
     await renamed.commit({
       operationId: "seed",
       edits: [{ recordId: "things/a", replace: { id: "a", position: "a" } }],
@@ -86,7 +71,7 @@ test("renamed owners keep their group counts before and after reinstalling index
       value: { state: "open" },
       query_values: { things: { state: "open" } },
     });
-    await installRecordIndex(fixture.db, owner, index);
+    await defineRecordIndexes(fixture.db, owner, [index]);
     await migrateExtensionIdentities(fixture.db, { extensionId: "pstdio.planner" });
 
     const storage = createDocumentStorageDBService(fixture.db);
@@ -96,7 +81,7 @@ test("renamed owners keep their group counts before and after reinstalling index
     expect(reference.count).toBe(1);
     const expected = { count: reference.count, groups: reference.groups };
     expect(await renamed.aggregate(query)).toMatchObject(expected);
-    await defineRecordIndexes(fixture.db, { ...owner, extensionId: "pstdio.planner" }, [index], "host-index");
+    await defineRecordIndexes(fixture.db, { ...owner, extensionId: "pstdio.planner" }, [index]);
     expect(await renamed.aggregate(query)).toMatchObject(expected);
   } finally {
     await fixture.close();

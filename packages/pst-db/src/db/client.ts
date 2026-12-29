@@ -1,11 +1,15 @@
-import type { Assume } from "drizzle-orm";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import type * as schema from "./schemas.pg";
+import type { client } from "./sqlite/driver";
+export type DbClient = ReturnType<typeof client>["db"];
 
-// Both sessions implement the same typed query builder and result envelope.
-// Driver handles, process control and maintenance stay behind the opener.
-type Result<Row> = { rows: Row[]; affectedRows?: number; fields: { name: string; dataTypeID: number }[] };
-export interface QueryResult extends PgQueryResultHKT {
-  readonly type: Result<Assume<this["row"], Record<string, unknown>>>;
-}
-export type DbClient = PgDatabase<QueryResult, typeof schema>;
+export type DbOpenPhase =
+  | "database_retiring"
+  | "database_retired"
+  | "database_cleaning"
+  | "database_compacting"
+  | "database_locked"
+  | "database_engine_loaded"
+  | "database_image_restored"
+  | "database_released_upgrade"
+  | "database_opened"
+  | "database_migrated"
+  | "database_index_nodes";

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { DbClient } from "../../db/connection.pglite";
-import { records as recordRows } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { records as recordRows } from "../../db/sqlite/tables";
 import { compactOrderedTombstones } from "./compact-tombstones";
 import { createOperationRetentionFixture } from "./operation-retention.fixture";
 import { purgeOrderedTombstones } from "./purge-tombstones";

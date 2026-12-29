@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries, session_submissions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { session_queue_entries, session_submissions } from "../../db/sqlite/tables";
 
 export interface MovePendingInput {
   sessionId: string;
@@ -23,8 +23,7 @@ export const movePending = (db: DbClient, input: MovePendingInput) =>
           isNull(session_queue_entries.steering_delivery_json),
         ),
       )
-      .orderBy(session_queue_entries.queue_position)
-      .for("update");
+      .orderBy(session_queue_entries.queue_position);
     if (
       input.expectedOrder &&
       (input.expectedOrder.length !== entries.length ||

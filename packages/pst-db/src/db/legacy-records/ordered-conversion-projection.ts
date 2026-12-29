@@ -1,18 +1,21 @@
 import { and, inArray } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { coreOwnerId, type OrderedRecord, projectOrderedOperation } from "pst-sync/records";
-import type { OrderedJournal } from "../../services/extension-storage/ordered-journal";
+import type { OrderedJournal } from "../../legacy/services/extension-storage/ordered-journal";
 import {
   markOrderedNumberProjectionCurrent,
   publishOrderedNumberIndex,
-} from "../../services/extension-storage/ordered-number-projection";
-import { retainNumberHistory } from "../../services/extension-storage/ordered-number-values";
-import { publishOrderedProjection, removeOrderedProjection } from "../../services/extension-storage/ordered-projection";
+} from "../../legacy/services/extension-storage/ordered-number-projection";
+import { retainNumberHistory } from "../../legacy/services/extension-storage/ordered-number-values";
+import {
+  publishOrderedProjection,
+  removeOrderedProjection,
+} from "../../legacy/services/extension-storage/ordered-projection";
 import {
   encodeOrderedJson,
   type OrderedTransaction,
   orderedOwnerWhere,
-} from "../../services/extension-storage/ordered-sql";
+} from "../../legacy/services/extension-storage/ordered-sql";
 import { documents } from "../schemas/documents";
 import {
   type ConversionCursor,

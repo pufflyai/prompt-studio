@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createFilesDBService } from "../files/files";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
@@ -7,7 +7,7 @@ import { createProjectsDBService } from "../projects/projects";
 import { createExtensionFilesDBService } from "./extension-files";
 
 test("extension files remain accessible through another provider for the same stable owner", async () => {
-  const store = await createDb({ path: ":memory:" });
+  const store = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(store.db).create({ name: "Files" });
     const instances = [];

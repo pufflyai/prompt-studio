@@ -1,7 +1,7 @@
 import { and, gte, sql } from "drizzle-orm";
 import type { StorageLogEntry } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_log_entries as entries } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { storage_log_entries as entries } from "../../db/sqlite/tables";
 import { decodeLogPayload, logCutoff, logWhere, type OrderedLogAddress } from "./ordered-log-sql";
 
 export const orderedLogSnapshotPage = async (

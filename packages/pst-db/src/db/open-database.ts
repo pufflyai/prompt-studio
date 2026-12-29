@@ -1,4 +1,4 @@
-import type { DbOpenPhase } from "./connection.pglite";
+import type { DbOpenPhase } from "./client";
 import type { LegacyConversionFailure } from "./legacy-record-upgrade";
 import { canonicalDbPath, resolveDbPath } from "./paths";
 import { acquirePgliteLock } from "./pglite-lock";

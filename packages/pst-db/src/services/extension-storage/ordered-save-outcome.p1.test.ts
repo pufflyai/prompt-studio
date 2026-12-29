@@ -1,17 +1,17 @@
 import { expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import * as schema from "../../db/schemas.pg";
+import * as schema from "../../db/sqlite/tables";
 import { attachDocumentFiles, documentFilesFor } from "./document-files";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { withOrderedOwner } from "./ordered-journal";
+import { traceQueries } from "./sqlite-trace.fixture";
 
 test("save outcomes select their exact settlement epoch without loading pending record bodies", async () => {
   const f = await createExtensionStorageFixture();
   try {
     const statements: string[] = [];
-    const db = drizzle(f.db.$client, { schema, logger: { logQuery: (query) => statements.push(query) } });
+    const db = await traceQueries(f.db, (query) => statements.push(query));
     attachDocumentFiles(db, documentFilesFor(f.db));
     const owner = { workbenchId: f.projectAId, extensionId: "example.outcomes" };
     const service = createDocumentStorageDBService(db);
@@ -60,7 +60,6 @@ test("save outcomes select their exact settlement epoch without loading pending 
       }),
     ).rejects.toThrow("rollback callback");
     expect(await records.outcome("rolled-back")).toBeUndefined();
-    await service.flushStatistics();
   } finally {
     await f.close();
   }

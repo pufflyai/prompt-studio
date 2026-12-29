@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createLogStreamSync } from "pst-sync/logs";
 import * as Y from "yjs";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createOrderedLogs } from "./ordered-logs";
 import { createRelay } from "./record-stream-relay.fixture";
@@ -22,7 +22,7 @@ const fixture = async () => {
   });
   const relays = new Map<string, ReturnType<typeof createRelay>>();
   const device = async () => {
-    const { db, close } = await createDb({ path: ":memory:" });
+    const { db, close } = createDb({ path: ":memory:" });
     cleanup.push(close);
     const now = new Date().toISOString();
     await db.insert(projects).values({ id, name: "Logs", shorthand: "L", created_at: now, updated_at: now });
@@ -45,7 +45,7 @@ const fixture = async () => {
 };
 
 test("empty log progress stays available while owner metadata work is held", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   const owner = { workbenchId: crypto.randomUUID(), extensionId: "example.idle-logs" };
   const now = new Date().toISOString();
   await db

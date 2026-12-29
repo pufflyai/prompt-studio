@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { storage_ordered_owners, storage_record_outbox } from "../../db/legacy-records-schema";
 import { documents as storage_documents, storage_ordered_operations } from "../../db/schemas.pg";
+import { resourceDocumentId } from "../../legacy/services/extension-storage/resource-document-persistence";
 import { peers } from "./ordered-legacy-pending.fixture";
-import { resourceDocumentId } from "./resource-document-persistence";
 
 test("an upgrade retains a legacy offline frame after another full writer founds the ordered stream", async () => {
   const { first, second } = await peers();

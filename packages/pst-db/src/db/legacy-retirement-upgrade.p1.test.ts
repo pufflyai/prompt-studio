@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createSyncSpace } from "pst-sync/encryption";
 import { editResourceDocument } from "pst-sync/records";
 import { createRecordStreamSync, encodeRecordFrame } from "pst-sync/relay";
-import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
+import { createDocumentStorageDBService } from "../legacy/services/extension-storage/document-storage";
 import { createAssets, createRelay } from "../services/extension-storage/record-stream-relay.fixture";
 import { createDb } from "./connection.pglite";
 import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";

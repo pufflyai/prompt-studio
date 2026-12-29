@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { createDocumentFiles, flushDocumentDirectories } from "./document-files";
 
 type FileContext = Pick<DbClient, "transaction">;
@@ -8,7 +8,7 @@ const transactions = new WeakSet<object>();
 type Changes = Map<string, Set<number>>;
 const changed = new WeakMap<object, Changes>();
 const collectors = new WeakMap<object, (projectId: string, ids: number[]) => Promise<void>>();
-export const attachDocumentCollector = (db: DbClient, collect: (projectId: string, ids: number[]) => Promise<void>) =>
+export const attachDocumentCollector = (db: object, collect: (projectId: string, ids: number[]) => Promise<void>) =>
   collectors.set(db, collect);
 export const trackDocumentFiles = (client: object, projectId: string, id: number) => {
   const pending = changed.get(client);
@@ -174,8 +174,13 @@ export const documentFileRootFor = (client: object) => {
 
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 /** Root reads join the same queue as writes/collection; existing transactions keep their lifetime. */
-export const withDocumentFileTransaction = <T>(client: object, run: (tx: Transaction) => Promise<T>) =>
-  transactions.has(client) ? run(client as Transaction) : (client as DbClient).transaction(run);
+export const withDocumentFileTransaction = <T, Tx extends object = Transaction>(
+  client: object,
+  run: (tx: Tx) => Promise<T>,
+) =>
+  transactions.has(client)
+    ? run(client as Tx)
+    : (client as { transaction: (job: (tx: Tx) => Promise<T>) => Promise<T> }).transaction(run);
 
 /** One transaction publication fence for independent, bounded restore work.
  * Tasks use this writer directly; nested publication batches are not permitted. */

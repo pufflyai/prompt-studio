@@ -6,6 +6,63 @@ Prompt Studio keeps structured state and references in SQLite at `PSTDIO_HOME/ps
 
 The CLI, API and installed extensions share one SQLite worker. The package also carries the PGlite reader and its migration assets for upgrades. A fresh home and a converted home both use SQLite for normal operation.
 
+### What changes in the stored model
+
+The [SQLite tables](../../../packages/pst-db/src/db/sqlite/tables.ts) define the application model. The same definitions drive the queries and the strict SQLite schema. Only a conversion or recovery of an older home needs the [PGlite schema](../../../packages/pst-db/src/db/schemas.pg.ts). The converter still includes code for reading old documents, admitting pending edits and repairing older release formats. A normal SQLite open does not start that engine.
+
+Both models have 29 tables and 36 foreign keys. A record with pending changes needs both its visible value and its last confirmed state. Those share a row in `records`. An authored save can affect several records, so it has its own identity in `operations`.
+
+| Data | PGlite | SQLite |
+| --- | --- | --- |
+| Resource numbers | Stores prefix, integer and shorthand | Computes shorthand from prefix and integer. The unique key still includes project, shorthand and resource. |
+| Receipt coverage | Stores a Boolean alongside the per-epoch decisions and proof time | Uses the decision map and proof time. Rollback reconstructs the Boolean. Archived saves keep their durable page format. |
+| Query definitions | Stores each definition with its generated database name and auxiliary cache metadata | Stores declarations by name on the owner. The import drops formatting caches and repeated identity projections. |
+| Physical layout | 324 stored columns | 322 stored columns and one virtual column. Eight compound primary keys store the rows directly using `WITHOUT ROWID`. |
+
+SQLite has 39 explicitly declared indexes. Eight tables no longer need a separate primary-key index on top of a rowid table. Creating another extension view does not add a database index.
+
+The diagram shows all tables and foreign keys. Each arrow points from the referencing table to its parent. A resource link has separate owners for the two endpoints.
+
+```mermaid
+flowchart BT
+  activity_events --> extensions
+  activity_events --> projects
+  asset_transfers --> owners
+  automation_runs --> projects
+  board_views --> projects
+  credentials --> projects
+  documents --> documents
+  documents --> owners
+  file_projections --> documents
+  file_projections --> owners
+  files --> projects
+  operations --> owners
+  owners --> projects
+  preferences --> projects
+  project_extensions --> extensions
+  project_extensions --> projects
+  records --> owners
+  recovery_point_owners --> recovery_points
+  recovery_point_owners --> owners
+  recovery_points --> projects
+  resource_links -->|source| owners
+  resource_links -->|target| owners
+  resource_numbers --> projects
+  resource_prefixes --> projects
+  session_queue_entries --> sessions
+  session_submissions --> projects
+  sessions --> files
+  sessions --> projects
+  sessions --> workspaces
+  skills --> projects
+  log_entries --> log_streams
+  log_streams --> owners
+  history_rows --> owners
+  history_sources --> owners
+  workspaces --> files
+  workspaces --> projects
+```
+
 ### Upgrade an installation
 
 Stop all processes using the installation and make a complete backup after clean shutdown before trying a nightly. Keep enough free space for both databases, temporary files and the backup. Never copy a live PGlite directory. Keep the original application available.
@@ -109,13 +166,13 @@ A damaged or truncated node file reads as missing and is deleted. Deleting a pro
 
 Until PS-1195 these nodes were base64 JSON inside `storage_documents` rows (`["ordered-index-blob", id]`) and nothing removed them. One Mac reached 6.6 GB of those rows. Startup copies reachable receipt nodes to files and clears old index rows for owners involved in identity renames before changing their keys. It schedules the remaining stale rows for [background database maintenance](0025-database-upgrades.md#cleanup-and-disk-maintenance). An owner whose rows cannot be read keeps them and is retried on the next start.
 
-## Known exceptions
+## Binary data in SQLite
 
-These columns still hold bytes. Each needs a move or a recorded size bound; new code must not add to the list.
+| Columns | Content |
+| --- | --- |
+| `log_entries.entry`, `log_entries.envelope` | Immutable log entry and delivery envelope |
+| `operations.envelope`, `operations.admission` | Pending save and admission data |
+| `owners.receipt_root` | Root of the receipt index |
+| `records.base` | Confirmed state while a pending save touches the record |
 
-| Column | Content | Status |
-| --- | --- | --- |
-| `storage_documents.state`, `storage_document_updates.update` | Yjs record and text document state | Bounded by the 256 KiB record limit and update folding; history is not compacted yet. |
-| `native_document_rooms.state`, `native_document_room_updates.update`, `native_document_file_projections.baseline`, `.pending` | Native editor documents and file copies | Needs a size bound or file storage. |
-| `recovery_point_owners.records`, `.metadata` | Gzipped recovery copies of records | Needs file storage. |
-| `storage_log_entries.entry`, `.envelope`; `storage_record_outbox.frame`; `storage_ordered_records.state`; `storage_ordered_operations.envelope`, `.admission`; `storage_ordered_owners.receipt_root` | Sync frames, envelopes, and small ordered state | Small per row; measure growth before relying on that. |
+Document content and recovery copies live in the file stores. The database holds their references.

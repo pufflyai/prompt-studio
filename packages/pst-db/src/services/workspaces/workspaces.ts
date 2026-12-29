@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { workspaces } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { workspaces } from "../../db/sqlite/tables";
 import {
   createLegacyAnchorMutations,
   historyAnchorProjection,

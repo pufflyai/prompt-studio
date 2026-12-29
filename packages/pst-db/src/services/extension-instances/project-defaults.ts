@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents as storage_documents } from "../../db/schemas/documents";
-import { installed_extension_sources, project_extensions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { installed_extension_sources, project_extensions } from "../../db/sqlite/tables";
+import { documents as storage_documents } from "../../db/sqlite/tables/documents";
 import { ensureFileDocument, saveFileDocumentState } from "../extension-storage/document-file-persistence";
 import { documentFilesFor, withDocumentFileTransaction } from "../extension-storage/document-files";
 import { storageOwnerKey } from "../extension-storage/storage-owner-key";

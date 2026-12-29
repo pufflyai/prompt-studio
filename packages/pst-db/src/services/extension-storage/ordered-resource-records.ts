@@ -18,7 +18,7 @@ import {
   type StorageSaveOutcome,
   type StorageTextDeclaration,
 } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { createCommitQueue } from "./commit-queue";
 import { createOrderedCommitJournal } from "./ordered-canonical-batch";
@@ -84,7 +84,6 @@ const notifyNativeFileSave = (
   if (saved.changed) deps.nativeChanged?.([saved.key]);
   if (saved.result || !saved.changed) return;
   cache.committed(undefined);
-  if (saved.projected) deps.statistics.record(saved.projected);
   deps.observer?.committed(owner, saved.records, { status: "saved-locally" });
 };
 
@@ -92,7 +91,6 @@ const bindText = async (db: DbClient, owner: StorageOwner, deps: RecordDependenc
   const result = await withOrderedOwner(db, owner, (journal, tx) =>
     bindOrderedNativeSource(journal, tx, owner, input, deps.observer),
   );
-  if (result.projected) deps.statistics.record(result.projected);
   if (result.changed) {
     deps.changed([input.recordId]);
     deps.nativeChanged?.([result.documentKey]);
@@ -213,7 +211,6 @@ export const createOrderedResourceRecords = (
     >,
   ) => {
     commitCache.committed(result.cache);
-    if (result.projected) deps.statistics.record(result.projected);
     deps.numbersChanged?.(result.events);
     if (result.recordIds.length) deps.changed(result.recordIds);
     if (result.records.length) deps.observer?.committed(owner, result.records, result.outcome);

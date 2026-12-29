@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { DbClient } from "../../db/connection.pglite";
-import { createDb } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createSettingsDBService } from "./settings";
 
 let close: () => Promise<void>;
 let settingsService: ReturnType<typeof createSettingsDBService>;
 
 beforeEach(async () => {
-  const conn = await createDb({ path: ":memory:" });
+  const conn = createDb({ path: ":memory:" });
   const db: DbClient = conn.db;
   close = conn.close;
   settingsService = createSettingsDBService(db);

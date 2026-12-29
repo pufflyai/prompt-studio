@@ -51,7 +51,7 @@ test("an interrupted baseline switch may still have the released journal under a
     await writeFile(join(old.path, engineFile), JSON.stringify(engineIdentity));
     const migrated = await createDb({ path: old.path });
     try {
-      expect((await migrated.db.execute(sql`SELECT name FROM projects`)).rows).toEqual([{ name: "saved" }]);
+      expect(await migrated.db.all(sql`SELECT name FROM projects`)).toEqual([{ name: "saved" }]);
     } finally {
       await migrated.close();
     }

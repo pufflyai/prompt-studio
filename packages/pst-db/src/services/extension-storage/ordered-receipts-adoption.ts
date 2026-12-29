@@ -10,7 +10,7 @@ import {
 import type { createOrderedReceiptIndex, OrderedIndexReference } from "pst-sync/relay";
 import { decodeOrderedEntry, type OrderedStreamEntry, type RecordStreamCursor } from "pst-sync/relay";
 import { fingerprint, type Json } from "pst-sync-contracts";
-import { storage_ordered_records as canonical, records as current, owners as projections } from "../../db/schemas.pg";
+import { owners as projections, records as recordRows } from "../../db/sqlite/tables";
 import { dirtyOrderedReceipts } from "./ordered-checkpoint";
 import { checkpointCanonicalRecords } from "./ordered-checkpoint-records";
 import { queueOrderedCheckpointRepairs } from "./ordered-checkpoint-repair";
@@ -149,8 +149,7 @@ export const adoptOrderedCheckpoint = async (input: {
   if (new Set(records.map((record) => record.recordId)).size !== records.length)
     throw new Error("A checkpoint repeats a record");
   await clearRetainedRecords(tx, owner);
-  await tx.delete(canonical).where(orderedOwnerWhere(canonical, owner));
-  await tx.delete(current).where(orderedOwnerWhere(current, owner));
+  await tx.delete(recordRows).where(orderedOwnerWhere(recordRows, owner));
   await tx.update(projections).set({ live_count: 0 }).where(orderedOwnerWhere(projections, owner));
   await journal.saveCanonical(records);
   await resetCanonicalNumberIndex(tx, owner, records);

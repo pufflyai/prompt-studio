@@ -1,21 +1,15 @@
 import { expect, test } from "bun:test";
-import { drizzle } from "drizzle-orm/pglite";
-import * as schema from "../../db/schemas.pg";
 import { attachDocumentFiles, documentFilesFor } from "./document-files";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { traceQueries } from "./sqlite-trace.fixture";
 
 test("a local bulk save reads its selected canonical bodies once across compilation and settlement", async () => {
   const f = await createExtensionStorageFixture();
   try {
     let reads = 0;
-    const db = drizzle(f.db.$client, {
-      schema,
-      logger: {
-        logQuery: (query) => {
-          if (query.startsWith("select") && query.includes('from "records"') && query.includes('"base"')) reads++;
-        },
-      },
+    const db = await traceQueries(f.db, (query) => {
+      if (query.startsWith("select") && query.includes('from "records"') && query.includes('"base"')) reads++;
     });
     attachDocumentFiles(db, documentFilesFor(f.db));
     const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };
@@ -33,7 +27,6 @@ test("a local bulk save reads its selected canonical bodies once across compilat
       operationId: "archive",
       edits: ids.map((recordId) => ({ recordId, set: { "/archived": true } })),
     });
-    await service.flushStatistics();
     expect(reads).toBeLessThanOrEqual(1);
     expect((await records.readMany(ids)).every((record) => (record.value as { archived: boolean }).archived)).toBe(
       true,

@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { session_queue_entries } from "../../db/sqlite/tables";
 
 export const createSteeringDeliveryOperations = (db: DbClient) => ({
   listSteeringDeliveries: (sessionId?: string) =>

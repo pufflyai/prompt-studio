@@ -2,11 +2,11 @@ import type { StorageOwner } from "pst-sync";
 import { prepareOrderedOperation, resourceNumbers, resourceShorthand } from "pst-sync/records";
 import { fingerprint, storageLimits } from "pst-sync-contracts";
 import type * as Y from "yjs";
+import { createOrderedJournal, withOrderedOwner } from "../legacy/services/extension-storage/ordered-journal";
+import { numberAlias, numberHistory } from "../legacy/services/extension-storage/ordered-number-values";
+import { rebaseOrderedProjection } from "../legacy/services/extension-storage/ordered-rebase";
+import { readProjectedRecords } from "../legacy/services/extension-storage/record-point-queries";
 import { jsonBatches } from "../services/extension-storage/json-batches";
-import { createOrderedJournal, withOrderedOwner } from "../services/extension-storage/ordered-journal";
-import { numberAlias, numberHistory } from "../services/extension-storage/ordered-number-values";
-import { rebaseOrderedProjection } from "../services/extension-storage/ordered-rebase";
-import { readProjectedRecords } from "../services/extension-storage/record-queries";
 import type { DbClient } from "./connection.pglite";
 
 const legacyHistory = (document: Y.Doc) => {

@@ -1,8 +1,8 @@
 import { and, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { rowBytes } from "../../db/json-rows";
-import { operations, owners } from "../../db/schemas.pg";
+import { operations, owners } from "../../db/sqlite/tables";
 import { withOrderedOwner } from "./ordered-journal";
 import { operationIndexedAt } from "./ordered-receipt-values";
 import { orderedOwnerWhere } from "./ordered-sql";
@@ -19,7 +19,7 @@ export const pruneSettledOperations = (db: DbClient, owner: StorageOwner, now = 
         and(
           orderedOwnerWhere(operations, owner),
           sql`${operations.indexed_at} <= ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}
-        AND ${operations.envelope} IS NULL AND ${operations.admission} IS NULL AND ${operations.receipt_indexed}=true
+        AND ${operations.envelope} IS NULL AND ${operations.admission} IS NULL
         AND (${operations.request_fingerprint} IS NULL OR ${operations.settled_epoch} IS NOT NULL)`,
         ),
       )
@@ -49,7 +49,7 @@ export const pruneSettledOperations = (db: DbClient, owner: StorageOwner, now = 
     await createRetainedPages<RetainedOperationValue>(tx, owner, "authorship").set(
       rows.map(({ owner_id: _ownerId, ...row }) => ({
         key: row.operation_id,
-        value: { ...row, envelope: null, admission: null },
+        value: { ...row, envelope: null, admission: null, receipt_indexed: true },
       })),
     );
     await tx.delete(operations).where(and(orderedOwnerWhere(operations, owner), inArray(operations.operation_id, ids)));
@@ -66,7 +66,7 @@ export const pruneStorageOperations = async (db: DbClient, stopped: () => boolea
       .where(sql`${owners.id}>${after} AND EXISTS (
         SELECT 1 FROM operations WHERE owner_id=${owners.id}
           AND indexed_at <= ${new Date(now.getTime() - 7 * 86_400_000).toISOString()}
-          AND envelope IS NULL AND admission IS NULL AND receipt_indexed=true
+          AND envelope IS NULL AND admission IS NULL
           AND (request_fingerprint IS NULL OR settled_epoch IS NOT NULL)
       )`)
       .orderBy(owners.id)

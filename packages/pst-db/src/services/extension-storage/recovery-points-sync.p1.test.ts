@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createRecordStreamSync } from "pst-sync/relay";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
 import { createExtensionStorageDBService } from "./extension-storage";
@@ -19,7 +19,7 @@ const space = await createSyncSpace({ projectId, spaceOwner: null, keys: [{ gene
 const documentId = await space.documentId(JSON.stringify([owner.extensionId, "record-stream"]));
 
 const device = async (relay: ReturnType<typeof createRelay>["relay"]) => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const timestamp = new Date().toISOString();
   await db

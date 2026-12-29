@@ -4,9 +4,9 @@ import {
   type ExtensionIdentityRename,
   extensionIdentityRenames,
 } from "pst-api-contracts/extension-host";
-import type { DbClient } from "../db/connection.pglite";
-import * as s from "../db/schemas.pg";
-import { dialectExpression } from "../db/sqlite/dialect";
+import type { DbClient } from "../db/client";
+import * as s from "../db/sqlite/tables";
+
 import { unadmittedExtensionProjects, unadmittedStorageOwners } from "../db/storage-admission";
 import { availableIdentityProject, mergeTextOwnerHistories, textOnlyOwnerSql } from "./extension-identity-storage";
 import { indexNodeFilesFor } from "./extension-storage/index-node-files";
@@ -37,13 +37,14 @@ const assertNoConflicts = async (tx: Transaction, from: string, to: string, excl
       sql`SELECT project_id AS scope,extension_id,false AS text_file FROM resource_numbers
         WHERE extension_id IN (${from},${to})`,
       sql`SELECT o.project_id AS scope, o.extension_id, ${textOnlyOwnerSql("o")} AS text_file FROM ${s.owners} o WHERE o.extension_id IN (${from}, ${to})`,
-      sql`SELECT o.project_id AS scope,o.extension_id,starts_with(d.key, '["text-file",') AS text_file
+      sql`SELECT o.project_id AS scope,o.extension_id,instr(d.key, '["text-file",')=1 AS text_file
         FROM documents d JOIN owners o ON d.owner_id=o.id WHERE o.extension_id IN (${from},${to})`,
     ],
     sql` UNION ALL `,
   );
-  const scopes =
-    await tx.execute(sql`SELECT scope FROM (${owners}) owners WHERE ${availableIdentityProject(sql`scope`, excluded)} GROUP BY scope
+  const scopes = await tx.all<{
+    scope: string;
+  }>(sql`SELECT scope FROM (${owners}) owners WHERE ${availableIdentityProject(sql`scope`, excluded)} GROUP BY scope
     HAVING count(DISTINCT extension_id) > 1 AND (
       (count(*) FILTER(WHERE NOT text_file AND extension_id = ${from})>0 AND count(*) FILTER(WHERE NOT text_file AND extension_id = ${to})>0)
       OR EXISTS (SELECT 1 FROM documents a JOIN owners ao ON a.owner_id=ao.id
@@ -53,28 +54,30 @@ const assertNoConflicts = async (tx: Transaction, from: string, to: string, excl
         WHERE a.project_id=owners.scope AND a.extension_id=${from} AND b.extension_id=${to}
           AND NOT (${textOnlyOwnerSql("a")} AND ${textOnlyOwnerSql("b")}))
     ) LIMIT 1`);
-  if (scopes.rows[0]) throw new ExtensionIdentityConflictError(from, to, String(scopes.rows[0].scope));
+  if (scopes[0]) throw new ExtensionIdentityConflictError(from, to, String(scopes[0].scope));
   for (const [table, scope] of [
     [
       s.preferences,
-      sql`${dialectExpression(sql`jsonb_build_array`, sql`json_array`)}(scope,
-      CASE WHEN scope = 'user' AND scope_id = ${from} AND starts_with(key, 'setting:')
+      sql`${sql`json_array`}(scope,
+      CASE WHEN scope = 'user' AND scope_id = ${from} AND instr(key, 'setting:')=1
         THEN ${to} ELSE scope_id END)`,
     ],
-    [s.credentials, sql`${dialectExpression(sql`jsonb_build_array`, sql`json_array`)}(project_id, contribution_id)`],
-    [s.board_views, sql`${dialectExpression(sql`jsonb_build_array`, sql`json_array`)}(project_id, board_id)`],
+    [s.credentials, sql`${sql`json_array`}(project_id, contribution_id)`],
+    [s.board_views, sql`${sql`json_array`}(project_id, board_id)`],
     [s.resource_prefixes, sql`project_id`],
     [s.resource_numbers, sql`project_id`],
   ] as const) {
-    const result = await tx.execute(sql`SELECT ${scope} AS scope FROM ${table} WHERE ${ownerColumn} IN (${from}, ${to})
+    const result = await tx.all<{
+      scope: string;
+    }>(sql`SELECT ${scope} AS scope FROM ${table} WHERE ${ownerColumn} IN (${from}, ${to})
       AND ${availableIdentityProject(projectColumn(table), excluded)} GROUP BY 1 HAVING count(DISTINCT extension_id) > 1 LIMIT 1`);
-    if (result.rows[0]) throw new ExtensionIdentityConflictError(from, to, JSON.stringify(result.rows[0].scope));
+    if (result[0]) throw new ExtensionIdentityConflictError(from, to, JSON.stringify(result[0].scope));
   }
-  const runs = await tx.execute(sql`SELECT project_id AS scope FROM ${s.automation_runs}
+  const runs = await tx.all<{ scope: string }>(sql`SELECT project_id AS scope FROM ${s.automation_runs}
     WHERE principal IN (${`extension:${from}`}, ${`extension:${to}`})
     AND ${availableIdentityProject(s.automation_runs.project_id, excluded)} GROUP BY project_id
     HAVING count(DISTINCT principal) > 1 LIMIT 1`);
-  if (runs.rows[0]) throw new ExtensionIdentityConflictError(from, to, String(runs.rows[0].scope));
+  if (runs[0]) throw new ExtensionIdentityConflictError(from, to, String(runs[0].scope));
 };
 
 /** Startup and runtime source recovery move each owner in one transaction. */
@@ -112,7 +115,7 @@ export const migrateExtensionIdentities = async (
     oldIds.map((id) => sql`${id}`),
     sql`, `,
   );
-  const candidates = await db.execute(
+  const candidates = await db.all<{ extension_id: string }>(
     sql`SELECT DISTINCT extension_id FROM (${sql.join(
       [
         ...otherTables.map(
@@ -130,10 +133,10 @@ export const migrateExtensionIdentities = async (
       sql` UNION ALL `,
     )}) candidates`,
   );
-  const presentOwners = new Set(candidates.rows.map((row) => String(row.extension_id)));
-  const gated = await db.execute(sql`SELECT extension_id FROM ${s.installed_extension_sources}
+  const presentOwners = new Set(candidates.map((row) => String(row.extension_id)));
+  const gated = await db.all<{ extension_id: string }>(sql`SELECT extension_id FROM ${s.installed_extension_sources}
     WHERE last_error_json->>'code' = 'extension_identity_conflict'`);
-  const gatedOwners = new Set(gated.rows.map((row) => String(row.extension_id)));
+  const gatedOwners = new Set(gated.map((row) => String(row.extension_id)));
   let renamed = false;
   for (const { from: previous, to: canonical } of renames) {
     const from = `${previous.publisher}.${previous.name}`;
@@ -146,19 +149,19 @@ export const migrateExtensionIdentities = async (
         await assertNoConflicts(tx, from, to, excluded);
         await mergeTextOwnerHistories(tx, from, to, excluded);
         for (const table of otherTables)
-          await tx.execute(sql`UPDATE ${table} SET ${ownerColumn} = ${to} WHERE ${ownerColumn} = ${from}
+          await tx.run(sql`UPDATE ${table} SET ${ownerColumn} = ${to} WHERE ${ownerColumn} = ${from}
             AND ${availableIdentityProject(projectColumn(table), excluded)}`);
-        await tx.execute(sql`UPDATE ${s.files} SET owner = ${to} WHERE owner = ${from}
+        await tx.run(sql`UPDATE ${s.files} SET owner = ${to} WHERE owner = ${from}
           AND ${availableIdentityProject(s.files.project_id, excluded)}`);
         // Device settings use the stable extension identity as their local owner key too.
-        await tx.execute(sql`UPDATE ${s.preferences} SET scope_id = ${to}
-          WHERE extension_id = ${to} AND scope = 'user' AND scope_id = ${from} AND starts_with(key, 'setting:')`);
-        await tx.execute(sql`UPDATE ${s.installed_extension_sources} SET extension_id = ${to},
+        await tx.run(sql`UPDATE ${s.preferences} SET scope_id = ${to}
+          WHERE extension_id = ${to} AND scope = 'user' AND scope_id = ${from} AND instr(key, 'setting:')=1`);
+        await tx.run(sql`UPDATE ${s.installed_extension_sources} SET extension_id = ${to},
         install_name = CASE WHEN install_name IN (${previous.name}, ${from}, ${canonical.name}, ${to}) THEN ${canonical.name} ELSE install_name END,
-        manifest_json = CASE WHEN manifest_json->>'name' = ${previous.name} THEN ${dialectExpression(sql`jsonb_set(manifest_json, '{name}', to_jsonb(${canonical.name}::text))`, sql`json_set(manifest_json,'$.name',${canonical.name})`)} ELSE manifest_json END WHERE extension_id = ${from}`);
-        await tx.execute(sql`UPDATE ${s.automation_runs} SET principal = ${`extension:${to}`}
+        manifest_json = CASE WHEN manifest_json->>'name' = ${previous.name} THEN ${sql`json_set(manifest_json,'$.name',${canonical.name})`} ELSE manifest_json END WHERE extension_id = ${from}`);
+        await tx.run(sql`UPDATE ${s.automation_runs} SET principal = ${`extension:${to}`}
           WHERE principal = ${`extension:${from}`} AND ${availableIdentityProject(s.automation_runs.project_id, excluded)}`);
-        await tx.execute(sql`UPDATE ${s.installed_extension_sources} SET status = 'pending', last_error_json = NULL
+        await tx.run(sql`UPDATE ${s.installed_extension_sources} SET status = 'pending', last_error_json = NULL
         WHERE extension_id = ${to} AND last_error_json->>'code' = 'extension_identity_conflict'`);
       });
       renamed = true;
@@ -183,11 +186,13 @@ export const moveRenamedIndexNodes = async (db: DbClient, renames: readonly Exte
   for (const { from: previous, to: canonical } of renames) {
     const from = `${previous.publisher}.${previous.name}`;
     if (!present.has(from)) continue;
-    const remaining = await db.execute(sql`SELECT project_id FROM ${s.owners} o WHERE o.extension_id = ${from}`);
+    const remaining = await db.all<{ project_id: string }>(
+      sql`SELECT project_id FROM ${s.owners} o WHERE o.extension_id = ${from}`,
+    );
     await files.moveExtension(
       from,
       `${canonical.publisher}.${canonical.name}`,
-      new Set(remaining.rows.map((row) => String(row.project_id))),
+      new Set(remaining.map((row) => String(row.project_id))),
     );
   }
 };

@@ -16,7 +16,7 @@ export async function openSqliteWorker(options: {
   path: string;
   onLocked?: () => void;
   storageRoot?: string;
-  onPhase?: (phase: import("../connection.pglite").DbOpenPhase) => void;
+  onPhase?: (phase: import("../client").DbOpenPhase) => void;
   onUnexpectedExit: (error: Error) => void;
   createWorker?: (url: string) => Worker;
 }) {

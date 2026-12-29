@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { and, eq, sql } from "drizzle-orm";
 import { historicalExtensionId } from "pst-api-contracts/extension-host";
 import type { StorageOwner } from "pst-sync";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import { file_projections } from "./schemas/file-projections";
 import { installed_extension_sources, project_extensions, workspaces } from "./schemas.pg";

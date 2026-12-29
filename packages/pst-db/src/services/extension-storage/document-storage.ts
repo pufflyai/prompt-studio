@@ -4,10 +4,10 @@ import { type AssetStore, hasDocumentUserData, type StorageObserver, type Storag
 import { createDocumentStorage } from "pst-sync/records";
 import { createTextDocumentStorage } from "pst-sync/text";
 import type { StorageTextDeclaration } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { deleteStorageDocuments } from "../../db/delete-storage-documents";
-import { documents as storage_documents } from "../../db/schemas/documents";
-import { owners } from "../../db/schemas/owners";
+import { documents as storage_documents } from "../../db/sqlite/tables/documents";
+import { owners } from "../../db/sqlite/tables/owners";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { createEnvironmentDBService } from "../environment/environment";
 import { createDocumentCache } from "./document-cache";
@@ -19,7 +19,6 @@ import { createOrderedCloudReturn } from "./ordered-cloud-return";
 import { createOrderedLogs } from "./ordered-logs";
 import { createOrderedResourceRecords } from "./ordered-resource-records";
 import { createOrderedStreamStore } from "./ordered-stream-store";
-import { createProjectionStatistics } from "./projection-statistics";
 import { resourceDocumentId } from "./resource-document-persistence";
 import type { NumberChange } from "./resource-number-repair";
 import { retainedPageKey } from "./retained-page-format";
@@ -112,7 +111,6 @@ export const createDocumentStorageDBService = (
     }
   };
   const numbersChanged = (events: NumberChange[]) => notifyNumbers(numberListeners, events);
-  const statistics = createProjectionStatistics(db);
   let environment: ReturnType<ReturnType<typeof createEnvironmentDBService>["get"]> | undefined;
   const getEnvironment = () => (environment ??= createEnvironmentDBService(db).get());
   let directory: ReturnType<typeof createDocumentDirectory>;
@@ -120,7 +118,6 @@ export const createDocumentStorageDBService = (
     cache,
     diagnostics,
     directory: () => directory,
-    projected: statistics.record,
     published: (owner, documentId) => {
       for (const listener of listeners) listener({ ...owner, documentId });
       for (const listener of documentListeners.get(JSON.stringify(addressFor(owner, documentId))) ?? []) listener();
@@ -166,10 +163,6 @@ export const createDocumentStorageDBService = (
     cloudReturn,
     observer,
     getEnvironment,
-    flushStatistics: async () => {
-      await statistics.flush();
-      await logs.flushStatistics();
-    },
     watchNumbers(listener: (event: NumberChange) => void) {
       numberListeners.add(listener);
       return () => {
@@ -184,7 +177,6 @@ export const createDocumentStorageDBService = (
           : { transaction: transactionFor(documentId), revision: documentRevision(db, documentId) },
       recordStream: (owner: StorageOwner) =>
         createOrderedStreamStore(db, canonicalOwner(owner), {
-          statistics,
           numbersChanged,
           metadata: transaction,
           changed: (recordIds) => {
@@ -222,7 +214,6 @@ export const createDocumentStorageDBService = (
         dataVersion: metadata.dataVersion,
         setDataVersion: metadata.setDataVersion,
         records: createOrderedResourceRecords(db, input.owner, {
-          statistics,
           numbersChanged,
           observer,
           assets: input.assets,

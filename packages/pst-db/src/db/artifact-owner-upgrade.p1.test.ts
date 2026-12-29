@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { createArtifactFileProjectionsDBService } from "../services/extension-storage/artifact-file-projections";
+import { createArtifactFileProjectionsDBService } from "../legacy/services/extension-storage/artifact-file-projections";
 import { prepareArtifactProjectionUpgrade } from "./artifact-projection-upgrade";
 import { createDb } from "./connection.pglite";
 import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";

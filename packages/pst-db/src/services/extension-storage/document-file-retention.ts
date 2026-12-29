@@ -1,8 +1,8 @@
 import { and, eq, inArray, or } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents } from "../../db/schemas/documents";
-import { file_projections } from "../../db/schemas/file-projections";
-import { owners } from "../../db/schemas/owners";
+import type { DbClient } from "../../db/client";
+import { documents } from "../../db/sqlite/tables/documents";
+import { file_projections } from "../../db/sqlite/tables/file-projections";
+import { owners } from "../../db/sqlite/tables/owners";
 import { readFileDocumentHead } from "./document-file-persistence";
 import { documentFilesFor } from "./document-files";
 

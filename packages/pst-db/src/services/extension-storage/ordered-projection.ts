@@ -2,7 +2,7 @@ import { and, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { OrderedRecord } from "pst-sync/records";
 import { assertStorageLimits } from "pst-sync-contracts";
-import { records as current, owners as projections } from "../../db/schemas.pg";
+import { records as current, owners as projections } from "../../db/sqlite/tables";
 import { orderedCommitVersionColumns } from "./ordered-commit-cache";
 import { projectOrderedNativeAssets } from "./ordered-native-assets";
 import { refreshOrderedNativeVersions } from "./ordered-native-versions";
@@ -14,7 +14,6 @@ import {
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import { decodeProjectionValue } from "./record-projection-codec";
 import { writeProjectedRecords } from "./record-projection-rows";
-import { refreshResourceQueryValues } from "./resource-query-values";
 import { createRetainedPages } from "./retained-pages";
 import { hasRetainedRecords, removeRetainedRecords } from "./retained-records";
 
@@ -90,11 +89,6 @@ export const publishOrderedProjection = async (
     records.map((record) => record.recordId),
   );
 
-  await refreshResourceQueryValues(
-    tx,
-    owner,
-    records.map(({ recordId }) => recordId),
-  );
   await refreshOrderedNativeVersions(tx, owner, records, previous);
   const version = projected
     ? (

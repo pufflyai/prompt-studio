@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { StorageSaveOutcome } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import type { OperationReceipt } from "../../db/schemas/storage-ordered-records";
-import { operations } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { operations } from "../../db/sqlite/tables";
+import type { OperationReceipt } from "../../db/sqlite/tables/storage-ordered-records";
 import { receiptAt } from "./ordered-receipt-values";
 import type { OrderedTransaction } from "./ordered-sql";
 import { orderedOwnerWhere } from "./ordered-sql";

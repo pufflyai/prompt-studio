@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { DbClient } from "../../db/connection.pglite";
-import { createDb } from "../../db/connection.pglite";
-import { activity_events } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { activity_events } from "../../db/sqlite/tables";
 import { createProjectsDBService } from "../projects/projects";
 import { createActivityEventsDBService } from "./activity-events";
 
@@ -11,7 +11,7 @@ let service: ReturnType<typeof createActivityEventsDBService>;
 let projectId: string;
 
 beforeEach(async () => {
-  const conn = await createDb({ path: ":memory:" });
+  const conn = createDb({ path: ":memory:" });
   db = conn.db;
   close = conn.close;
 

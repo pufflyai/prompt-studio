@@ -4,7 +4,7 @@ import { createSyncSpace, openBlob, openUpdate } from "pst-sync/encryption";
 import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame, recordFrameLimit } from "pst-sync/relay";
 import type { Json } from "pst-sync-contracts";
 import * as Y from "yjs";
-import { projects } from "../../db/schemas.pg";
+import { projects } from "../../db/sqlite/tables";
 import { readNativeRoomHistory } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
 import { openFixtureDatabase } from "./extension-storage.fixture";
@@ -123,7 +123,7 @@ test("a rolled-back callback cannot become the baseline of the next optimistic s
   expect((await second.records.read("card")).value).toEqual({ kept: 2, next: true });
 });
 
-// Cold PGlite peers, 126 saves, and the outcome checks can exceed Bun's default timeout.
+// Cold SQLite peers, 126 saves, and the outcome checks can exceed Bun's default timeout.
 test("ready saves share a bounded transport batch while keeping their individual atomic outcomes", async () => {
   const started = performance.now();
   const phases: { phase: string; elapsedMs: number }[] = [];

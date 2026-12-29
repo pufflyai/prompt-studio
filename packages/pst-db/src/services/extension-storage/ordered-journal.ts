@@ -7,9 +7,9 @@ import {
   validateOrderedNativeOperation,
   verifyOrderedOperation,
 } from "pst-sync/records";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_ordered_operations as operations } from "../../db/schemas.pg";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import type { DbClient } from "../../db/client";
+import { operations } from "../../db/sqlite/tables";
+
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { admitOrderedOperation, identifyOrderedAdmission } from "./ordered-admission";
 import {
@@ -224,13 +224,13 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settl
       let selected = new Map<string, number>();
       for (let offset = 0; offset < recordIds.length; offset += 1_000) {
         // The partial GIN index probes memberships without copying pending envelopes.
-        const result = await tx.execute(sql`
+        const result = await tx.all(sql`
           SELECT operation_id,local_sequence FROM operations
           WHERE owner_id=${storageOwnerKey(owner)} AND envelope IS NOT NULL AND settled_epoch IS NULL
-            AND ${dialectExpression(sql`touches && ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(recordIds.slice(offset, offset + 1_000))}::jsonb))`, sql`EXISTS(SELECT 1 FROM json_each(touches) touched INNER JOIN json_each(${JSON.stringify(recordIds.slice(offset, offset + 1000))}) requested ON requested.value=touched.value)`)}
+            AND ${sql`EXISTS(SELECT 1 FROM json_each(touches) touched INNER JOIN json_each(${JSON.stringify(recordIds.slice(offset, offset + 1000))}) requested ON requested.value=touched.value)`}
             AND local_sequence>${options.after ?? 0}
           ORDER BY local_sequence LIMIT ${limit}`);
-        for (const row of result.rows as { operation_id: string; local_sequence: number | string }[])
+        for (const row of result as { operation_id: string; local_sequence: number | string }[])
           selected.set(row.operation_id, Number(row.local_sequence));
         selected = new Map([...selected].sort((a, b) => a[1] - b[1]).slice(0, limit));
       }

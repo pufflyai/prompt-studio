@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { prepareOrderedOperation } from "pst-sync/records";
-import { projects } from "../../db/schemas.pg";
+import { projects } from "../../db/sqlite/tables";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { withOrderedOwner } from "./ordered-journal";
 import { createOrderedLogStore } from "./ordered-log-store";
@@ -51,14 +51,14 @@ test("ordered records, pending groups and receipts use the same integer owner an
           "retained-admission",
         );
       });
-    const keys = await fixture.db.execute<{ id: number }>(sql`
+    const keys = await fixture.db.all<{ id: number }>(sql`
       SELECT owners.id FROM owners
       JOIN records r ON r.owner_id=owners.id
       JOIN operations o ON o.owner_id=owners.id
-      WHERE o.touches @> ARRAY['same-record'] AND o.receipt ? 'earlier'
+      WHERE 'same-record' IN (SELECT value FROM json_each(o.touches)) AND json_type(o.receipt, '$.earlier') IS NOT NULL
       ORDER BY owners.id`);
-    expect(keys.rows).toHaveLength(3);
-    expect(new Set(keys.rows.map((row) => row.id)).size).toBe(3);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys.map((row) => row.id)).size).toBe(3);
     for (const current of [owner, ...others])
       await withOrderedOwner(fixture.db, current, async (journal) => {
         expect(await journal.pendingFor(["same-record"])).toHaveLength(1);

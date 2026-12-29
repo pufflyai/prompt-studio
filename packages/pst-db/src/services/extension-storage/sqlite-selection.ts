@@ -31,7 +31,7 @@ export function scope(owner: StorageOwner, index: StorageRecordIndex, after?: st
     where += ` AND (${ranges.join(" OR ")})`;
     if (index.legacyRecordPrefix) {
       const legacy = bind(index.legacyRecordPrefix);
-      where += ` AND (starts_with(records.record_id,${legacy}) OR NOT EXISTS(SELECT 1 FROM records old WHERE old.owner_id=records.owner_id AND old.record_id=${legacy}||substr(records.record_id,length(${bind(index.prefix)})+1) AND old.revision IS NOT NULL AND NOT old.deleted))`;
+      where += ` AND (instr(records.record_id,${legacy})=1 OR NOT EXISTS(SELECT 1 FROM records old WHERE old.owner_id=records.owner_id AND old.record_id=${legacy}||substr(records.record_id,length(${bind(index.prefix)})+1) AND old.revision IS NOT NULL AND NOT old.deleted))`;
     }
   }
   if (after !== undefined) where += ` AND record_id>${bind(after)}`;
@@ -122,7 +122,7 @@ function filterSql(
   function stringMatch({ source, path, base }: Projection, value: string, exact: boolean) {
     const folded = bind(`${base}.${JSON.stringify(projectionFoldedTag)}`);
     // Match actual bytes, as adjacent hex nibbles can form a false match.
-    const bytes = `CASE json_type(${source},${path}) WHEN 'text' THEN CAST(lower(json_extract(${source},${path})) AS BLOB) WHEN 'object' THEN decode(json_extract(${source},${folded}),'hex') END`;
+    const bytes = `CASE json_type(${source},${path}) WHEN 'text' THEN CAST(lower(json_extract(${source},${path})) AS BLOB) WHEN 'object' THEN unhex(json_extract(${source},${folded})) END`;
     const needle = bind(Buffer.from(projectionSubstringBytes(value.toLowerCase()), "hex"));
     const match = exact ? `${bytes}=${needle}` : `instr(${bytes},${needle})>0`;
     return `coalesce(${match},0)`;
@@ -165,7 +165,7 @@ function projectedField(index: StorageRecordIndex, name: string, bind: (v: SQLQu
   let source = "records.value";
   if (f.derive) source = "records.query_values";
   else if (index.legacyRecordPrefix)
-    source = `(CASE WHEN starts_with(records.record_id,${bind(index.legacyRecordPrefix)}) THEN records.value->'value' ELSE records.value END)`;
+    source = `(CASE WHEN instr(records.record_id,${bind(index.legacyRecordPrefix)})=1 THEN records.value->'value' ELSE records.value END)`;
   const base = `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}`;
   const path = bind(base);
   return { source, base, path, f };

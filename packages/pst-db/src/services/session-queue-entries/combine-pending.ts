@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { session_queue_entries } from "../../db/sqlite/tables";
 
 export interface CombinePendingInput {
   sessionId: string;
@@ -28,8 +28,7 @@ export const combinePending = (db: DbClient, input: CombinePendingInput) =>
           isNull(session_queue_entries.steering_delivery_json),
         ),
       )
-      .orderBy(session_queue_entries.queue_position)
-      .for("update");
+      .orderBy(session_queue_entries.queue_position);
     const source = entries.find((entry) => entry.queue_position === input.sourcePosition);
     const target = entries.find((entry) => entry.queue_position === input.targetPosition);
     if (!source || !target || source.revision !== input.sourceRevision || target.revision !== input.targetRevision)

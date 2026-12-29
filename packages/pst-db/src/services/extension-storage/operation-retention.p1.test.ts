@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { operations } from "../../db/schemas.pg";
+import { operations } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createOperationRetentionFixture } from "./operation-retention.fixture";
 import { orderedOwnerWhere } from "./ordered-sql";
@@ -23,21 +23,17 @@ test("seven-day SQL receipt retention preserves authored outcomes, exact retries
         .where(and(orderedOwnerWhere(operations, f.owner), eq(operations.operation_id, seed.operationId))),
     ).toEqual([]);
     const reopenedFacade = createDocumentStorageDBService(f.db);
-    try {
-      const records = reopenedFacade.open({ owner: f.owner }).records;
-      expect(await records.outcome(seed.operationId)).toEqual(before);
-      await records.commit({
-        operationId: "after-retention",
-        edits: [{ recordId: "card", set: { "/title": "after retention" } }],
-      });
-      expect(await records.commit(seed)).toEqual(before!);
-      expect((await records.read("card")).value).toEqual({ title: "after retention" });
-      await expect(records.commit({ ...seed, edits: [{ recordId: "card", replace: false }] })).rejects.toThrow(
-        "identity",
-      );
-    } finally {
-      await reopenedFacade.flushStatistics();
-    }
+    const records = reopenedFacade.open({ owner: f.owner }).records;
+    expect(await records.outcome(seed.operationId)).toEqual(before);
+    await records.commit({
+      operationId: "after-retention",
+      edits: [{ recordId: "card", set: { "/title": "after retention" } }],
+    });
+    expect(await records.commit(seed)).toEqual(before!);
+    expect((await records.read("card")).value).toEqual({ title: "after retention" });
+    await expect(records.commit({ ...seed, edits: [{ recordId: "card", replace: false }] })).rejects.toThrow(
+      "identity",
+    );
   } finally {
     await f.close();
   }

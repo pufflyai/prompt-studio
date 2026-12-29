@@ -10,7 +10,7 @@ import {
   prepareOrderedText,
   projectOrderedOperation,
 } from "pst-sync/records";
-import { withOrderedOwner } from "../services/extension-storage/ordered-journal";
+import { withOrderedOwner } from "../legacy/services/extension-storage/ordered-journal";
 import { stageBatchReimport } from "./batch-reimport";
 import { batchBackup, batchPayload, beginBatchHome, recoverBatchHome } from "./batch-reimport-home";
 import { createDb, resolvePgliteOptions } from "./connection.pglite";

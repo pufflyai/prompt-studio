@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { eq, inArray, sql } from "drizzle-orm";
-import { encodeFileScope } from "../services/extension-files/extension-files";
+import { encodeFileScope } from "../legacy/services/extension-files/extension-files";
 import type { DbClient } from "./connection.pglite";
 import { cleanFileOwnerStaging, copyFileOwnerBytes, fileOwnerUuid } from "./file-owner-copies";
 import { createFileOwnerExportWriter } from "./file-owner-exports";

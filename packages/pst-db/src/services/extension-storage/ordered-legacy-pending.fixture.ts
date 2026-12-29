@@ -7,8 +7,8 @@ import { createRecordStreamStore } from "../../db/legacy-records/record-stream-s
 import { createResourceRecords } from "../../db/legacy-records/resource-records";
 import { createUnadmittedLegacyFixture } from "../../db/legacy-records/unadmitted.fixture";
 import { projects } from "../../db/schemas.pg";
-import { createDocumentStorageDBService } from "./document-storage";
-import { createProjectionStatistics } from "./projection-statistics";
+import { createDocumentStorageDBService } from "../../legacy/services/extension-storage/document-storage";
+import { createProjectionStatistics } from "../../legacy/services/extension-storage/projection-statistics";
 import { createAssets, createRelay, createRelayProjectBlobs } from "./record-stream-relay.fixture";
 
 const cleanup: (() => Promise<unknown>)[] = [];

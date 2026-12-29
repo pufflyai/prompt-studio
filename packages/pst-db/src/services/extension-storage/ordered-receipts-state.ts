@@ -1,6 +1,6 @@
 import type { StorageOwner } from "pst-sync";
 import { type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
-import { owners } from "../../db/schemas.pg";
+import { owners } from "../../db/sqlite/tables";
 import { decodeOrderedJson, encodeOrderedJson, type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 
 export interface OrderedReceiptRoots {

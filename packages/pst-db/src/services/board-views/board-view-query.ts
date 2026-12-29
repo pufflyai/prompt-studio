@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, isNull, or } from "drizzle-orm";
 import type { PageQuery } from "pst-api-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { board_views } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { board_views } from "../../db/sqlite/tables";
 import { pageLimit } from "../query-page";
 
 type Scope = Pick<typeof board_views.$inferSelect, "project_id" | "extension_id" | "board_id">;

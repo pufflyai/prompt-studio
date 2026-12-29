@@ -3,8 +3,8 @@ import { eq } from "drizzle-orm";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createRecordStreamSync } from "pst-sync/relay";
 import type { StateEnvelope } from "pst-sync-contracts";
-import { createDb } from "../../db/connection.pglite";
-import { projects, storage_ordered_operations } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { operations as operationsTable, projects } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createRelay } from "./record-stream-relay.fixture";
 
@@ -24,7 +24,7 @@ const peers = async () => {
   const documentId = await space.documentId(JSON.stringify([owner.extensionId, "record-stream"]));
   const wire = createRelay();
   const device = async () => {
-    const { db, close } = await createDb({ path: ":memory:" });
+    const { db, close } = createDb({ path: ":memory:" });
     cleanup.push(close);
     const now = new Date().toISOString();
     await db
@@ -43,7 +43,7 @@ const peers = async () => {
         failures.push(failure);
       },
     });
-    const operations = () => db.select().from(storage_ordered_operations);
+    const operations = () => db.select().from(operationsTable);
     const pending = async () => (await operations()).filter((row) => row.envelope && !row.settled_epoch);
     /** Operation ids this device holds, excluding seeds; adoption renames a resubmitted save `first-join:`. */
     const operationIds = async () =>

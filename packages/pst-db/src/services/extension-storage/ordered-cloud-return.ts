@@ -1,8 +1,8 @@
 import { and, eq, inArray, like, or, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents } from "../../db/schemas/documents";
-import { resource_numbers as numbers, owners, owners as storageOwners } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { resource_numbers as numbers, owners, owners as storageOwners } from "../../db/sqlite/tables";
+import { documents } from "../../db/sqlite/tables/documents";
 import {
   assertStorageOwnerAdmitted,
   assertStorageProjectAdmitted,

@@ -1,6 +1,6 @@
 import { and, eq, ne, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { workspaces } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { workspaces } from "../../db/sqlite/tables";
 import { workspaceColumns } from "../legacy-resource-links";
 
 export const workspaceNameMaxLength = 120;

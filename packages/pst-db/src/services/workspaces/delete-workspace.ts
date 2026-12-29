@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { workspaces } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { workspaces } from "../../db/sqlite/tables";
 import { hostResourceRef, workspaceColumns } from "../legacy-resource-links";
 import { createResourceLinksDBService } from "../resource-links";
 import { nowTimestamp } from "./workspace-record";

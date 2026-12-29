@@ -40,7 +40,6 @@ export const installExtensionStorageIndexes = async (
             {
               owner: activityStorageOwner(projectId),
               definitions: activity ? resourceActivityIndexes : [],
-              hostManaged: true,
             },
           ]
         : []),

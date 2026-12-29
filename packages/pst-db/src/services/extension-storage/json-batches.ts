@@ -1,5 +1,4 @@
-// PGlite parses a statement's JSON payload inside its WASM heap, so a few multi-megabyte
-// records in one statement exhaust it. Batches are bounded by encoded size, not row count.
+// Bound each statement by encoded size because a single record can span several megabytes.
 const maxBatchBytes = 4_000_000;
 
 /** JSON arrays of the rows. Each stays under the limit unless one row alone is larger. */

@@ -4,10 +4,11 @@ import path from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { normalizeEmbeddedFileName } from "pst-paths";
+import { attachFiles, idleCollection } from "../legacy/db/attach-files";
+import { createStorageCleanup } from "../legacy/db/retired-storage-cleanup";
 import { prepareAppPreferencesUpgrade } from "./app-preferences-upgrade";
 import { prepareArtifactProjectionUpgrade } from "./artifact-projection-upgrade";
 import { prepareAssetOwnerUpgrade } from "./asset-owner-upgrade";
-import { attachFiles, idleCollection } from "./attach-files";
 import { prepareAutomationOwnersUpgrade } from "./automation-owners-upgrade";
 import {
   captureToolUpgradeSources,
@@ -19,7 +20,6 @@ import { importBatchOwners, importBatchRows, stageBatchReimport } from "./batch-
 import { batchBackup, batchPayload, recoverBatchHome } from "./batch-reimport-home";
 import { prepareBoardDefaultsUpgrade } from "./board-defaults-upgrade";
 import { prepareBoardOwnersUpgrade } from "./board-owners-upgrade";
-import type { DbClient } from "./client";
 
 import { prepareConnectionCredentialsUpgrade } from "./connection-credentials-upgrade";
 
@@ -28,6 +28,7 @@ import { prepareExtensionPreferencesUpgrade } from "./extension-preferences-upgr
 import { prepareFileOwnersUpgrade } from "./file-owners-upgrade";
 import { prepareHistoryOwnerUpgrade } from "./history-owner-upgrade";
 import { fullIcuData } from "./icu-data";
+import type { DbClient } from "./legacy-client";
 import { retireLegacyRecordTables } from "./legacy-record-retirement";
 import { upgradeLegacyRecords } from "./legacy-record-upgrade";
 import { finishLocalUpgrade } from "./local-upgrade-state";
@@ -40,7 +41,7 @@ import { openPglite } from "./open-pglite";
 import { prepareOrderedOwnerUpgrade } from "./ordered-owner-upgrade";
 import { prepareOwnerIndexUpgrade } from "./owner-index-upgrade";
 import { prepareOwnerProjectionUpgrade } from "./owner-projection-upgrade";
-import { type PgliteRetirementPhase, prepareCurrentPgliteHome } from "./pglite-current-home";
+import { prepareCurrentPgliteHome } from "./pglite-current-home";
 import { pgliteIdentity } from "./pglite-identity";
 import { prepareProjectExtensionsUpgrade } from "./project-extensions-upgrade";
 import { prepareRecordRowFinalization } from "./record-row-upgrade";
@@ -50,12 +51,11 @@ import { prepareResourceLinkOwnerUpgrade } from "./resource-link-owner-upgrade";
 import { prepareCanonicalNumberUpgrade } from "./resource-numbers-upgrade";
 import { prepareResourcePrefixUpgrade } from "./resource-prefix-upgrade";
 import { prepareInstructionRetirement } from "./retire-session-instructions";
-import { createStorageCleanup } from "./retired-storage-cleanup";
 import * as schema from "./schemas.pg";
 import { prepareSessionWorkspaceUpgrade } from "./session-workspace-upgrade";
 import { resolveSourceEngineModule, sourceStartupOptions } from "./source-startup-image";
 import { openAdmissionProof } from "./startup-admission-proof";
-import { type DatabaseMaintenancePhase, maintainDatabase } from "./startup-maintenance";
+import { maintainDatabase } from "./startup-maintenance";
 import { admitStorageFiles } from "./storage-file-admission";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";
 
@@ -107,16 +107,7 @@ export const resolvePgliteOptions = async (embeddedFiles: readonly EmbeddedFile[
 };
 
 // Startup steps in order. The runtime publishes itself once the database is locked and logs every step.
-export type DbOpenPhase =
-  | PgliteRetirementPhase
-  | DatabaseMaintenancePhase
-  | "database_locked"
-  | "database_engine_loaded"
-  | "database_image_restored"
-  | "database_released_upgrade"
-  | "database_opened"
-  | "database_migrated"
-  | "database_index_nodes";
+export type { DbOpenPhase } from "./client";
 
 // Preserve inbox history outside the retired schema. Never export machine credentials.
 const prepareInboxArchive = (db: DbClient, path: string) =>
@@ -331,4 +322,4 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
   }
 };
 
-export type { DbClient } from "./client";
+export type { DbClient } from "./legacy-client";

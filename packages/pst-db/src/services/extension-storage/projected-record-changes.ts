@@ -1,6 +1,6 @@
 import { and, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import { records as current } from "../../db/schemas.pg";
+import { records as current } from "../../db/sqlite/tables";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 
 /** Small checkpoints retain exact invalidation scope without loading record values or an unbounded index. */

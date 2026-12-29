@@ -4,8 +4,11 @@ import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { readDocumentHistory, seedDocumentHistory } from "../services/extension-storage/document-history.fixture";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
+import {
+  readDocumentHistory,
+  seedDocumentHistory,
+} from "../legacy/services/extension-storage/document-history.fixture";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
 import { createDb } from "./connection.pglite";
 
 const diskLimit = process.platform === "win32" ? 15_000 : undefined;

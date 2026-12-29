@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { createInstalledExtensionSourcesDBService } from "../services/installed-extension-sources/installed-extension-sources";
+import { createInstalledExtensionSourcesDBService } from "../legacy/services/installed-extension-sources/installed-extension-sources";
 import { createDb } from "./connection.pglite";
 import { restoreReleasedPreferenceTables } from "./preference-upgrade.fixture";
 import { prepareProjectExtensionsUpgrade } from "./project-extensions-upgrade";

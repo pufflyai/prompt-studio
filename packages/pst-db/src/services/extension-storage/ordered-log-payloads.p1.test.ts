@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { projects, storage_log_entries } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects, storage_log_entries } from "../../db/sqlite/tables";
 import { createOrderedLogStore } from "./ordered-log-store";
 
 test("file-backed log persistence keeps payloads out of SQL and opens only the displayed entries", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   try {
     const now = new Date().toISOString();
     await db

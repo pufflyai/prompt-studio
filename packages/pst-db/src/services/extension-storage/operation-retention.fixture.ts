@@ -34,8 +34,6 @@ export const createOperationRetentionFixture = async (path = ":memory:") => {
     records,
     sync,
     close: async () => {
-      await service.flushStatistics();
-      await f.svc.flushStatistics();
       await f.close();
     },
   };

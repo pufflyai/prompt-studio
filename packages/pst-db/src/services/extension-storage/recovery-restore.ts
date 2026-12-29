@@ -1,6 +1,6 @@
 import type { AssetStore, StorageOwner } from "pst-sync";
 import { type StorageGroup, storageLimits, storageRecordBytes } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import type { createDocumentStorageDBService } from "./document-storage";
 import { type RecoveryMetadata, textFileIds } from "./recovery-content";
 import { type RecoveryRecord, recoveryEdits } from "./recovery-edits";

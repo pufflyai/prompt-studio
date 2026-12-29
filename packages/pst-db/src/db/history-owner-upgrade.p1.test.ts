@@ -3,7 +3,7 @@ import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { createPersonalHistoryIndex } from "../services/extension-storage/personal-history-index";
+import { createPersonalHistoryIndex } from "../legacy/services/extension-storage/personal-history-index";
 import { createDb } from "./connection.pglite";
 import { prepareHistoryOwnerUpgrade } from "./history-owner-upgrade";
 import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";

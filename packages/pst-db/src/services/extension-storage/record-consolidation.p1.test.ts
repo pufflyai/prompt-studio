@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import type { OrderedRecord } from "pst-sync/records";
 import { fingerprint } from "pst-sync-contracts";
-import { createDb } from "../../db/connection.pglite";
-import { owners, projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { owners, projects } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createOrderedJournal, withOrderedOwner } from "./ordered-journal";
 import { publishOrderedProjection } from "./ordered-projection";
@@ -11,7 +11,7 @@ import { prepareOrderedAdmission, rebaseOrderedProjection } from "./ordered-reba
 import { withOrderedRecordSavepoint } from "./ordered-record-publication";
 
 test("one record row releases its confirmed base after local settlement and preserves deleted restore content", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const service = createDocumentStorageDBService(connection.db);
   try {
     const now = new Date().toISOString(),
@@ -22,21 +22,21 @@ test("one record row releases its confirmed base after local settlement and pres
     const owner = { workbenchId: id, extensionId: "example.records" },
       records = service.open({ owner }).records;
     await records.commit({ operationId: "create", edits: [{ recordId: "card", replace: { title: "restore me" } }] });
-    const { rows: catalog } = await connection.db.execute<{ name: string }>(
-      sql`SELECT tablename AS name FROM pg_tables WHERE schemaname='public' AND tablename IN ('records','storage_ordered_records','storage_current_records') ORDER BY name`,
+    const catalog = await connection.db.all<{ name: string }>(
+      sql`SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('records','storage_ordered_records','storage_current_records') ORDER BY name`,
     );
     expect(catalog.map((row) => row.name)).toEqual(["records"]);
     const stored = () =>
-      connection.db.execute<{ base: Uint8Array | null; meta: unknown }>(
+      connection.db.all<{ base: Uint8Array | null; meta: unknown }>(
         sql`SELECT base,meta FROM records WHERE record_id='card'`,
       );
-    expect((await stored()).rows).toMatchObject([{ base: null }]);
+    expect(await stored()).toMatchObject([{ base: null }]);
     await records.commit({ operationId: "delete", edits: [{ recordId: "card", deleted: true }] });
     expect((await records.readMany(["card"]))[0]).toMatchObject({ deleted: true, value: null });
-    expect((await stored()).rows).toMatchObject([{ base: null }]);
+    expect(await stored()).toMatchObject([{ base: null }]);
     await records.commit({ operationId: "restore", edits: [{ recordId: "card", deleted: false }] });
     expect((await records.readMany(["card"]))[0]).toMatchObject({ deleted: false, value: { title: "restore me" } });
-    expect((await stored()).rows).toMatchObject([{ base: null }]);
+    expect(await stored()).toMatchObject([{ base: null }]);
     await expect(
       withOrderedOwner(connection.db, owner, async (journal) => {
         const before = (await journal.canonical(["card"])).get("card")!;
@@ -45,13 +45,12 @@ test("one record row releases its confirmed base after local settlement and pres
     ).rejects.toThrow("publication");
     expect((await records.readMany(["card"]))[0]).toMatchObject({ value: { title: "restore me" } });
   } finally {
-    await service.flushStatistics();
     await connection.close();
   }
 });
 
 test("overlapping pending saves keep one confirmed base and refused creations leave no canonical row", async () => {
-  const connection = await createDb({ path: ":memory:" }),
+  const connection = createDb({ path: ":memory:" }),
     service = createDocumentStorageDBService(connection.db);
   try {
     const now = new Date().toISOString(),
@@ -80,11 +79,9 @@ test("overlapping pending saves keep one confirmed base and refused creations le
     });
     expect(await records.read("card")).toMatchObject({ shared: { kind: "map", value: { marker: "pending" } } });
     expect(await records.read("new")).toMatchObject({ shared: { kind: "map", value: { marker: "pending" } } });
-    const rows = (
-      await connection.db.execute<{ record_id: string; base: Uint8Array }>(
-        sql`SELECT record_id,base FROM records ORDER BY record_id`,
-      )
-    ).rows;
+    const rows = await connection.db.all<{ record_id: string; base: Uint8Array }>(
+      sql`SELECT record_id,base FROM records ORDER BY record_id`,
+    );
     expect(JSON.parse(Buffer.from(rows[0]!.base).toString())).toMatchObject({
       value: { value: { title: "confirmed" } },
     });
@@ -107,15 +104,14 @@ test("overlapping pending saves keep one confirmed base and refused creations le
       { value: { title: "confirmed" } },
       { exists: false },
     ]);
-    expect((await connection.db.execute(sql`SELECT base FROM records`)).rows).toEqual([{ base: null }]);
+    expect(await connection.db.all(sql`SELECT base FROM records`)).toEqual([{ base: null }]);
   } finally {
-    await service.flushStatistics();
     await connection.close();
   }
 });
 
 test("unpublished confirmed records stay out of indexed reads and become visible on first publication", async () => {
-  const connection = await createDb({ path: ":memory:" }),
+  const connection = createDb({ path: ":memory:" }),
     service = createDocumentStorageDBService(connection.db);
   try {
     const id = crypto.randomUUID(),
@@ -146,13 +142,12 @@ test("unpublished confirmed records stay out of indexed reads and become visible
       }),
     );
   } finally {
-    await service.flushStatistics();
     await connection.close();
   }
 });
 
 test("savepoint release and rollback carry canonical publication obligations with their data", async () => {
-  const connection = await createDb({ path: ":memory:" }),
+  const connection = createDb({ path: ":memory:" }),
     service = createDocumentStorageDBService(connection.db);
   try {
     const id = crypto.randomUUID(),
@@ -195,7 +190,6 @@ test("savepoint release and rollback carry canonical publication obligations wit
     });
     expect(await records.read("card")).toMatchObject({ value: { title: "Changed" } });
   } finally {
-    await service.flushStatistics();
     await connection.close();
   }
 });

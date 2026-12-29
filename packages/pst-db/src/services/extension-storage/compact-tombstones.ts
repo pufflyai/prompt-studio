@@ -1,8 +1,8 @@
 import { and, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { rowBytes } from "../../db/json-rows";
-import { owners, records } from "../../db/schemas.pg";
+import { owners, records } from "../../db/sqlite/tables";
 import { withOrderedOwner } from "./ordered-journal";
 import { canonicalRecordFromRow } from "./ordered-record-row";
 import { orderedOwnerWhere } from "./ordered-sql";

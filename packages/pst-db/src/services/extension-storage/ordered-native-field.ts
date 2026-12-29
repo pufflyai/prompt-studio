@@ -4,7 +4,7 @@ import { jsonPointer, openOrderedText, parseJsonPointer, prepareOrderedOperation
 import { readTextDocumentSeed } from "pst-sync/text";
 import { fingerprint, type Json } from "pst-sync-contracts";
 import * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { withOrderedOwner } from "./ordered-journal";
 import { exposeOrderedTextFrontier, readOrderedTextFrontier } from "./ordered-native-frontier";

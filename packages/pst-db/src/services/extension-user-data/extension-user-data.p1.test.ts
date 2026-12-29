@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { files, projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { files, projects } from "../../db/sqlite/tables";
 import { createExtensionFilesDBService } from "../extension-files/extension-files";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createExtensionSkillPreferencesDBService } from "../extension-preferences/extension-preferences";
@@ -45,7 +45,7 @@ const seedAllTables = async () => {
 };
 
 beforeEach(async () => {
-  const result = await createDb({ path: ":memory:" });
+  const result = createDb({ path: ":memory:" });
   close = result.close;
   db = result.db;
   svc = createExtensionUserDataDBService(db);

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { createSyncSpace, openUpdate } from "pst-sync/encryption";
 import { createRecordStreamSync, decodeOrderedEntry, decodeRecordFrame, type RecordStreamStore } from "pst-sync/relay";
 import * as Y from "yjs";
-import { projects, storage_ordered_operations } from "../../db/schemas.pg";
+import { operations, projects } from "../../db/sqlite/tables";
 import { readNativeRoomHistory } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
 import { openFixtureDatabase } from "./extension-storage.fixture";
@@ -165,9 +165,7 @@ test("native typing uses idempotent text frames without permanent operation rece
   expect(frames.length).toBe(12);
   expect(frames.every((entry) => entry.type === "text")).toBe(true);
   expect(
-    (await first.db.select().from(storage_ordered_operations)).some((row) =>
-      row.request_fingerprint?.startsWith("native-text:"),
-    ),
+    (await first.db.select().from(operations)).some((row) => row.request_fingerprint?.startsWith("native-text:")),
   ).toBe(false);
 });
 
@@ -304,9 +302,7 @@ test("a founding native prefix survives crash after CAS through idempotent repla
   expect(await second.native(key).read()).toBe("baseA");
   expect((await readOperationReceipts(first.db)).length).toBe(2);
   expect(
-    (await first.db.select().from(storage_ordered_operations)).some((row) =>
-      row.request_fingerprint?.startsWith("native-text:"),
-    ),
+    (await first.db.select().from(operations)).some((row) => row.request_fingerprint?.startsWith("native-text:")),
   ).toBe(false);
 });
 
@@ -347,9 +343,7 @@ test("native typing that observed a refused group stays private and creates no d
   expect((await first.records.outcome("careful"))?.state).toBe("refused");
   expect((await readOperationReceipts(first.db)).length).toBe(4);
   expect(
-    (await first.db.select().from(storage_ordered_operations)).some((row) =>
-      row.request_fingerprint?.startsWith("native-text:"),
-    ),
+    (await first.db.select().from(operations)).some((row) => row.request_fingerprint?.startsWith("native-text:")),
   ).toBe(false);
   const retained = await readNativeRoomHistory(first.db);
   expect(
@@ -410,7 +404,7 @@ test("a foreign native child waits across restart and relay loss while independe
   expect((await second.records.read("card:one")).value).toEqual({ body: "base", model: "remote" });
   expect((await second.records.outcome("independent-foreign"))?.state).toBe("synced");
   expect(
-    (await second.db.select().from(storage_ordered_operations)).some(
+    (await second.db.select().from(operations)).some(
       (row) => row.request_fingerprint?.startsWith("native-text:") && !row.settled_epoch,
     ),
   ).toBe(true);
@@ -420,9 +414,7 @@ test("a foreign native child waits across restart and relay loss while independe
   for (const peer of [first, second])
     expect((await peer.records.read("card:one")).value).toEqual({ body: "baseAZ", model: "remote" });
   expect(
-    (await second.db.select().from(storage_ordered_operations)).some((row) =>
-      row.request_fingerprint?.startsWith("native-text:"),
-    ),
+    (await second.db.select().from(operations)).some((row) => row.request_fingerprint?.startsWith("native-text:")),
   ).toBe(false);
 });
 

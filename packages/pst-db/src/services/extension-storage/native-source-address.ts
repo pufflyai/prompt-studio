@@ -1,5 +1,5 @@
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { orderedNativeAddress } from "./ordered-native-source";
 import { ensureOrderedOwner } from "./ordered-owner";
 import { lockRecordOwner } from "./record-changes";

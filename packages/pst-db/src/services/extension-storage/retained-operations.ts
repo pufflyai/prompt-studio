@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import { documents, type operations, owners } from "../../db/schemas.pg";
+import { documents, type operations, owners } from "../../db/sqlite/tables";
 import { operationIndexedAt, operationReceipt } from "./ordered-receipt-values";
 import type { OrderedTransaction } from "./ordered-sql";
 import { orderedOwnerWhere } from "./ordered-sql";
@@ -10,7 +10,10 @@ import { storageOwnerWhere } from "./storage-owner-key";
 
 /** Device-private authorship/epoch selectors are distinct from foreign relay receipts. */
 export type RetainedOperation = typeof operations.$inferSelect & { envelope: null; admission: null };
-export type RetainedOperationValue = Omit<RetainedOperation, "owner_id">;
+export type RetainedOperationValue = Omit<RetainedOperation, "owner_id"> & {
+  /** The durable authorship page format records coverage for readers predating SQLite. */
+  receipt_indexed: true;
+};
 
 export const hasRetainedOperations = async (tx: OrderedTransaction, owner: StorageOwner) => {
   const [root] = await tx
@@ -31,7 +34,6 @@ export const readRetainedOperation = async (tx: OrderedTransaction, owner: Stora
     row.envelope !== null ||
     row.admission !== null ||
     row.touches.length !== 0 ||
-    !row.receipt_indexed ||
     !row.indexed_at ||
     operationIndexedAt(row.receipt) !== row.indexed_at ||
     !Object.keys(row.receipt).length

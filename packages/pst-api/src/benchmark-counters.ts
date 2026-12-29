@@ -1,11 +1,12 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { type DbClient, sql } from "pst-db";
+import { sql } from "pst-db";
+import type { LegacyDbClient } from "pst-db/tools";
 import type { RuntimeHost } from "./features/runtime/routes";
 import { isRuntimeBearerAuthorized, isRuntimeOriginAllowed } from "./features/runtime/runtime-auth";
 import type { AppBindings } from "./types";
 
 /** Passive native counters for the frozen workloads. Never enabled in a normal product home. */
-export const registerBenchmarkCounters = (app: OpenAPIHono<AppBindings>, db: DbClient, host?: RuntimeHost) => {
+export const registerBenchmarkCounters = (app: OpenAPIHono<AppBindings>, db: LegacyDbClient, host?: RuntimeHost) => {
   if (!host || process.env.PSTDIO_BENCHMARK_COUNTERS !== "1") return;
   app.get("/runtime/benchmark-counters", async (c) => {
     const security = { token: host.token, origin: host.origin };

@@ -1,6 +1,6 @@
 import { and, eq, ne, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries, session_submissions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { session_queue_entries, session_submissions } from "../../db/sqlite/tables";
 import { insertSubmission, type SubmissionAdmission, submissionWhere } from "./submissions";
 
 type QueueEntryRecord = typeof session_queue_entries.$inferSelect;

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createLogStreamSync } from "pst-sync/logs";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createOrderedLogStore } from "./ordered-log-store";
 import { createRelay } from "./record-stream-relay.fixture";
 
@@ -20,7 +20,7 @@ const peers = async (options: { keep?: { days: number }; now?: () => number } = 
   const documentId = await space.documentId("project log");
   const f = createRelay();
   const peer = async (writerId: string) => {
-    const { db, close } = await createDb({ path: ":memory:" });
+    const { db, close } = createDb({ path: ":memory:" });
     cleanup.push(close);
     const now = new Date().toISOString();
     await db.insert(projects).values({ id, name: "Log", shorthand: "L", created_at: now, updated_at: now });

@@ -6,13 +6,16 @@ import { readConversion } from "../../db/legacy-records/ordered-conversion-state
 import { createUnadmittedLegacyFixture } from "../../db/legacy-records/unadmitted.fixture";
 import { storage_record_outbox, storage_record_sync } from "../../db/legacy-records-schema";
 import { records as currentRecords, projects } from "../../db/schemas.pg";
-import { type FileDocumentInput, insertFileDocuments } from "./document-file-persistence";
+import {
+  type FileDocumentInput,
+  insertFileDocuments,
+} from "../../legacy/services/extension-storage/document-file-persistence";
+import { createDocumentStorageDBService } from "../../legacy/services/extension-storage/document-storage";
+import { canonicalRecordPredicate } from "../../legacy/services/extension-storage/ordered-record-row";
+import { lockRecordOwner } from "../../legacy/services/extension-storage/record-changes";
+import { resourceDocumentId } from "../../legacy/services/extension-storage/resource-document-persistence";
+import { ensureStorageOwner, storageOwnerKey } from "../../legacy/services/extension-storage/storage-owner-key";
 import { documentFilesFor } from "./document-files";
-import { createDocumentStorageDBService } from "./document-storage";
-import { canonicalRecordPredicate } from "./ordered-record-row";
-import { lockRecordOwner } from "./record-changes";
-import { resourceDocumentId } from "./resource-document-persistence";
-import { ensureStorageOwner, storageOwnerKey } from "./storage-owner-key";
 
 export const backlogOwner = { workbenchId: "backlog-project", extensionId: "example.backlog" };
 export const seedLegacyBacklog = async (

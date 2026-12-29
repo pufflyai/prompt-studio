@@ -1,6 +1,6 @@
 import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { type AutomationRunError, type AutomationRunStatus, automation_runs } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { type AutomationRunError, type AutomationRunStatus, automation_runs } from "../../db/sqlite/tables";
 import { type AutomationRunRecord, automationRunRecord } from "./automation-owners";
 import { createExtensionAutomationDBService } from "./extension-automation";
 

@@ -1,11 +1,11 @@
 import { sql } from "drizzle-orm";
 import type { RelatedResourceQuery, ResourceRef } from "pst-api-contracts/extension-kernel";
-import type { DbClient } from "../db/connection.pglite";
-import { dialectExpression } from "../db/sqlite/dialect";
+import type { DbClient } from "../db/client";
+
 import { resourceLinkRows } from "./resource-link-rows";
 
 type Input = RelatedResourceQuery & { resources: (ResourceRef & { extensionId: string; projectId: string })[] };
-export const queryRelatedResources = async (db: Pick<DbClient, "execute">, input: Input) => {
+export const queryRelatedResources = async (db: Pick<DbClient, "run" | "all">, input: Input) => {
   const limit = input.limit ?? 100;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Limit must be between 1 and 100.");
   if (input.resources.length > 100) throw new Error("Query at most 100 resources.");
@@ -45,11 +45,11 @@ export const queryRelatedResources = async (db: Pick<DbClient, "execute">, input
   const queries = [];
   if (direction !== "incoming")
     queries.push(sql`select project_id, target_owner as owner, target_kind as kind, target_id as id,
-    ${dialectExpression(sql`details - 'sourceRef' - 'role'`, sql`json_remove(details,'$.sourceRef','$.role')`)} as presentation, 0 as priority from ${resourceLinkRows} linked where (${match("source")}) ${role}`);
+    ${sql`json_remove(details,'$.sourceRef','$.role')`} as presentation, 0 as priority from ${resourceLinkRows} linked where (${match("source")}) ${role}`);
   if (direction !== "outgoing")
     queries.push(sql`select project_id, source_owner as owner, source_kind as kind, source_id as id,
     coalesce(details->'sourceRef', '{}') as presentation, 1 as priority from ${resourceLinkRows} linked where (${match("target")}) ${role}`);
-  const result = await db.execute<{
+  const result = await db.all<{
     project_id: string;
     owner: string;
     kind: string;
@@ -78,7 +78,7 @@ export const queryRelatedResources = async (db: Pick<DbClient, "execute">, input
     }
     order by project_id, owner, kind, id limit ${limit + 1}
   `);
-  const page = result.rows.slice(0, limit);
+  const page = result.slice(0, limit);
   const last = page.at(-1);
   return {
     items: page.map(({ project_id, owner, kind, id, presentation }) => ({
@@ -89,7 +89,7 @@ export const queryRelatedResources = async (db: Pick<DbClient, "execute">, input
       id,
     })),
     nextCursor:
-      result.rows.length > limit && last
+      result.length > limit && last
         ? Buffer.from(JSON.stringify({ scope, key: [last.project_id, last.owner, last.kind, last.id] })).toString(
             "base64url",
           )

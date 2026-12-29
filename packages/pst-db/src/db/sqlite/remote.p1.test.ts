@@ -17,13 +17,13 @@ test("the API event loop runs during SQLite work, savepoints isolate failures an
     try {
       await rejects(createDb({ path }), /in use/);
       const { db } = connection;
-      await db.execute(sql`CREATE TABLE example (n INTEGER PRIMARY KEY)`);
+      await db.run(sql`CREATE TABLE example (n INTEGER PRIMARY KEY)`);
       await db.transaction(async (tx) => {
-        await tx.execute(sql`INSERT INTO example VALUES(1)`);
+        await tx.run(sql`INSERT INTO example VALUES(1)`);
         await rejects(
           tx.transaction(async (child) => {
-            await child.execute(sql`INSERT INTO example VALUES(2)`);
-            await child.execute(sql`INSERT INTO example VALUES(1)`);
+            await child.run(sql`INSERT INTO example VALUES(2)`);
+            await child.run(sql`INSERT INTO example VALUES(1)`);
           }),
         );
       });
@@ -31,12 +31,12 @@ test("the API event loop runs during SQLite work, savepoints isolate failures an
       const timer = setInterval(() => ticks++, 1);
       try {
         const query = db
-          .execute(
+          .all(
             sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<500000) SELECT max(i) AS m FROM n`,
           )
           .execute();
         const closing = connection.close();
-        expect((await query).rows).toEqual([{ m: 500000 }]);
+        expect(await query).toEqual([{ m: 500000 }]);
         await closing;
         expect(ticks).toBeGreaterThan(0);
       } finally {
@@ -47,7 +47,7 @@ test("the API event loop runs during SQLite work, savepoints isolate failures an
     }
     const retry = await createDb({ path });
     try {
-      expect((await retry.db.execute(sql`SELECT n FROM example`)).rows).toEqual([{ n: 1 }]);
+      expect(await retry.db.all(sql`SELECT n FROM example`)).toEqual([{ n: 1 }]);
     } finally {
       await retry.close();
     }
@@ -66,11 +66,11 @@ test("worker death rejects in-flight and future statements and alerts the host o
   });
   try {
     const pending = db
-      .execute(sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<10000000) SELECT max(i) FROM n`)
+      .all(sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<10000000) SELECT max(i) FROM n`)
       .execute();
     thread!.terminate();
     await rejects(pending);
-    await rejects(db.execute(sql`SELECT 1`).execute());
+    await rejects(db.all(sql`SELECT 1`).execute());
     expect(errors).toHaveLength(1);
   } finally {
     await close();
@@ -128,7 +128,7 @@ test("repeated counts and empty pages reflect edits, other owners and rolled-bac
     expect((await other.aggregate(request)).count).toBe(0);
     await rejects(
       f.db.transaction(async (tx) => {
-        await tx.execute(sql`UPDATE records SET deleted=1 WHERE record_id='item/1'`);
+        await tx.run(sql`UPDATE records SET deleted=1 WHERE record_id='item/1'`);
         const inside = createDocumentStorageDBService(tx).open({ owner }).records;
         expect((await inside.aggregate(request)).count).toBe(0);
         throw Error("undo temporary deletion");
@@ -136,7 +136,6 @@ test("repeated counts and empty pages reflect edits, other owners and rolled-bac
       /undo temporary deletion/,
     );
     expect((await first.aggregate(request)).count).toBe(1);
-    await service.flushStatistics();
   } finally {
     await f.close();
   }
@@ -188,7 +187,6 @@ test("the worker keeps numeric locale order across cursor pages without leaking 
     expect(first.records[0]!.recordId).toBe("Ticket 2");
     expect((await records.query({ ...query, cursor: first.cursor! })).records[0]!.recordId).toBe("Ticket 10");
     expect((await records.query(base)).records[0]!.recordId).toBe("Ticket 10");
-    await storage.flushStatistics();
   } finally {
     await f.close();
   }
@@ -197,18 +195,18 @@ test("the worker keeps numeric locale order across cursor pages without leaking 
 test("automatic rollback fences queued siblings and preserves the original statement error", async () => {
   const conn = await createDb({ path: ":memory:" });
   try {
-    await conn.db.execute(sql`CREATE TABLE example (id INTEGER PRIMARY KEY)`);
-    await conn.db.execute(sql`INSERT INTO example VALUES (1)`);
+    await conn.db.run(sql`CREATE TABLE example (id INTEGER PRIMARY KEY)`);
+    await conn.db.run(sql`INSERT INTO example VALUES (1)`);
     await rejects(
       conn.db.transaction(async (tx) => {
         await Promise.all([
-          tx.execute(sql`INSERT OR ROLLBACK INTO example VALUES (1)`),
-          tx.execute(sql`INSERT INTO example VALUES (2)`),
+          tx.run(sql`INSERT OR ROLLBACK INTO example VALUES (1)`),
+          tx.run(sql`INSERT INTO example VALUES (2)`),
         ]);
       }),
       /UNIQUE constraint/,
     );
-    expect((await conn.db.execute(sql`SELECT id FROM example`)).rows).toEqual([{ id: 1 }]);
+    expect(await conn.db.all(sql`SELECT id FROM example`)).toEqual([{ id: 1 }]);
   } finally {
     await conn.close();
   }
@@ -225,11 +223,10 @@ test("groups equivalent encoded text across PostgreSQL and SQLite JSON key order
       edits: ["old", "new"].map((recordId) => ({ recordId, replace: { label: "é" } })),
     });
     const old = JSON.stringify({ label: { "\u0001b": "c3a9", "\u0001f": "c3a9", "\u0001s": "e900" } });
-    await f.db.execute(sql`UPDATE records SET value=${old} WHERE record_id='old'`);
+    await f.db.run(sql`UPDATE records SET value=${old} WHERE record_id='old'`);
     expect((await records.aggregate({ index: "labels", groupBy: "label", groupLimit: 1 })).groups).toEqual([
       { value: "é", count: 2 },
     ]);
-    await storage.flushStatistics();
   } finally {
     await f.close();
   }

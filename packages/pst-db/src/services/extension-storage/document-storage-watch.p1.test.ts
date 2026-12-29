@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createDocumentSync, createRecordStreamSync } from "pst-sync/relay";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService, type StorageChange } from "./document-storage";
 import { createAssets, createRelay } from "./record-stream-relay.fixture";
 
@@ -28,7 +28,7 @@ const relayFor = (documentId: string) => {
 
 // One device: its own database, and the same syncs the relay owner connection runs for one extension.
 const device = async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const timestamp = new Date().toISOString();
   await db

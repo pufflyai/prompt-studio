@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { OrderedDecision } from "pst-sync/records";
 import { readLegacyEpoch } from "../../db/dependency-marker-upgrade";
-import { storage_ordered_operations as operations, owners } from "../../db/schemas.pg";
+import { operations, owners } from "../../db/sqlite/tables";
 import type { OrderedTransaction } from "./ordered-sql";
 import type { RetainedOperation } from "./retained-operations";
 import { storageOwnerWhere } from "./storage-owner-key";

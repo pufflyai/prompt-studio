@@ -6,8 +6,7 @@ import { isNotNull, sql } from "drizzle-orm";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createRecordStreamSync } from "pst-sync/relay";
 import * as Y from "yjs";
-import { projects, storage_ordered_operations, owners as streamOwners } from "../../db/schemas.pg";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import { operations, projects, owners as streamOwners } from "../../db/sqlite/tables";
 import { readNativeRoomHistory } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
 import { openFixtureDatabase } from "./extension-storage.fixture";
@@ -69,7 +68,6 @@ const peers = async (path = ":memory:", single = false) => {
       reopen: () => device(path),
       close: async () => {
         cleanup.splice(cleanup.indexOf(close), 1);
-        await service.flushStatistics();
         await close();
       },
     };
@@ -119,13 +117,11 @@ test("pending progress reads stay read-only after initialization across local an
   const [first, second] = await peers();
   expect(await first.store.pending()).toBe(false);
   const pendingRead = async () => {
-    await first.db.execute(dialectExpression(sql`SET default_transaction_read_only = on`, sql`PRAGMA query_only=on`));
+    await first.db.all(sql`PRAGMA query_only=on`);
     try {
       return await first.store.pending();
     } finally {
-      await first.db.execute(
-        dialectExpression(sql`SET default_transaction_read_only = off`, sql`PRAGMA query_only=off`),
-      );
+      await first.db.all(sql`PRAGMA query_only=off`);
     }
   };
   await first.records.commit({ operationId: "status-local", edits: [{ recordId: "card", replace: 1 }] });
@@ -153,10 +149,8 @@ test("never-joined saves settle immediately without retaining envelopes; exact r
       operationId: `save-${count}`,
       edits: [{ recordId: "card", set: { "/count": count } }],
     });
-  expect(
-    await first.db.select().from(storage_ordered_operations).where(isNotNull(storage_ordered_operations.envelope)),
-  ).toEqual([]);
-  expect((await first.db.select().from(storage_ordered_operations)).flatMap((row) => row.touches)).toEqual([]);
+  expect(await first.db.select().from(operations).where(isNotNull(operations.envelope))).toEqual([]);
+  expect((await first.db.select().from(operations)).flatMap((row) => row.touches)).toEqual([]);
   expect(await first.records.commit(initial)).toMatchObject({ state: "saved-locally" });
   await expect(
     first.records.commit({ ...initial, edits: [{ recordId: "card", replace: { count: -1 } }] }),
@@ -171,9 +165,7 @@ test("never-joined saves settle immediately without retaining envelopes; exact r
   expect((await first.store.open()).joined).toBe(true);
   expect(await first.records.outcome("seed")).toMatchObject({ state: "synced" });
   await first.records.commit({ operationId: "joined-offline", edits: [{ recordId: "card", set: { "/count": 101 } }] });
-  expect(
-    await first.db.select().from(storage_ordered_operations).where(isNotNull(storage_ordered_operations.envelope)),
-  ).toHaveLength(1);
+  expect(await first.db.select().from(operations).where(isNotNull(operations.envelope))).toHaveLength(1);
 });
 
 test("concurrent authored saves enter project work in order and own their captured inputs", async () => {
@@ -199,7 +191,6 @@ test("concurrent authored saves enter project work in order and own their captur
   await Promise.all([create, update]);
   expect(admitted).toEqual([first.owner.workbenchId, first.owner.workbenchId]);
   expect((await records.read("card")).value).toEqual({ count: 1, label: "kept" });
-  await service.flushStatistics();
 });
 
 test("first adoption submits the local canonical records unconditionally after the remote tail", async () => {

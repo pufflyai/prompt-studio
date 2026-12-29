@@ -1,9 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { rowBytes } from "../../db/json-rows";
-import { owners, records } from "../../db/schemas.pg";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import { owners, records } from "../../db/sqlite/tables";
+
 import { type OrderedJournal, withOrderedOwner } from "./ordered-journal";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import { orderedOwnerJoinedCloud, readOrderedOwner } from "./ordered-stream-state";
@@ -13,7 +13,7 @@ import { canonicalRetainedRecord, type RetainedRecord, readRetainedRecord } from
 const eligibleRows = () => sql`${records.deleted}=true AND ${records.base} IS NULL
   AND ${records.revision} IS NOT NULL AND CAST(${records.meta}->>'retained' AS TEXT)='1'
   AND NOT EXISTS (SELECT 1 FROM operations pending WHERE pending.owner_id=${records.owner_id}
-    AND pending.envelope IS NOT NULL AND pending.settled_epoch IS NULL AND ${dialectExpression(sql`pending.touches @> ARRAY[${records.record_id}]`, sql`array_contains(pending.touches,${records.record_id})`)})`;
+    AND pending.envelope IS NOT NULL AND pending.settled_epoch IS NULL AND ${sql`${records.record_id} IN (SELECT value FROM json_each(pending.touches))`})`;
 
 const publishedDeletion = async (journal: OrderedJournal, lifetime: string) => {
   let stamp: unknown;

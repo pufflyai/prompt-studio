@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { recovery_point_owners } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { recovery_point_owners } from "../../db/sqlite/tables";
 import { recoveryFilesFor } from "./recovery-files";
 
 /** Read references and collect while holding the same queue used by file writers.

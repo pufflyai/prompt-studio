@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createProjectsDBService } from "../projects/projects";
 import { createBoardViewsDBService } from "./board-views";
 
 test("malformed saved-view cursor positions restart instead of exceeding the database integer domain", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(db).create({ name: "Cursor validation" });
     const service = createBoardViewsDBService(db);

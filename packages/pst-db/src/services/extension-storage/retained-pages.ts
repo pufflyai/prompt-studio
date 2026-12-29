@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import { documents } from "../../db/schemas/documents";
+import { documents } from "../../db/sqlite/tables/documents";
 import { readFileDocumentHead } from "./document-file-persistence";
 import { documentFilesFor, trackDocumentFiles } from "./document-files";
 import { readOrderedMarker, saveOrderedMarker } from "./ordered-native-metadata";

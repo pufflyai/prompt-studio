@@ -3,12 +3,12 @@ import { sql } from "drizzle-orm";
 import type { PgInsertValue } from "drizzle-orm/pg-core";
 import type { OrderedRecord } from "pst-sync/records";
 import type { Json } from "pst-sync-contracts";
-import { jsonBatches } from "../services/extension-storage/json-batches";
 import {
   canonicalRecordFromRow,
   confirmedRecordBase,
   stableRecordColumns,
-} from "../services/extension-storage/ordered-record-row";
+} from "../legacy/services/extension-storage/ordered-record-row";
+import { jsonBatches } from "../services/extension-storage/json-batches";
 import { decodeProjectionValue, encodeProjectionValue } from "../services/extension-storage/record-projection-codec";
 import type { DbClient } from "./connection.pglite";
 import { upgradeReleasedLocalRecords } from "./released-local-records";

@@ -1,7 +1,7 @@
 import { and, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_personal_history as rows } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { storage_personal_history as rows } from "../../db/sqlite/tables";
 import { logStreamKey } from "./ordered-log-sql";
 import type { PersonalIndexDelta } from "./personal-history-index";
 import { personalIndexKey, personalIndexPages } from "./personal-index-pages";

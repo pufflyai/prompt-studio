@@ -1,7 +1,7 @@
 import { canonicalOwner } from "pst-api-contracts/extension-host";
 import type { DocumentState, DocumentStore, StorageOwner } from "pst-sync";
 import type * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import type { createDocumentCache } from "./document-cache";
 import type { createDocumentDirectory } from "./document-directory";
@@ -18,7 +18,6 @@ export const createDocumentTransactions = (
     cache: ReturnType<typeof createDocumentCache>;
     diagnostics?: StorageDiagnostics;
     directory(): ReturnType<typeof createDocumentDirectory>;
-    projected(count: number): void;
     published(owner: StorageOwner, documentId: string): void;
   },
 ) => {
@@ -33,7 +32,6 @@ export const createDocumentTransactions = (
     const key = (JSON.parse(documentId) as string[])[1]!;
     const result = await runOrderedNativeField({ db, owner, key, action, prepare, ...admission });
     if (!result) return undefined;
-    if (result.projected) deps.projected(result.projected);
     if (result.changed) deps.published(owner, documentId);
     return result;
   };

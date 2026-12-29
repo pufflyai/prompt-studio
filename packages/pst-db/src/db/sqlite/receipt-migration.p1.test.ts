@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createOrderedReceiptIndex } from "pst-sync/relay";
-import { seedDocumentHistory } from "../../services/extension-storage/document-history.fixture";
+import { seedDocumentHistory } from "../../legacy/services/extension-storage/document-history.fixture";
 import { createIndexNodeFiles } from "../../services/extension-storage/index-node-files";
 import {
   createOrderedManifestCache,

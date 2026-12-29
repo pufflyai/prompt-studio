@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type SQL, sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
-import { projectExtensionRow } from "../services/extension-instances/project-extension-row";
+import { projectExtensionRow } from "../legacy/services/extension-instances/project-extension-row";
 import type { createDb } from "./connection.pglite";
 import { project_extensions } from "./schemas.pg";
 import { restoreTextStorageOwners } from "./storage-owner-upgrade.fixture";
@@ -169,5 +169,5 @@ export {
   readClosedDocumentText,
   readDocumentHistory,
   seedDocumentHistory,
-} from "../services/extension-storage/document-history.fixture";
+} from "../legacy/services/extension-storage/document-history.fixture";
 export { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";

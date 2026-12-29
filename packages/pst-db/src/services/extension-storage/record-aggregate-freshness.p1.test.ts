@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { StorageRecordIndex } from "pst-sync-contracts";
-import { owners } from "../../db/schemas.pg";
+import { owners } from "../../db/sqlite/tables";
 import { createProjectsDBService } from "../projects/projects";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";

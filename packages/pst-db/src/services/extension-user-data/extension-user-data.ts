@@ -1,6 +1,6 @@
 import { and, eq, not, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { assetTransfers, board_views, files, owners, preferences } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { assetTransfers, board_views, files, owners, preferences } from "../../db/sqlite/tables";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { listBoardDefaults } from "../board-views/board-defaults";
 import { clearOwnerDocuments } from "../extension-storage/clear-documents";
@@ -16,7 +16,7 @@ const instancePreferences = (instanceId: string) =>
   and(
     eq(preferences.scope, "project"),
     eq(preferences.scope_id, instanceId),
-    sql`(starts_with(${preferences.key}, 'setting:') OR starts_with(${preferences.key}, 'skill:') OR starts_with(${preferences.key}, 'automation:'))`,
+    sql`(instr(${preferences.key}, 'setting:')=1 OR instr(${preferences.key}, 'skill:')=1 OR instr(${preferences.key}, 'automation:')=1)`,
   );
 
 export const createExtensionUserDataDBService = (db: DbClient) => {

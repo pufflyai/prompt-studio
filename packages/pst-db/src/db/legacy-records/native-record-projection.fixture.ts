@@ -1,18 +1,21 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { StorageRecord } from "pst-sync-contracts";
-import { materializeNativeRecord } from "../../services/extension-storage/native-record-projection";
-import { derivedQueryValues, readDerivedQueryIndexes } from "../../services/extension-storage/record-derived-fields";
+import { materializeNativeRecord } from "../../legacy/services/extension-storage/native-record-projection";
+import {
+  derivedQueryValues,
+  readDerivedQueryIndexes,
+} from "../../legacy/services/extension-storage/record-derived-fields";
+import { storageOwnerKey } from "../../legacy/services/extension-storage/storage-owner-key";
 import {
   decodeProjectionValue,
   encodeProjectionValue,
   projectionKey,
 } from "../../services/extension-storage/record-projection-codec";
-import { storageOwnerKey } from "../../services/extension-storage/storage-owner-key";
 import type { DbClient } from "../connection.pglite";
 import { owners as recordOwners, storage_current_records } from "../schemas.pg";
 
-export { lockStorageProject } from "../../services/extension-storage/native-record-projection";
+export { lockStorageProject } from "../../legacy/services/extension-storage/native-record-projection";
 
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 

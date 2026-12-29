@@ -3,7 +3,7 @@ import { eq, ne } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { readTextDocumentSeed, saveTextDocument, seedTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
-import { documents as storage_documents } from "../../db/schemas.pg";
+import { documents as storage_documents } from "../../db/sqlite/tables";
 import { readFileDocumentHead } from "./document-file-persistence";
 import { documentFilesFor } from "./document-files";
 import { createDocumentStorageDBService } from "./document-storage";

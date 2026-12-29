@@ -3,10 +3,10 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { IndexNodeFiles } from "../services/extension-storage/index-node-files";
 import { pruneRecoveryProject } from "../services/extension-storage/recovery-file-retention";
 import { recoveryFilesFor } from "../services/extension-storage/recovery-files";
-import type { DbClient } from "./connection.pglite";
+import type { DbClient } from "./client";
 import { idleFileBatches, removeIdleEntry } from "./idle-file-batches";
-import { projects } from "./schemas/projects";
-import { recovery_point_owners } from "./schemas/recovery-points";
+import { projects } from "./sqlite/tables/projects";
+import { recovery_point_owners } from "./sqlite/tables/recovery-points";
 
 /** Each yield releases the transaction queue. An interrupted idle pass keeps its
  * cursor until the next pass. Reopening starts a new sweep for crashed writers. */

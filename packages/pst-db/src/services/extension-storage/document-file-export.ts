@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import type { documents } from "../../db/schemas/documents";
-import { file_projections } from "../../db/schemas/file-projections";
+import type { DbClient } from "../../db/client";
+import type { documents } from "../../db/sqlite/tables/documents";
+import { file_projections } from "../../db/sqlite/tables/file-projections";
 import { readFileDocumentHead } from "./document-file-persistence";
 import { documentFilesFor } from "./document-files";
 

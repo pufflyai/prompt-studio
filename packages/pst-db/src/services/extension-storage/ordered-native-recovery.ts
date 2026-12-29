@@ -4,13 +4,9 @@ import { jsonPointer, type OrderedOperation, type OrderedRecord, orderedBody } f
 import { readTextDocumentSeed } from "pst-sync/text";
 import { fingerprint } from "pst-sync-contracts";
 import * as Y from "yjs";
-import { documents } from "../../db/schemas/documents";
-import {
-  storage_ordered_records as canonical,
-  records as current,
-  storage_ordered_operations as operations,
-} from "../../db/schemas.pg";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import { operations, records } from "../../db/sqlite/tables";
+import { documents } from "../../db/sqlite/tables/documents";
+
 import { loadFileDocument } from "./document-file-persistence";
 import { documentFilesFor } from "./document-files";
 import { nativeDocumentId } from "./document-kind";
@@ -41,9 +37,9 @@ const fieldsFor = async (tx: OrderedTransaction, owner: StorageOwner, operation:
   for (const edit of operation.edits) {
     if (!edit.texts?.length) continue;
     const [row] = await tx
-      .select({ sources: current.native_sources })
-      .from(current)
-      .where(and(orderedOwnerWhere(current, owner), isNotNull(current.revision), eq(current.record_id, edit.recordId)));
+      .select({ sources: records.native_sources })
+      .from(records)
+      .where(and(orderedOwnerWhere(records, owner), isNotNull(records.revision), eq(records.record_id, edit.recordId)));
     const bindings = {
       ...(decodeProjectionValue(
         (row?.sources ?? {}) as never,
@@ -128,10 +124,7 @@ async function* pendingText(tx: OrderedTransaction, owner: StorageOwner, recordI
       .where(
         and(
           orderedOwnerWhere(operations, owner),
-          dialectExpression(
-            sql`${operations.touches} @> ARRAY[${recordId}]::text[]`,
-            sql`array_contains(${operations.touches},${recordId})`,
-          ),
+          sql`${recordId} IN (SELECT value FROM json_each(${operations.touches}))`,
           isNotNull(operations.envelope),
           isNull(operations.settled_epoch),
           gt(operations.local_sequence, after),
@@ -207,8 +200,8 @@ const privateFieldState = async (
 ) => {
   const [row] = await tx
     .select()
-    .from(canonical)
-    .where(and(orderedOwnerWhere(canonical, owner), eq(canonical.record_id, field.recordId)));
+    .from(records)
+    .where(and(orderedOwnerWhere(records, owner), eq(records.record_id, field.recordId)));
   const record =
     before ??
     (row ? await readCanonicalRecord(tx, owner, row) : (await readRetainedRecord(tx, owner, field.recordId))?.record);

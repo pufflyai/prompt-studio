@@ -1,7 +1,7 @@
 import { eq, ne } from "drizzle-orm";
-import { readFileDocumentHead } from "../services/extension-storage/document-file-persistence";
+import { readFileDocumentHead } from "../legacy/services/extension-storage/document-file-persistence";
+import { externalRoomId, nativeKeyFromId } from "../legacy/services/extension-storage/native-document-files";
 import { documentFilesFor } from "../services/extension-storage/document-files";
-import { externalRoomId, nativeKeyFromId } from "../services/extension-storage/native-document-files";
 import { recoveryFilesFor } from "../services/extension-storage/recovery-files";
 import type { createDb } from "./connection.pglite";
 import { documents } from "./schemas/documents";

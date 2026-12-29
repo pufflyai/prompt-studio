@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { createNativeDocumentKey } from "pst-api-contracts";
 import { saveTextDocument, seedTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
-import { documents } from "../../db/schemas.pg";
+import { documents } from "../../db/sqlite/tables";
 import { readFileDocumentHead } from "./document-file-persistence";
 import { documentFilesFor } from "./document-files";
 import { roomDocumentId } from "./document-kind";

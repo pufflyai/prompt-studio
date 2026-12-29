@@ -1,12 +1,12 @@
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { StorageLogEntry } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import {
   storage_log_entries as logEntries,
   owners,
   storage_personal_history_sources as sources,
-} from "../../db/schemas.pg";
+} from "../../db/sqlite/tables";
 import { decodeLogValue, logWhere } from "./ordered-log-sql";
 import type { PersonalIndexAccepted } from "./personal-history-index";
 import {
@@ -42,11 +42,7 @@ export const acceptPersonalSource = async (
   entries: PersonalIndexAccepted[],
 ) => {
   await ensureStorageOwner(tx, owner);
-  const [position] = await tx
-    .select({ cursor: owners.history_cursor })
-    .from(owners)
-    .where(storageOwnerWhere(owner))
-    .for("update");
+  const [position] = await tx.select({ cursor: owners.history_cursor }).from(owners).where(storageOwnerWhere(owner));
   const changes: { delta: PersonalIndexAccepted["delta"]; settledId: string }[] = [];
   for (const page of personalIndexPages(entries)) {
     const updated = await tx

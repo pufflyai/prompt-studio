@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { preferences } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { preferences } from "../../db/sqlite/tables";
 import { createExtensionAutomationPreferencesDBService } from "../extension-preferences/automation-preferences";
 import { createExtensionSkillPreferencesDBService } from "../extension-preferences/extension-preferences";
 import { createExtensionSettingsDBService } from "../extension-settings/extension-settings";
@@ -9,7 +9,7 @@ import { createProjectsDBService } from "../projects/projects";
 import { createExtensionInstancesDBService } from "./extension-instances";
 
 test("project extension configuration has a composite key and cascades with its project", async () => {
-  const store = await createDb({ path: ":memory:" });
+  const store = createDb({ path: ":memory:" });
   try {
     const projects = createProjectsDBService(store.db);
     const first = await projects.create({ name: "First" });
@@ -31,7 +31,7 @@ test("project extension configuration has a composite key and cascades with its 
     });
     const b = await instances.create({ installed_extension_id: source.id, scope_type: "project", scope_id: second.id });
     expect(
-      (await store.pglite.query("SELECT project_id, extension_ref FROM project_extensions ORDER BY project_id")).rows,
+      await store.db.all("SELECT project_id, extension_ref FROM project_extensions ORDER BY project_id"),
     ).toHaveLength(2);
     expect(await instances.get(a.id)).toMatchObject(configuration);
     expect(Object.keys(a).sort()).toEqual(
@@ -52,7 +52,7 @@ test("project extension configuration has a composite key and cascades with its 
     expect(deleted?.extensionInstances.map((row) => row.id)).toEqual([a.id]);
     expect(await instances.get(a.id)).toBeNull();
     expect(await instances.get(b.id)).not.toBeNull();
-    expect((await store.pglite.query("SELECT * FROM project_extensions")).rows).toHaveLength(1);
+    expect(await store.db.all("SELECT * FROM project_extensions")).toHaveLength(1);
   } finally {
     await store.close();
   }
@@ -61,7 +61,7 @@ test("project extension configuration has a composite key and cascades with its 
 for (const action of ["switch", "delete"])
   for (const kind of ["setting", "skill", "automation"])
     test(`${kind} choices cannot outlive an installation during ${action}`, async () => {
-      const store = await createDb({ path: ":memory:" });
+      const store = createDb({ path: ":memory:" });
       try {
         const projects = createProjectsDBService(store.db);
         const project = await projects.create({ name: "Concurrent choices" });

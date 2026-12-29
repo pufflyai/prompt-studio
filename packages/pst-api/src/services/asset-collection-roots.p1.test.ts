@@ -9,9 +9,9 @@ import {
   createExtensionStorageDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
+  operations,
   owners,
   recovery_point_owners,
-  storage_ordered_operations,
 } from "pst-db";
 import { createAssetBytesStorage } from "pst-storage";
 import { prepareOrderedOperation } from "pst-sync/records";
@@ -148,7 +148,7 @@ test.each(["envelope", "admission"] as const)("pending %s pins its unpublished a
     );
     const [owner] = await f.db.select().from(owners);
     // A pre-open authored save has its envelope but no published current record or receipt.
-    await f.db.insert(storage_ordered_operations).values({
+    await f.db.insert(operations).values({
       owner_id: owner!.id,
       operation_id: queued.operationId,
       fingerprint: queued.fingerprint,
@@ -161,11 +161,9 @@ test.each(["envelope", "admission"] as const)("pending %s pins its unpublished a
             ),
           }),
     });
-    expect(
-      (await f.db.select().from(storage_ordered_operations)).some(
-        (row) => row.envelope !== null || row.admission !== null,
-      ),
-    ).toBe(true);
+    expect((await f.db.select().from(operations)).some((row) => row.envelope !== null || row.admission !== null)).toBe(
+      true,
+    );
     expect(await f.service.collect(f.owner, {})).toMatchObject({ examined: 2, removed: 1 });
     await expectRejection(f.service.read(f.owner, orphan)).toMatchObject({ code: "ENOENT" });
     expect(await new Response(await f.service.read(f.owner, pending)).text()).toBe("pending publication");
@@ -185,7 +183,7 @@ test("recovery content pins a deleted asset after pending journal references are
     expect((await f.records.read("saved")).asset).toBeNull();
     await f.records.commit({ operationId: "delete", edits: [{ recordId: "saved", deleted: true }] });
     // Isolate recovery reachability from the independently qualified pending-save root.
-    await f.db.delete(storage_ordered_operations);
+    await f.db.delete(operations);
     expect(await f.service.collect(f.owner, {})).toMatchObject({ examined: 2, removed: 1 });
     await expectRejection(f.service.read(f.owner, orphan)).toMatchObject({ code: "ENOENT" });
     expect(await new Response(await f.service.read(f.owner, recovered)).text()).toBe("recovery-only content");

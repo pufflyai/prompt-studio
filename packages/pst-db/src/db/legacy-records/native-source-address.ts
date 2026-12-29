@@ -5,7 +5,7 @@ import * as Y from "yjs";
 import {
   loadResourceDocuments,
   resourceDocumentId,
-} from "../../services/extension-storage/resource-document-persistence";
+} from "../../legacy/services/extension-storage/resource-document-persistence";
 import type { DbClient } from "../connection.pglite";
 
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];

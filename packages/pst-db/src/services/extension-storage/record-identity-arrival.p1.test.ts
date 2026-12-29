@@ -59,12 +59,11 @@ test("an open collection sees identities allocated after its first empty query",
         .records[0]?.fields.aliases,
     ).toEqual(["T-1", "T-3"]);
   } finally {
-    await service.flushStatistics();
     await f.close();
   }
 });
 
-test("upgrading repairs identities that arrived after the old query-metadata marker", async () => {
+test("identity projection reads the assigned resource number without stored identity query values", async () => {
   const f = await createExtensionStorageFixture();
   const service = createDocumentStorageDBService(f.db);
   try {
@@ -96,17 +95,12 @@ test("upgrading repairs identities that arrived after the old query-metadata mar
     });
     await records.commit({ operationId: "create", edits: [{ recordId: "a", replace: { id: "a" } }] });
     expect((await records.query({ index: "things", limit: 1 })).records).toHaveLength(1);
-    // Reconstruct the prior runtime's completed backfill followed by an unprojected new identity.
-    const previousMarker = '@pstdio/query-format/["@core-identities","v1","0"]';
-    const currentMarker = '@pstdio/query-format/["@core-identities","v2","0"]';
-    await f.db.execute(sql`UPDATE owners SET record_indexes = (record_indexes - ${currentMarker}) ||
-      jsonb_build_object(${previousMarker}::text, record_indexes->${currentMarker})
-      WHERE id = ${storageOwnerKey({ ...owner, extensionId: "pstdio" })}`);
-    await f.db.execute(sql`UPDATE records SET query_values = '{}'::jsonb
-      WHERE owner_id = ${storageOwnerKey({ ...owner, extensionId: "pstdio" })} AND record_id = 'a'`);
+    const stale = await f.db.all(
+      sql`SELECT 1 FROM records WHERE owner_id = ${storageOwnerKey({ ...owner, extensionId: "pstdio" })} AND record_id='a' AND json_type(query_values,'$."@pstdio/identity-query-v1"') IS NOT NULL`,
+    );
+    expect(stale).toEqual([]);
     expect((await records.query({ index: "things", limit: 1 })).records[0]?.fields.shorthand).toBe("T-1");
   } finally {
-    await service.flushStatistics();
     await f.close();
   }
 });
@@ -156,7 +150,6 @@ test("pre-repair identity cursors restart instead of skipping newly eligible ear
     expect(first.records[0]?.recordId).toBe("a");
     expect((await records.query({ index: "things", limit: 1, cursor: first.cursor! })).records[0]?.recordId).toBe("c");
   } finally {
-    await service.flushStatistics();
     await f.close();
   }
 });

@@ -1,16 +1,16 @@
 import { and, desc, eq, exists, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { sessionStatusSchema } from "pst-api-contracts";
 import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
-import type { DbClient } from "../../db/connection.pglite";
-import { resource_links, sessions, workspaces } from "../../db/schemas.pg";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import type { DbClient } from "../../db/client";
+import { resource_links, sessions, workspaces } from "../../db/sqlite/tables";
+
 import { storageOwnerKey } from "../extension-storage/storage-owner-key";
 import { historyAnchorProjection, sessionColumns } from "../legacy-resource-links";
 import { resourceLinkRows } from "../resource-link-rows";
 import { sessionAnchorCondition, workspaceAnchorCondition } from "./workspace-anchor-query";
 
 const activityTime =
-  sql<string>`greatest(${sessions.last_request_ended}, ${sessions.last_request_started}, ${sessions.updated_at}, ${sessions.created_at})`.mapWith(
+  sql<string>`max(coalesce(${sessions.last_request_ended},''), coalesce(${sessions.last_request_started},''), coalesce(${sessions.updated_at},''), coalesce(${sessions.created_at},''))`.mapWith(
     sessions.updated_at,
   );
 const queryOrder = (input: ExtensionSessionQuery) => {
@@ -60,13 +60,7 @@ const queryConditions = (db: DbClient, projectId: string, input: ExtensionSessio
   }
   if (input.agent) conditions.push(eq(sessions.agent, input.agent));
   if (input.ids) conditions.push(inArray(sessions.id, input.ids));
-  if (input.search)
-    conditions.push(
-      dialectExpression(
-        sql`position(lower(${input.search}) in lower(${sessions.title})) > 0`,
-        sql`instr(unicode_lower(${sessions.title}),unicode_lower(${input.search})) > 0`,
-      ),
-    );
+  if (input.search) conditions.push(sql`instr(unicode_lower(${sessions.title}),unicode_lower(${input.search})) > 0`);
   if (input.createdFrom) conditions.push(gte(sessions.created_at, new Date(input.createdFrom).toISOString()));
   if (input.createdTo) conditions.push(lte(sessions.created_at, new Date(input.createdTo).toISOString()));
   if (input.updatedFrom) conditions.push(gte(sessions.updated_at, new Date(input.updatedFrom).toISOString()));

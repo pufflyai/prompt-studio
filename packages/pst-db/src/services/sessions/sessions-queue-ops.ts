@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries, session_submissions, sessions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { session_queue_entries, session_submissions, sessions } from "../../db/sqlite/tables";
 import { sessionColumns } from "../legacy-resource-links";
 import { settleSubmissions } from "../session-queue-entries/submissions";
 import { insertSessionExit } from "./session-exit";
@@ -65,7 +65,7 @@ export const recoverQueuedDispatchClaim = async (
   const timestamp = nowTimestamp();
 
   return db.transaction(async (tx) => {
-    const [session] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, id)).for("update");
+    const [session] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, id));
     if (session?.status !== "in_progress" || session.last_request_started !== expectedLastRequestStarted) return null;
     const [entry] = await tx
       .update(session_queue_entries)

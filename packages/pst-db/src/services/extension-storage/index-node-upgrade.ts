@@ -1,9 +1,9 @@
 import { and, eq, like, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents } from "../../db/schemas/documents";
-import { owners } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { owners } from "../../db/sqlite/tables";
+import { documents } from "../../db/sqlite/tables/documents";
 import { type IndexNodeFiles, sortIndexChildren } from "./index-node-files";
 import { readOrderedMarkers } from "./ordered-native-metadata";
 import { orderedIndexBlobDocumentId } from "./ordered-receipts-blobs";
@@ -99,13 +99,13 @@ export const upgradeIndexNodesToFiles = async (
   deferDeletion?: (owner: StorageOwner) => boolean,
   onIncomplete?: () => void,
 ) => {
-  const result = await db.execute(
+  const result = await db.all<{ workbench_id: string; extension_id: string }>(
     sql`SELECT DISTINCT o.project_id AS workbench_id, o.extension_id FROM ${documents} d JOIN owners o ON d.owner_id=o.id WHERE d.key LIKE ${legacyNodeRows}
       ORDER BY o.project_id, o.extension_id`,
   );
   let removed = false;
-  if (result.rows.length) await beforeChange();
-  for (const row of result.rows) {
+  if (result.length) await beforeChange();
+  for (const row of result) {
     const owner = { workbenchId: String(row.workbench_id), extensionId: String(row.extension_id) };
     try {
       await copyOwnerReceipts(db, files, owner);

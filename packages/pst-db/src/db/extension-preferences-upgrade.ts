@@ -3,13 +3,13 @@ import { open, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { sql } from "drizzle-orm";
-import { projectExtensionId } from "../services/extension-instances/project-extension-row";
+import { projectExtensionId } from "../legacy/services/extension-instances/project-extension-row";
 import {
   extensionSettingPreferenceOwner,
   harnessParamsPreferenceKey,
   preferenceProjectId,
   webviewPreferenceKey,
-} from "../services/preferences/preference-owners";
+} from "../legacy/services/preferences/preference-owners";
 import type { DbClient } from "./connection.pglite";
 import { flushDirectory } from "./pglite-home-recovery";
 import { preferences } from "./schemas/preferences";

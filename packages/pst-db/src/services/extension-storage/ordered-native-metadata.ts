@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import { documents } from "../../db/schemas/documents";
+import { documents } from "../../db/sqlite/tables/documents";
 import { readFileDocumentState, saveFileDocumentState } from "./document-file-persistence";
 import { documentFilesFor, withDocumentFileTransaction } from "./document-files";
 import { decodeOrderedJson, encodeOrderedJson, type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";

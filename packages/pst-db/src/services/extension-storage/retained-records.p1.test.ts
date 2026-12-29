@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq, sql } from "drizzle-orm";
-import { createDb } from "../../db/connection.pglite";
-import { records } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { records } from "../../db/sqlite/tables";
 import { compactOrderedTombstones } from "./compact-tombstones";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
@@ -47,8 +47,6 @@ test("tombstone compaction removes SQL bodies while restoring the exact saved va
       expect(await createRetainedPages(tx, owner, "tombstones").get("card")).toBeUndefined();
     });
   } finally {
-    await storage.flushStatistics();
-    await f.svc.flushStatistics();
     await f.close();
   }
 });
@@ -75,10 +73,8 @@ test("a compacted native record survives a disk restart and damaged retention re
     );
     expect(canonical!.texts).toBeDefined();
     await compactOrderedTombstones(connection.db, owner);
-    await storage.flushStatistics();
-    await f.svc.flushStatistics();
     await connection.close();
-    connection = await createDb({ path });
+    connection = createDb({ path });
     storage = createDocumentStorageDBService(connection.db);
     await withOrderedOwner(connection.db, owner, async (journal) => {
       expect(JSON.stringify((await journal.canonical(["card"])).get("card"))).toBe(JSON.stringify(canonical));
@@ -105,7 +101,6 @@ test("a compacted native record survives a disk restart and damaged retention re
     await open().commit({ operationId: "restore-native", edits: [{ recordId: "card", deleted: false }] });
     expect((await open().read("card")).value).toEqual({ description: "edited native 日本語" });
   } finally {
-    await storage.flushStatistics();
     await connection.close();
     await rm(root, { recursive: true, force: true });
   }
@@ -119,24 +114,19 @@ test("a failed SQL compaction rolls back private values and a later maintenance 
   try {
     await store.commit({ operationId: "seed-rollback", edits: [{ recordId: "card", replace: "x".repeat(30_000) }] });
     await store.commit({ operationId: "delete-rollback", edits: [{ recordId: "card", deleted: true }] });
-    await f.db.execute(
-      sql`CREATE FUNCTION reject_compaction() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'compaction interrupted'; END $$`,
-    );
-    await f.db.execute(
-      sql`CREATE TRIGGER reject_compaction BEFORE UPDATE ON records FOR EACH ROW EXECUTE FUNCTION reject_compaction()`,
+    await f.db.run(
+      sql`CREATE TRIGGER reject_compaction BEFORE UPDATE ON records BEGIN SELECT RAISE(ABORT,'compaction interrupted'); END`,
     );
     await expect(compactOrderedTombstones(f.db, owner)).rejects.toThrow();
     await withOrderedOwner(f.db, owner, async (_journal, tx) => {
       expect(await createRetainedPages(tx, owner, "tombstones").get("card")).toBeUndefined();
     });
-    await f.db.execute(sql`DROP TRIGGER reject_compaction ON records`);
+    await f.db.run(sql`DROP TRIGGER reject_compaction`);
     expect(await compactOrderedTombstones(f.db, owner)).toBe(1);
     expect(await compactOrderedTombstones(f.db, owner)).toBe(0);
     await store.commit({ operationId: "restore-rollback", edits: [{ recordId: "card", deleted: false }] });
     expect((await store.read("card")).value).toBe("x".repeat(30_000));
   } finally {
-    await storage.flushStatistics();
-    await f.svc.flushStatistics();
     await f.close();
   }
 });
@@ -167,8 +157,6 @@ test("discarding records retires private deleted values only for that owner", as
       .records.commit({ operationId: "restore-other", edits: [{ recordId: "card", deleted: false }] });
     expect((await storage.open({ owner: other }).records.read("card")).value).toEqual({ secret: other.extensionId });
   } finally {
-    await storage.flushStatistics();
-    await f.svc.flushStatistics();
     await f.close();
   }
 });

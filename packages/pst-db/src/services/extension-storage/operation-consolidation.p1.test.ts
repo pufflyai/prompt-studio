@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { withOrderedOwner } from "./ordered-journal";
 
 test("one operation row retains immutable decisions and indexing independently across epochs", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const owner = { workbenchId: "operation-consolidation", extensionId: "example.records" };
   const fingerprint = "f".repeat(64);
   const first = {
@@ -56,21 +56,17 @@ test("one operation row retains immutable decisions and indexing independently a
       expect(await journal.unindexed()).toEqual([]);
     });
     expect(
-      (
-        await connection.pglite.query(`SELECT
-      to_regclass('public.operations')::text AS operations,
-      to_regclass('public.storage_ordered_operations')::text AS previous,
-      to_regclass('public.storage_ordered_touches')::text AS touches,
-      to_regclass('public.storage_ordered_receipts')::text AS receipts`)
-      ).rows,
-    ).toEqual([{ operations: "operations", previous: null, touches: null, receipts: null }]);
+      await connection.db.all(
+        "SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('operations','storage_ordered_operations','storage_ordered_touches','storage_ordered_receipts')",
+      ),
+    ).toEqual([{ name: "operations" }]);
   } finally {
     await connection.close();
   }
 });
 
 test("receipt pages seek by operation and retain every epoch when a cursor exhausts its operation", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const owner = { workbenchId: "receipt-pages", extensionId: "example.records" };
   try {
     const now = new Date().toISOString();

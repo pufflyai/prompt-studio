@@ -24,8 +24,8 @@ import {
 } from "pst-sync/relay";
 import type { UpdateEnvelope } from "pst-sync-contracts";
 import * as Y from "yjs";
-import { createDb } from "../../db/connection.pglite";
-import { projects, owners as storage_ordered_owners } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects, owners as storage_ordered_owners } from "../../db/sqlite/tables";
 import { dataMigrationContext } from "./data-migration-context";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createAssets, createRelay } from "./record-stream-relay.fixture";
@@ -68,7 +68,7 @@ const device = async (
   limits?: { bytes: number; updates: number },
   wrap: (store: RecordStreamStore) => RecordStreamStore = (store) => store,
 ) => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const timestamp = new Date().toISOString();
   await db

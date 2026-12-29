@@ -1,27 +1,21 @@
 import { expect, test } from "bun:test";
-import { drizzle } from "drizzle-orm/pglite";
-import * as schema from "../../db/schemas.pg";
 import { attachDocumentFiles, documentFilesFor } from "./document-files";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { type OrderedFieldMarker, orderedFieldMarkerId, readOrderedMarker } from "./ordered-native-metadata";
+import { traceQueries } from "./sqlite-trace.fixture";
 
 test("bulk property saves preserve native text without a marker query per ticket", async () => {
   const f = await createExtensionStorageFixture();
   try {
     let markerReads = 0;
-    const db = drizzle(f.db.$client, {
-      schema,
-      logger: {
-        logQuery: (query, params) => {
-          if (
-            query.startsWith("select") &&
-            query.includes('"storage_documents"') &&
-            params.some((value) => typeof value === "string" && value.startsWith('["ordered-native-field",'))
-          )
-            markerReads++;
-        },
-      },
+    const db = await traceQueries(f.db, (query, params) => {
+      if (
+        query.startsWith("select") &&
+        query.includes('"documents"') &&
+        params.some((value) => typeof value === "string" && value.startsWith('["ordered-native-field",'))
+      )
+        markerReads++;
     });
     attachDocumentFiles(db, documentFilesFor(f.db));
     const service = createDocumentStorageDBService(db);
@@ -90,13 +84,8 @@ test("publishing selected records reads only prior lifecycle metadata, not old t
     const { withOrderedOwner } = await import("./ordered-journal");
     const { publishOrderedProjection } = await import("./ordered-projection");
     const selects: string[] = [];
-    const db = drizzle(f.db.$client, {
-      schema,
-      logger: {
-        logQuery: (query) => {
-          if (query.startsWith("select")) selects.push(query);
-        },
-      },
+    const db = await traceQueries(f.db, (query) => {
+      if (query.startsWith("select")) selects.push(query);
     });
     attachDocumentFiles(db, documentFilesFor(f.db));
     const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };

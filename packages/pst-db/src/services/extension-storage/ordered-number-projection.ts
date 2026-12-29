@@ -10,8 +10,8 @@ import {
   readOrderedObservation,
 } from "pst-sync/records";
 import { fingerprint, type Json, type StorageRecord } from "pst-sync-contracts";
-import { resource_numbers as identities, owners as projections } from "../../db/schemas.pg";
-import { binaryOrder } from "../../db/sqlite/dialect";
+import { binaryOrder } from "../../db/json-rows";
+import { resource_numbers as identities, owners as projections } from "../../db/sqlite/tables";
 import type { OrderedJournal } from "./ordered-journal";
 import type { OrderedNumberRepair } from "./ordered-number-limits";
 import { type OrderedNumberIndex, repairOrderedNumbers } from "./ordered-number-repair";

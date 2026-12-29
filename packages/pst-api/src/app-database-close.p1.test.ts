@@ -61,12 +61,6 @@ describe("app database close", () => {
             disposed.resolve();
           }
         });
-        let databaseClosing = false;
-        const flush = handle.deps.extensionResourceSequencesService.flush;
-        spyOn(handle.deps.extensionResourceSequencesService, "flush").mockImplementation(async () => {
-          databaseClosing = true;
-          await flush();
-        });
         const projectResponse = await handle.app.request("/v1/projects", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -100,16 +94,15 @@ describe("app database close", () => {
         }
         await entered.promise;
         const closing = handle.close();
-        let closedBeforeReadSettled: boolean;
         try {
           await disposed.promise;
           await Bun.sleep(0);
-          closedBeforeReadSettled = databaseClosing;
+          expect((await handle.deps.projectService.get(project.id))?.id).toBe(project.id);
         } finally {
           release.resolve();
           await closing;
         }
-        expect(closedBeforeReadSettled).toBe(false);
+        await reopen(root);
       } finally {
         release.resolve();
         await handle.close();
@@ -117,26 +110,24 @@ describe("app database close", () => {
     });
   });
 
-  test("drains resource number maintenance before closing the database when another cleanup fails", async () => {
+  test("resource numbers survive a shutdown when another cleanup fails", async () => {
     await withTempRoot(async (root) => {
-      const handle = await createTestApp({ databasePath: join(root, "pstdio.db"), storageRoot: join(root, "storage") });
-      const entered = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
-      const flush = handle.deps.extensionResourceSequencesService.flush;
-      spyOn(handle.deps.extensionResourceSequencesService, "flush").mockImplementation(async () => {
-        entered.resolve();
-        await release.promise;
-        await flush();
-      });
-      spyOn(handle.deps.automationService, "close").mockRejectedValue(new Error("automation close failed"));
-      const closing = handle.close().catch((error: unknown) => error);
+      const options = { databasePath: join(root, "pstdio.db"), storageRoot: join(root, "storage") };
+      const app = await createTestApp(options);
+      const project = await app.deps.projectService.create({ name: "Saved resource" });
+      const input = { projectId: project.id, extensionId: "example.store", kind: "item", prefix: "EX" };
+      const saved = await app.deps.extensionResourceSequencesService.allocate(input);
+      spyOn(app.deps.automationService, "close").mockRejectedValue(new Error("automation close failed"));
+      await expectRejection(app.close()).toThrow("automation close failed");
+      const reopened = await createTestApp(options);
       try {
-        expect(await Promise.race([entered.promise.then(() => true), closing.then(() => false)])).toBe(true);
+        expect(
+          await reopened.deps.extensionResourceSequencesService.identity({ ...input, id: saved.id }),
+        ).toMatchObject(saved);
+        expect((await reopened.deps.extensionResourceSequencesService.allocate(input)).shorthand).toBe("EX-2");
       } finally {
-        release.resolve();
-        await closing;
+        await reopened.close();
       }
-      await reopen(root);
     });
   });
 

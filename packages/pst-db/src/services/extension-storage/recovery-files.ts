@@ -3,7 +3,7 @@ import { mkdir, open, opendir, readFile, rename, rm, rmdir } from "node:fs/promi
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
-import type { DbClient } from "../../db/connection.pglite";
+
 import { flushDirectory } from "../../db/pglite-home-recovery";
 
 export interface RecoveryReference {
@@ -197,8 +197,8 @@ export const createRecoveryFiles = (root?: string) => {
   };
 };
 
-const attached = new WeakMap<DbClient, ReturnType<typeof createRecoveryFiles>>();
-export const recoveryFilesFor = (db: DbClient, database?: string) => {
+const attached = new WeakMap<object, ReturnType<typeof createRecoveryFiles>>();
+export const recoveryFilesFor = (db: object, database?: string) => {
   let files = attached.get(db);
   if (!files && database !== undefined) {
     files = createRecoveryFiles(database === ":memory:" ? undefined : `${database}-recovery`);

@@ -1,5 +1,5 @@
 import { createDataMigrationRunner } from "pst-api-contracts";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { dataMigrationContext } from "./data-migration-context";
 import type { createDocumentStorageDBService } from "./document-storage";
 import type { KvScope } from "./extension-storage";

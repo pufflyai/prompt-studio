@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { createDb } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createProjectsDBService } from "../projects/projects";
 import { createSessionQueueEntriesDBService } from "../session-queue-entries/session-queue-entries";
 import { createSessionsDBService } from "./sessions";
@@ -13,7 +13,7 @@ let projectsService: ReturnType<typeof createProjectsDBService>;
 let projectId: string;
 
 beforeEach(async () => {
-  const conn = await createDb({ path: ":memory:" });
+  const conn = createDb({ path: ":memory:" });
   db = conn.db;
   close = conn.close;
   sessionsService = createSessionsDBService(db);
@@ -297,7 +297,7 @@ describe("sessions service", () => {
     const session = await sessionsService.create({ project_id: projectId, title: "S1", agent: "claude-code" });
 
     await expect(
-      db.execute(sql`update sessions set status = ${"paused"} where id = ${session.id}`).execute(),
+      db.all(sql`update sessions set status = ${"paused"} where id = ${session.id}`).execute(),
     ).rejects.toThrow();
   });
 });

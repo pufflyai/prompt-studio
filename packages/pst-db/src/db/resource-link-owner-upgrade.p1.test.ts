@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { createResourceLinksDBService } from "../services/resource-links";
+import { createResourceLinksDBService } from "../legacy/services/resource-links";
 import { createDb } from "./connection.pglite";
 import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";
 import { prepareResourceLinkOwnerUpgrade } from "./resource-link-owner-upgrade";

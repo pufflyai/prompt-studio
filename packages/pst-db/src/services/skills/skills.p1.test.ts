@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { files, projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { files, projects } from "../../db/sqlite/tables";
 import { createSkillsDBService } from "./skills";
 
 const nowTimestamp = () => new Date().toISOString();
@@ -29,7 +29,7 @@ const insertFile = async (projectId: string, fileName: string) => {
 };
 
 beforeEach(async () => {
-  const result = await createDb({ path: ":memory:" });
+  const result = createDb({ path: ":memory:" });
   close = result.close;
   db = result.db;
   svc = createSkillsDBService(result.db);

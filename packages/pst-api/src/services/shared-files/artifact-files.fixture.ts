@@ -113,7 +113,6 @@ export const artifactFilesFixture = async () => {
     close: async () => {
       try {
         await deps.accountService.close();
-        await deps.extensionStorageService.flushStatistics();
       } finally {
         await connection.close();
       }

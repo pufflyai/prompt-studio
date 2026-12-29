@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../db/connection.pglite";
+import { createSqliteDb as createDb } from "../db/sqlite/open";
 import { createExtensionResourceSequencesDBService } from "./extension-resource-sequences";
 import { createDocumentStorageDBService } from "./extension-storage/document-storage";
 import { createProjectsDBService } from "./projects/projects";
 
 test("allocating a number writes one core record without hydrating the identity owner document", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const phases: string[] = [];
   const documents = createDocumentStorageDBService(connection.db, undefined, (event) => phases.push(event.phase));
   try {
@@ -25,13 +25,12 @@ test("allocating a number writes one core record without hydrating the identity 
     });
     expect(await records.list()).toHaveLength(1);
   } finally {
-    await documents.flushStatistics();
     await connection.close();
   }
 });
 
 test("resource identities remain unique across concurrent allocations and service restarts", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const documents = createDocumentStorageDBService(connection.db);
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Prompt Studio" });
@@ -58,13 +57,12 @@ test("resource identities remain unique across concurrent allocations and servic
     const other = await createProjectsDBService(connection.db).create({ name: "Other" });
     expect((await service.allocate({ ...input, projectId: other.id })).shorthand).toBe("PS-1");
   } finally {
-    await documents.flushStatistics();
     await connection.close();
   }
 });
 
 test("selected identities survive restart and batch reads never hydrate the identity document", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const writer = createDocumentStorageDBService(connection.db);
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Selected identities" });
@@ -83,13 +81,12 @@ test("selected identities survive restart and batch reads never hydrate the iden
     ]);
     expect(events).not.toContain("document-loaded");
   } finally {
-    await writer.flushStatistics();
     await connection.close();
   }
 });
 
 test("allocating many numbers commits consecutive identities in one save that later allocations continue after", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const documents = createDocumentStorageDBService(connection.db);
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Bulk identities" });
@@ -111,7 +108,6 @@ test("allocating many numbers commits consecutive identities in one save that la
       "pstdio.planner",
     );
   } finally {
-    await documents.flushStatistics();
     await connection.close();
   }
 });

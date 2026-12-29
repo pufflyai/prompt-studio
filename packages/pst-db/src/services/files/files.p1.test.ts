@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createProjectsDBService } from "../projects/projects";
 import { createFilesDBService } from "./files";
 
@@ -9,7 +9,7 @@ let service: ReturnType<typeof createFilesDBService>;
 let projectId: string;
 
 const setup = async () => {
-  const result = await createDb({ path: ":memory:" });
+  const result = createDb({ path: ":memory:" });
   close = result.close;
   db = result.db;
   service = createFilesDBService(db);
@@ -109,7 +109,7 @@ test("a referenced file is refused before removing its bytes", async () => {
     title: "Referenced file",
     agent: "codex",
   });
-  const { sessions } = await import("../../db/schemas.pg");
+  const { sessions } = await import("../../db/sqlite/tables");
   const { eq } = await import("drizzle-orm");
   await db.update(sessions).set({ session_file_id: file.id }).where(eq(sessions.id, session.id));
   let deletedBytes = false;

@@ -1,10 +1,10 @@
 import type { StorageOwner } from "pst-sync";
 import * as Y from "yjs";
-import type { OrderedTransaction } from "../../services/extension-storage/ordered-sql";
+import type { OrderedTransaction } from "../../legacy/services/extension-storage/ordered-sql";
 import {
   loadResourceDocuments,
   resourceDocumentId,
-} from "../../services/extension-storage/resource-document-persistence";
+} from "../../legacy/services/extension-storage/resource-document-persistence";
 import type { storage_record_outbox as outbox } from "../legacy-records-schema";
 import {
   type ConversionRecord,

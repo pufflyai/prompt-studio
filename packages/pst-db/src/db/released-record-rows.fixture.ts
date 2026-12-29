@@ -1,6 +1,9 @@
 import { sql } from "drizzle-orm";
-import { type CanonicalRecordRow, canonicalRecordFromRow } from "../services/extension-storage/ordered-record-row";
-import { encodeOrderedJson } from "../services/extension-storage/ordered-sql";
+import {
+  type CanonicalRecordRow,
+  canonicalRecordFromRow,
+} from "../legacy/services/extension-storage/ordered-record-row";
+import { encodeOrderedJson } from "../legacy/services/extension-storage/ordered-sql";
 import { decodeProjectionValue } from "../services/extension-storage/record-projection-codec";
 import type { DbClient } from "./connection.pglite";
 

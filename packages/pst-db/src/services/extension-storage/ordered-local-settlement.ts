@@ -6,7 +6,7 @@ import {
   type OrderedOperation,
   operationDependencies,
 } from "pst-sync/records";
-import { owners } from "../../db/schemas.pg";
+import { owners } from "../../db/sqlite/tables";
 import type { createOrderedCanonicalBatch } from "./ordered-canonical-batch";
 import type { OrderedJournal } from "./ordered-journal";
 import { isOrderedNativeRequest } from "./ordered-native-identity";

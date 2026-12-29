@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
 import { rememberResourceNumber, resourceNumbers } from "pst-sync/records";
 import * as Y from "yjs";
-import { createDb } from "../db/connection.pglite";
-import { storage_current_records } from "../db/schemas.pg";
+import { createSqliteDb as createDb } from "../db/sqlite/open";
+import { records } from "../db/sqlite/tables";
 import { createExtensionResourceSequencesDBService } from "./extension-resource-sequences";
 import { createDocumentStorageDBService } from "./extension-storage/document-storage";
 import { createProjectsDBService } from "./projects/projects";
 
 test("received legacy number documents import through the public adapter and retain aliases and allocation floors", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const document = new Y.Doc();
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Received numbers" });
@@ -38,7 +38,7 @@ test("received legacy number documents import through the public adapter and ret
 });
 
 test("a failed received number import rolls back every page and the original document can be retried", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const documents = createDocumentStorageDBService(connection.db);
   const document = new Y.Doc();
   try {
@@ -87,7 +87,7 @@ test("a failed received number import rolls back every page and the original doc
     const service = createExtensionResourceSequencesDBService(connection.db, failingDocuments);
     const source = Y.encodeStateAsUpdate(document);
     await expect(service.importLegacy(project.id, document)).rejects.toThrow("Interrupted move");
-    expect(await connection.db.select().from(storage_current_records)).toEqual([]);
+    expect(await connection.db.select().from(records)).toEqual([]);
     expect(Y.encodeStateAsUpdate(document)).toEqual(source);
     await service.importLegacy(project.id, document);
     const input = { projectId: project.id, extensionId: "example.items", kind: "item", prefix: "IT" };
@@ -95,7 +95,6 @@ test("a failed received number import rolls back every page and the original doc
     expect((await service.allocate(input)).shorthand).toBe("IT-102");
   } finally {
     document.destroy();
-    await documents.flushStatistics();
     await connection.close();
   }
 });

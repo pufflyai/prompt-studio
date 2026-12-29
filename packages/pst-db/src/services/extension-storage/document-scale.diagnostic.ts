@@ -9,7 +9,7 @@ import {
   type seedOwner,
   type Workload,
 } from "storage-scale-fixture";
-import { createDb } from "../../db/connection.pglite";
+import { createDb } from "../../db/sqlite/remote";
 import { runDatabaseScaleEntrypoint } from "./database-scale-entrypoint";
 import { createDocumentStorageDBService } from "./document-storage";
 import { storageOwnerKey } from "./storage-owner-key";
@@ -96,11 +96,11 @@ export const benchmarkDatabase = async (kind: Workload, count: number, root: str
     // entries rather than creating or folding per-record Yjs documents.
     const history = async () =>
       (
-        await db.execute<{ count: string }>(sql`
+        await db.all<{ count: string }>(sql`
         SELECT count(*) FROM operations
         WHERE owner_id = ${storageOwnerKey(address)}
       `)
-      ).rows[0]!.count;
+      )[0]!.count;
     const before = await history();
     for (let sample = 0; sample < 129; sample++) {
       const retained = await measure(() =>
@@ -115,11 +115,9 @@ export const benchmarkDatabase = async (kind: Workload, count: number, root: str
     emit("retained-journal-history", { before, after });
     assert.equal(Number(after) - Number(before), 129);
     emit("disk", {
-      tables: (
-        await db.execute(
-          sql`select relname, pg_total_relation_size(oid) as bytes from pg_class where relname like 'storage_ordered%' OR relname like 'storage_current_record%'`,
-        )
-      ).rows,
+      tables: await db.all(
+        sql`select page_count * page_size as databaseBytes from pragma_page_count, pragma_page_size`,
+      ),
     });
     emit("gaps", {
       indexMaintenance: "Maintained during each atomic commit",

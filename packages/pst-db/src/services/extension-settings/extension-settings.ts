@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { preferences } from "../../db/schemas/preferences";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import type { DbClient } from "../../db/client";
+import { preferences } from "../../db/sqlite/tables/preferences";
+
 import { getExtensionStorageOwner } from "../extension-storage/storage-owner";
 import { type ExtensionSettingOwner, extensionSettingPreferenceOwner } from "../preferences/preference-owners";
 import { preferenceOwnerWhere } from "../preferences/preferences";
@@ -33,7 +33,7 @@ export const createExtensionSettingsDBService = (db: DbClient) => {
       const rows = await db
         .select()
         .from(preferences)
-        .where(and(ownerWhere(owner), sql`starts_with(${preferences.key}, 'setting:')`))
+        .where(and(ownerWhere(owner), sql`instr(${preferences.key}, 'setting:')=1`))
         .orderBy(preferences.key);
       return rows.map((row) => result(row, owner));
     },
@@ -63,10 +63,7 @@ export const createExtensionSettingsDBService = (db: DbClient) => {
           .onConflictDoUpdate({
             target: [preferences.scope, preferences.scope_id, preferences.extension_id, preferences.key],
             set: {
-              value: dialectExpression(
-                sql`jsonb_build_object('value', excluded.value->'value', 'created_at', ${preferences.value}->'created_at')`,
-                sql`json_object('value', excluded.value->'value', 'created_at', ${preferences.value}->'created_at')`,
-              ),
+              value: sql`json_object('value', excluded.value->'value', 'created_at', ${preferences.value}->'created_at')`,
               updated_at: stamp,
             },
           })

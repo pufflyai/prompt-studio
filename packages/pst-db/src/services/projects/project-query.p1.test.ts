@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createProjectsDBService } from "./projects";
 
 test("project pages keep an immutable boundary and a null terminal cursor", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   try {
     const service = createProjectsDBService(db);
     for (let index = 0; index < 53; index++) {

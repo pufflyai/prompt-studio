@@ -1,7 +1,7 @@
 import { eq, getTableColumns, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { databaseAuthorityFor } from "../../db/database-authority";
-import { files } from "../../db/schemas.pg";
+import { files } from "../../db/sqlite/tables";
 
 const { owner, scope, path, ...columns } = getTableColumns(files);
 export const fileColumns = columns;
@@ -25,7 +25,7 @@ export const createFilesDBService = (db: DbClient) => {
     beforeWrite?: (file: typeof files.$inferSelect) => void | Promise<void>,
   ) =>
     db.transaction(async (tx) => {
-      const [file] = await tx.select().from(files).where(eq(files.id, fileId)).for("update");
+      const [file] = await tx.select().from(files).where(eq(files.id, fileId));
       if (!file) return false;
       await beforeWrite?.(file);
       await tx.update(files).set(input).where(eq(files.id, fileId));
@@ -34,12 +34,10 @@ export const createFilesDBService = (db: DbClient) => {
 
   const remove = (fileId: string, beforeDelete?: (file: typeof files.$inferSelect) => void | Promise<void>) =>
     db.transaction(async (tx) => {
-      const [file] = await tx.select().from(files).where(eq(files.id, fileId)).for("update");
+      const [file] = await tx.select().from(files).where(eq(files.id, fileId));
       if (!file) return false;
       if (file.owner?.startsWith("skill:")) throw new Error("File belongs to a skill.");
-      const {
-        rows: [references],
-      } = await tx.execute<{ used: boolean }>(sql`SELECT
+      const [references] = await tx.all<{ used: boolean }>(sql`SELECT
         EXISTS(SELECT 1 FROM sessions WHERE session_file_id = ${fileId}) OR
         EXISTS(SELECT 1 FROM workspaces WHERE startup_log_file_id = ${fileId}) AS used`);
       if (references.used) throw new Error("File is in use by a session or workspace.");

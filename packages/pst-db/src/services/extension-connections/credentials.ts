@@ -1,8 +1,7 @@
 import { and, asc, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { SavedExtensionSignIn } from "pst-api-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { credentials } from "../../db/schemas/credentials";
-import { isSqlite } from "../../db/sqlite/driver";
+import type { DbClient } from "../../db/client";
+import { credentials } from "../../db/sqlite/tables/credentials";
 export interface CredentialKey {
   extensionId: string;
   contributionId: string;
@@ -46,8 +45,8 @@ export const createExtensionCredentialsDBService = (db: Client) => {
           and(
             isNull(credentials.project_id),
             or(
-              sql`starts_with(${credentials.contribution_id}, ${globalPrefix})`,
-              sql`starts_with(${credentials.contribution_id}, ${sharedPrefix})`,
+              sql`instr(${credentials.contribution_id}, ${globalPrefix})=1`,
+              sql`instr(${credentials.contribution_id}, ${sharedPrefix})=1`,
             ),
           ),
         )
@@ -117,7 +116,7 @@ export const createExtensionCredentialsDBService = (db: Client) => {
           created_at: stamp,
         })
         .onConflictDoUpdate({
-          ...(isSqlite(db) && input.projectId === null
+          ...(input.projectId === null
             ? {
                 target: [credentials.extension_id, credentials.contribution_id],
                 targetWhere: isNull(credentials.project_id),

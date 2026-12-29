@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { WorkspaceQuery } from "pst-api-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { workspaces } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { workspaces } from "../../db/sqlite/tables";
 import { workspaceColumns } from "../legacy-resource-links";
 import { pageBoundary, pageLimit, queryPage } from "../query-page";
 import { workspaceAnchorCondition } from "../sessions/workspace-anchor-query";

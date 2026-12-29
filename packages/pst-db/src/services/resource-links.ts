@@ -1,8 +1,8 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { ResourceAnchor, ResourceRef, ResourceRole } from "pst-api-contracts/extension-kernel";
-import type { DbClient } from "../db/connection.pglite";
-import { resource_links as edges } from "../db/schemas/resource-links";
-import { dialectExpression } from "../db/sqlite/dialect";
+import type { DbClient } from "../db/client";
+import { resource_links as edges } from "../db/sqlite/tables/resource-links";
+
 import { ensureStorageOwner, storageOwnerKey } from "./extension-storage/storage-owner-key";
 import { queryRelatedResources } from "./related-resource-query";
 import {
@@ -14,7 +14,7 @@ import {
 } from "./resource-link-rows";
 import { lockResourceLinkSource } from "./resource-link-source";
 
-type Database = Pick<DbClient, "select" | "insert" | "delete" | "update" | "transaction" | "execute">;
+type Database = Pick<DbClient, "select" | "insert" | "delete" | "update" | "transaction" | "run" | "all">;
 export type CanonicalResource = ResourceRef & { projectId: string; extensionId: string };
 type Edge = ResourceLinkRow;
 
@@ -106,15 +106,7 @@ export const writeResourceLinks = async (
   }
   if (!rows.size) return [];
   // An identity-only link refresh must retain saved presentation at both endpoints.
-  const mergedDetails = dialectExpression(
-    sql`(excluded.details || jsonb_strip_nulls(jsonb_build_object(
-    'label', coalesce(excluded.details->'label', ${edges.details}->'label'),
-    'icon', coalesce(excluded.details->'icon', ${edges.details}->'icon'),
-    'shorthand', coalesce(excluded.details->'shorthand', ${edges.details}->'shorthand')
-  )) || jsonb_build_object('sourceRef',
-    coalesce(${edges.details}->'sourceRef', '{}'::jsonb) || (excluded.details->'sourceRef')))`,
-    sql`json_patch(json_patch('{}',json_object('label',${edges.details}->'label','icon',${edges.details}->'icon','shorthand',${edges.details}->'shorthand','sourceRef',json(coalesce(${edges.details}->'sourceRef','{}')))),excluded.details)`,
-  );
+  const mergedDetails = sql`json_patch(json_patch('{}',json_object('label',${edges.details}->'label','icon',${edges.details}->'icon','shorthand',${edges.details}->'shorthand','sourceRef',json(coalesce(${edges.details}->'sourceRef','{}')))),excluded.details)`;
   const changed = await db
     .insert(edges)
     .values([...rows.values()])
@@ -124,12 +116,7 @@ export const writeResourceLinks = async (
       // Identity and role are already stored in dedicated columns. Legacy details may omit them.
       setWhere: preserveExisting
         ? sql`false`
-        : dialectExpression(
-            sql`${edges.role} is distinct from excluded.role or
-        (${edges.details} - array['extensionId', 'projectId', 'type', 'id', 'role']) is distinct from
-        (${mergedDetails} - array['extensionId', 'projectId', 'type', 'id', 'role'])`,
-            sql`${edges.role} IS DISTINCT FROM excluded.role OR NOT json_equal(json_remove(${edges.details},'$.extensionId','$.projectId','$.type','$.id','$.role'),json_remove(${mergedDetails},'$.extensionId','$.projectId','$.type','$.id','$.role'))`,
-          ),
+        : sql`${edges.role} IS DISTINCT FROM excluded.role OR NOT json_equal(json_remove(${edges.details},'$.extensionId','$.projectId','$.type','$.id','$.role'),json_remove(${mergedDetails},'$.extensionId','$.projectId','$.type','$.id','$.role'))`,
     })
     .returning();
   return (await resolveResourceLinkRows(db, changed)).map(item);
@@ -202,8 +189,7 @@ export const createResourceLinksDBService = (db: Database) => ({
       const touchSource = await lockResourceLinkSource(tx, resource);
       const current = await resourceLinkQuery(tx)
         .where(refsMatch(resource, refs))
-        .orderBy(...keyColumns)
-        .for("update");
+        .orderBy(...keyColumns);
       const snapshot = (items: Array<ReturnType<typeof item>>) => items.map((edge) => JSON.stringify(edge)).sort();
       if (JSON.stringify(snapshot(current.map(item))) !== JSON.stringify(snapshot(validated))) return null;
       // Lock and compare the complete batch before deleting any validated edge.
@@ -255,7 +241,7 @@ const listResourceLinks = async (
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Limit must be between 1 and 100.");
   if (!input.resources.length) return { items: [] };
   // A batch from one collection shares its project, owner and kind. Match that
-  // scope once instead of asking Postgres to plan a separate branch for each ID.
+  // scope once instead of planning a separate branch for each ID.
   const scopes = new Map<string, { resource: CanonicalResource; ids: string[] }>();
   for (const resource of input.resources) {
     const key = JSON.stringify([resource.projectId, resource.extensionId, resource.type]);

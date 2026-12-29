@@ -2,12 +2,12 @@ import { and, eq, like } from "drizzle-orm";
 import { NativeSourceRecoveryError, type StorageOwner } from "pst-sync";
 import { adoptResourceDocument, mergeResourceDocument, resourceDocumentState } from "pst-sync/records";
 import type { RecordBytes, RecordFrame } from "pst-sync/relay";
-import type { RecordChange } from "../../services/extension-storage/record-changes";
+import type { RecordChange } from "../../legacy/services/extension-storage/record-changes";
 import {
   loadResourceDocuments,
   resourceDocumentId,
-} from "../../services/extension-storage/resource-document-persistence";
-import { storageOwnerKey } from "../../services/extension-storage/storage-owner-key";
+} from "../../legacy/services/extension-storage/resource-document-persistence";
+import { storageOwnerKey } from "../../legacy/services/extension-storage/storage-owner-key";
 import type { DbClient } from "../connection.pglite";
 import { documents as storage_documents } from "../schemas/documents";
 import { resourceFoldEvery } from "./resource-records";

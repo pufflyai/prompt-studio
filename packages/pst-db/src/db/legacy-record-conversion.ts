@@ -1,15 +1,15 @@
 import { and, desc, gt, inArray, lt, type SQL, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { coreOwnerId } from "pst-sync/records";
-import { createOrderedJournal } from "../services/extension-storage/ordered-journal";
-import { settleLocalOrderedSaves } from "../services/extension-storage/ordered-local-settlement";
-import { indexInitialCanonicalNumbers } from "../services/extension-storage/ordered-number-canonical";
-import { retainNumberHistory } from "../services/extension-storage/ordered-number-values";
-import { publishOrderedProjection } from "../services/extension-storage/ordered-projection";
-import { type OrderedTransaction, orderedOwnerWhere } from "../services/extension-storage/ordered-sql";
-import { orderedOwnerJoinedCloud, readOrderedOwner } from "../services/extension-storage/ordered-stream-state";
-import { readProjectedRecords } from "../services/extension-storage/record-queries";
-import { ensureStorageOwner, storageOwnerKey } from "../services/extension-storage/storage-owner-key";
+import { createOrderedJournal } from "../legacy/services/extension-storage/ordered-journal";
+import { settleLocalOrderedSaves } from "../legacy/services/extension-storage/ordered-local-settlement";
+import { indexInitialCanonicalNumbers } from "../legacy/services/extension-storage/ordered-number-canonical";
+import { retainNumberHistory } from "../legacy/services/extension-storage/ordered-number-values";
+import { publishOrderedProjection } from "../legacy/services/extension-storage/ordered-projection";
+import { type OrderedTransaction, orderedOwnerWhere } from "../legacy/services/extension-storage/ordered-sql";
+import { orderedOwnerJoinedCloud, readOrderedOwner } from "../legacy/services/extension-storage/ordered-stream-state";
+import { readProjectedRecords } from "../legacy/services/extension-storage/record-point-queries";
+import { ensureStorageOwner, storageOwnerKey } from "../legacy/services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import { planLegacyBatch } from "./legacy-records/ordered-conversion-plan";
 import {

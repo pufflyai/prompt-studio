@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { retainSessionWorkspaceContext } from "../services/workspace-sessions/workspace-sessions";
+import { retainSessionWorkspaceContext } from "../legacy/services/workspace-sessions/workspace-sessions";
 import type { DbClient } from "./connection.pglite";
 import { sessions, workspaces } from "./schemas.pg";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";

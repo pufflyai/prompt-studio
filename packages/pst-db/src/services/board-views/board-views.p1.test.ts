@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createExtensionUserDataDBService } from "../extension-user-data/extension-user-data";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
@@ -28,7 +28,7 @@ const statusIs = (value: string) => ({
 const unfiltered = { filter: { conjunction: "and" as const, rules: [] }, sorts: [] };
 
 beforeEach(async () => {
-  connection = await createDb({ path: ":memory:" });
+  connection = createDb({ path: ":memory:" });
   service = createBoardViewsDBService(connection.db);
   const project = await createProjectsDBService(connection.db).create({ name: "Boards" });
   const source = await createInstalledExtensionSourcesDBService(connection.db).register({
@@ -146,7 +146,7 @@ test("native views keep one default and survive extension data deletion", async 
 });
 
 test("saved defaults remain unique and built-in defaults stay scoped", async () => {
-  const { board_views } = await import("../../db/schemas.pg");
+  const { board_views } = await import("../../db/sqlite/tables");
   const first = await service.create({ ...scope, title: "First", settings, ...unfiltered });
   const second = await service.create({ ...scope, title: "Second", settings, ...unfiltered });
   await service.setDefault(scope, first.id);

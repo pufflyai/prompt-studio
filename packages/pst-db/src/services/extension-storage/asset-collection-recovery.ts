@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { recovery_point_owners } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { recovery_point_owners } from "../../db/sqlite/tables";
 import type { AssetProof } from "./asset-collection-proof";
 import { collectReferences } from "./asset-reference-scan";
 import { decompressRecoveryBytes, RecoveryScanLimit, recoveryFilesFor } from "./recovery-files";

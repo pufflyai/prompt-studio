@@ -1,13 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import * as schema from "../../db/schemas.pg";
-import { documents as storage_documents, storage_ordered_operations } from "../../db/schemas.pg";
+import { operations, documents as storage_documents } from "../../db/sqlite/tables";
 import { createExtensionUserDataDBService } from "../extension-user-data/extension-user-data";
 import { attachDocumentFiles, documentFilesFor } from "./document-files";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { resourceDocumentId } from "./resource-document-persistence";
+import { traceQueries } from "./sqlite-trace.fixture";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -56,10 +55,7 @@ test("a retried operation keeps its first result and rejects a changed payload",
   await expect(
     f.storage.records.commit({ operationId: "once", edits: [{ recordId: "a", replace: 3 }] }),
   ).rejects.toThrow("changed payload");
-  const receipts = await f.db
-    .select()
-    .from(storage_ordered_operations)
-    .where(eq(storage_ordered_operations.operation_id, "once"));
+  const receipts = await f.db.select().from(operations).where(eq(operations.operation_id, "once"));
   expect(receipts).toHaveLength(1);
 });
 
@@ -126,7 +122,7 @@ test("a rolled-back writer can save again alongside another open handle without 
 test("unfiltered totals follow live records without reading them", async () => {
   const f = await fixture();
   const statements: string[] = [];
-  const db = drizzle(f.db.$client, { schema, logger: { logQuery: (query) => statements.push(query) } });
+  const db = await traceQueries(f.db, (query) => statements.push(query));
   attachDocumentFiles(db, documentFilesFor(f.db));
   const records = createDocumentStorageDBService(db as unknown as typeof f.db).open({ owner: f.owner }).records;
   await records.defineIndexes([{ name: "all", fields: { n: { path: ["n"], type: "number" } } }]);
@@ -159,7 +155,7 @@ test("a group commit larger than one write statement is saved in statements of b
     if (typeof rows !== "string") return;
     statements.push({ rows: (JSON.parse(rows) as unknown[]).length, bytes: Buffer.byteLength(rows) });
   };
-  const db = drizzle(f.db.$client, { schema, logger: { logQuery } });
+  const db = await traceQueries(f.db, logQuery);
   attachDocumentFiles(db, documentFilesFor(f.db));
   const records = createDocumentStorageDBService(db as unknown as typeof f.db).open({ owner: f.owner }).records;
   const content = "x".repeat(100_000);

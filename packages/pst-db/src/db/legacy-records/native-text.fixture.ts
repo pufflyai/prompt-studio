@@ -1,11 +1,11 @@
 import type { DocumentStore, StorageOwner } from "pst-sync";
-import { runDocumentTransaction } from "../../services/extension-storage/document-persistence";
-import type { DocumentTransactions } from "../../services/extension-storage/document-transactions";
+import { runDocumentTransaction } from "../../legacy/services/extension-storage/document-persistence";
+import type { DocumentTransactions } from "../../legacy/services/extension-storage/document-transactions";
 import {
   createNativeDocumentStore,
   openNativeDocument,
-} from "../../services/extension-storage/native-document-storage";
-import { loadResourceDocuments } from "../../services/extension-storage/resource-document-persistence";
+} from "../../legacy/services/extension-storage/native-document-storage";
+import { loadResourceDocuments } from "../../legacy/services/extension-storage/resource-document-persistence";
 import type { DbClient } from "../connection.pglite";
 import { lockStorageProject, refreshNativeRecordText } from "./native-record-projection.fixture";
 

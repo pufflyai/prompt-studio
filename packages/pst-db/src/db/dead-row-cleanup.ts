@@ -1,9 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import { analyzeMissingRecordStatistics, analyzeRecordProjection } from "./record-projection-statistics";
-
-const FIRST_PASS_DELAY_MS = 60_000;
-const CHECK_INTERVAL_MS = 5 * 60_000;
+import { scheduleCleanup } from "./schedule-cleanup";
 
 /**
  * PGlite runs no autovacuum, so rewritten rows stay on disk until something vacuums them.
@@ -81,35 +78,4 @@ export const startDeadRowCleanup = (
     if (!vacuumFailed) firstPassPending = false;
     if (!all) await analyzeMissingRecordStatistics(db);
   });
-};
-
-export const scheduleCleanup = (
-  isQuiet: () => boolean,
-  onError: (error: unknown) => void,
-  cleanup: (stopped: () => boolean) => Promise<void>,
-) => {
-  let stopped = false;
-  let running: Promise<unknown> | undefined;
-  const interrupted = () => stopped || !isQuiet();
-  const pass = () => {
-    if (interrupted()) return;
-    running ??= withRuntimeOperationOrigin({ kind: "background", name: "database.dead-row-cleanup" }, async () => {
-      await cleanup(interrupted);
-    })
-      .catch((error) => onError(error))
-      .finally(() => {
-        running = undefined;
-      });
-  };
-  // The first pass covers what earlier sessions left; later passes follow this session's counters.
-  const firstPass = setTimeout(pass, FIRST_PASS_DELAY_MS);
-  const timer = setInterval(pass, CHECK_INTERVAL_MS);
-  firstPass.unref?.();
-  timer.unref?.();
-  return async () => {
-    stopped = true;
-    clearTimeout(firstPass);
-    clearInterval(timer);
-    await running;
-  };
 };

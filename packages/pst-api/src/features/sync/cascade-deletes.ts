@@ -1,5 +1,5 @@
 import { eq, getTableColumns, inArray } from "drizzle-orm";
-import { getTableConfig, type PgColumn, type PgTable } from "drizzle-orm/pg-core";
+import { getTableConfig, type SQLiteColumn, type SQLiteTable } from "drizzle-orm/sqlite-core";
 import { boardDefaultSyncRow } from "pst-api-contracts";
 import { createBoardViewsDBService, type DbClient, sessions } from "pst-db";
 import { PHYSICAL_SYNCED_TABLES, tableMap } from "./get-full-state";
@@ -7,11 +7,11 @@ import { PHYSICAL_SYNCED_TABLES, tableMap } from "./get-full-state";
 type SyncedTable = keyof typeof tableMap;
 type RootTable = Exclude<SyncedTable, "board_default_views">;
 type Row = Record<string, unknown>;
-type CascadeEdge = { parent: SyncedTable; parentKey: string; child: SyncedTable; childColumn: PgColumn };
+type CascadeEdge = { parent: SyncedTable; parentKey: string; child: SyncedTable; childColumn: SQLiteColumn };
 
-const syncedTableOf = (table: PgTable) => PHYSICAL_SYNCED_TABLES.find((name) => tableMap[name] === table);
+const syncedTableOf = (table: SQLiteTable) => PHYSICAL_SYNCED_TABLES.find((name) => tableMap[name] === table);
 
-const propertyKey = (table: PgTable, column: PgColumn) => {
+const propertyKey = (table: SQLiteTable, column: SQLiteColumn) => {
   const entry = Object.entries(getTableColumns(table)).find(([, value]) => value === column);
   if (!entry) throw new Error(`Column ${column.name} has no property on ${getTableConfig(table).name}`);
   return entry[0];

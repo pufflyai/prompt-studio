@@ -1,6 +1,6 @@
 import type { StorageObserver, StorageOwner } from "pst-sync";
 import { type OrderedMoveInput, prepareOrderedMove } from "pst-sync/records";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { type OrderedJournal, withOrderedOwner } from "./ordered-journal";
 import { rememberOrderedTextGeneration } from "./ordered-native-recovery";
 import { combineNumberEvents } from "./ordered-number-projection";
@@ -38,7 +38,6 @@ export const moveOrderedRecordsIn = async (
   db: DbClient,
   owner: StorageOwner,
   deps: {
-    statistics: { record(count: number): void };
     numbersChanged?: (events: ReturnType<typeof combineNumberEvents>) => void;
     changed: (recordIds?: readonly string[]) => void;
     observer?: StorageObserver;
@@ -49,7 +48,6 @@ export const moveOrderedRecordsIn = async (
   const result = await withOrderedOwner(db, owner, (journal, tx) => moveOrderedRecords(journal, tx, owner, input));
   const saved = result.saved;
   if (saved) {
-    if (saved.projected) deps.statistics.record(saved.projected);
     deps.numbersChanged?.(combineNumberEvents(saved.events));
     if (saved.recordIds.length) deps.changed(saved.recordIds);
     if (saved.records.length) deps.observer?.committed(owner, saved.records, { status: "saved-locally" });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { DbClient } from "../../db/connection.pglite";
-import { createDb } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createProjectsDBService } from "../projects/projects";
 import { createSessionsDBService } from "../sessions/sessions";
 import { createSessionQueueEntriesDBService } from "./session-queue-entries";
@@ -12,7 +12,7 @@ let queueService: ReturnType<typeof createSessionQueueEntriesDBService>;
 let sessionsService: ReturnType<typeof createSessionsDBService>;
 
 beforeEach(async () => {
-  const conn = await createDb({ path: ":memory:" });
+  const conn = createDb({ path: ":memory:" });
   db = conn.db;
   close = conn.close;
   const projectsService = createProjectsDBService(db);

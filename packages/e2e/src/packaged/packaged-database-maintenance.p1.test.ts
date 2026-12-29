@@ -8,7 +8,7 @@ import { createDb as openSqlite, sql } from "pst-db";
 import {
   createLegacyDb as createDb,
   createTextLogOwnerFixture,
-  readDocumentHistory,
+  readSqliteDocumentHistory,
   seedDocumentHistory,
 } from "pst-db/tools";
 import { editResourceDocument } from "pst-sync/records";
@@ -80,12 +80,10 @@ test(
       // Closing before the scheduled pass leaves its work pending for the next runtime.
       const inspect = await openSqlite({ path: target });
       try {
-        const history = await readDocumentHistory(inspect.db);
+        const history = await readSqliteDocumentHistory(inspect.db);
         expect(history.updates.map(({ document_id }) => ({ document_id }))).toEqual([{ document_id: "transcript" }]);
         expect(history.updates[0]!.update.byteLength).toBe(2 * 1024 * 1024);
-        expect((await inspect.db.execute(sql`SELECT title FROM sessions`)).rows).toEqual([
-          { title: "Keep this conversation" },
-        ]);
+        expect(await inspect.db.all(sql`SELECT title FROM sessions`)).toEqual([{ title: "Keep this conversation" }]);
       } finally {
         await inspect.close();
       }

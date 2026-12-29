@@ -7,8 +7,8 @@ import type {
   OrderedReceipt,
   RecordStreamCursor,
 } from "pst-sync/relay";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_ordered_operations as operations } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { operations } from "../../db/sqlite/tables";
 import { type indexOrderedCheckpoint, stageOrderedCheckpoint } from "./ordered-checkpoint";
 import { canonicalRecordPage, retainedCheckpointRecords } from "./ordered-checkpoint-records";
 import type { OrderedJournal } from "./ordered-journal";
@@ -22,7 +22,7 @@ type Run = <T>(action: (journal: OrderedJournal, tx: OrderedTransaction) => Prom
 type Staged = Awaited<ReturnType<typeof indexOrderedCheckpoint>>;
 
 const pageSize = 500;
-// PGlite answers queries as microtasks; a timer turn lets requests, other owners and quit run.
+// A timer turn lets requests, other owners and quit run.
 const nextTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Reads a held owner's founding base in short transactions instead of one owner-wide lock. */

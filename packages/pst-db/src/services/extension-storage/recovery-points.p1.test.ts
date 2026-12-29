@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import type { StorageObserver } from "pst-sync";
 import { publishedExtensionsId } from "pst-sync-contracts";
-import { createDb } from "../../db/connection.pglite";
-import { projects, recovery_point_owners, recovery_points, owners as storageOwners } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects, recovery_point_owners, recovery_points, owners as storageOwners } from "../../db/sqlite/tables";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createExtensionUserDataDBService } from "../extension-user-data/extension-user-data";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 
 const setup = async (options: { free?: number; observer?: StorageObserver } = {}) => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   close = connection.close;
   const { db } = connection;
   let free = options.free ?? Number.MAX_SAFE_INTEGER;
@@ -393,15 +393,20 @@ test("recovery copies follow the numeric owner's lifetime without affecting anot
     });
   await svc.recovery.capture(projectId, start);
   const { sql } = await import("drizzle-orm");
-  const saved = await db.execute(sql`SELECT r.project_id,r.hours,r.owner_id,o.extension_id
+  const saved = await db.all<{
+    project_id: string;
+    hours: number;
+    owner_id: number;
+    extension_id: string;
+  }>(sql`SELECT r.project_id,r.hours,r.owner_id,o.extension_id
     FROM recovery_point_owners r JOIN owners o ON r.owner_id=o.id ORDER BY o.extension_id,r.hours`);
-  expect(saved.rows).toHaveLength(6);
-  expect(new Set(saved.rows.map((row) => row.project_id))).toEqual(new Set([projectId]));
-  expect(new Set(saved.rows.map((row) => row.owner_id)).size).toBe(2);
-  await db.execute(sql`DELETE FROM owners WHERE project_id=${projectId} AND extension_id='ext.notes'`);
-  const retained = await db.execute(sql`SELECT o.extension_id FROM recovery_point_owners r
+  expect(saved).toHaveLength(6);
+  expect(new Set(saved.map((row) => row.project_id))).toEqual(new Set([projectId]));
+  expect(new Set(saved.map((row) => row.owner_id)).size).toBe(2);
+  await db.run(sql`DELETE FROM owners WHERE project_id=${projectId} AND extension_id='ext.notes'`);
+  const retained = await db.all(sql`SELECT o.extension_id FROM recovery_point_owners r
     JOIN owners o ON r.owner_id=o.id`);
-  expect(retained.rows).toEqual(Array.from({ length: 3 }, () => ({ extension_id: "ext.tickets" })));
+  expect(retained).toEqual(Array.from({ length: 3 }, () => ({ extension_id: "ext.tickets" })));
   const tickets = await records("ext.tickets");
   await tickets.commit({ operationId: "later", edits: [{ recordId: "same-record", replace: "Changed" }] });
   await svc.recovery.restore(projectId, { ...(await svc.recovery.list(projectId))[0]!, extensionId: "ext.tickets" });

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { operations } from "../../db/schemas.pg";
+import { operations } from "../../db/sqlite/tables";
 import { createOperationRetentionFixture } from "./operation-retention.fixture";
 import { withOrderedOwner } from "./ordered-journal";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";

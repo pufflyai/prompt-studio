@@ -1,5 +1,5 @@
-import type { DbClient } from "../../db/connection.pglite";
-import { activity_events, type sessions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { activity_events, type sessions } from "../../db/sqlite/tables";
 
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 type Session = Pick<

@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { createInstalledExtensionSourcesDBService } from "../services/installed-extension-sources/installed-extension-sources";
-import { createProjectsDBService } from "../services/projects/projects";
-import { createSessionsDBService } from "../services/sessions/sessions";
+import { createInstalledExtensionSourcesDBService } from "../legacy/services/installed-extension-sources/installed-extension-sources";
+import { createProjectsDBService } from "../legacy/services/projects/projects";
+import { createSessionsDBService } from "../legacy/services/sessions/sessions";
 import { createDb } from "./connection.pglite";
 import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";
 import { prepareProjectExtensionsUpgrade } from "./project-extensions-upgrade";
@@ -158,7 +158,7 @@ test("partially restored project extension timestamps replay by instant and stil
 test("board default upgrade compares offset instants including microseconds", async () => {
   const store = await createDb({ path: ":memory:" });
   try {
-    const { setBoardDefault, getBoardDefault } = await import("../services/board-views/board-defaults");
+    const { setBoardDefault, getBoardDefault } = await import("../legacy/services/board-views/board-defaults");
     const { prepareBoardDefaultsUpgrade } = await import("./board-defaults-upgrade");
     const project = await createProjectsDBService(store.db).create({ name: "Board" });
     const scope = { project_id: project.id, extension_id: null, board_id: "native" };

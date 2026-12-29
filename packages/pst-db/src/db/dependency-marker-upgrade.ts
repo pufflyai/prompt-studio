@@ -9,11 +9,11 @@ import {
   readRetainedOperation,
 } from "../services/extension-storage/retained-operations";
 import { createRetainedPages } from "../services/extension-storage/retained-pages";
-import type { DbClient } from "./connection.pglite";
-import { documents, operations, owners } from "./schemas.pg";
+import type { DbClient } from "./client";
+import { documents, operations, owners } from "./sqlite/tables";
 
 const prefix = '["ordered-dependency",';
-const markerKey = sql`starts_with(${documents.key}, ${prefix}) AND ${documents.kind}='local'`;
+const markerKey = sql`instr(${documents.key}, ${prefix})=1 AND ${documents.kind}='local'`;
 
 // Local documents with similar names are legal. Only the canonical two-part host key is retired.
 const operationId = (key: string) => {
@@ -98,12 +98,7 @@ const copyEpochs = async (
     await copyRetainedEpochs(tx, owner, missing);
   }
 };
-const retirePage = async (
-  tx: OrderedTransaction,
-  addresses: MarkerOwners,
-  after: number,
-  invalidate: () => Promise<void>,
-) => {
+const retirePage = async (tx: OrderedTransaction, addresses: MarkerOwners, after: number) => {
   // Seek by the primary key alone. Released homes can lack statistics; filtering before
   // LIMIT lets Postgres sort the whole remaining marker population again on each batch.
   const page = await tx
@@ -134,7 +129,6 @@ const retirePage = async (
     operationsByOwner.set(row.owner, ids);
   }
   if (!documentsToDelete.length) return last;
-  await invalidate();
 
   await copyEpochs(tx, addresses, operationsByOwner);
   await tx.delete(documents).where(inArray(documents.id, documentsToDelete));
@@ -142,14 +136,8 @@ const retirePage = async (
 };
 
 /** Cursor advances only after commit. A restart rediscovers the surviving markers. */
-export const createDependencyMarkerCleanup = (db: DbClient, beforeDelete: () => Promise<void>) => {
+export const createDependencyMarkerCleanup = (db: DbClient) => {
   let addresses: MarkerOwners | undefined;
-  let invalidated = false;
-  const invalidate = async () => {
-    if (invalidated) return;
-    await beforeDelete();
-    invalidated = true;
-  };
   let after = 0;
   let done = false;
   return async (stopped: () => boolean) => {
@@ -168,7 +156,7 @@ export const createDependencyMarkerCleanup = (db: DbClient, beforeDelete: () => 
     while (!stopped()) {
       await Bun.sleep(0);
       if (stopped()) return;
-      const cursor = await db.transaction((tx) => retirePage(tx, addresses!, after, invalidate));
+      const cursor = await db.transaction((tx) => retirePage(tx, addresses!, after));
       if (cursor === undefined) {
         done = true;
         return;

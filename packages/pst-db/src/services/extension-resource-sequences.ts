@@ -2,8 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { createStorageId } from "pst-api-contracts";
 import { coreOwnerId } from "pst-sync/records";
 import type * as Y from "yjs";
-import type { DbClient } from "../db/connection.pglite";
-import { resource_prefixes as sequences } from "../db/schemas.pg";
+import type { DbClient } from "../db/client";
+import { resource_prefixes as sequences } from "../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./extension-storage/document-storage";
 import { nextIndexedNumber } from "./extension-storage/resource-number-records";
 import { createResourceIdentityIndex } from "./resource-identity-index";
@@ -76,9 +76,6 @@ export const createExtensionResourceSequencesDBService = (
   };
   const allocate = async (input: AllocationInput) => (await allocateMany({ ...input, count: 1 }))[0]!;
   return {
-    flush: async () => {
-      await documents.flushStatistics();
-    },
     allocate,
     allocateMany,
     identity,
@@ -90,7 +87,6 @@ export const createExtensionResourceSequencesDBService = (
       await documents
         .open({ owner: owner(projectId) })
         .records.transaction((records) => importResourceNumbers(records, document));
-      await documents.flushStatistics();
     },
     recordStream: (projectId: string) => documents.documents.recordStream(owner(projectId)),
   };

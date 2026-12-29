@@ -7,8 +7,6 @@ import { createProjectsDBService } from "../projects/projects";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { defineRecordIndexes } from "./record-index-definition";
-import { readQueryOwner } from "./record-query-owner";
-import { predicateSql, recordPageSql, recordScopeSql } from "./record-query-sql";
 import { storageOwnerKey } from "./storage-owner-key";
 
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -212,24 +210,21 @@ test("reinstalling unchanged Unicode index names does not rebuild the projection
   expect((await records.query({ index: "😀" })).records[0].fields.title).toBe("Saved");
 });
 
-test("deleting a project removes its physical query indexes and statistics", async () => {
+test("deleting a project removes its query declarations", async () => {
   const f = await fixture();
-  await defineRecordIndexes(
-    f.db,
-    f.owner,
-    [{ name: "notes", fields: { title: { path: ["title"], type: "string" } }, equality: ["title"] }],
-    "host-index",
-  );
-  const physical = async () => [
-    ...(await f.db.execute(sql`SELECT indexname FROM pg_indexes WHERE indexname LIKE 'storage_host_%'`)).rows,
-    ...(await f.db.execute(sql`SELECT stxname FROM pg_statistic_ext WHERE stxname LIKE 'storage_host_%'`)).rows,
-  ];
-  expect((await physical()).length).toBeGreaterThan(0);
+  await defineRecordIndexes(f.db, f.owner, [
+    { name: "notes", fields: { title: { path: ["title"], type: "string" } }, equality: ["title"] },
+  ]);
+  const declared = () =>
+    f.db.all(
+      sql`SELECT id FROM owners WHERE project_id=${f.projectAId} AND json_type(record_indexes,'$.notes') IS NOT NULL`,
+    );
+  expect(await declared()).toHaveLength(1);
   await createProjectsDBService(f.db).hardDelete(f.projectAId);
-  expect(await physical()).toEqual([]);
+  expect(await declared()).toEqual([]);
 });
 
-test("selective pages use the declared equality and ordering index before materialization", async () => {
+test("selective pages apply equality and ordering before limiting results", async () => {
   const f = await fixture();
   const index: StorageRecordIndex = {
     name: "ready",
@@ -240,7 +235,7 @@ test("selective pages use the declared equality and ordering index before materi
     equality: ["status"],
     orderBy: [{ field: "rank", direction: "asc" }],
   };
-  await defineRecordIndexes(f.db, f.owner, [index], "host-index");
+  await defineRecordIndexes(f.db, f.owner, [index]);
   await f.records.commit({
     operationId: "seed-index-access",
     edits: Array.from({ length: 1000 }, (_, rank) => ({
@@ -248,28 +243,15 @@ test("selective pages use the declared equality and ordering index before materi
       replace: { status: rank % 100 === 0 ? "ready" : "other", rank },
     })),
   });
-  await f.db.execute(sql`ANALYZE records`);
   const page = await f.records.query({
     index: "ready",
     where: { field: "status", op: "eq", value: "ready" },
     limit: 5,
   });
   expect(page.records.map((row) => row.fields.rank)).toEqual([0, 100, 200, 300, 400]);
-  const statement = recordPageSql(
-    index,
-    ["status", "rank"],
-    sql`${recordScopeSql(await readQueryOwner(f.db, f.owner), index)} AND ${predicateSql(index, { field: "status", op: "eq", value: "ready" })}`,
-    5,
-  );
-  const plan = await f.db.execute(sql`EXPLAIN (ANALYZE, FORMAT JSON) ${statement}`);
-  const evidence = JSON.stringify(plan.rows);
-  expect(evidence).toContain("storage_host_");
-  expect(evidence).toContain("Index Scan");
-  expect(evidence).not.toContain("Seq Scan");
-  expect(evidence).toContain('"Rows Removed by Filter":0');
 });
 
-test("selective in-list pages probe the declared equality index after ordinary writes", async () => {
+test("selective in-list pages return matching rows in rank order after ordinary writes", async () => {
   const f = await createExtensionStorageFixture();
   cleanup.push(f.close);
   const service = createDocumentStorageDBService(f.db);
@@ -281,7 +263,7 @@ test("selective in-list pages probe the declared equality index after ordinary w
     equality: ["ordinal"],
     orderBy: [{ field: "rank", direction: "asc" }],
   };
-  await defineRecordIndexes(f.db, owner, [index], "host-index");
+  await defineRecordIndexes(f.db, owner, [index]);
   await records.commit({
     operationId: "seed-in-list",
     edits: Array.from({ length: 5000 }, (_, ordinal) => ({
@@ -289,32 +271,9 @@ test("selective in-list pages probe the declared equality index after ordinary w
       replace: { ordinal, rank: 5000 - ordinal },
     })),
   });
-  // No manual ANALYZE: storage owns planner statistics because PGlite has no autovacuum.
-  await service.flushStatistics();
-  // A view-sized list: Postgres's default guess of 0.5% per value would expect half the rows.
   const where = { field: "ordinal", op: "in" as const, value: Array.from({ length: 100 }, (_, n) => n * 50) };
   const page = await records.query({ index: "ordinals", where, fields: ["ordinal"], limit: 5 });
   expect(page.records.map((row) => row.fields.ordinal)).toEqual([4950, 4900, 4850, 4800, 4750]);
-  const statement = recordPageSql(
-    index,
-    ["ordinal"],
-    sql`${recordScopeSql(await readQueryOwner(f.db, owner), index)} AND ${predicateSql(index, where)}`,
-    5,
-    0,
-    undefined,
-    await readQueryOwner(f.db, owner),
-    where,
-  );
-  const evidence = JSON.stringify((await f.db.execute(sql`EXPLAIN (ANALYZE, FORMAT JSON) ${statement}`)).rows);
-  expect(evidence).toContain("storage_host_");
-  expect(evidence).not.toContain("Seq Scan");
-  expect(evidence).toContain('"Rows Removed by Filter":0');
-  // Larger owners choose a full scan when the estimate is far above the 100 matches.
-  const estimate = await f.db.execute<{ "QUERY PLAN": string }>(
-    sql`EXPLAIN SELECT count(*) FROM records WHERE ${recordScopeSql(await readQueryOwner(f.db, owner), index)} AND ${predicateSql(index, where)}`,
-  );
-  const rows = Math.max(...estimate.rows.map((row) => Number(/rows=(\d+)/.exec(row["QUERY PLAN"])?.[1] ?? 0)));
-  expect(rows).toBeLessThan(500);
 });
 
 test("ordered pages accept an in-list that fits the database parameter limit", async () => {
@@ -418,7 +377,7 @@ test("database and memory agree on null groups and object-only field paths", asy
   expect(outputs[0]).toEqual(outputs[1]);
 });
 
-test("projection preserves strings and object keys outside PostgreSQL text", async () => {
+test("projection preserves strings and object keys containing NUL", async () => {
   const f = await fixture();
   const value = { body: "a\u0000b", "\u0000key": "retained" };
   await f.records.commit({ operationId: "zero-byte", edits: [{ recordId: "note", replace: value }] });
@@ -579,7 +538,7 @@ test("revision-only queries validate fields and cursors without selecting resour
   }
 });
 
-test("unfiltered record-ID pages stay bounded within an equality-indexed prefix", async () => {
+test("unfiltered record-ID pages stay within an equality-indexed prefix", async () => {
   const f = await fixture();
   const index: StorageRecordIndex = {
     name: "prefixed-status",
@@ -587,7 +546,7 @@ test("unfiltered record-ID pages stay bounded within an equality-indexed prefix"
     fields: { status: { path: ["status"], type: "string" } },
     equality: ["status"],
   };
-  await defineRecordIndexes(f.db, f.owner, [index], "host-index");
+  await defineRecordIndexes(f.db, f.owner, [index]);
   await f.records.commit({
     operationId: "seed-prefixed-id-page",
     edits: [
@@ -601,28 +560,11 @@ test("unfiltered record-ID pages stay bounded within an equality-indexed prefix"
       })),
     ],
   });
-  await f.db.execute(sql`ANALYZE records`);
   const page = await f.records.query({ index: index.name, limit: 3 });
   expect(page.records.map(({ recordId }) => recordId)).toEqual(["z/0000", "z/0001", "z/0002"]);
-  const result = await f.db.execute(
-    sql`EXPLAIN (ANALYZE, FORMAT JSON) ${recordPageSql(index, ["status"], recordScopeSql(await readQueryOwner(f.db, f.owner), index), 4, 0, undefined, await readQueryOwner(f.db, f.owner))}`,
-  );
-  const plan = JSON.stringify(result.rows);
-  const scans: number[] = [];
-  const visit = (node: Record<string, unknown>) => {
-    if (String(node["Node Type"]).includes("Scan"))
-      scans.push(
-        Number(node["Actual Rows"]) * Number(node["Actual Loops"]) + Number(node["Rows Removed by Filter"] ?? 0),
-      );
-    for (const child of (node.Plans ?? []) as Record<string, unknown>[]) visit(child);
-  };
-  visit(JSON.parse(plan)[0]["QUERY PLAN"][0].Plan);
-  expect(scans.length).toBeGreaterThan(0);
-  expect(Math.max(...scans)).toBeLessThanOrEqual(4);
-  expect(plan).not.toContain("Seq Scan");
 });
 
-test("a small ordered page probes each leading equality value even with a competing sort index", async () => {
+test("a small ordered page combines leading equality values with a competing sort index", async () => {
   const f = await fixture();
   const index: StorageRecordIndex = {
     name: "byGroup",
@@ -631,13 +573,10 @@ test("a small ordered page probes each leading equality value even with a compet
     equality: ["group"],
     orderBy: [{ field: "rank", direction: "asc" }],
   };
-  await defineRecordIndexes(f.db, f.owner, [index, { ...index, name: "byRank", equality: [] }], "host-index");
-  await f.db.execute(sql`insert into records (owner_id,record_id,deleted,value,revision)
-    select ${storageOwnerKey(f.owner)},'row-'||n,false,jsonb_build_object('group',case n when 1999 then null when 2000 then '' else 'present' end,'rank',lpad(n::text,4,'0')),'1' from generate_series(1,2000) n`);
-  // Other collections in the same table make null look common to the planner.
-  await f.db.execute(sql`insert into records (owner_id,record_id,deleted,value,revision)
-    select ${storageOwnerKey(f.owner)},'other-'||n,false,'{}'::jsonb,'1' from generate_series(1,4000) n`);
-  await f.db.execute(sql`analyze records`);
+  await defineRecordIndexes(f.db, f.owner, [index, { ...index, name: "byRank", equality: [] }]);
+  await f.db.run(sql`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<4000)
+    INSERT INTO records(owner_id,record_id,deleted,value,revision) SELECT ${storageOwnerKey(f.owner)},'row-'||n,false,json_object('group',case n when 1999 then null when 2000 then '' else 'present' end,'rank',printf('%04d',n)),'1' FROM seq WHERE n<=2000
+ UNION ALL SELECT ${storageOwnerKey(f.owner)},'other-'||n,false,'{}','1' FROM seq`);
   const where = { field: "group", op: "in" as const, value: [null, "", null] };
   const first = await f.records.query({ index: index.name, where, limit: 1 });
   expect(first.records.map((r) => r.recordId)).toEqual(["row-1999"]);
@@ -650,26 +589,10 @@ test("a small ordered page probes each leading equality value even with a compet
     (await f.records.query({ index: index.name, where, limit: 1, offset: 1 })).records.map((r) => r.recordId),
   ).toEqual(["row-2000"]);
   const missing = { field: "group", op: "in" as const, value: ["absent", "unassigned"] };
-  const scope = recordScopeSql(await readQueryOwner(f.db, f.owner), index);
-  const stmt = recordPageSql(
-    index,
-    ["rank"],
-    sql`${scope} AND ${predicateSql(index, missing)}`,
-    2,
-    0,
-    undefined,
-    f.owner,
-    missing,
-  );
-  const plan = (await f.db.execute(sql`explain(analyze,format json) ${stmt}`)).rows;
-  const evidence = JSON.stringify(plan);
-  expect(evidence).toContain('"Node Type":"Nested Loop"');
-  expect(evidence).not.toContain('"Node Type":"Seq Scan"');
-  // Exact index probes skip unrelated records when the keys are absent.
-  expect([...evidence.matchAll(/"Rows Removed by Filter":(\d+)/g)].every(([, rows]) => Number(rows) <= 1)).toBe(true);
+  expect((await f.records.query({ index: index.name, where: missing, limit: 2 })).records).toEqual([]);
 });
 
-test("an indexed boolean keeps a small ordered page bounded with a competing equality index", async () => {
+test("boolean filters distinguish true, false and unknown values across ordered pages", async () => {
   const f = await fixture();
   const index: StorageRecordIndex = {
     name: "published-order",
@@ -685,7 +608,7 @@ test("an indexed boolean keeps a small ordered page bounded with a competing equ
       { field: "id", direction: "desc" },
     ],
   };
-  await defineRecordIndexes(f.db, f.owner, [index, { ...index, name: "published", orderBy: [] }], "host-index");
+  await defineRecordIndexes(f.db, f.owner, [index, { ...index, name: "published", orderBy: [] }]);
   await f.records.commit({
     operationId: "boolean-pages",
     edits: [
@@ -699,23 +622,11 @@ test("an indexed boolean keeps a small ordered page bounded with a competing equ
       { recordId: "item-invalid", replace: { published: "true", rank: "invalid" } },
     ],
   });
-  await f.db.execute(sql`ANALYZE records`);
   const where = { field: "published", op: "eq", value: true } as const;
   const page = (value: boolean | null) => f.records.query({ index: index.name, where: { ...where, value }, limit: 3 });
   expect((await page(true)).records.map((r) => r.recordId)).toEqual(["item-1999", "item-1998", "item-1997"]);
   expect((await page(false)).records.map((r) => r.recordId)).toEqual(["item-99", "item-98", "item-97"]);
   expect((await page(null)).records.map((r) => r.recordId)).toEqual(["item-invalid", "item-null", "item-missing"]);
-  const query = recordPageSql(
-    index,
-    ["rank"],
-    sql`${recordScopeSql(await readQueryOwner(f.db, f.owner), index)} AND ${predicateSql(index, where)}`,
-    2,
-  );
-  const plan = await f.db.execute(sql`EXPLAIN (ANALYZE, FORMAT JSON) ${query}`);
-  const json = JSON.stringify(plan.rows);
-  expect(json).toContain('"Node Type":"Index Scan"');
-  const rows = [...json.matchAll(/"(?:Actual Rows|Rows Removed by Filter)":(\d+)/g)].map((match) => Number(match[1]));
-  expect(Math.max(...rows)).toBeLessThan(10);
 });
 
 test("transitional indexes page legacy and moved values and hide a shadowed destination", async () => {

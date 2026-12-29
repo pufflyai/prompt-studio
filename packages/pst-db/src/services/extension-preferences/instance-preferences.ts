@@ -1,6 +1,6 @@
 import { and, eq, or, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { preferences } from "../../db/schemas/preferences";
+import type { DbClient } from "../../db/client";
+import { preferences } from "../../db/sqlite/tables/preferences";
 
 export const instancePreferenceWhere = (
   projectId: string,
@@ -12,7 +12,7 @@ export const instancePreferenceWhere = (
     eq(preferences.scope, "project"),
     eq(preferences.project_id, projectId),
     instanceId !== undefined ? eq(preferences.scope_id, instanceId) : undefined,
-    key === undefined ? sql`starts_with(${preferences.key}, ${`${kind}:`})` : eq(preferences.key, `${kind}:${key}`),
+    key === undefined ? sql`instr(${preferences.key}, ${`${kind}:`})=1` : eq(preferences.key, `${kind}:${key}`),
   );
 export const instancePreferenceIdentity = (row: typeof preferences.$inferSelect) => ({
   project_id: row.project_id!,
@@ -38,9 +38,9 @@ export const rekeyInstancePreferences = (
         eq(preferences.project_id, projectId),
         eq(preferences.scope_id, previousId),
         or(
-          sql`starts_with(${preferences.key}, 'skill:')`,
-          sql`starts_with(${preferences.key}, 'automation:')`,
-          sql`starts_with(${preferences.key}, 'setting:')`,
+          sql`instr(${preferences.key}, 'skill:')=1`,
+          sql`instr(${preferences.key}, 'automation:')=1`,
+          sql`instr(${preferences.key}, 'setting:')=1`,
         ),
       ),
     );

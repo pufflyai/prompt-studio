@@ -1,6 +1,6 @@
 import { isEmptyDocument, NativeSourcePendingError, type StorageOwner } from "pst-sync";
 import * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { lockStorageProject } from "./native-record-projection";
 import { loadResourceDocuments } from "./resource-document-persistence";

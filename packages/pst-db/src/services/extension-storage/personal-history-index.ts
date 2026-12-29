@@ -1,7 +1,7 @@
 import type { StorageOwner } from "pst-sync";
 import type { Json } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { owners } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { owners } from "../../db/sqlite/tables";
 import { createPersonalIndexCache } from "./personal-history-index-cache";
 import { applyPersonalIndexRows } from "./personal-history-index-rows";
 import { applyPendingPersonalIndex } from "./personal-history-pending";
@@ -45,7 +45,7 @@ export const createPersonalHistoryIndex = (db: DbClient) => {
     const current = await cache(owner);
     const applied = await db.transaction(async (tx) => {
       await ensureStorageOwner(tx, owner);
-      await tx.select({ id: owners.id }).from(owners).where(storageOwnerWhere(owner)).for("update");
+      await tx.select({ id: owners.id }).from(owners).where(storageOwnerWhere(owner));
       const changed = await applyPersonalIndexRows(tx, owner, owned);
       if (cursor !== null) await tx.update(owners).set({ history_cursor: cursor }).where(storageOwnerWhere(owner));
       return changed;

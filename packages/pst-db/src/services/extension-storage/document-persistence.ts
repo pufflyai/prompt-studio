@@ -1,7 +1,7 @@
 import { type DocumentState, documentHistory, type StorageOwner } from "pst-sync";
 import type * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
-import type { documents } from "../../db/schemas/documents";
+import type { DbClient } from "../../db/client";
+import type { documents } from "../../db/sqlite/tables/documents";
 import { dataMigrationContext } from "./data-migration-context";
 import type { LoadedDocument } from "./document-cache";
 import {

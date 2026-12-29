@@ -1,10 +1,10 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
-import { createOrderedJournal } from "../services/extension-storage/ordered-journal";
-import { projectWithOrderedNumberPolicy } from "../services/extension-storage/ordered-number-overlay";
-import { projectPendingOrderedRecords } from "../services/extension-storage/ordered-rebase";
-import { orderedRecordMetadata } from "../services/extension-storage/ordered-record-row";
-import type { OrderedTransaction } from "../services/extension-storage/ordered-sql";
+import { createOrderedJournal } from "../legacy/services/extension-storage/ordered-journal";
+import { projectWithOrderedNumberPolicy } from "../legacy/services/extension-storage/ordered-number-overlay";
+import { projectPendingOrderedRecords } from "../legacy/services/extension-storage/ordered-rebase";
+import { orderedRecordMetadata } from "../legacy/services/extension-storage/ordered-record-row";
+import type { OrderedTransaction } from "../legacy/services/extension-storage/ordered-sql";
 import type { DbClient } from "./connection.pglite";
 import { releasedJournalDocument } from "./local-upgrade-documents";
 import { resetReleasedRevisions } from "./local-upgrade-revisions";

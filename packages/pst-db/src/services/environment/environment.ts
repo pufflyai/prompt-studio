@@ -1,5 +1,5 @@
-import type { DbClient } from "../../db/connection.pglite";
-import { preferences } from "../../db/schemas/preferences";
+import type { DbClient } from "../../db/client";
+import { preferences } from "../../db/sqlite/tables/preferences";
 import { createPreferencesDBService } from "../preferences/preferences";
 
 const key = { scope: "global", scope_id: "global", extension_id: "", key: "environment_id" } as const;

@@ -1,13 +1,9 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
-import { sql } from "drizzle-orm";
-import { requestedRecordIndex } from "pst-sync/records";
 import type { StorageRecordIndex, StorageRecordQuery } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { defineRecordIndexes } from "./record-index-definition";
-import { readQueryOwner } from "./record-query-owner";
-import { predicateSql, recordPageSql, recordScopeSql } from "./record-query-sql";
 
 const index: StorageRecordIndex = {
   name: "ordered-items",
@@ -28,15 +24,12 @@ const index: StorageRecordIndex = {
   ],
 };
 
-test.each([
-  "query",
-  "host-index",
-] as const)("ordered pages use the available query plan when the leading order ties (%s)", async (mode) => {
+test("ordered pages resolve ties with computed filters and sparse matches", async () => {
   const f = await createExtensionStorageFixture();
   try {
     const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };
     const records = createDocumentStorageDBService(f.db).open({ owner }).records;
-    await defineRecordIndexes(f.db, owner, [index], mode);
+    await defineRecordIndexes(f.db, owner, [index]);
     await records.commit({
       operationId: "seed",
       edits: Array.from({ length: 1000 }, (_, n) => ({
@@ -50,7 +43,6 @@ test.each([
         },
       })),
     });
-    await f.db.execute(sql`ANALYZE records`);
     const computed: NonNullable<StorageRecordQuery["computed"]> = {
       priority: {
         type: "string",
@@ -74,7 +66,6 @@ test.each([
       },
     };
     const orderBy = index.alternateOrders![0];
-    const prepared = requestedRecordIndex(index, { computed, orderBy });
     const where = {
       all: [
         { field: "title", op: "textContains" as const, value: "Background" },
@@ -84,21 +75,6 @@ test.each([
     expect(
       (await records.query({ index: index.name, computed, orderBy, where, limit: 10 })).records.map((r) => r.recordId),
     ).toEqual(Array.from({ length: 10 }, (_, n) => `row-${n}`));
-    const result = await f.db.execute<{ "QUERY PLAN": { Plan: Record<string, unknown> }[] }>(
-      sql`EXPLAIN (ANALYZE, FORMAT JSON) ${recordPageSql(prepared, ["position"], sql`${recordScopeSql(await readQueryOwner(f.db, owner), prepared)} AND ${predicateSql(prepared, where)}`, 11, 0, undefined, await readQueryOwner(f.db, owner))}`,
-    );
-    const scans: number[] = [];
-    const visit = (node: Record<string, unknown>) => {
-      if (String(node["Node Type"]).includes("Scan") && node["Relation Name"] === "records")
-        scans.push(
-          (Number(node["Actual Rows"]) + Number(node["Rows Removed by Filter"] ?? 0)) * Number(node["Actual Loops"]),
-        );
-      for (const child of (node.Plans ?? []) as Record<string, unknown>[]) visit(child);
-    };
-    visit(result.rows[0]["QUERY PLAN"][0].Plan);
-    expect(scans.length).toBeGreaterThan(0);
-    // A metadata-only alternate sort examines the collection once. A maintained order stops at the first page.
-    expect(Math.max(...scans)).toBeLessThanOrEqual(mode === "host-index" ? 32 : 1000);
     const other = createDocumentStorageDBService(f.db).open({ owner: { ...owner, workbenchId: f.projectBId } }).records;
     await other.defineIndexes([index]);
     await other.commit({

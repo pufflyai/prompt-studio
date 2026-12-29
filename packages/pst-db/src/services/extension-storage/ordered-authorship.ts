@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { OrderedAdmission, OrderedOperation } from "pst-sync/records";
-import { storage_ordered_operations as operations } from "../../db/schemas.pg";
+import { operations } from "../../db/sqlite/tables";
 import { operationReceipt, receiptAt } from "./ordered-receipt-values";
 import { decodeOrderedJson as decode, type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import type { RetainedOperation } from "./retained-operations";

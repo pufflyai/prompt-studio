@@ -1,13 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { OrderedDecision } from "pst-sync/records";
-import type { OperationReceipts } from "../../db/schemas/storage-ordered-records";
-import { type OperationReceipt, operations } from "../../db/schemas/storage-ordered-records";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import type { OperationReceipts } from "../../db/sqlite/tables/storage-ordered-records";
+import { type OperationReceipt, operations } from "../../db/sqlite/tables/storage-ordered-records";
 
 export const operationReceipt = (receipts: OperationReceipts, epoch: string) =>
   Object.getOwnPropertyDescriptor(receipts, epoch)?.value as OperationReceipts[string] | undefined;
-export const operationReceiptsIndexed = (receipts: OperationReceipts) =>
-  Object.values(receipts).every((receipt) => receipt.indexed);
 
 /** Old indexed flags remain visible to the API but cannot start a pruning clock without proof. */
 export const operationIndexedAt = (receipts: OperationReceipts) => {
@@ -40,16 +37,13 @@ export const recordOperationReceipt = (
   return {
     receipt,
     receipt_epoch: epoch,
-    receipt_indexed: operationReceiptsIndexed(receipt),
     indexed_at: operationIndexedAt(receipt),
   };
 };
 
 // Read the exact epoch as a key. An epoch may contain JSON path characters.
 export const receiptAt = (epoch: string | typeof operations.settled_epoch) =>
-  dialectExpression(
-    sql<OperationReceipt | null>`${operations.receipt}->CAST(${epoch} AS TEXT)`,
-    sql`(SELECT fact.value FROM json_each(${operations.receipt}) AS fact WHERE fact.key=${epoch})`,
-  ).mapWith((value: unknown): OperationReceipt | null =>
-    typeof value === "string" ? JSON.parse(value) : (value as OperationReceipt | null),
+  sql`(SELECT fact.value FROM json_each(${operations.receipt}) AS fact WHERE fact.key=${epoch})`.mapWith(
+    (value: unknown): OperationReceipt | null =>
+      typeof value === "string" ? JSON.parse(value) : (value as OperationReceipt | null),
   );

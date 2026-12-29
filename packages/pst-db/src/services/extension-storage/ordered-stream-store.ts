@@ -5,8 +5,8 @@ import { coreOwnerId, type OrderedAdmission } from "pst-sync/records";
 import type { DocumentRelay, RecordFrame, RecordStreamCursor, RecordStreamStore } from "pst-sync/relay";
 import { createOrderedReceiptIndex, type OrderedIndexReference } from "pst-sync/relay";
 import { fingerprint, type Json } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_ordered_records as canonical } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { records as canonical } from "../../db/sqlite/tables";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { indexNodeFilesFor } from "./index-node-files";
 import { createOrderedCanonicalBatch } from "./ordered-canonical-batch";
@@ -226,7 +226,6 @@ export const createOrderedStreamStore = (db: DbClient, owner: StorageOwner, deps
         await saveOrderedCursor(tx, owner, next);
         return { ...saved, rejected, cursor: next };
       });
-      if (result.projected) deps.statistics.record(result.projected);
       notify(result.events, result.recordIds);
       return { rejected: result.rejected, cursor: result.cursor };
     },

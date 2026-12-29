@@ -1,10 +1,13 @@
 import { inArray } from "drizzle-orm";
 import { extensionIdentityRenames } from "pst-api-contracts/extension-host";
 import type { StorageOwner } from "pst-sync";
-import { migrateExtensionIdentities, moveRenamedIndexNodes } from "../services/extension-identity-migration";
+import {
+  artifactProjectionRefusals,
+  restoreArtifactProjectionAdmission,
+} from "../legacy/db/artifact-projection-admission";
+import { migrateExtensionIdentities, moveRenamedIndexNodes } from "../legacy/services/extension-identity-migration";
+import { upgradeIndexNodesToFiles } from "../legacy/services/extension-storage/index-node-upgrade";
 import type { IndexNodeFiles } from "../services/extension-storage/index-node-files";
-import { upgradeIndexNodesToFiles } from "../services/extension-storage/index-node-upgrade";
-import { artifactProjectionRefusals, restoreArtifactProjectionAdmission } from "./artifact-projection-admission";
 import type { DbClient, DbOpenPhase } from "./connection.pglite";
 import * as schema from "./schemas.pg";
 import { invalidateMaintenance } from "./startup-maintenance";

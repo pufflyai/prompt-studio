@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { DbClient } from "../../db/connection.pglite";
-import { createDb } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createProjectsDBService } from "../projects/projects";
 import { createSessionsDBService } from "../sessions/sessions";
 import { createWorkspacesDBService } from "../workspaces/workspaces";
@@ -16,7 +16,7 @@ let projectId: string;
 const ticketAnchor = { type: "ticket", id: "planner-ticket-1", label: "PS-1", metadata: { shorthand: "PS-1" } };
 
 const setup = async () => {
-  const result = await createDb({ path: ":memory:" });
+  const result = createDb({ path: ":memory:" });
   close = result.close;
   db = result.db;
 
@@ -119,7 +119,7 @@ describe("createWorkspaceSessionsDBService", () => {
 
 test("a session has one current workspace and survives that workspace being removed", async () => {
   const { eq } = await import("drizzle-orm");
-  const { sessions, workspaces } = await import("../../db/schemas.pg");
+  const { sessions, workspaces } = await import("../../db/sqlite/tables");
   const first = await workspacesService.create({ project_id: projectId, shorthand_base: "FIRST" });
   const second = await workspacesService.create({ project_id: projectId, shorthand_base: "SECOND" });
   const session = await sessionsService.create({

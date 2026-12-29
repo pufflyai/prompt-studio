@@ -1,20 +1,19 @@
 import { and, inArray, type SQLWrapper, sql } from "drizzle-orm";
-import { alias, type PgInsertValue } from "drizzle-orm/pg-core";
+import { alias, type SQLiteInsertValue } from "drizzle-orm/sqlite-core";
 import type { StorageOwner } from "pst-sync";
 import type { OrderedRecord } from "pst-sync/records";
 import type { Json } from "pst-sync-contracts";
-import { records } from "../../db/schemas.pg";
-import { isSqlite } from "../../db/sqlite/driver";
+import { records } from "../../db/sqlite/tables";
 import { noteCanonicalRecordWrite, type OrderedPublicationBaseline } from "./ordered-record-publication";
 import { confirmedRecordBase, stableRecordColumns } from "./ordered-record-row";
 import { type OrderedTransaction, orderedAddress, orderedOwnerWhere as ownerWhere } from "./ordered-sql";
 import { hasRetainedRecords, readCanonicalRecord, readRetainedRecord } from "./retained-records";
 
 const confirmed = alias(records, "confirmed_record");
-const columnsFor = (sqlite: boolean) => {
+const columnsFor = () => {
   const bodyUnlessPending = (column: SQLWrapper) =>
     sql<Json>`CASE WHEN ${confirmed.base} IS NULL THEN ${column} ELSE NULL END`.mapWith(
-      (value: unknown): Json => (sqlite ? JSON.parse(String(value)) : (value as Json)),
+      (value: unknown): Json => JSON.parse(String(value)),
     );
   return {
     record_id: confirmed.record_id,
@@ -28,8 +27,7 @@ const columnsFor = (sqlite: boolean) => {
     base: confirmed.base,
   };
 };
-const postgresColumns = columnsFor(false);
-const sqliteColumns = columnsFor(true);
+const canonicalColumns = columnsFor();
 
 const hydrateRetainedCanonical = async (
   tx: OrderedTransaction,
@@ -50,7 +48,6 @@ const readCanonicalPage = async (
   page: string[],
   previous?: OrderedPublicationBaseline,
 ) => {
-  const canonicalColumns = isSqlite(tx) ? sqliteColumns : postgresColumns;
   const where = and(ownerWhere(confirmed, owner), inArray(confirmed.record_id, page));
   if (!previous) return tx.select(canonicalColumns).from(confirmed).where(where);
   const rows = await tx
@@ -99,7 +96,7 @@ export const createOrderedCanonical = (tx: OrderedTransaction, owner: StorageOwn
   async saveCanonical(input: OrderedRecord[]) {
     // Until publication, the existing query columns retain the previous visible state.
     // A new canonical-only occurrence deliberately has no query revision.
-    let batch: PgInsertValue<typeof records>[] = [],
+    let batch: SQLiteInsertValue<typeof records>[] = [],
       bytes = 0;
     const flush = async () => {
       if (!batch.length) return;

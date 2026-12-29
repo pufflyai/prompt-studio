@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { DbClient } from "../db/connection.pglite";
-import { projects, sessions, workspaces } from "../db/schemas.pg";
+import type { DbClient } from "../db/client";
+import { projects, sessions, workspaces } from "../db/sqlite/tables";
 import type { CanonicalResource } from "./resource-links";
 
 export const lockResourceLinkSource = async (db: Pick<DbClient, "select" | "update">, resource: CanonicalResource) => {
@@ -10,8 +10,7 @@ export const lockResourceLinkSource = async (db: Pick<DbClient, "select" | "upda
     const [row] = await db
       .select()
       .from(projects)
-      .where(and(eq(projects.id, resource.id), eq(projects.id, resource.projectId)))
-      .for("update");
+      .where(and(eq(projects.id, resource.id), eq(projects.id, resource.projectId)));
     if (!row) throw new Error("Resource source not found in this project.");
     return async () => {
       await db.update(projects).set({ updated_at: new Date().toISOString() }).where(eq(projects.id, resource.id));
@@ -29,8 +28,7 @@ export const lockResourceLinkSource = async (db: Pick<DbClient, "select" | "upda
         eq(table.project_id, resource.projectId),
         resource.type === "workspace" ? isNull(workspaces.deleted_at) : undefined,
       ),
-    )
-    .for("update");
+    );
   if (!row) throw new Error("Resource source not found in this project.");
   return async () => {
     await db.update(table).set({ updated_at: new Date().toISOString() }).where(eq(table.id, resource.id));

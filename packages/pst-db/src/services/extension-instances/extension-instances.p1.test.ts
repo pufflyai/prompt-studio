@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
 import { createExtensionInstancesDBService } from "./extension-instances";
 
@@ -14,7 +14,7 @@ let db: Awaited<ReturnType<typeof createDb>>["db"];
 const nowTimestamp = () => new Date().toISOString();
 
 beforeEach(async () => {
-  const result = await createDb({ path: ":memory:" });
+  const result = createDb({ path: ":memory:" });
   close = result.close;
   db = result.db;
   svc = createExtensionInstancesDBService(result.db);

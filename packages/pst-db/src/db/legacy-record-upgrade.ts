@@ -1,7 +1,7 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { coreOwnerId } from "pst-sync/records";
-import { ensureFileDocument } from "../services/extension-storage/document-file-persistence";
+import { ensureFileDocument } from "../legacy/services/extension-storage/document-file-persistence";
 import { documentFilesFor } from "../services/extension-storage/document-files";
 import { releasedNumberOwners } from "../services/extension-storage/number-owner";
 import type { DbClient } from "./connection.pglite";

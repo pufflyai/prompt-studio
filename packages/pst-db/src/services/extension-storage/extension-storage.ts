@@ -1,7 +1,7 @@
 import type { AssetStore, StorageObserver, StorageOwner } from "pst-sync";
 import { createLegacyRecordStorage, moveCollection, scopeRecordStorage, storageRecordId } from "pst-sync/records";
 import type { Json, StorageTextDeclaration } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { createArtifactFileProjectionsDBService } from "./artifact-file-projections";
 import { dataMigrationContext } from "./data-migration-context";
 import { createStorageMigrations } from "./data-migrations";
@@ -60,7 +60,6 @@ export const createExtensionStorageDBService = (
     storedProjectExtensions: (projectId: string) => storedProjectExtensions(db, projectId),
     recovery: createRecoveryPoints(db, documents, options),
     watch: documents.watch,
-    flushStatistics: documents.flushStatistics,
     documents: documents.documents,
     /** Sign-out, return review and replaced-change notices for Cloud projects on this device. */
     cloudReturn: documents.cloudReturn,

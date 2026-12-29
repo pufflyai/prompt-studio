@@ -1,8 +1,8 @@
 import { and, eq, isNotNull, type SQL, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { canonicalJson } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_personal_history as rows } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { storage_personal_history as rows } from "../../db/sqlite/tables";
 import { storageOwnerKey } from "./storage-owner-key";
 
 type Row = typeof rows.$inferSelect;
@@ -103,8 +103,8 @@ export const createPersonalIndexCache = (db: DbClient) => {
   };
   return async (owner: StorageOwner) => {
     const id = JSON.stringify(owner);
-    const selected = await db.execute<{ id: number | null }>(sql`SELECT ${storageOwnerKey(owner)} AS id`);
-    const ownerId = selected.rows[0]!.id;
+    const selected = await db.all<{ id: number | null }>(sql`SELECT ${storageOwnerKey(owner)} AS id`);
+    const ownerId = selected[0]!.id;
     let current = owners.get(id);
     if (!current || current.ownerId !== ownerId) {
       current = { ownerId, cache: create(owner) };

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { coreOwnerId } from "pst-sync/records";
-import { exportDocumentFiles } from "../services/extension-storage/document-file-export";
+import { exportDocumentFiles } from "../legacy/services/extension-storage/document-file-export";
 import type { DbClient } from "./connection.pglite";
 import { flushDirectory } from "./pglite-home-recovery";
 import { documents } from "./schemas/documents";

@@ -10,10 +10,10 @@ import {
   projectOrderedOperation,
 } from "pst-sync/records";
 import { fingerprint } from "pst-sync-contracts";
-import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
-import { withOrderedOwner } from "../services/extension-storage/ordered-journal";
-import { prepareOrderedAdmission, rebaseOrderedProjection } from "../services/extension-storage/ordered-rebase";
-import { encodeOrderedJson } from "../services/extension-storage/ordered-sql";
+import { createDocumentStorageDBService } from "../legacy/services/extension-storage/document-storage";
+import { withOrderedOwner } from "../legacy/services/extension-storage/ordered-journal";
+import { prepareOrderedAdmission, rebaseOrderedProjection } from "../legacy/services/extension-storage/ordered-rebase";
+import { encodeOrderedJson } from "../legacy/services/extension-storage/ordered-sql";
 import { encodeProjectionValue } from "../services/extension-storage/record-projection-codec";
 import { createDb } from "./connection.pglite";
 import { prepareDocumentOwnerUpgrade } from "./document-owner-upgrade";

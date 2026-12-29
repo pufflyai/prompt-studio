@@ -1,7 +1,8 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import type { PGlite, Transaction } from "@electric-sql/pglite";
-import { identityQueryKey, identityQueryMarker } from "../../services/extension-storage/resource-query-values";
+import { fingerprint, type Json } from "pst-sync-contracts";
+import { decodeProjectionValue } from "../../services/extension-storage/record-projection-codec";
 import { encode, type Field, projection, quote, tableFields } from "./snapshot";
 
 // New SQLite edits must remain visible after rollback. Restore into an empty
@@ -29,18 +30,28 @@ function comparable(field: Field, value: SQLQueryBindings) {
   if (value instanceof Uint8Array) return new Uint8Array(value);
   return value;
 }
+function* pages<T>(stream: Iterable<T>) {
+  let page: T[] = [];
+  for (const row of stream) {
+    page.push(row);
+    if (page.length === 64) {
+      yield page;
+      page = [];
+    }
+  }
+  if (page.length) yield page;
+}
+
 async function restoreTable(tx: Transaction, db: Database, table: string) {
-  const { fields, columns, name } = await tableFields(tx, db, table);
-  const read = db.prepare(`SELECT rowid,${columns} FROM ${name} WHERE rowid>? ORDER BY rowid LIMIT 64`);
+  const { fields, columns, name, selection } = await tableFields(tx, db, table);
+  const read = db.prepare<Record<string, SQLQueryBindings>, []>(`SELECT ${selection} FROM ${name}`);
   const returning = fields.map(projection).join(",");
-  let after = Number.MIN_SAFE_INTEGER;
   try {
-    for (;;) {
-      const rows = read.values(after);
-      if (!rows.length) break;
+    for (const rows of pages(read.iterate())) {
+      if (table === "owners") for (const row of rows) row.record_indexes = await legacyDeclarations(row);
       const args: (string | null)[] = [];
       const tuples = rows.map(
-        (row) => `(${fields.map((field, i) => parameter(field, args.push(bind(field, row[i + 1]!)))).join(",")})`,
+        (row) => `(${fields.map((field) => parameter(field, args.push(bind(field, row[field.name]!)))).join(",")})`,
       );
       const result = await tx.query<Record<string, string | null>>(
         `INSERT INTO public.${name}(${columns}) OVERRIDING SYSTEM VALUE VALUES ${tuples.join(",")} RETURNING ${returning}`,
@@ -48,14 +59,12 @@ async function restoreTable(tx: Transaction, db: Database, table: string) {
       );
       if (result.rows.length !== rows.length) throw Error(`Incomplete rollback of ${name}`);
       for (const [i, row] of rows.entries()) {
-        for (const [j, field] of fields.entries()) {
+        for (const field of fields) {
           const roundtrip = encode(field, result.rows[i]![field.name]!);
-          if (!isDeepStrictEqual(comparable(field, roundtrip), comparable(field, row[j + 1]!)))
+          if (!isDeepStrictEqual(comparable(field, roundtrip), comparable(field, row[field.name]!)))
             throw Error(`Rollback mismatch for ${name}.${field.name}`);
         }
       }
-      after = Number(rows.at(-1)![0]);
-      if (!Number.isSafeInteger(after)) throw Error("Unrepresentable rowid");
     }
   } finally {
     read.finalize();
@@ -91,17 +100,6 @@ export async function restoreLegacy(db: Database, target: PGlite) {
       pending.delete(next);
     }
     await restoreSequences(tx, db);
-    // SQLite resolves identities from resource_numbers. Force the legacy
-    // reader to rebuild its derived values, including renumbered records.
-    await tx.query(
-      `UPDATE records r SET query_values = r.query_values - $1::text FROM owners o
-      WHERE o.id=r.owner_id AND o.extension_id='pstdio' AND r.query_values ? $1::text`,
-      [identityQueryKey],
-    );
-    await tx.query(
-      "UPDATE owners SET record_indexes = record_indexes - $1::text WHERE extension_id='pstdio' AND record_indexes ? $1::text",
-      [identityQueryMarker],
-    );
   });
 }
 
@@ -127,4 +125,18 @@ async function restoreSequences(tx: Transaction, db: Database) {
       throw Error("Invalid sequence position");
     if (position) await tx.query("SELECT setval($1::regclass,$2::bigint,true)", [sequence, position]);
   }
+}
+
+// The legacy reader uses names in cursor identities. Rebuild view names
+// without claiming a PostgreSQL index exists.
+async function legacyDeclarations(row: Record<string, SQLQueryBindings>) {
+  const declarations: Record<string, Json> = JSON.parse(String(row.record_indexes));
+  const entries = await Promise.all(
+    Object.entries(declarations).map(async ([name, definition]) => {
+      const index = decodeProjectionValue(definition);
+      const digest = await fingerprint([String(row.project_id), String(row.extension_id), Number(row.id), index]);
+      return [name, { definition, database_name: "storage_view_" + digest }];
+    }),
+  );
+  return JSON.stringify(Object.fromEntries(entries));
 }

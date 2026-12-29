@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { projects, sessions, workspaces } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { projects, sessions, workspaces } from "../../db/sqlite/tables";
 import { getExtensionStorageOwner } from "../extension-storage/storage-owner";
 
 export type ExtensionSettingOwnerType = "installed_extension" | "extension_instance" | "device_extension";

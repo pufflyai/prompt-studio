@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { preferences } from "../../db/schemas/preferences";
+import type { DbClient } from "../../db/client";
+import { preferences } from "../../db/sqlite/tables/preferences";
 
 export type PreferenceOwner = Pick<typeof preferences.$inferSelect, "scope" | "scope_id" | "extension_id">;
 export type PreferenceKey = PreferenceOwner & { key: string };

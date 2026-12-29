@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents } from "../../db/schemas/documents";
+import type { DbClient } from "../../db/client";
+import { documents } from "../../db/sqlite/tables/documents";
 import { ensureFileDocument, readFileDocumentHead } from "./document-file-persistence";
 import { type DocumentFileHead, documentFilesFor, trackDocumentFiles } from "./document-files";
 import { storageOwnerKey } from "./storage-owner-key";

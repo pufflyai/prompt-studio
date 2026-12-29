@@ -5,16 +5,19 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { editResourceDocument } from "pst-sync/records";
 import { encodeRecordFrame } from "pst-sync/relay";
-import { createExtensionInstancesDBService } from "../services/extension-instances/extension-instances";
-import { readDocumentHistory, seedDocumentHistory } from "../services/extension-storage/document-history.fixture";
-import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
-import { createNativeDocumentRoomsDBService } from "../services/extension-storage/native-document-rooms";
-import { createNativeFileProjectionsDBService } from "../services/extension-storage/native-file-projections";
-import { createProjectionStatistics } from "../services/extension-storage/projection-statistics";
-import { createRecoveryPoints } from "../services/extension-storage/recovery-points";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
-import { createExtensionUserDataDBService } from "../services/extension-user-data/extension-user-data";
-import { createInstalledExtensionSourcesDBService } from "../services/installed-extension-sources/installed-extension-sources";
+import { createExtensionInstancesDBService } from "../legacy/services/extension-instances/extension-instances";
+import {
+  readDocumentHistory,
+  seedDocumentHistory,
+} from "../legacy/services/extension-storage/document-history.fixture";
+import { createDocumentStorageDBService } from "../legacy/services/extension-storage/document-storage";
+import { createNativeDocumentRoomsDBService } from "../legacy/services/extension-storage/native-document-rooms";
+import { createNativeFileProjectionsDBService } from "../legacy/services/extension-storage/native-file-projections";
+import { createProjectionStatistics } from "../legacy/services/extension-storage/projection-statistics";
+import { createRecoveryPoints } from "../legacy/services/extension-storage/recovery-points";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
+import { createExtensionUserDataDBService } from "../legacy/services/extension-user-data/extension-user-data";
+import { createInstalledExtensionSourcesDBService } from "../legacy/services/installed-extension-sources/installed-extension-sources";
 import { createDb, resolvePgliteOptions } from "./connection.pglite";
 import { createResourceRecords } from "./legacy-records/resource-records";
 import { createUnadmittedLegacyFixture } from "./legacy-records/unadmitted.fixture";

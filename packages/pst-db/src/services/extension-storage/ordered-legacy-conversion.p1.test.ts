@@ -4,12 +4,12 @@ import { convertLegacyOwner as ensureOrderedOwner } from "../../db/legacy-record
 import { readConversion } from "../../db/legacy-records/ordered-conversion-state";
 import { createResourceRecords } from "../../db/legacy-records/resource-records";
 import { storage_record_outbox, storage_record_sync } from "../../db/legacy-records-schema";
-import { createDocumentStorageDBService } from "./document-storage";
-import { resolveNativeRecordAddress } from "./native-source-address";
+import { createDocumentStorageDBService } from "../../legacy/services/extension-storage/document-storage";
+import { resolveNativeRecordAddress } from "../../legacy/services/extension-storage/native-source-address";
+import { readOrderedPending } from "../../legacy/services/extension-storage/ordered-stream-pending";
+import { createProjectionStatistics } from "../../legacy/services/extension-storage/projection-statistics";
+import { installRecordIndexes } from "../../legacy/services/extension-storage/record-index-installation";
 import { peers } from "./ordered-legacy-pending.fixture";
-import { readOrderedPending } from "./ordered-stream-pending";
-import { createProjectionStatistics } from "./projection-statistics";
-import { installRecordIndexes } from "./record-index-installation";
 
 test("pre-admission catalog installation preserves records for conversion", async () => {
   const { first } = await peers();

@@ -6,8 +6,8 @@ import {
   historicalExtensionId,
   matchesExtensionInstallName,
 } from "pst-api-contracts/extension-host";
-import type { DbClient } from "../../db/connection.pglite";
-import { installed_extension_sources } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { installed_extension_sources } from "../../db/sqlite/tables";
 import { migrateExtensionIdentities } from "../extension-identity-migration";
 
 type InstalledSourceRow = typeof installed_extension_sources.$inferSelect;

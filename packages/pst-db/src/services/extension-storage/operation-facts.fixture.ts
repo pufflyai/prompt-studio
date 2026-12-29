@@ -1,4 +1,4 @@
-import { operations } from "../../db/schemas/storage-ordered-records";
+import { operations } from "../../db/sqlite/tables/storage-ordered-records";
 import type { OrderedTransaction } from "./ordered-sql";
 
 /** Inspect every exact fact, including multiple epochs for the same identity. */

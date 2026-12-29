@@ -2,13 +2,13 @@ import { and, eq, inArray, isNotNull, max } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { type RecordFrame, type RecordStreamCursor, type RecordStreamStore, recordFrameLimit } from "pst-sync/relay";
 import type { Asset } from "pst-sync-contracts";
-import { lockRecordOwner, saveRecordChanges } from "../../services/extension-storage/record-changes";
+import { lockRecordOwner, saveRecordChanges } from "../../legacy/services/extension-storage/record-changes";
+import type { NumberChange } from "../../legacy/services/extension-storage/resource-number-repair";
+import { storageOwnerKey } from "../../legacy/services/extension-storage/storage-owner-key";
 import {
   createRecordStreamReferences,
   type RecordStreamDependencies,
 } from "../../services/extension-storage/record-stream-references";
-import type { NumberChange } from "../../services/extension-storage/resource-number-repair";
-import { storageOwnerKey } from "../../services/extension-storage/storage-owner-key";
 import type { DbClient } from "../connection.pglite";
 import { storage_record_outbox, storage_record_sync } from "../legacy-records-schema";
 import { storage_current_records } from "../schemas.pg";
@@ -28,7 +28,11 @@ const cursorOf = (row: typeof storage_record_sync.$inferSelect): RecordStreamCur
 });
 
 /** One owner's records as its encrypted relay stream reads and writes them. */
-export const createRecordStreamStore = (db: DbClient, owner: StorageOwner, deps: RecordStreamDependencies) => {
+export const createRecordStreamStore = (
+  db: DbClient,
+  owner: StorageOwner,
+  deps: RecordStreamDependencies & { statistics: { record(count: number): void } },
+) => {
   const syncWhere = and(
     eq(storage_record_sync.workbench_id, owner.workbenchId),
     eq(storage_record_sync.extension_id, owner.extensionId),

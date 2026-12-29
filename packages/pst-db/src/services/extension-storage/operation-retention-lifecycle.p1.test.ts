@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
-import { createDb } from "../../db/connection.pglite";
-import { operations, owners, projects, records as recordRows } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { operations, owners, projects, records as recordRows } from "../../db/sqlite/tables";
 import { captureDocumentFiles, restoreDocumentBackup } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
@@ -27,7 +27,7 @@ test("pruned authored outcomes and exact retries survive a disk restart without 
   } finally {
     await f.close();
   }
-  const connection = await createDb({ path });
+  const connection = createDb({ path });
   const service = createDocumentStorageDBService(connection.db);
   try {
     const records = service.open({ owner: f.owner }).records;
@@ -36,7 +36,6 @@ test("pruned authored outcomes and exact retries survive a disk restart without 
     expect((await records.read("card")).value).toEqual(seed.edits[0]!.replace);
     await expect(records.commit({ ...seed, edits: [{ recordId: "card", replace: null }] })).rejects.toThrow("identity");
   } finally {
-    await service.flushStatistics();
     await connection.close();
     await rm(root, { recursive: true, force: true });
   }
@@ -70,18 +69,15 @@ test("failed operation pruning rolls back private authorship and foreign receipt
   try {
     await f.records.commit({ operationId: "rollback-save", edits: [{ recordId: "card", replace: true }] });
     await f.sync.synchronize();
-    await f.db.execute(
-      sql`CREATE FUNCTION reject_pruning() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'pruning interrupted'; END $$`,
-    );
-    await f.db.execute(
-      sql`CREATE TRIGGER reject_pruning BEFORE DELETE ON operations FOR EACH ROW EXECUTE FUNCTION reject_pruning()`,
+    await f.db.run(
+      sql`CREATE TRIGGER reject_pruning BEFORE DELETE ON operations BEGIN SELECT RAISE(ABORT,'pruning interrupted'); END`,
     );
     await expect(pruneSettledOperations(f.db, f.owner, new Date(Date.now() + 8 * 86_400_000))).rejects.toThrow();
     await withOrderedOwner(f.db, f.owner, async (_journal, tx) => {
       expect(await createRetainedPages(tx, f.owner, "authorship").get("rollback-save")).toBeUndefined();
     });
     expect(await f.records.outcome("rollback-save")).toMatchObject({ state: "synced" });
-    await f.db.execute(sql`DROP TRIGGER reject_pruning ON operations`);
+    await f.db.run(sql`DROP TRIGGER reject_pruning`);
     await withOrderedOwner(f.db, f.owner, async (journal) => {
       const decision = {
         epoch: "foreign-epoch",
@@ -135,8 +131,6 @@ test("a restored document backup resolves pruned authorship against its remapped
     });
     expect((await target.db.select().from(operations))[0]!.owner_id).toBe(restored!.id);
   } finally {
-    await storage.flushStatistics();
-    await target.svc.flushStatistics();
     await target.close();
     await f.close();
   }

@@ -1,58 +1,62 @@
 import type { Database } from "bun:sqlite";
 import { getTableName, is, SQL } from "drizzle-orm";
-import { getTableConfig, type PgColumn, PgDialect, PgTable } from "drizzle-orm/pg-core";
-import * as schema from "../schemas.pg";
+import { getTableConfig, type SQLiteColumn, SQLiteSyncDialect, SQLiteTable } from "drizzle-orm/sqlite-core";
+import * as schema from "./tables";
 
+export const applicationId = 0x50535441;
+export const version = 2;
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
 const names = (columns: { name: string }[]) => columns.map((c) => quote(c.name)).join(",");
-function missingName(): never {
-  throw Error("Missing schema index column");
-}
-const dialect = new PgDialect();
+const dialect = new SQLiteSyncDialect();
 function expression(table: string, value: SQL) {
   const query = dialect.sqlToQuery(value);
   if (query.params.length) throw Error("Schema expressions require constants");
-  return query.sql.replaceAll(`${quote(table)}.`, "").replaceAll("'{}'::jsonb", "'{}'");
+  return query.sql.replaceAll(quote(table) + ".", "").replaceAll("`" + table + "`.", "");
 }
-function columnDefinition(column: PgColumn) {
+
+function columnDefinition(table: string, column: SQLiteColumn) {
   const name = quote(column.name);
-  const kind = column.getSQLType();
-  let type = "TEXT";
-  if (kind === "bytea") type = "BLOB";
-  if (["integer", "bigint", "bigserial", "boolean"].includes(kind)) type = "INTEGER";
-  const parts = [name, type];
-  if (kind === "bigserial") parts.push("PRIMARY KEY AUTOINCREMENT");
-  else if (column.primary) parts.push("PRIMARY KEY", column.generatedIdentity ? "AUTOINCREMENT" : "");
+  const parts = [name, column.getSQLType().toUpperCase()];
+  if (column.primary) parts.push("PRIMARY KEY");
+  if ("autoIncrement" in column && column.autoIncrement) parts.push("AUTOINCREMENT");
   if (column.notNull) parts.push("NOT NULL");
+  if (column.generated) {
+    const expr = column.generated.as;
+    if (!is(expr, SQL)) throw Error("Expected a SQLite expression");
+    parts.push(`AS (${expression(table, expr)}) VIRTUAL`);
+  }
   if (column.default !== undefined) {
-    const value =
-      column.dataType === "array" ? JSON.stringify(column.default) : column.mapToDriverValue(column.default);
+    const value = column.mapToDriverValue(column.default);
     parts.push("DEFAULT", typeof value === "string" ? literal(value) : String(value));
   }
-  if (kind === "boolean") parts.push(`CHECK(${name} IN (0,1))`);
-  if (kind === "text[]") parts.push(`CHECK(json_type(${name})='array')`);
-  if (kind === "jsonb") parts.push(`CHECK(${name} IS NULL OR json_valid(${name}))`);
+  if (column.dataType === "boolean") parts.push(`CHECK(${name} IN (0,1))`);
+  if (column.dataType === "json") {
+    const array = column.name === "scopes" || column.name === "touches";
+    const valid = array ? `json_type(${name})='array'` : `json_valid(${name})`;
+    parts.push(`CHECK(${name} IS NULL OR ${valid})`);
+  }
   if (column.enumValues?.length) parts.push(`CHECK(${name} IN (${column.enumValues.map(literal).join(",")}))`);
   return parts.join(" ");
 }
 
-function tableDefinition(table: PgTable) {
+// Small compound keys can own the table directly. Keep rowids for large
+// values and secondary indexes which would otherwise repeat a wide key.
+const clustered = new Set([
+  "asset_transfers",
+  "recovery_points",
+  "recovery_point_owners",
+  "resource_prefixes",
+  "project_extensions",
+  "session_submissions",
+  "preferences",
+  "resource_links",
+]);
+function tableDefinition(table: SQLiteTable) {
   const t = getTableConfig(table);
-  const columns = t.columns.map(columnDefinition);
-  const indexes: string[] = [];
-  const primary = t.columns.some((c) => c.getSQLType() === "bigserial") ? "UNIQUE" : "PRIMARY KEY";
-  for (const key of t.primaryKeys) columns.push(`${primary} (${names(key.columns)})`);
-  for (const key of t.uniqueConstraints) {
-    columns.push(`UNIQUE (${names(key.columns)})`);
-    if (key.nullsNotDistinct) {
-      const nullable = key.columns.filter((c) => !c.notNull);
-      if (nullable.length !== 1) throw Error("Unsupported nullable key");
-      indexes.push(
-        `CREATE UNIQUE INDEX ${quote(`${key.getName()!}_null`)} ON ${quote(t.name)}(${names(key.columns.filter((c) => c.notNull))}) WHERE ${quote(nullable[0]!.name)} IS NULL`,
-      );
-    }
-  }
+  const columns = t.columns.map((column) => columnDefinition(t.name, column));
+  for (const key of t.primaryKeys) columns.push(`PRIMARY KEY (${names(key.columns)})`);
+  for (const key of t.uniqueConstraints) columns.push(`UNIQUE (${names(key.columns)})`);
   for (const fk of t.foreignKeys) {
     const ref = fk.reference();
     columns.push(
@@ -60,30 +64,17 @@ function tableDefinition(table: PgTable) {
     );
   }
   for (const check of t.checks) columns.push(`CHECK(${expression(t.name, check.value)})`);
-  for (const { config } of t.indexes) {
-    if (config.method === "gin") continue;
-    const keys = config.columns.map((c) =>
-      is(c, SQL) ? expression(t.name, c) : quote("name" in c && c.name ? c.name : missingName()),
-    );
+  const indexes = t.indexes.map(({ config }) => {
+    const keys = config.columns.map((c) => (is(c, SQL) ? expression(t.name, c) : quote(c.name)));
     const condition = config.where ? ` WHERE ${expression(t.name, config.where)}` : "";
-    indexes.push(
-      `CREATE ${config.unique ? "UNIQUE " : ""}INDEX ${quote(config.name!)} ON ${quote(t.name)}(${keys.join(",")})${condition}`,
-    );
-  }
-  return [`CREATE TABLE ${quote(t.name)}(${columns.join(",")}) STRICT`, ...indexes];
+    return `CREATE ${config.unique ? "UNIQUE " : ""}INDEX ${quote(config.name)} ON ${quote(t.name)}(${keys.join(",")})${condition}`;
+  });
+  const suffix = clustered.has(t.name) ? ", WITHOUT ROWID" : "";
+  return { name: t.name, create: `CREATE TABLE ${quote(t.name)}(${columns.join(",")}) STRICT${suffix}`, indexes };
 }
-
-export const applicationId = 0x50535441;
-export const version = 1;
-
-function* definitions() {
-  for (const entry of new Set(Object.values(schema))) {
-    if (is(entry, PgTable)) yield* tableDefinition(entry);
-  }
-}
-
-// Until there is an upgrade path, refuse a home created from incompatible
-// table definitions even if a future author forgets to advance user_version.
+export const layout = [...new Set(Object.values(schema))]
+  .filter((value) => is(value, SQLiteTable))
+  .map(tableDefinition);
 export function verifySchema(db: Database) {
   const existing = new Set(
     db
@@ -91,13 +82,16 @@ export function verifySchema(db: Database) {
       .all()
       .map((row) => row.sql),
   );
-  for (const statement of definitions())
-    if (!existing.has(statement)) throw Error("Incompatible Prompt Studio SQLite schema");
+  for (const table of layout)
+    for (const statement of [table.create, ...table.indexes])
+      if (!existing.has(statement)) throw Error("Incompatible Prompt Studio SQLite schema for " + table.name);
 }
-
 export function initialize(db: Database) {
   db.transaction(() => {
-    for (const statement of definitions()) db.exec(statement);
+    for (const { create, indexes } of layout) {
+      db.exec(create);
+      for (const index of indexes) db.exec(index);
+    }
     db.exec(`PRAGMA application_id=${applicationId}; PRAGMA user_version=${version}`);
   }).immediate();
 }

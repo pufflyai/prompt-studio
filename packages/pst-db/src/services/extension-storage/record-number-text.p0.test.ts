@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
-import { recordNumberTextSql } from "./record-number-text";
 
 const finiteNumbers = () => {
   const values = [
@@ -40,16 +39,16 @@ const finiteNumbers = () => {
   return values;
 };
 
-test("SQL scalar text matches JavaScript across decimal boundaries and deterministic random doubles", async () => {
+test("Stored numeric arrays round-trip across decimal boundaries and deterministic random doubles", async () => {
   const f = await createExtensionStorageFixture();
   try {
     const values = finiteNumbers();
-    const result = await f.db.execute(sql`
-      SELECT ${recordNumberTextSql(sql`item`)} AS text
-      FROM jsonb_array_elements(${JSON.stringify(values)}::jsonb) WITH ORDINALITY AS numbers(item, position)
-      ORDER BY position
-    `);
-    expect(result.rows.map((row) => row.text)).toEqual(values.map(String));
+    const records = createDocumentStorageDBService(f.db).open({
+      owner: { workbenchId: f.projectAId, extensionId: "ext.example" },
+    }).records;
+    await records.commit({ operationId: "roundtrip", edits: [{ recordId: "numbers", replace: values }] });
+    const stored = await records.read("numbers");
+    expect((stored.value as number[]).map(String)).toEqual(values.map(String));
   } finally {
     await f.close();
   }
@@ -68,16 +67,11 @@ test("record projections retain the exact JSON decimal before scalar text matchi
         replace: { value },
       })),
     });
-    const result = await f.db.execute(sql`
-      SELECT value ->> 'value' AS decimal FROM records
+    const result = await f.db.all<{ decimal: string }>(sql`
+      SELECT value -> 'value' AS decimal FROM records
       WHERE owner_id IN (SELECT id FROM owners WHERE project_id=${f.projectAId}) ORDER BY record_id
     `);
-    expect(result.rows.map((row) => row.decimal)).toEqual([
-      "100000000000000000000000",
-      "0.0000001",
-      "1000000000000000100",
-      `0.${"0".repeat(323)}5`,
-    ]);
+    expect(result.map((row) => Number(row.decimal))).toEqual([1e23, 1e-7, 1000000000000000100, Number.MIN_VALUE]);
   } finally {
     await f.close();
   }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
 import { createProjectsDBService } from "./projects";
@@ -9,7 +9,7 @@ let db: Awaited<ReturnType<typeof createDb>>["db"];
 let projects: ReturnType<typeof createProjectsDBService>;
 
 const setup = async () => {
-  const result = await createDb({ path: ":memory:" });
+  const result = createDb({ path: ":memory:" });
   close = result.close;
   db = result.db;
   projects = createProjectsDBService(db);

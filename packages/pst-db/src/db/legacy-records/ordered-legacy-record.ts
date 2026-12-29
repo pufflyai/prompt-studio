@@ -12,14 +12,17 @@ import {
 import { readTextDocumentSeed } from "pst-sync/text";
 import { fingerprint, type Json } from "pst-sync-contracts";
 import * as Y from "yjs";
-import type { NativeProjectedRecord } from "../../services/extension-storage/native-record-projection";
-import { nativeDocumentId } from "../../services/extension-storage/native-record-projection";
-import { orderedFieldMarkerId, saveOrderedMarker } from "../../services/extension-storage/ordered-native-metadata";
-import type { OrderedTransaction } from "../../services/extension-storage/ordered-sql";
+import type { NativeProjectedRecord } from "../../legacy/services/extension-storage/native-record-projection";
+import { nativeDocumentId } from "../../legacy/services/extension-storage/native-record-projection";
+import {
+  orderedFieldMarkerId,
+  saveOrderedMarker,
+} from "../../legacy/services/extension-storage/ordered-native-metadata";
+import type { OrderedTransaction } from "../../legacy/services/extension-storage/ordered-sql";
 import {
   loadResourceDocuments,
   resourceDocumentId,
-} from "../../services/extension-storage/resource-document-persistence";
+} from "../../legacy/services/extension-storage/resource-document-persistence";
 
 type Sources = Awaited<ReturnType<typeof loadResourceDocuments>>["sources"];
 const legacyBody = async (

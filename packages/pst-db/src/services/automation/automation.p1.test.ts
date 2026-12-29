@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { createDb } from "../../db/connection.pglite";
-import { automation_runs } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { automation_runs } from "../../db/sqlite/tables";
 import { createProjectsDBService } from "../projects/projects";
 import { createAutomationDBService } from "./automation";
 
@@ -13,7 +13,7 @@ let service: ReturnType<typeof createAutomationDBService>;
 let principalId: string;
 
 beforeEach(async () => {
-  const created = await createDb({ path: ":memory:" });
+  const created = createDb({ path: ":memory:" });
   close = created.close;
   db = created.db;
   projectId = (await createProjectsDBService(db).create({ name: "automation-retention" })).id;

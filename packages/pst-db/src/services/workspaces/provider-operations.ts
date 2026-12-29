@@ -1,12 +1,12 @@
 import { and, eq, isNull, or, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import {
   type WorkspaceCapabilities,
   type WorkspaceProviderError,
   type WorkspaceProviderRef,
   type WorkspaceProviderState,
   workspaces,
-} from "../../db/schemas.pg";
+} from "../../db/sqlite/tables";
 import { workspaceColumns } from "../legacy-resource-links";
 import { nowTimestamp } from "./workspace-record";
 

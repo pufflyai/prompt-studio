@@ -8,9 +8,9 @@ import { createExtensionCredentialsDBService } from "../../services/extension-co
 import { createProjectsDBService } from "../../services/projects/projects";
 import { createSessionsDBService } from "../../services/sessions/sessions";
 import { retainCurrentStorage } from "../retired-storage-cleanup";
-import { sessions } from "../schemas.pg";
 import { sqliteRead } from "./driver";
 import { createSqliteDb } from "./open";
+import { sessions } from "./tables";
 
 const cleanup: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -47,13 +47,13 @@ test("file ownership, integrity, maintenance and shutdown belong to the same run
   await stop();
   const writing = db.transaction(async (tx) => {
     await Bun.sleep(5);
-    await tx.execute(
+    await tx.run(
       sql`INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('1','Demo','D','2026-10-01','2026-10-01')`,
     );
   });
   await Promise.all([writing, service.close(), service.close()]);
-  await expect(db.execute(sql`SELECT 1`).execute()).rejects.toThrow("closed");
-  expect((await open(path).db.execute(sql`SELECT name FROM projects`)).rows).toEqual([{ name: "Demo" }]);
+  await expect(db.all(sql`SELECT 1`).execute()).rejects.toThrow("closed");
+  expect(await open(path).db.all(sql`SELECT name FROM projects`)).toEqual([{ name: "Demo" }]);
 });
 
 test("refuse existing directories, foreign files, symlinks and unrecognized format versions", () => {
@@ -76,37 +76,37 @@ test("refuse existing directories, foreign files, symlinks and unrecognized form
 test("an incompatible schema is never silently recreated", async () => {
   const path = temporaryPath();
   const service = open(path);
-  await service.db.execute(sql`ALTER TABLE projects ADD COLUMN unknown_field TEXT`);
+  await service.db.run(sql`ALTER TABLE projects ADD COLUMN unknown_field TEXT`);
   await service.close();
   expect(() => open(path)).toThrow("Incompatible");
 });
 
 test("savepoint failure rolls back only its writes and outsiders wait for commit", async () => {
   const { db } = open(temporaryPath());
-  await db.execute(sql`CREATE TABLE events(seq INTEGER)`);
+  await db.run(sql`CREATE TABLE events(seq INTEGER)`);
   let late: (() => Promise<unknown>) | undefined;
   const write = db.transaction(async (tx) => {
-    late = async () => await tx.execute(sql`INSERT INTO events VALUES(5)`);
-    await tx.execute(sql`INSERT INTO events VALUES(1)`);
+    late = async () => await tx.run(sql`INSERT INTO events VALUES(5)`);
+    await tx.run(sql`INSERT INTO events VALUES(1)`);
     await expect(
       tx.transaction(async (child) => {
-        await child.execute(sql`INSERT INTO events VALUES(2)`);
+        await child.run(sql`INSERT INTO events VALUES(2)`);
         throw Error("cancel");
       }),
     ).rejects.toThrow("cancel");
-    await tx.execute(sql`INSERT INTO events VALUES(3)`);
+    await tx.run(sql`INSERT INTO events VALUES(3)`);
   });
-  const read = db.execute(sql`SELECT seq FROM events ORDER BY seq`).execute();
+  const read = db.all(sql`SELECT seq FROM events ORDER BY seq`).execute();
   await write;
-  expect((await read).rows).toEqual([{ seq: 1 }, { seq: 3 }]);
+  expect(await read).toEqual([{ seq: 1 }, { seq: 3 }]);
   await expect(late!()).rejects.toThrow("closed");
   await expect(
     db.transaction(async (tx) => {
-      await tx.execute(sql`DELETE FROM events`);
+      await tx.run(sql`DELETE FROM events`);
       throw Error("cancel");
     }),
   ).rejects.toThrow("cancel");
-  expect((await db.execute(sql`SELECT count(*) AS n FROM events`)).rows).toEqual([{ n: 2 }]);
+  expect(await db.all(sql`SELECT count(*) AS n FROM events`)).toEqual([{ n: 2 }]);
 });
 
 test("process death releases ownership and only committed WAL entries survive", async () => {
@@ -133,8 +133,8 @@ test("process death releases ownership and only committed WAL entries survive", 
   // Windows reports no POSIX signal. Verify ownership and recovery on every platform.
   if (process.platform !== "win32") expect(child.signalCode).toBe("SIGKILL");
   const { db } = open(path);
-  expect((await db.execute(sql`SELECT seq FROM events`)).rows).toEqual([{ seq: 1 }]);
-  expect((await db.execute(sql`PRAGMA integrity_check`)).rows).toEqual([{ integrity_check: "ok" }]);
+  expect(await db.all(sql`SELECT seq FROM events`)).toEqual([{ seq: 1 }]);
+  expect(await db.all(sql`PRAGMA integrity_check`)).toEqual([{ integrity_check: "ok" }]);
 });
 
 test("a shared sign-in can refresh the same credential", async () => {

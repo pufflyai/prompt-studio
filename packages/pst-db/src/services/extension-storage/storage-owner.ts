@@ -1,7 +1,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { installed_extension_sources, project_extensions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { installed_extension_sources, project_extensions } from "../../db/sqlite/tables";
 import { parseProjectExtensionId, projectExtensionWhere } from "../extension-instances/project-extension-row";
 
 export const getExtensionStorageOwner = async (db: Pick<DbClient, "select">, instanceId: string) => {

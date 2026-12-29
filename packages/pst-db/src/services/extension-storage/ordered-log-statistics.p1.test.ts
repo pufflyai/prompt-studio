@@ -1,10 +1,12 @@
+import type { SQLQueryBindings } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { createDb } from "../../db/connection.pglite";
-import { storage_log_entries as entries, projects } from "../../db/schemas.pg";
+import { sqliteRead } from "../../db/sqlite/driver";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { storage_log_entries as entries, projects } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { logWhere } from "./ordered-log-sql";
 
@@ -22,16 +24,14 @@ const seedProject = async (db: Awaited<ReturnType<typeof createDb>>["db"]) => {
     .insert(projects)
     .values({ id: owner.workbenchId, name: "Statistics", shorthand: "S", created_at: now, updated_at: now });
 };
-const estimatedRows = async (db: Awaited<ReturnType<typeof createDb>>["db"]) => {
-  const result = await db.execute<{ rows: number }>(
-    sql`SELECT reltuples AS rows FROM pg_class WHERE relname = 'log_entries'`,
-  );
-  return Number(result.rows[0]!.rows);
+const entryCount = async (db: Awaited<ReturnType<typeof createDb>>["db"]) => {
+  const result = await db.all<{ rows: number }>(sql`SELECT count(*) AS rows FROM log_entries`);
+  return Number(result[0]!.rows);
 };
 
-test("ordinary log receives share planner maintenance across streams and retain it on cold reopen", async () => {
+test("ordinary log receives persist across streams on cold reopen", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "log-statistics-"));
-  let connection = await createDb({ path: path.join(directory, "db") });
+  let connection = createDb({ path: path.join(directory, "db") });
   try {
     await seedProject(connection.db);
     const first = createDocumentStorageDBService(connection.db);
@@ -48,11 +48,10 @@ test("ordinary log receives share planner maintenance across streams and retain 
         1,
       );
     }
-    await first.flushStatistics();
-    expect(await estimatedRows(connection.db)).toBe(60);
+    expect(await entryCount(connection.db)).toBe(60);
     await connection.close();
-    connection = await createDb({ path: path.join(directory, "db") });
-    expect(await estimatedRows(connection.db)).toBe(60);
+    connection = createDb({ path: path.join(directory, "db") });
+    expect(await entryCount(connection.db)).toBe(60);
     const reopened = createDocumentStorageDBService(connection.db);
     const store = await reopened.logs.stream(owner, {
       name: "runs",
@@ -68,7 +67,7 @@ test("ordinary log receives share planner maintenance across streams and retain 
 });
 
 test("maintained full-writer point reads, updates and selected-ID hydration seek the primary index", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   try {
     await seedProject(connection.db);
     const service = createDocumentStorageDBService(connection.db);
@@ -83,8 +82,7 @@ test("maintained full-writer point reads, updates and selected-ID hydration seek
         [{ sequence: batch + 1, entries: Array.from({ length: 100 }, (_, index) => row(batch * 100 + index)) }],
         batch + 1,
       );
-    await service.flushStatistics();
-    expect(await estimatedRows(connection.db)).toBeGreaterThan(800);
+    expect(await entryCount(connection.db)).toBeGreaterThan(800);
     const where = and(logWhere(entries, address), eq(entries.entry_id, "entry-999"));
     const selected = [
       "entry-990",
@@ -108,13 +106,15 @@ test("maintained full-writer point reads, updates and selected-ID hydration seek
     ];
     for (const query of queries) {
       const statement = query.toSQL();
-      const result = await connection.pglite.query<{ "QUERY PLAN": { Plan: unknown }[] }>(
-        `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${statement.sql}`,
-        statement.params,
-      );
-      const plan = JSON.stringify(result.rows[0]!["QUERY PLAN"][0]!.Plan);
-      expect(plan).toContain('"Index Name":"log_entries_pk"');
-      expect(plan).not.toContain('"Rows Removed by Filter"');
+      const plan = await sqliteRead(connection.db, (db) => {
+        const check = db.prepare(`EXPLAIN QUERY PLAN ${statement.sql}`);
+        try {
+          return check.values(...(statement.params as SQLQueryBindings[]));
+        } finally {
+          check.finalize();
+        }
+      });
+      expect(JSON.stringify(plan)).toContain("SEARCH log_entries");
     }
     expect((await store.lookupMetadata!(selected)).map((entry) => entry.id).sort()).toEqual(selected);
     const other = await service.logs.stream(
@@ -129,8 +129,8 @@ test("maintained full-writer point reads, updates and selected-ID hydration seek
   }
 });
 
-test("cached append retries do not count as changed rows for planner maintenance", async () => {
-  const connection = await createDb({ path: ":memory:" });
+test("cached append retries do not insert duplicate rows", async () => {
+  const connection = createDb({ path: ":memory:" });
   try {
     await seedProject(connection.db);
     const service = createDocumentStorageDBService(connection.db);
@@ -142,11 +142,9 @@ test("cached append retries do not count as changed rows for planner maintenance
     });
     const first = await store.append("first", { id: "first" });
     for (let attempt = 0; attempt < 60; attempt++) expect(await store.append("first", { id: "first" })).toEqual(first);
-    await service.flushStatistics();
-    expect(await estimatedRows(connection.db)).toBe(-1);
+    expect(await entryCount(connection.db)).toBe(1);
     for (let index = 0; index < 50; index++) await store.append(index, { id: `new-${index}` });
-    await service.flushStatistics();
-    expect(await estimatedRows(connection.db)).toBe(51);
+    expect(await entryCount(connection.db)).toBe(51);
   } finally {
     await connection.close();
   }

@@ -1,4 +1,4 @@
-import { type BoardDefault, getBoardDefault, setBoardDefault } from "../services/board-views/board-defaults";
+import { type BoardDefault, getBoardDefault, setBoardDefault } from "../legacy/services/board-views/board-defaults";
 import { releasedBoardExtension } from "./board-owners-upgrade";
 import type { DbClient } from "./connection.pglite";
 import { timestampSortKey } from "./schemas/iso-timestamp";

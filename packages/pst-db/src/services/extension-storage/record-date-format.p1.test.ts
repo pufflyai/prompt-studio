@@ -3,8 +3,6 @@ import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { fingerprint, type Json, type StorageDateFormat, type StorageRecordIndex } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
-import { installDateFormatIndex } from "./record-date-format";
-import { formatCachePrefix } from "./record-format-key";
 
 test("viewer date text and calendar predicates run before page selection and stay current after writes", async () => {
   const f = await createExtensionStorageFixture();
@@ -64,7 +62,7 @@ test("viewer date text and calendar predicates run before page selection and sta
   }
 });
 
-test("transitional date formats repair older caches and keep both record shapes current after edits", async () => {
+test("transitional date formats keep both record shapes current after edits", async () => {
   const fixture = await createExtensionStorageFixture();
   try {
     const owner = { workbenchId: fixture.projectAId, extensionId: "transition-calendar" };
@@ -83,18 +81,6 @@ test("transitional date formats repair older caches and keep both record shapes 
     });
     const query = { index: index.name, formats: { day: format }, fields: ["day"] };
     expect((await records.query(query)).records.map((row) => row.fields.day)).toEqual([20261114, 20261114]);
-    // The earlier hidden index definition lost the legacy prefix when it was persisted.
-    await installDateFormatIndex(fixture.db, owner, {
-      name: formatCachePrefix + JSON.stringify([index.name, await fingerprint(index), await fingerprint(format)]),
-      prefix: index.prefix,
-      fields: {
-        value: {
-          path: ["source"],
-          type: "number",
-          derive: { kind: "date", source: date, format: { locale: "en", timeZone: "UTC", part: "day" } },
-        },
-      },
-    });
     const edit = (operationId: string, due: string) =>
       records.commit({
         operationId,
@@ -112,9 +98,9 @@ test("transitional date formats repair older caches and keep both record shapes 
       ).records
         .map((row) => row.recordId)
         .sort();
-    await edit("edit-before-repair", "2026-11-15");
+    await edit("first-edit", "2026-11-15");
     expect(await matching(20261115)).toEqual(["new:b", "old:a"]);
-    await edit("edit-after-repair", "2026-11-16");
+    await edit("second-edit", "2026-11-16");
     expect(await matching(20261115)).toEqual([]);
     expect(await matching(20261116)).toEqual(["new:b", "old:a"]);
     expect(await matching(20261201)).toEqual([]);
@@ -125,12 +111,12 @@ test("transitional date formats repair older caches and keep both record shapes 
   }
 });
 
-test("a revision-only query does not backfill date formats", async () => {
+test("a revision-only query does not fetch records for date formatting", async () => {
   const fixture = await createExtensionStorageFixture();
   try {
-    let backfillReads = 0;
+    const reads: (number | undefined)[] = [];
     const service = createDocumentStorageDBService(fixture.db, undefined, (event) => {
-      if (event.phase === "format-index-records-read") backfillReads += event.records ?? 0;
+      if (event.phase === "records-queried") reads.push(event.materialized);
     });
     const records = service.open({ owner: { workbenchId: fixture.projectAId, extensionId: "dates" } }).records;
     await records.defineIndexes([{ name: "dates", fields: { date: { path: ["date"], type: "string" } } }]);
@@ -142,10 +128,10 @@ test("a revision-only query does not backfill date formats", async () => {
     };
     const empty = await records.query({ ...query, limit: 0 });
     expect(empty.records).toEqual([]);
-    expect(backfillReads).toBe(0);
+    expect(reads).toEqual([0]);
     const page = await records.query({ ...query, limit: 1, revision: empty.revision });
     expect(page.records.map(({ fields }) => fields.day)).toEqual([20261114]);
-    expect(backfillReads).toBe(1);
+    expect(reads).toEqual([0, 1]);
   } finally {
     await fixture.close();
   }
@@ -179,7 +165,7 @@ test("public index names in the old format prefix survive catalog and format pre
   }
 });
 
-test("active root and related date formats survive eviction of older viewer caches", async () => {
+test("root and related date formats remain correct after many viewer locales", async () => {
   const fixture = await createExtensionStorageFixture();
   try {
     const records = createDocumentStorageDBService(fixture.db).open({

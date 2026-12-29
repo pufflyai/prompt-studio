@@ -2,9 +2,9 @@ import { and, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { WorkspaceQuery } from "pst-api-contracts";
 import type { ExtensionSessionQuery } from "pst-api-contracts/extension-kernel";
 import type { StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { storage_personal_history as history } from "../../db/schemas.pg";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import type { DbClient } from "../../db/client";
+import { storage_personal_history as history } from "../../db/sqlite/tables";
+
 import { pageBoundary, pageLimit, queryPage } from "../query-page";
 import { decodeSessionQueryCursor } from "../sessions/session-query";
 import { sessionAnchorCondition, workspaceAnchorCondition } from "../sessions/workspace-anchor-query";
@@ -21,7 +21,7 @@ type Row = Record<string, unknown> & {
 };
 const decodeRow = (value: unknown): Row => (typeof value === "string" ? JSON.parse(value) : (value as Row));
 const field = (name: string) => sql<string>`${history.value}->>${name}`;
-const activity = sql<string>`greatest(${field("created_at")}, ${field("updated_at")}, ${field("last_request_started")}, ${field("last_request_ended")})`;
+const activity = sql<string>`max(coalesce(${field("created_at")},''), coalesce(${field("updated_at")},''), coalesce(${field("last_request_started")},''), coalesce(${field("last_request_ended")},''))`;
 const order = (input: ExtensionSessionQuery) => {
   if (input.orderBy === "lastActivity") return activity;
   return field(input.orderBy === "updated" ? "updated_at" : "created_at");
@@ -38,23 +38,11 @@ const ownerWhere = (owner: StorageOwner, login: Login, kind: string) =>
 
 const sessionConditions = (owner: StorageOwner, login: Login, input: ExtensionSessionQuery) => {
   const conditions = [ownerWhere(owner, login, "sessions")];
-  if (!input.includeArchived)
-    conditions.push(
-      dialectExpression(
-        sql`coalesce(${field("archived")}, 'false') = 'false'`,
-        sql`NOT coalesce(${field("archived")},0)`,
-      ),
-    );
+  if (!input.includeArchived) conditions.push(sql`NOT coalesce(${field("archived")},0)`);
   if (input.status) conditions.push(inArray(field("status"), input.status));
   if (input.agent) conditions.push(sql`${field("agent")} = ${input.agent}`);
   if (input.ids) conditions.push(inArray(history.record_id, input.ids));
-  if (input.search)
-    conditions.push(
-      dialectExpression(
-        sql`position(lower(${input.search}) in lower(${field("title")})) > 0`,
-        sql`instr(unicode_lower(${field("title")}),unicode_lower(${input.search})) > 0`,
-      ),
-    );
+  if (input.search) conditions.push(sql`instr(unicode_lower(${field("title")}),unicode_lower(${input.search})) > 0`);
   if (input.createdFrom) conditions.push(sql`${field("created_at")} >= ${new Date(input.createdFrom).toISOString()}`);
   if (input.createdTo) conditions.push(sql`${field("created_at")} <= ${new Date(input.createdTo).toISOString()}`);
   if (input.updatedFrom) conditions.push(sql`${field("updated_at")} >= ${new Date(input.updatedFrom).toISOString()}`);
@@ -89,10 +77,7 @@ export const queryPersonalSessions = async (
   const cursor = input.cursor ? decodeSessionQueryCursor(input.cursor, owner.workbenchId, input.orderBy) : null;
   if (cursor) conditions.push(sql`(${order(input)}, ${field("id")}) < (${cursor.timestamp}, ${cursor.id})`);
   const value = input.workspaceId
-    ? dialectExpression(
-        sql`${history.value} || jsonb_build_object('workspace_id', ${input.workspaceId}::text)`,
-        sql`json_set(${history.value},'$.workspace_id',${input.workspaceId})`,
-      )
+    ? sql`json_set(${history.value},'$.workspace_id',${input.workspaceId})`
     : history.value;
   const query = db
     .select({
@@ -142,12 +127,7 @@ export const queryPersonalWorkspaces = async (
     .where(
       and(
         ownerWhere(owner, login, "workspaces"),
-        input.includeArchived
-          ? undefined
-          : dialectExpression(
-              sql`coalesce(${field("archived")}, 'false') = 'false'`,
-              sql`NOT coalesce(${field("archived")},0)`,
-            ),
+        input.includeArchived ? undefined : sql`NOT coalesce(${field("archived")},0)`,
         sql`${field("deleted_at")} is null`,
         after ? sql`${field("id")} > ${after}` : undefined,
         input.anchors !== undefined

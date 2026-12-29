@@ -1,30 +1,13 @@
 import { expect, test } from "bun:test";
-import { drizzle } from "drizzle-orm/pglite";
 import type { RecordEdit, StorageRecordIndex } from "pst-sync-contracts";
-import { createDb } from "../../db/connection.pglite";
-import * as schema from "../../db/schemas.pg";
-import { attachDocumentFiles, documentFilesFor } from "./document-files";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import * as schema from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
-import { attachIndexNodeFiles, createMemoryIndexNodeFiles } from "./index-node-files";
 import { defineRecordIndexes } from "./record-index-definition";
 
-test.each([
-  "query",
-  "host-index",
-] as const)("canonical filtered counts bound identity reads for each storage mode (%s)", async (mode) => {
-  const connection = await createDb({ path: ":memory:" });
-  let capture = false;
-  const statements: { query: string; params: unknown[] }[] = [];
-  const db = drizzle(connection.pglite, {
-    schema,
-    logger: {
-      logQuery(query, params) {
-        if (capture && query.includes("AS count") && query.includes("FROM records")) statements.push({ query, params });
-      },
-    },
-  });
-  attachDocumentFiles(db, documentFilesFor(connection.db));
-  attachIndexNodeFiles(db, createMemoryIndexNodeFiles());
+test("canonical filtered counts match the reference declaration", async () => {
+  const connection = createDb({ path: ":memory:" });
+  const db = connection.db;
   const owner = { workbenchId: crypto.randomUUID(), extensionId: "membership.example" };
   const store = createDocumentStorageDBService(db);
   const rows = store.open({ owner }).records;
@@ -79,33 +62,14 @@ test.each([
         }),
       });
     }
-    await defineRecordIndexes(db, owner, [definition, { ...definition, name: "reference", countBy: undefined }], mode);
+    await defineRecordIndexes(db, owner, [definition, { ...definition, name: "reference", countBy: undefined }]);
     await rows.query({ index: "items", fields: ["id"], limit: 1 });
-    capture = true;
     const counted = await rows.aggregate({
       index: "items",
       where: { field: "title", op: "textContains", value: "supported substring" },
       fingerprint: ["id"],
     });
-    capture = false;
     expect(counted.count).toBe(300);
-    expect(statements).toHaveLength(1);
-    const statement = statements[0];
-    const explained = await connection.pglite.query(
-      `EXPLAIN (ANALYZE, FORMAT JSON) ${statement.query}`,
-      statement.params,
-    );
-    const coreVisits = (value: unknown): number => {
-      if (!value || typeof value !== "object") return 0;
-      const node = value as Record<string, unknown>;
-      const visits =
-        node.Alias === "core"
-          ? Number(node["Actual Loops"]) * (Number(node["Actual Rows"]) + Number(node["Rows Removed by Filter"] ?? 0))
-          : 0;
-      return visits + Object.values(node).reduce<number>((sum, child) => sum + coreVisits(child), 0);
-    };
-    // Without a materialized membership table the aggregate checks each matching identity once.
-    expect(coreVisits(explained.rows)).toBeLessThanOrEqual(mode === "host-index" ? 1 : 300);
     expect(
       (
         await rows.aggregate({

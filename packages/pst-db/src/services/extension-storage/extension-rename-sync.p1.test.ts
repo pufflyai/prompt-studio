@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq, getTableColumns } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { extensionTransportName } from "pst-api-contracts/extension-host";
 import { createSyncSpace } from "pst-sync/encryption";
 import { createLogStreamSync } from "pst-sync/logs";
 import { createDocumentSync, createRecordStreamSync } from "pst-sync/relay";
-import { createDb } from "../../db/connection.pglite";
-import * as s from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import * as s from "../../db/sqlite/tables";
 import { migrateExtensionIdentities } from "../extension-identity-migration";
 import { captureDocumentFiles, restoreDocumentBackup } from "./document-history.fixture";
 import { createDocumentStorageDBService } from "./document-storage";
@@ -43,8 +43,8 @@ afterEach(
 const current = "pstdio.notes";
 const historical = "pstdio.pstdio-notes";
 // Capture real authored state before migration, in FK order, rather than fabricating wire envelopes.
-const tables: PgTable[] = [
-  s.storage_ordered_operations,
+const tables: SQLiteTable[] = [
+  s.operations,
 
   s.records,
 ];
@@ -78,7 +78,7 @@ async function assertRenamedDevicesConverge() {
   // The clean join stays empty and disconnected until its original join point below.
   const databases = await Promise.all(
     Array.from({ length: 5 }, async () => {
-      const connection = await createDb({ path: ":memory:" });
+      const connection = createDb({ path: ":memory:" });
       cleanup.push(connection.close);
       return connection.db;
     }),
@@ -215,9 +215,9 @@ async function assertRenamedDevicesConverge() {
         new Map([[numericOwner!.id, copiedOwner!.id]]),
       );
     });
-    const before = await db.select().from(s.storage_ordered_operations);
+    const before = await db.select().from(s.operations);
     await migrateExtensionIdentities(db);
-    const after = await db.select().from(s.storage_ordered_operations);
+    const after = await db.select().from(s.operations);
     expect(after).toEqual(before);
     await migrateExtensionIdentities(db);
     return connect(db);

@@ -1,48 +1,15 @@
-import type { PGlite } from "@electric-sql/pglite";
 import { eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import type { StorageOwner } from "pst-sync";
 import * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
-import { attachDatabaseAuthority } from "../../db/database-authority";
-import * as schema from "../../db/schemas.pg";
-import { documents, file_projections, owners } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { documents, file_projections, owners } from "../../db/sqlite/tables";
 import { exportDocumentFiles } from "./document-file-export";
 import { insertFileDocument, loadFileDocument, readFileDocumentHead } from "./document-file-persistence";
-import {
-  createDocumentFiles,
-  documentFilesFor,
-  trackDocumentFiles,
-  withDocumentFileTransaction,
-} from "./document-files";
+import { documentFilesFor, trackDocumentFiles, withDocumentFileTransaction } from "./document-files";
 import { localDocumentKey } from "./document-kind";
-import { createDocumentStorageDBService } from "./document-storage";
 import { externalRoomId, nativeKeyFromId } from "./native-document-files";
 
 type Client = DbClient | Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 
-/** Write fixture data to a stopped, already-migrated home without running candidate migrations. */
-export const openClosedDocumentStorage = (engine: PGlite, path: string) => {
-  const db = drizzle(engine, { schema });
-  attachDatabaseAuthority(db, path);
-  documentFilesFor(db, path);
-  return createDocumentStorageDBService(db);
-};
-
-/** Inspect only an already-migrated, stopped home; never run admission as part of a packaged assertion. */
-export const readClosedDocumentText = async (db: PGlite, path: string, owner: StorageOwner, key: string) => {
-  const { rows } = await db.query<typeof documents.$inferSelect>(
-    "SELECT d.* FROM documents d JOIN owners o ON o.id=d.owner_id WHERE o.project_id=$1 AND o.extension_id=$2 AND d.key=$3",
-    [owner.workbenchId, owner.extensionId, key],
-  );
-  if (rows.length !== 1) throw new Error(`The migrated file document is missing: ${key}`);
-  const loaded = await loadFileDocument(createDocumentFiles(`${path}-documents`), owner.workbenchId, rows[0]!);
-  try {
-    return loaded.document.getText("content").toString();
-  } finally {
-    loaded.document.destroy();
-  }
-};
 export interface SavedDocumentFixture {
   owner_id: number;
   document_id: string;
@@ -149,9 +116,9 @@ export const restoreDocumentBackup = (
     for (const { row, project, files: closure, projections } of ordered) {
       const ownerId = ownerIds ? ownerIds.get(row.owner_id) : row.owner_id;
       if (ownerId === undefined) throw new Error("The document backup owner is missing");
-      const {
-        rows: [allocated],
-      } = await tx.execute<{ id: string }>(sql`SELECT nextval(pg_get_serial_sequence('documents','id'))::text AS id`);
+      const [allocated] = await tx.all<{ id: number }>(
+        sql`SELECT coalesce((SELECT seq FROM sqlite_sequence WHERE name='documents'),0)+1 AS id`,
+      );
       const id = Number(allocated!.id);
       trackDocumentFiles(tx, project, id);
       await restoreClosure(files, project, id, closure);

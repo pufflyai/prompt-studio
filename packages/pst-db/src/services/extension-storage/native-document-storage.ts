@@ -9,7 +9,7 @@ import {
   validateTextEditorState,
 } from "pst-sync/text";
 import * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import type { DocumentTransactions } from "./document-transactions";
 import { readNativeTextSnapshot } from "./native-text-snapshot";
 import { orderedNativeRevision, orderedNativeSnapshot } from "./ordered-native-field";

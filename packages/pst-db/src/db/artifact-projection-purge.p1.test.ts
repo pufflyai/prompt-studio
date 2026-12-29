@@ -3,9 +3,9 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { projectExtensionId } from "../services/extension-instances/project-extension-row";
-import { createArtifactFileProjectionsDBService } from "../services/extension-storage/artifact-file-projections";
-import { createExtensionUserDataDBService } from "../services/extension-user-data/extension-user-data";
+import { projectExtensionId } from "../legacy/services/extension-instances/project-extension-row";
+import { createArtifactFileProjectionsDBService } from "../legacy/services/extension-storage/artifact-file-projections";
+import { createExtensionUserDataDBService } from "../legacy/services/extension-user-data/extension-user-data";
 import { createDb } from "./connection.pglite";
 import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";
 

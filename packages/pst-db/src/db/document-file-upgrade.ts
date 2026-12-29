@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import { withDocumentFileBatch } from "../services/extension-storage/document-file-context";
 import {
   type FileDocumentInput,
   insertFileDocuments,
   readFileDocumentHead,
-} from "../services/extension-storage/document-file-persistence";
+} from "../legacy/services/extension-storage/document-file-persistence";
+import { withDocumentFileBatch } from "../services/extension-storage/document-file-context";
 import {
   type DocumentFileHead,
   documentFilesFor,

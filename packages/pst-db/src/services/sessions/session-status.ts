@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries, sessions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { session_queue_entries, sessions } from "../../db/sqlite/tables";
 import { sessionColumns } from "../legacy-resource-links";
 import { settleSubmissions } from "../session-queue-entries/submissions";
 import { insertSessionExit } from "./session-exit";
@@ -44,7 +44,7 @@ export const updateSessionStatus = async (
   options?: SessionStatusGuards,
 ) =>
   db.transaction(async (tx) => {
-    const [current] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, id)).for("update");
+    const [current] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, id));
     if (!current) return null;
     if (!matchesGuards(current, options)) return null;
     const terminal = isTerminalStatus(status);

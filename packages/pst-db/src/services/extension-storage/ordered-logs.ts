@@ -4,13 +4,12 @@ import type { SyncSpace } from "pst-sync/encryption";
 import { createLogCollection, type LogDirectoryEntry, type LogRemote, type LogStreamStore } from "pst-sync/logs";
 import type { OrderedIndexBlobs } from "pst-sync/relay";
 import type { Json, StorageLogDefinition } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import { createEnvironmentDBService } from "../environment/environment";
 import { indexNodeFilesFor } from "./index-node-files";
 import { createLogIndexCache } from "./log-index-cache";
 import { hasOrderedLogPending } from "./ordered-log-pending";
 import type { LogPayloads } from "./ordered-log-sql";
-import { orderedLogStatistics } from "./ordered-log-statistics";
 import { createOrderedLogStore } from "./ordered-log-store";
 
 type Connector = (entry: LogDirectoryEntry, store: LogStreamStore) => Promise<LogRemote>;
@@ -82,7 +81,6 @@ export const createOrderedLogs = (
       await register(owner, entry);
       return (await stream(owner, entry)).appendMany(values.map((value) => ({ value })));
     },
-    flushStatistics: orderedLogStatistics(db).flush,
     writerId: async () => (await environment.get()).environmentId,
     directory,
     stream,

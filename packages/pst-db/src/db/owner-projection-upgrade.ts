@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
 import type { DbClient } from "./connection.pglite";
 import { owners } from "./schemas.pg";
 import { prepareUpgradeSnapshot } from "./upgrade-snapshot";

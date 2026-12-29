@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { jsonPointer, type OrderedOperation, type OrderedSkip } from "pst-sync/records";
-import { records as current } from "../../db/schemas.pg";
+import { records as current } from "../../db/sqlite/tables";
 import type { OrderedJournal } from "./ordered-journal";
 import { saveOrderedMarker } from "./ordered-native-metadata";
 import { pendingOrderedOperations } from "./ordered-pending";

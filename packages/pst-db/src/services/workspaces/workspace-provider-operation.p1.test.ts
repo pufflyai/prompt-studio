@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createProjectsDBService } from "../projects/projects";
 import { createWorkspacesDBService } from "./workspaces";
 
@@ -8,7 +8,7 @@ let workspacesService: ReturnType<typeof createWorkspacesDBService>;
 let projectId: string;
 
 beforeEach(async () => {
-  const result = await createDb({ path: ":memory:" });
+  const result = createDb({ path: ":memory:" });
   close = result.close;
   const projectsService = createProjectsDBService(result.db);
   projectId = (await projectsService.create({ name: "prompt-studio" })).id;

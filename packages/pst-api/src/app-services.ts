@@ -9,7 +9,6 @@ import { createAppPersonalHistory, createAppSettingsService, createCoreDomainSer
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
 import { registerApi } from "./app-routing";
 import {
-  closeAppDatabase,
   createAppTerminalSupervisor,
   startAppArtifactMountWatch,
   startAppExtensionScheduler,
@@ -326,7 +325,7 @@ export const buildApp = async (
       artifactMountWatch,
       automationService,
       terminalSupervisor,
-      closeDb: () => closeAppDatabase(deps, closeDb),
+      closeDb,
     });
     const connected = await account.connectAccountRelay({ app, close, deps, eventBus });
     stopDeadRowCleanup = database.startCleanup(requestQuietPeriod.isQuiet);

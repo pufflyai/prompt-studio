@@ -3,8 +3,8 @@ import { createSyncSpace } from "pst-sync/encryption";
 import { coreOwnerId } from "pst-sync/records";
 import { createRecordStreamSync } from "pst-sync/relay";
 import { type Json, type RecordEdit, storageLimits, storageRecordBytes } from "pst-sync-contracts";
-import { createDb } from "../db/connection.pglite";
-import { projects } from "../db/schemas.pg";
+import { createSqliteDb as createDb } from "../db/sqlite/open";
+import { projects } from "../db/sqlite/tables";
 import { createExtensionResourceSequencesDBService } from "./extension-resource-sequences";
 import { createDocumentStorageDBService } from "./extension-storage/document-storage";
 import { createRelay } from "./extension-storage/record-stream-relay.fixture";
@@ -23,7 +23,7 @@ const pair = async (count = 2, joined = false) => {
   const documentId = await space.documentId(JSON.stringify([coreOwnerId, "record-stream"]));
   const devices = await Promise.all(
     Array.from({ length: count }, async () => {
-      const connection = await createDb({ path: ":memory:" });
+      const connection = createDb({ path: ":memory:" });
       const now = new Date().toISOString();
       await connection.db
         .insert(projects)
@@ -64,7 +64,6 @@ const pair = async (count = 2, joined = false) => {
     },
     close: async () => {
       for (const device of devices) {
-        await device.documents.flushStatistics();
         await device.close();
       }
     },
@@ -478,7 +477,7 @@ const numberBoundary = (limit: "record" | "group") => {
 };
 
 for (const limit of ["record", "group"] as const) {
-  // The group case exercises a full 4 MiB commit boundary across two PGlite replicas.
+  // The group case exercises a full 4 MiB commit boundary across two SQLite replicas.
   const timeout = limit === "group" && process.platform === "linux" ? 10_000 : undefined;
   const name = `number repair crossing the ${limit} limit suppresses pending optimism and refuses the atomic group`;
   const verifyBoundary = async () => {

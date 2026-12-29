@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, inArray, isNull, notInArray } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { files as fileRows, skills } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { files as fileRows, skills } from "../../db/sqlite/tables";
 import { type PageQuery, pageBoundary, pageLimit } from "../query-page";
 
 type SkillRow = typeof skills.$inferSelect;
@@ -90,7 +90,6 @@ const replaceSkillFiles = async (
           ),
         )
         .orderBy(fileRows.id)
-        .for("update")
     : [];
   if (
     rows.length !== files.length ||

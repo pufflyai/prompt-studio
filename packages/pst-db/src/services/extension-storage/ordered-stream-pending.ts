@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import { owners } from "../../db/schemas.pg";
+import { owners } from "../../db/sqlite/tables";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { canonicalRecordPredicate } from "./ordered-record-row";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";

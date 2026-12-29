@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import { storage_log_entries as entries, owners } from "../../db/schemas.pg";
+import { storage_log_entries as entries, owners } from "../../db/sqlite/tables";
 import { logWhere } from "./ordered-log-sql";
 import type { PersonalIndexAccepted, PersonalIndexDelta } from "./personal-history-index";
 import { applyPersonalIndexRows, type PersonalIndexTransaction } from "./personal-history-index-rows";
@@ -15,7 +15,7 @@ export const applyPendingPersonalIndex = async (
   changes: { delta: PersonalIndexDelta; pendingId: string }[],
 ) => {
   await ensureStorageOwner(tx, owner);
-  await tx.select().from(owners).where(storageOwnerWhere(owner)).for("update");
+  await tx.select().from(owners).where(storageOwnerWhere(owner));
   const changed: Awaited<ReturnType<typeof applyPersonalIndexRows>> = [];
   for (let offset = 0; offset < changes.length; offset += 100) {
     const page = changes.slice(offset, offset + 100);

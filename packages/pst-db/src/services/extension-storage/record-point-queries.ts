@@ -2,8 +2,8 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import type { NativeRecordSources } from "pst-sync/records";
 import { fingerprint, type StorageRecord } from "pst-sync-contracts";
-import type { DbClient } from "../../db/connection.pglite";
-import { records as current } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { records as current } from "../../db/sqlite/tables";
 import { withDocumentFileTransaction } from "./document-files";
 import type { NativeProjectedRecord } from "./native-record-projection";
 import { decodeProjectionValue } from "./record-projection-codec";
@@ -130,7 +130,7 @@ export const listProjectedRecords = async (connection: Reader, owner: StorageOwn
     await connection
       .select(projectedColumns)
       .from(current)
-      .where(and(currentWhere(owner), eq(current.deleted, false), sql`starts_with(${current.record_id}, ${prefix})`))
+      .where(and(currentWhere(owner), eq(current.deleted, false), sql`instr(${current.record_id}, ${prefix})=1`))
   )
     .map(asRecord)
     .sort((left, right) => {

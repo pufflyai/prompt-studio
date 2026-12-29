@@ -3,8 +3,8 @@ import { createSyncSpace, openBlob } from "pst-sync/encryption";
 import { createLogStreamSync } from "pst-sync/logs";
 import type { StorageLogEntry } from "pst-sync-contracts";
 import * as Y from "yjs";
-import { createDb } from "../../db/connection.pglite";
-import { projects, storage_log_entries } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects, storage_log_entries } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createOrderedLogs } from "./ordered-logs";
 import { createRelay } from "./record-stream-relay.fixture";
@@ -23,7 +23,7 @@ const fixture = async (tail = false) => {
   });
   const relays = new Map<string, ReturnType<typeof createRelay>>();
   const device = async () => {
-    const connection = await createDb({ path: ":memory:" });
+    const connection = createDb({ path: ":memory:" });
     cleanup.push(connection.close);
     const now = new Date().toISOString();
     await connection.db.insert(projects).values({ id, name: "Logs", shorthand: "L", created_at: now, updated_at: now });

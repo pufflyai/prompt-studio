@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createEnvironmentDBService } from "../services/environment/environment";
+import { createEnvironmentDBService } from "../legacy/services/environment/environment";
 import { createDb, resolvePgliteOptions } from "./connection.pglite";
 
 const originalDbPath = process.env.PSTDIO_DB_PATH;

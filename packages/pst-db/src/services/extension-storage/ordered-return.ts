@@ -12,9 +12,8 @@ import {
   readOrderedPath,
 } from "pst-sync/records";
 import { canonicalJson, type Json } from "pst-sync-contracts";
-import { documents } from "../../db/schemas/documents";
-import { storage_ordered_operations as operations, owners } from "../../db/schemas.pg";
-import { isSqlite } from "../../db/sqlite/driver";
+import { operations, owners } from "../../db/sqlite/tables";
+import { documents } from "../../db/sqlite/tables/documents";
 import type { OrderedJournal } from "./ordered-journal";
 import { isOrderedNativeRequest } from "./ordered-native-identity";
 import { readOrderedMarker, saveOrderedMarker } from "./ordered-native-metadata";
@@ -300,18 +299,11 @@ const foldScope = async (journal: OrderedJournal, tx: OrderedTransaction, owner:
 };
 
 const unfoldedRecords = async (tx: Pick<OrderedTransaction, "selectDistinct">, owner: StorageOwner) => {
-  if (isSqlite(tx)) {
-    const rows = await tx
-      .selectDistinct({ touches: operations.touches })
-      .from(operations)
-      .where(and(pendingWhere(owner), eq(operations.delivered, false), unfolded));
-    return [...new Set(rows.flatMap((row) => row.touches))];
-  }
   const rows = await tx
-    .selectDistinct({ recordId: sql<string>`unnest(${operations.touches})` })
+    .selectDistinct({ touches: operations.touches })
     .from(operations)
     .where(and(pendingWhere(owner), eq(operations.delivered, false), unfolded));
-  return rows.map((row) => row.recordId);
+  return [...new Set(rows.flatMap((row) => row.touches))];
 };
 
 /** Fold every unsent save of this owner, a bounded page of records at a time. */

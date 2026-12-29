@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, like } from "drizzle-orm";
-import { createDb } from "../../db/connection.pglite";
-import { documents, owners } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { documents, owners } from "../../db/sqlite/tables";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture, populateExtensionStorageFixture } from "./extension-storage.fixture";
 import { withOrderedOwner } from "./ordered-journal";
@@ -75,8 +75,6 @@ test("private retained pages split bounded groups, preserve large identities and
       ).toBeUndefined();
     });
   } finally {
-    await storage.flushStatistics();
-    await f.svc.flushStatistics();
     await f.close();
   }
 });
@@ -109,7 +107,6 @@ test("retained page changes roll back together and owner deletion prevents an ol
       expect(await createRetainedPages(tx, owner, "authorship").get("command")).toBeUndefined();
     });
   } finally {
-    await f.svc.flushStatistics();
     await f.close();
   }
 });
@@ -117,7 +114,7 @@ test("retained page changes roll back together and owner deletion prevents an ol
 test("private disk retention survives reopening and damaged or missing child pages fail closed", async () => {
   const root = await mkdtemp(join(tmpdir(), "retained-pages-"));
   const path = join(root, "database");
-  let connection = await createDb({ path });
+  let connection = createDb({ path });
   const f = await populateExtensionStorageFixture(connection);
   const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };
   const read = () =>
@@ -130,9 +127,8 @@ test("private disk retention survives reopening and damaged or missing child pag
         { key: "record", value: { body: "before deletion", stamps: ["exact"] } },
       ]);
     });
-    await f.svc.flushStatistics();
     await connection.close();
-    connection = await createDb({ path });
+    connection = createDb({ path });
     expect(await read()).toEqual({ body: "before deletion", stamps: ["exact"] });
     await withOrderedOwner(connection.db, owner, async (_journal, tx) => {
       await saveOrderedMarker(tx, owner, retainedPageKey("tombstones", ""), {

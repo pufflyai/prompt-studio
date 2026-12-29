@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
-import type { DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
 import {
   defaultLocalWorkspaceCapabilities,
   folderWorkspaceCapabilities,
@@ -9,7 +9,7 @@ import {
   type WorkspaceProviderRef,
   type WorkspaceProviderState,
   workspaces,
-} from "../../db/schemas.pg";
+} from "../../db/sqlite/tables";
 import { workspaceColumns, writeLegacyResourceLinks } from "../legacy-resource-links";
 
 export type JsonObject = Record<string, unknown>;

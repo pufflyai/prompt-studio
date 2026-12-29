@@ -5,12 +5,16 @@ import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { createDb, type DbClient } from "../../db/connection.pglite";
+import { sql } from "drizzle-orm";
+import { idleCollection } from "../../db/attach-files";
+import type { DbClient } from "../../db/client";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
 import { createProjectsDBService } from "../projects/projects";
 import { createExtensionStorageDBService } from "./extension-storage";
 import { populateExtensionStorageFixture } from "./extension-storage.fixture";
+import { indexNodeFilesFor } from "./index-node-files";
 import {
   createRecoveryFiles,
   decompressRecoveryBytes,
@@ -34,13 +38,22 @@ const registerOwner = async (db: DbClient, projectId: string, extensionId: strin
   });
 };
 
+const collectIdleFiles = async (db: DbClient) => {
+  const collector = idleCollection(db, indexNodeFilesFor(db));
+  try {
+    await collector.run(() => false);
+  } finally {
+    await collector.close();
+  }
+};
+
 test("recovery copies live in verified files, survive reopen and restore, and leave with their project", async () => {
   const root = await mkdtemp(join(tmpdir(), "recovery-files-"));
   const path = join(root, "database");
   let connection: Awaited<ReturnType<typeof createDb>> | undefined;
   let storage: ReturnType<typeof createExtensionStorageDBService> | undefined;
   try {
-    connection = await createDb({ path });
+    connection = createDb({ path });
     const fixture = await populateExtensionStorageFixture(connection);
     storage = fixture.svc;
     const projectId = fixture.projectAId;
@@ -52,13 +65,12 @@ test("recovery copies live in verified files, survive reopen and restore, and le
     await (await storage.open({ owner })).setDataVersion("notes", 1);
     await storage.recovery.capture(projectId, new Date("2026-11-22T10:00:00.000Z"));
     const point = (await storage.recovery.list(projectId)).find((row) => row.hours === 24)!;
-    const byteColumns = await connection.pglite.query(
-      "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='recovery_point_owners' AND data_type='bytea'",
+    const byteColumns = await connection.db.all(
+      "SELECT name FROM pragma_table_info('recovery_point_owners') WHERE type='BLOB'",
     );
-    expect(byteColumns.rows).toEqual([]);
-    const { rows: references } = await connection.pglite.query<{ hours: number; sha256: string; bytes: number }>(
-      "SELECT hours,sha256,bytes FROM recovery_point_owners WHERE project_id=$1 ORDER BY hours",
-      [projectId],
+    expect(byteColumns).toEqual([]);
+    const references = await connection.db.all<{ hours: number; sha256: string; bytes: number }>(
+      sql`SELECT hours,sha256,bytes FROM recovery_point_owners WHERE project_id=${projectId} ORDER BY hours`,
     );
     expect(references).toHaveLength(3);
     const folders = await readdir(`${path}-recovery`);
@@ -71,10 +83,10 @@ test("recovery copies live in verified files, survive reopen and restore, and le
     }
     const orphan = join(folder, "24", `${"a".repeat(64)}.json.gz`);
     await writeFile(orphan, "uncommitted recovery write");
-    await storage.flushStatistics();
     await connection.close();
-    connection = await createDb({ path });
+    connection = createDb({ path });
     storage = createExtensionStorageDBService(connection.db);
+    await collectIdleFiles(connection.db);
     expect(existsSync(orphan)).toBe(false);
     const reopened = (await storage.open({ owner })).records;
     await reopened.commit({ operationId: "changed", edits: [{ recordId: "ticket", replace: { title: "Changed" } }] });
@@ -83,12 +95,10 @@ test("recovery copies live in verified files, survive reopen and restore, and le
     expect((await reopened.read("ticket")).value).toEqual(saved);
     expect(await storage.openTextDocument({ owner, fileId: "notes" }).read()).toBe("Saved text\0🦉");
     expect(await (await storage.open({ owner })).dataVersion("notes")).toBe(1);
-    await storage.flushStatistics();
     await createProjectsDBService(connection.db).hardDelete(projectId);
     expect(existsSync(folder)).toBe(false);
     expect(await createProjectsDBService(connection.db).get(fixture.projectBId)).not.toBeNull();
   } finally {
-    await storage?.flushStatistics();
     await connection?.close();
     await rm(root, { recursive: true, force: true });
   }
@@ -96,7 +106,7 @@ test("recovery copies live in verified files, survive reopen and restore, and le
 
 test("recovery rotation budgets the stored files when three due points do not fit", async () => {
   const root = await mkdtemp(join(tmpdir(), "recovery-file-budget-"));
-  const connection = await createDb({ path: join(root, "database") });
+  const connection = createDb({ path: join(root, "database") });
   let storage: ReturnType<typeof createExtensionStorageDBService> | undefined;
   try {
     const fixture = await populateExtensionStorageFixture(connection);
@@ -112,24 +122,20 @@ test("recovery rotation budgets the stored files when three due points do not fi
     });
     const start = new Date("2026-11-22T10:00:00.000Z");
     await storage.recovery.capture(owner.workbenchId, start);
-    const {
-      rows: [reference],
-    } = await connection.pglite.query<{ bytes: number }>(
-      "SELECT bytes FROM recovery_point_owners WHERE project_id=$1 AND hours=12",
-      [owner.workbenchId],
+    const [reference] = await connection.db.all<{ bytes: number }>(
+      sql`SELECT bytes FROM recovery_point_owners WHERE project_id=${owner.workbenchId} AND hours=12`,
     );
     free = Number(reference!.bytes) * 3 - 1;
     await storage.recovery.capture(owner.workbenchId, new Date(start.getTime() + 24 * 3_600_000));
     expect((await storage.recovery.list(owner.workbenchId)).map((point) => point.hours)).toEqual([12]);
   } finally {
-    await storage?.flushStatistics();
     await connection.close();
     await rm(root, { recursive: true, force: true });
   }
 });
 
 test("identical owner copies share the file budget without discarding due recovery points", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   let storage: ReturnType<typeof createExtensionStorageDBService> | undefined;
   try {
     const fixture = await populateExtensionStorageFixture(connection);
@@ -145,27 +151,25 @@ test("identical owner copies share the file budget without discarding due recove
     }
     const start = new Date("2026-11-22T10:00:00.000Z");
     await storage.recovery.capture(fixture.projectAId, start);
-    const { rows } = await connection.pglite.query<{ sha256: string; bytes: number }>(
-      "SELECT DISTINCT sha256,bytes FROM recovery_point_owners WHERE project_id=$1",
-      [fixture.projectAId],
+    const rows = await connection.db.all<{ sha256: string; bytes: number }>(
+      sql`SELECT DISTINCT sha256,bytes FROM recovery_point_owners WHERE project_id=${fixture.projectAId}`,
     );
     expect(rows).toHaveLength(1);
     free = Number(rows[0]!.bytes) * 3;
     await storage.recovery.capture(fixture.projectAId, new Date(start.getTime() + 24 * 3_600_000));
     expect((await storage.recovery.list(fixture.projectAId)).map((point) => point.hours)).toEqual([1, 12, 24]);
   } finally {
-    await storage?.flushStatistics();
     await connection.close();
   }
 });
 
-test("a failed recovery transaction preserves committed copies and collects its orphan on reopen", async () => {
+test("a failed recovery transaction preserves committed copies and collects its orphan during idle cleanup after reopen", async () => {
   const root = await mkdtemp(join(tmpdir(), "recovery-file-rollback-"));
   const path = join(root, "database");
   let connection: Awaited<ReturnType<typeof createDb>> | undefined;
   let storage: ReturnType<typeof createExtensionStorageDBService> | undefined;
   try {
-    connection = await createDb({ path });
+    connection = createDb({ path });
     const fixture = await populateExtensionStorageFixture(connection);
     storage = fixture.svc;
     const owner = { workbenchId: fixture.projectAId, extensionId: "ext.example" };
@@ -175,34 +179,32 @@ test("a failed recovery transaction preserves committed copies and collects its 
     await storage.recovery.capture(owner.workbenchId, start);
     const point = (await storage.recovery.list(owner.workbenchId)).find((row) => row.hours === 24)!;
     const references = async () =>
-      (await connection!.pglite.query("SELECT * FROM recovery_point_owners ORDER BY project_id,hours,owner_id")).rows;
+      await connection!.db.all("SELECT * FROM recovery_point_owners ORDER BY project_id,hours,owner_id");
     const before = await references();
     const folder = join(`${path}-recovery`, (await readdir(`${path}-recovery`))[0]!, "1");
     const originalFiles = await readdir(folder);
     const originalBytes = await readFile(join(folder, originalFiles[0]!));
     await records.commit({ operationId: "changed", edits: [{ recordId: "ticket", replace: "Changed" }] });
-    await connection.pglite.exec(`CREATE FUNCTION stop_recovery_write() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN RAISE EXCEPTION 'stop recovery write'; END $$;
-      CREATE TRIGGER stop_recovery_write BEFORE INSERT ON recovery_point_owners
-      FOR EACH ROW EXECUTE FUNCTION stop_recovery_write()`);
+    await connection.db.run(
+      "CREATE TRIGGER stop_recovery_write BEFORE INSERT ON recovery_point_owners BEGIN SELECT RAISE(ABORT,'stop recovery write'); END",
+    );
     await expect(
       storage.recovery.capture(owner.workbenchId, new Date(start.getTime() + 24 * 3_600_000)),
-    ).rejects.toThrow("Failed query");
+    ).rejects.toThrow();
     expect(await references()).toEqual(before);
     expect(await readFile(join(folder, originalFiles[0]!))).toEqual(originalBytes);
     expect(await readdir(folder)).toHaveLength(2);
     expect((await records.read("ticket")).value).toBe("Changed");
-    await connection.pglite.exec("DROP TRIGGER stop_recovery_write ON recovery_point_owners");
-    await storage.flushStatistics();
+    await connection.db.run("DROP TRIGGER stop_recovery_write");
     await connection.close();
-    connection = await createDb({ path });
+    connection = createDb({ path });
     storage = createExtensionStorageDBService(connection.db);
+    await collectIdleFiles(connection.db);
     expect(await readdir(folder)).toEqual(originalFiles);
     expect(await references()).toEqual(before);
     await storage.recovery.restore(owner.workbenchId, point);
     expect((await (await storage.open({ owner })).records.read("ticket")).value).toBe("Original");
   } finally {
-    await storage?.flushStatistics();
     await connection?.close();
     await rm(root, { recursive: true, force: true });
   }
@@ -211,7 +213,7 @@ test("a failed recovery transaction preserves committed copies and collects its 
 test("a damaged unselected copy does not block restoring a healthy extension", async () => {
   const root = await mkdtemp(join(tmpdir(), "recovery-file-damage-"));
   const path = join(root, "database");
-  const connection = await createDb({ path });
+  const connection = createDb({ path });
   let storage: ReturnType<typeof createExtensionStorageDBService> | undefined;
   try {
     const fixture = await populateExtensionStorageFixture(connection);
@@ -225,32 +227,26 @@ test("a damaged unselected copy does not block restoring a healthy extension", a
     await second.commit({ operationId: "second", edits: [{ recordId: "ticket", replace: "Other original" }] });
     await storage.recovery.capture(fixture.projectAId, new Date("2026-11-22T10:00:00.000Z"));
     const point = (await storage.recovery.list(fixture.projectAId)).find((row) => row.hours === 24)!;
-    const {
-      rows: [reference],
-    } = await connection.pglite.query<{ sha256: string }>(
-      `SELECT r.sha256 FROM recovery_point_owners r JOIN owners o ON r.owner_id=o.id
-      WHERE r.project_id=$1 AND r.hours=24 AND o.extension_id='ext.second'`,
-      [fixture.projectAId],
-    );
+    const [reference] = await connection.db.all<{
+      sha256: string;
+    }>(sql`SELECT r.sha256 FROM recovery_point_owners r JOIN owners o ON r.owner_id=o.id
+      WHERE r.project_id=${fixture.projectAId} AND r.hours=24 AND o.extension_id='ext.second'`);
     const folder = join(`${path}-recovery`, (await readdir(`${path}-recovery`))[0]!);
     // All slots of this unchanged owner are unavailable; current live records remain readable.
     for (const hours of [1, 12, 24])
       await writeFile(join(folder, String(hours), `${reference!.sha256}.json.gz`), "damaged");
     await first.commit({ operationId: "change", edits: [{ recordId: "ticket", replace: "Healthy changed" }] });
-    const before = (await connection.pglite.query("SELECT * FROM recovery_points ORDER BY project_id,hours")).rows;
+    const before = await connection.db.all("SELECT * FROM recovery_points ORDER BY project_id,hours");
     await expect(storage.recovery.restore(fixture.projectAId, { ...point, extensionId: "ext.second" })).rejects.toThrow(
       "Some recovery files are unavailable or damaged",
     );
     expect((await first.read("ticket")).value).toBe("Healthy changed");
     expect((await second.read("ticket")).value).toBe("Other original");
-    expect((await connection.pglite.query("SELECT * FROM recovery_points ORDER BY project_id,hours")).rows).toEqual(
-      before,
-    );
+    expect(await connection.db.all("SELECT * FROM recovery_points ORDER BY project_id,hours")).toEqual(before);
     await storage.recovery.restore(fixture.projectAId, { ...point, extensionId: "ext.example" });
     expect((await first.read("ticket")).value).toBe("Healthy original");
     expect((await second.read("ticket")).value).toBe("Other original");
   } finally {
-    await storage?.flushStatistics();
     await connection.close();
     await rm(root, { recursive: true, force: true });
   }
@@ -259,7 +255,7 @@ test("a damaged unselected copy does not block restoring a healthy extension", a
 test("low-disk recovery collects dropped copies and failed writes before retrying the retained point", async () => {
   const root = await mkdtemp(join(tmpdir(), "recovery-file-quota-"));
   const path = join(root, "database");
-  const connection = await createDb({ path });
+  const connection = createDb({ path });
   let storage: ReturnType<typeof createExtensionStorageDBService> | undefined;
   const diskBytes = async (directory: string): Promise<number> => {
     let total = 0;
@@ -309,7 +305,6 @@ test("low-disk recovery collects dropped copies and failed writes before retryin
     await storage.recovery.restore(owner.workbenchId, point);
     expect((await records.read("ticket")).value).toBe(value("new"));
   } finally {
-    await storage?.flushStatistics();
     await connection.close();
     await rm(root, { recursive: true, force: true });
   }

@@ -1,9 +1,9 @@
 import { and, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
 import type { DocumentStore, StorageOwner } from "pst-sync";
-import type { DbClient } from "../../db/connection.pglite";
-import { documents } from "../../db/schemas/documents";
-import { records as current } from "../../db/schemas.pg";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import type { DbClient } from "../../db/client";
+import { records as current } from "../../db/sqlite/tables";
+import { documents } from "../../db/sqlite/tables/documents";
+
 import { runDocumentTransaction } from "./document-persistence";
 import { orderedFieldMarkerId, readOrderedMarker, saveOrderedMarker } from "./ordered-native-metadata";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
@@ -79,10 +79,7 @@ export const createDocumentDirectory = (
           and(
             orderedOwnerWhere(current, owner),
             isNotNull(current.revision),
-            dialectExpression(
-              sql`${current.native_sources} ?| ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(batch.map(projectionKey))}::jsonb))`,
-              sql`EXISTS (SELECT 1 FROM json_each(${current.native_sources}) source JOIN json_each(${JSON.stringify(batch.map(projectionKey))}) requested ON requested.value=source.key)`,
-            ),
+            sql`EXISTS (SELECT 1 FROM json_each(${current.native_sources}) source JOIN json_each(${JSON.stringify(batch.map(projectionKey))}) requested ON requested.value=source.key)`,
           ),
         );
       for (const row of rows)

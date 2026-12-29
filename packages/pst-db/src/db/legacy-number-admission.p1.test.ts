@@ -6,11 +6,14 @@ import { extensionIdentityRenames } from "pst-api-contracts/extension-host";
 import { coreOwnerId, rememberResourceNumber, resourceNumbers, resourceNumbersDocumentId } from "pst-sync/records";
 import { fingerprint } from "pst-sync-contracts";
 import * as Y from "yjs";
-import { createExtensionResourceSequencesDBService } from "../services/extension-resource-sequences";
-import { readDocumentHistory, seedDocumentHistory } from "../services/extension-storage/document-history.fixture";
-import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
-import { createProjectsDBService } from "../services/projects/projects";
+import { createExtensionResourceSequencesDBService } from "../legacy/services/extension-resource-sequences";
+import {
+  readDocumentHistory,
+  seedDocumentHistory,
+} from "../legacy/services/extension-storage/document-history.fixture";
+import { createDocumentStorageDBService } from "../legacy/services/extension-storage/document-storage";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
+import { createProjectsDBService } from "../legacy/services/projects/projects";
 import { createDb, type DbClient } from "./connection.pglite";
 import { upgradeLegacyRecords } from "./legacy-record-upgrade";
 import { createUnadmittedLegacyFixture } from "./legacy-records/unadmitted.fixture";

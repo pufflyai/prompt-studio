@@ -11,19 +11,19 @@ import {
   readOrderedPath,
 } from "pst-sync/records";
 import { fingerprint } from "pst-sync-contracts";
-import type { OrderedJournal } from "../../services/extension-storage/ordered-journal";
-import { rememberOrderedTextGeneration } from "../../services/extension-storage/ordered-native-recovery";
+import type { OrderedJournal } from "../../legacy/services/extension-storage/ordered-journal";
+import { rememberOrderedTextGeneration } from "../../legacy/services/extension-storage/ordered-native-recovery";
 import {
   indexInitialCanonicalNumbers,
   removeInitialCanonicalNumbers,
-} from "../../services/extension-storage/ordered-number-canonical";
+} from "../../legacy/services/extension-storage/ordered-number-canonical";
 import {
   encodeOrderedJson,
   type OrderedTransaction,
   orderedAddress,
   orderedOwnerWhere,
-} from "../../services/extension-storage/ordered-sql";
-import { readProjectedRecords } from "../../services/extension-storage/record-queries";
+} from "../../legacy/services/extension-storage/ordered-sql";
+import { readProjectedRecords } from "../../legacy/services/extension-storage/record-point-queries";
 import type { storage_record_outbox as outbox } from "../legacy-records-schema";
 import { documents } from "../schemas/documents";
 import { storage_ordered_records as canonical, storage_ordered_operations as operations } from "../schemas.pg";

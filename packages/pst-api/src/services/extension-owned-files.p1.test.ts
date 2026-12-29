@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  createDb,
   createExtensionFilesDBService,
   createExtensionInstancesDBService,
   createExtensionUserDataDBService,
@@ -10,9 +11,9 @@ import {
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
 } from "pst-db";
-import { createLegacyDb as createDb } from "pst-db/tools";
 import { createFilesStorageService } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
+import { expectRejection } from "../test-utils/expect-rejection";
 import { uninstallProjectExtension } from "./extension-uninstall";
 import { createFileService } from "./file-service";
 
@@ -100,15 +101,12 @@ for (const mode of ["storage-failure", "delete-failure", "other-provider"]) {
       };
       const input = { projectId: project.id, instanceId: instance.id, deleteUserData: true };
       if (mode === "delete-failure")
-        await store.pglite.exec(`
-          CREATE FUNCTION reject_file_delete() RETURNS trigger LANGUAGE plpgsql AS $$
-          BEGIN RAISE EXCEPTION 'Rejected file deletion'; END $$;
-          CREATE TRIGGER reject_file_delete BEFORE DELETE ON files
-          FOR EACH ROW EXECUTE FUNCTION reject_file_delete();
-        `);
+        await store.db.run(
+          `CREATE TRIGGER reject_file_delete BEFORE DELETE ON files BEGIN SELECT RAISE(ABORT, 'Rejected file deletion'); END`,
+        );
       const before = eventBus.seq;
       if (!anotherProvider) {
-        await expect(uninstallProjectExtension(deps, input)).rejects.toThrow(
+        await expectRejection(uninstallProjectExtension(deps, input)).toThrow(
           mode === "delete-failure" ? "Failed query" : "File bytes unavailable",
         );
         expect(await instances.get(instance.id)).not.toBeNull();
@@ -120,7 +118,7 @@ for (const mode of ["storage-failure", "delete-failure", "other-provider"]) {
           [],
         );
         fail = false;
-        if (mode === "delete-failure") await store.pglite.exec("DROP TRIGGER reject_file_delete ON files");
+        if (mode === "delete-failure") await store.db.run("DROP TRIGGER reject_file_delete");
       }
       await uninstallProjectExtension(deps, input);
       if (anotherProvider) {

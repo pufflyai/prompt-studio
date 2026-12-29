@@ -3,14 +3,14 @@ import { open, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { sql } from "drizzle-orm";
-import { credentialProvider } from "../services/extension-connections/credentials";
+import { credentialProvider } from "../legacy/services/extension-connections/credentials";
 import {
   type ConnectionConfiguration,
   configuredCredentialKey,
   connectionCheckPreference,
   connectionCheckValue,
   connectionPreference,
-} from "../services/extension-connections/extension-connections";
+} from "../legacy/services/extension-connections/extension-connections";
 import type { DbClient } from "./connection.pglite";
 import { flushDirectory } from "./pglite-home-recovery";
 import { credentials, type ExtensionConnectionCheck } from "./schemas/credentials";

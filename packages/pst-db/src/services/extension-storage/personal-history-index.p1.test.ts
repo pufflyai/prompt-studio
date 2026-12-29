@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createPersonalHistoryIndex } from "./personal-history-index";
 
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -9,7 +9,7 @@ afterEach(async () => {
 });
 
 test("head-only index updates preserve visible revisions and unchanged row identity", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const now = new Date().toISOString();
   await db
@@ -32,7 +32,7 @@ test("head-only index updates preserve visible revisions and unchanged row ident
 });
 
 test("canonical device snapshots exclude a newer durable optimistic index edit", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const now = new Date().toISOString();
   await db
@@ -51,7 +51,7 @@ test("canonical device snapshots exclude a newer durable optimistic index edit",
 });
 
 test("a migrated full copy seeds missing device history without resurrecting normal deletions", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const now = new Date().toISOString();
   await db
@@ -86,7 +86,7 @@ test("a migrated full copy seeds missing device history without resurrecting nor
 });
 
 test("a private device index commits only changed rows with its cursor and retains account isolation", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const now = new Date().toISOString();
   await db
@@ -107,7 +107,7 @@ test("a private device index commits only changed rows with its cursor and retai
 });
 
 test("one device page preserves repeated-row precedence and ignores older canonical occurrences", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const now = new Date().toISOString();
   await db

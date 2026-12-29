@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { coreOwnerId, rememberResourceNumber, resourceNumbers, resourceNumbersDocumentId } from "pst-sync/records";
 import * as Y from "yjs";
-import { createExtensionResourceSequencesDBService } from "../services/extension-resource-sequences";
-import { captureDocumentFiles } from "../services/extension-storage/document-history.fixture";
-import { createDocumentStorageDBService } from "../services/extension-storage/document-storage";
-import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
-import { createProjectsDBService } from "../services/projects/projects";
+import { createExtensionResourceSequencesDBService } from "../legacy/services/extension-resource-sequences";
+import { captureDocumentFiles } from "../legacy/services/extension-storage/document-history.fixture";
+import { createDocumentStorageDBService } from "../legacy/services/extension-storage/document-storage";
+import { ensureStorageOwner } from "../legacy/services/extension-storage/storage-owner-key";
+import { createProjectsDBService } from "../legacy/services/projects/projects";
 import { createDb } from "./connection.pglite";
 
 test("distinct retained inputs for one owner preserve both exact source graphs across admission and reopen", async () => {

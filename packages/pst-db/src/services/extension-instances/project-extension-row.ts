@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { project_extensions } from "../../db/schemas.pg";
+import { project_extensions } from "../../db/sqlite/tables";
 
 export const projectExtensionId = (projectId: string, extensionRef: string) =>
   `project-extension:${JSON.stringify([projectId, extensionRef])}`;

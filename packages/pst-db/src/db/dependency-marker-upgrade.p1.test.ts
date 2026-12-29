@@ -4,12 +4,12 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
-import { createExtensionStorageFixture } from "../services/extension-storage/extension-storage.fixture";
-import { withOrderedOwner } from "../services/extension-storage/ordered-journal";
-import { saveOrderedMarker } from "../services/extension-storage/ordered-native-metadata";
-import { pruneSettledOperations } from "../services/extension-storage/prune-operations";
+import { createDependencyMarkerCleanup } from "../legacy/db/dependency-marker-upgrade";
+import { createExtensionStorageFixture } from "../legacy/services/extension-storage/extension-storage.fixture";
+import { withOrderedOwner } from "../legacy/services/extension-storage/ordered-journal";
+import { saveOrderedMarker } from "../legacy/services/extension-storage/ordered-native-metadata";
+import { pruneSettledOperations } from "../legacy/services/extension-storage/prune-operations";
 import { createDb } from "./connection.pglite";
-import { createDependencyMarkerCleanup } from "./dependency-marker-upgrade";
 
 test("reopening a consolidated home moves the exact dependency selector and collects only retired files", async () => {
   const root = await mkdtemp(join(tmpdir(), "dependency-selectors-"));

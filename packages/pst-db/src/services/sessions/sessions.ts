@@ -1,7 +1,7 @@
 import { and, count, eq, inArray } from "drizzle-orm";
 import type { ResourceAnchor } from "pst-api-contracts/extension-kernel";
-import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries, sessions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { session_queue_entries, sessions } from "../../db/sqlite/tables";
 import type { OrderedTransaction } from "../extension-storage/ordered-sql";
 import { createLegacyAnchorMutations, sessionColumns, writeLegacyResourceLinks } from "../legacy-resource-links";
 import { recordQueuedSubmission, type SubmissionAdmission } from "../session-queue-entries/submissions";
@@ -148,8 +148,7 @@ const updateSession = async (db: DbClient, id: string, input: UpdateInput) => {
       const [current] = await tx
         .select({ positions: sessions.change_positions })
         .from(sessions)
-        .where(eq(sessions.id, id))
-        .for("update");
+        .where(eq(sessions.id, id));
       if (!current) return null;
       const previous = current.positions ?? {};
       const positions =
@@ -263,7 +262,7 @@ export const createSessionsDBService = (db: DbClient) => {
     const timestamp = nowTimestamp();
 
     return db.transaction(async (tx) => {
-      const [current] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, input.id)).for("update");
+      const [current] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, input.id));
       if (
         input.expectedRun &&
         (!current ||
@@ -288,7 +287,7 @@ export const createSessionsDBService = (db: DbClient) => {
 
   const insertEntryForActive = async (input: QueueExistingInput) => {
     return db.transaction(async (tx) => {
-      const [session] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, input.id)).for("update");
+      const [session] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, input.id));
       if (!session || session.status === "cancelled") return null;
       if (
         input.expectedRun &&

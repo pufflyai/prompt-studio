@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../db/connection.pglite";
+import { createSqliteDb as createDb } from "../db/sqlite/open";
 import { createProjectsDBService } from "./projects/projects";
 import { createResourceLinksDBService } from "./resource-links";
 
 test("directed resource links separate owners, preserve metadata, paginate and clean up both endpoints", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Links" });
     const links = createResourceLinksDBService(connection.db);
@@ -32,7 +32,7 @@ test("directed resource links separate owners, preserve metadata, paginate and c
 });
 
 test("incoming unavailable links retain source labels across identity-only refreshes", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Saved labels" });
     const links = createResourceLinksDBService(connection.db);
@@ -60,7 +60,7 @@ test("incoming unavailable links retain source labels across identity-only refre
 
 test("workspace creation commits links atomically and deletion removes incoming and outgoing links", async () => {
   const { createWorkspacesDBService } = await import("./workspaces/workspaces");
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Atomic links" });
     const workspaces = createWorkspacesDBService(connection.db);
@@ -90,7 +90,7 @@ test("workspace creation commits links atomically and deletion removes incoming 
 });
 
 test("validated unlink preserves a changed edge and keeps the batch atomic", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Race" });
     const links = createResourceLinksDBService(connection.db);
@@ -110,7 +110,7 @@ test("validated unlink preserves a changed edge and keeps the batch atomic", asy
 
 test("standalone workspace creation returns its committed deduplicated anchors", async () => {
   const { createWorkspacesDBService } = await import("./workspaces/workspaces");
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Projection" });
     const service = createWorkspacesDBService(connection.db);
@@ -128,7 +128,7 @@ test("standalone workspace creation returns its committed deduplicated anchors",
 
 test("host link mutations require a project source and update its timestamp only when links change", async () => {
   const { createWorkspacesDBService } = await import("./workspaces/workspaces");
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   try {
     const projects = createProjectsDBService(connection.db);
     const project = await projects.create({ name: "Source rules" });
@@ -168,7 +168,7 @@ test("host link mutations require a project source and update its timestamp only
 });
 
 test("batch anchor reads keep each ID paired with its owner and kind across pages", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   try {
     const project = await createProjectsDBService(connection.db).create({ name: "Mixed collections" });
     const links = createResourceLinksDBService(connection.db);

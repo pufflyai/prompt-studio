@@ -1,5 +1,5 @@
-import type { DbClient } from "../../db/connection.pglite";
-import { preferences as table } from "../../db/schemas/preferences";
+import type { DbClient } from "../../db/client";
+import { preferences as table } from "../../db/sqlite/tables/preferences";
 import { createPreferencesDBService } from "../preferences/preferences";
 
 const owner = { scope: "global", scope_id: "global", extension_id: "" } as const;

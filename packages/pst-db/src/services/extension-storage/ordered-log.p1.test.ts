@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { createOrderedLogStore } from "./ordered-log-store";
 
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -8,7 +8,7 @@ afterEach(async () => {
   for (const close of cleanup.splice(0)) await close();
 });
 const fixture = async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, close } = createDb({ path: ":memory:" });
   cleanup.push(close);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();

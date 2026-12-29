@@ -44,12 +44,15 @@ export const startQuery = (statement: string) => {
   return operation;
 };
 
-export function observeStatement<T extends { rows: unknown[] }>(sql: string, run: () => Promise<T>) {
+export function observeStatement<T extends { rows: unknown[] } | unknown[]>(sql: string, run: () => Promise<T>) {
   const operation = startQuery(sql);
   if (!operation) return run();
   return runRuntimeOperation(operation, run).then(
     (result) => {
-      finishRuntimeOperation(operation, { rows: result.rows.length, failed: false });
+      finishRuntimeOperation(operation, {
+        rows: Array.isArray(result) ? result.length : result.rows.length,
+        failed: false,
+      });
       return result;
     },
     (error) => {

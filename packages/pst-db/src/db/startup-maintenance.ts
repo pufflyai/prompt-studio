@@ -2,8 +2,8 @@ import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
+import { deleteStorageDocuments } from "../legacy/db/delete-storage-documents";
 import type { DbClient } from "./connection.pglite";
-import { deleteStorageDocuments } from "./delete-storage-documents";
 
 // This retired host-owned format stored transcripts in CRDT documents. Current device logs
 // and local conversation files have separate owners and must survive this cleanup.

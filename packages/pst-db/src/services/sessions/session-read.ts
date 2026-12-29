@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { sessions } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { sessions } from "../../db/sqlite/tables";
 import { historyAnchorProjection, sessionColumns } from "../legacy-resource-links";
 
 export const createSessionRead =

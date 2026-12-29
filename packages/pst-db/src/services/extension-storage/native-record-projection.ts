@@ -4,9 +4,9 @@ import { type NativeRecordSources, setNativeFieldValue } from "pst-sync/records"
 import { readTextDocumentSeed } from "pst-sync/text";
 import { fingerprint, type Json, type StorageRecord } from "pst-sync-contracts";
 import * as Y from "yjs";
-import type { DbClient } from "../../db/connection.pglite";
-import { projects, owners as recordOwners, records } from "../../db/schemas.pg";
-import { dialectExpression } from "../../db/sqlite/dialect";
+import type { DbClient } from "../../db/client";
+import { projects, owners as recordOwners, records } from "../../db/sqlite/tables";
+
 import { noteStoragePublication } from "./asset-collection-revision";
 import { orderedAssetRevision } from "./ordered-native-assets";
 import { derivedQueryValues, readDerivedQueryIndexes } from "./record-derived-fields";
@@ -24,7 +24,7 @@ export const nativeDocumentId = (key: string) => JSON.stringify(["native-markdow
 
 /** Record and text writes take this lock first so their shared SQL projections commit together. */
 export const lockStorageProject = async (tx: Transaction, projectId: string) => {
-  const rows = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).for("update");
+  const rows = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId));
   noteStoragePublication(projectId);
   return rows;
 };
@@ -84,10 +84,7 @@ export const refreshNativeRecordText = async (tx: Transaction, owner: StorageOwn
         eq(records.owner_id, storageOwnerKey(owner)),
         eq(records.deleted, false),
         sql`${records.revision} IS NOT NULL`,
-        dialectExpression(
-          sql`${records.native_sources} ? ${projectionKey(key)}`,
-          sql`EXISTS(SELECT 1 FROM json_each(${records.native_sources}) source WHERE source.key=${projectionKey(key)})`,
-        ),
+        sql`EXISTS(SELECT 1 FROM json_each(${records.native_sources}) source WHERE source.key=${projectionKey(key)})`,
       ),
     );
   let changed = 0;

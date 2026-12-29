@@ -39,8 +39,6 @@ test.each([
       if (state === "purged")
         expect((await purgeOrderedTombstones(f.db, owner, new Date(Date.now() + 31 * 86_400_000))).removed).toBe(1);
     } finally {
-      await service.flushStatistics();
-      await f.svc.flushStatistics();
       await f.close();
     }
     const db = new Database(path);
@@ -82,7 +80,6 @@ test.each([
       await records.commit({ operationId: "restore", edits: [{ recordId: "card", deleted: false }] });
       expect(await records.read("card")).toMatchObject({ value, asset });
     } finally {
-      await restored.flushStatistics();
       await reopened.close();
     }
   } finally {

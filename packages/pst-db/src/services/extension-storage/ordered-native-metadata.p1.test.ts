@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { createSqliteDb as createDb } from "../../db/sqlite/open";
+import { projects } from "../../db/sqlite/tables";
 import { documentFilesFor } from "./document-files";
 import { withOrderedOwner } from "./ordered-journal";
 import { readOrderedMarker, saveOrderedMarker } from "./ordered-native-metadata";
 
 test("a read-only marker refresh follows a replaced generation collected during its file read", async () => {
-  const connection = await createDb({ path: ":memory:" });
+  const connection = createDb({ path: ":memory:" });
   const owner = { workbenchId: "marker-read", extensionId: "example.records" };
   let release = () => {};
   const gate = new Promise<void>((resolve) => {

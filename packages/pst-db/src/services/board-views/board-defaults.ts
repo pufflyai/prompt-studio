@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type { DbClient } from "../../db/connection.pglite";
-import { board_views, preferences } from "../../db/schemas.pg";
+import type { DbClient } from "../../db/client";
+import { board_views, preferences } from "../../db/sqlite/tables";
 
 export type BoardScope = Pick<typeof board_views.$inferSelect, "project_id" | "extension_id" | "board_id">;
 export type BoardDefault = BoardScope & { default_view_id: string; updated_at: string };
@@ -64,7 +64,7 @@ export const listBoardDefaults = async (db: Client, projectId?: string, extensio
     .where(
       and(
         eq(preferences.scope, "project"),
-        sql`starts_with(${preferences.key}, 'board-default:')`,
+        sql`instr(${preferences.key}, 'board-default:')=1`,
         projectId ? eq(preferences.project_id, projectId) : undefined,
         extensionId ? eq(preferences.extension_id, extensionId) : undefined,
       ),
