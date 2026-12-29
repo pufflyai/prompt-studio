@@ -3,16 +3,13 @@ import { ActionLayout, Tooltip } from "@pstdio/ui";
 import type { ResourceRef, WorkbenchPanelRenderInput } from "../model";
 import { createMenuItems } from "../shell/menus/command-menu-items";
 import { useWorkbenchStore } from "../shell/shared/use-workbench-store";
-import { viewActions } from "./view-actions";
+import { resolveViewResource, viewActions } from "./view-actions";
 
 /** The resource a view shows now, with pending changes applied. */
 export const useViewResource = ({ workbench, instance }: WorkbenchPanelRenderInput) => {
   "use no memo";
   useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
-  const subject = instance.resource;
-  const kind = subject && workbench.resources.getKind(subject.type, subject.extensionId);
-  const current = kind?.resolve && subject ? kind.resolve(subject) : subject;
-  return current && workbench.resources.preview.resolve(current);
+  return resolveViewResource(workbench, instance.resource);
 };
 
 /** Buttons for a view's actions, keyed by the element that declares them. An icon stands for its action unless it is primary. */
@@ -20,7 +17,7 @@ export const useViewActions = (
   input: WorkbenchPanelRenderInput,
   viewId: string,
   resource: ResourceRef | undefined,
-  options: { ownerOnly: boolean },
+  options: { ownerOnly: boolean; hasMenu: boolean },
 ) => {
   // Command state is read from registries that change without a new reference.
   "use no memo";
@@ -30,7 +27,7 @@ export const useViewActions = (
   const items = createMenuItems({
     workbench,
     menuPath: [],
-    items: viewActions(workbench, { viewId, resource, ownerOnly: options.ownerOnly, buttons: true }),
+    items: viewActions(workbench, { viewId, resource, buttons: true, ...options }),
     context: { resource, placement: instance.placementIdentity, projectId: workbench.pages.store.getState().projectId },
     onRequestParams: ({ request }) => workbench.commandPalette.requestParams(request),
   });
