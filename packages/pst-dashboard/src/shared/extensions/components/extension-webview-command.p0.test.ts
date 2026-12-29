@@ -141,7 +141,6 @@ test("webview command results replace the captured caller and return the success
     item: {
       kind: "binding",
       binding: {
-        cardinality: "one",
         view: { kind: "view", id: "record" },
         kinds: [{ kind: "resource-kind", extensionId: owner, id: "record" }],
       },

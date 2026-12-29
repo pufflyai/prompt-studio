@@ -23,7 +23,7 @@ export const writeWebviewSettingsExtension = (root: string) => {
 import { defineExtension, defineView, definePage, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
 export const settings = { properties: { density: { type: "string", scope: "project", default: "comfortable" } } } as const;
 const view = defineView({ id: "settings", title: "Settings fixture", body: { kind: "webview", entry: packageAsset("./view.ts", import.meta.url), capabilities: ["extension.settings.all", "extension.settings.get", "extension.settings.set", "extension.settings.delete", "page.params.update"] } });
-const page = definePage({ id: "settings", title: "Settings", path: "settings", params: { tab: { type: "string", default: "overview" } }, mode: workbenchModes.project, main: { kind: "view", view: view.ref, cardinality: "one" }, slots: [] });
+const page = definePage({ id: "settings", title: "Settings", path: "settings", params: { area: { type: "string", default: "overview" } }, mode: workbenchModes.project, view: view.ref });
 export default defineExtension({ settings, views: [view], pages: [page] });
 `,
   );
@@ -39,7 +39,7 @@ export default defineExtensionView({ render({ mount, host, propsStore }) {
   const stopProps = propsStore.subscribe(showProps);
   const describeError = (error) => { if (!isWebviewCapabilityError(error)) throw error; mount.querySelector('#validation').textContent = error.message; mount.querySelector('#details').textContent = JSON.stringify({ code: error.code, data: error.data }); };
   mount.querySelector('#denied').onclick = async () => { try { await client.navigation.open({ kind: "href", href: "https://example.com" }); } catch (error) { describeError(error); } };
-  mount.querySelector('#page-update').onclick = async () => { await client.page.updateParams({ tab: "files" }); };
+  mount.querySelector('#page-update').onclick = async () => { await client.page.updateParams({ area: "files" }); };
   const show = async () => { mount.querySelector('output').textContent = await client.settings.get("density"); mount.querySelector('#all').textContent = JSON.stringify(await client.settings.all()); };
   mount.querySelector('#override').onclick = async () => { mount.querySelector("#saved").textContent = await client.settings.set("density", "compact"); await show(); };
   mount.querySelector('#reset').onclick = async () => { await client.settings.delete("density"); await show(); };

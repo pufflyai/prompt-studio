@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import type { PlacementItem } from "@pstdio/sdk/extensions";
+import type { PageSlotItem } from "pst-api-contracts/extension-kernel";
 import { createWorkbench } from "../../workbench-core";
 import { createOwnedAddablePanels } from "./owned-addable-panels";
 
 const page = { kind: "page" as const, extensionId: "test", id: "tools" };
-const fixture = (owner: "shell" | "mode" | "page", item: PlacementItem) => {
+const fixture = (owner: "shell" | "mode" | "page", item: PageSlotItem) => {
   const w = createWorkbench();
   w.views.registerView({ id: "tool", title: "Tool", body: { kind: "react", render: () => null } });
   w.modes.registerMode({ id: "project", activate() {} });

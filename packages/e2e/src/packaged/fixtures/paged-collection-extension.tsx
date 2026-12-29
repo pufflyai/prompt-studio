@@ -283,8 +283,7 @@ export const createPagedCollectionFixture = (owner: string) => {
       title: view.title,
       path: view.id,
       mode: workbenchModes.project,
-      main: { kind: "view", view: view.ref, cardinality: "one" },
-      slots: [],
+      view: view.ref,
     }),
   );
   return defineExtension({
@@ -347,8 +346,7 @@ export const createDiscoveredColumnsFixture = () => {
       title: view.title,
       path: view.id,
       mode: workbenchModes.project,
-      main: { kind: "view", view: view.ref, cardinality: "one" },
-      slots: [],
+      view: view.ref,
     }),
   );
   return defineExtension({

@@ -41,8 +41,7 @@ export const homePage = definePage({
   icon: canvasResource.icon,
   path: "canvases",
   mode: workbenchModes.project,
-  main: { kind: "view", view: canvasView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: canvasView.ref,
 });
 export const canvasPage = definePage({
   id: "canvas",
@@ -52,15 +51,9 @@ export const canvasPage = definePage({
   mode: workbenchModes.project,
   resource: { kinds: [canvasResource.ref] },
   parent: homePage.ref,
-  main: {
-    kind: "view",
-    view: canvasView.ref,
-    cardinality: "one",
-    presentation: "page",
-    reuseViewForResources: true,
-  },
+  view: canvasView.ref,
+  reuseViewForResources: true,
   panelView: canvasPanel.ref,
-  slots: [],
 });
 export const canvasTarget = (id: string, label: string, projectId?: string) => ({
   kind: "page" as const,

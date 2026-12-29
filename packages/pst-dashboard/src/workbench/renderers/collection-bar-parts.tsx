@@ -9,11 +9,29 @@ type Child = NonNullable<RegisteredWorkbenchView["content"]>["children"][number]
 export const placesCollectionBar = (content: RegisteredWorkbenchView["content"]) =>
   Boolean(content?.children.some(({ kind }) => kind === "views" || kind === "filters"));
 
-/** Places in the view's row of controls for its collection's saved views and filters. */
-export const useCollectionBarParts = (content: RegisteredWorkbenchView["content"]) => {
+const collections: RegisteredWorkbenchView["body"]["kind"][] = ["dataTable", "kanban", "resourceList"];
+
+type Row = "tabs" | "own";
+
+/** The row that a collection's bar joins, so it does not add another one: the tabs around the view, or the view's own row
+ * of controls. A view that arranges its bar keeps it where it is. */
+export const sharedCollectionRow = (
+  view: RegisteredWorkbenchView | undefined,
+  { besideTabs, inPageHeader, inPopover }: { besideTabs: boolean; inPageHeader: boolean; inPopover: boolean },
+): Row | undefined => {
+  if (!view || inPopover || view.presentation || placesCollectionBar(view.content)) return;
+  if (!collections.includes(view.body.kind)) return;
+  if (besideTabs) return "tabs";
+  return view.content && !inPageHeader ? "own" : undefined;
+};
+
+const sharedParts = { tabs: ["views", "filters"], own: ["views", "spacer", "filters"] } as const;
+
+/** Places in a row of controls for the saved views and filters of the view's collection. */
+export const useCollectionBarParts = (content: RegisteredWorkbenchView["content"], row: Row | undefined) => {
   const [views, setViews] = useState<HTMLElement | null>(null);
   const [filters, setFilters] = useState<HTMLElement | null>(null);
-  const places = (kind: Child["kind"]) => content?.children.some((child) => child.kind === kind);
+  const places = (kind: Child["kind"]) => row || content?.children.some((child) => child.kind === kind);
   const slots: CollectionBarSlots = {
     views: places("views") ? views : undefined,
     filters: places("filters") ? filters : undefined,
@@ -24,5 +42,5 @@ export const useCollectionBarParts = (content: RegisteredWorkbenchView["content"
     const ref = kind === "views" ? setViews : setFilters;
     return <Flex key={key} ref={ref} align="center" gap="2xs" minW="0" css={{ "&:empty": { display: "none" } }} />;
   };
-  return { slots, render };
+  return { slots, render, shared: row ? sharedParts[row].map((kind) => render(kind, kind)) : [] };
 };

@@ -8,8 +8,8 @@ import { resolveResourcePreview } from "../../model/registries/resources/resourc
 import { useBreadcrumbPlacement } from "../breadcrumb/use-breadcrumb-placement";
 import { createWorkbenchLocationActions, useWorkbenchResourceActionResolver } from "../menus/resource-actions";
 import { createWorkbenchResourceMenu, createWorkbenchViewMenu } from "../menus/resource-menu";
-import { useModeChrome } from "../region/mode-chrome";
 import { usePanelPositionActions } from "../region/panel-position-controls";
+import { useModeChrome } from "../region/use-mode-chrome";
 import { WorkbenchIcon } from "../shared/icon";
 import { placementMenuActions } from "../shared/placement-menu-actions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";

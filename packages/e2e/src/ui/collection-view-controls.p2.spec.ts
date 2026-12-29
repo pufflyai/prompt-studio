@@ -103,7 +103,7 @@ test("boards search, edit filter parts, and save one sort that agents can build 
     await page.getByRole("menuitem", { name: "A → Z", exact: true }).click();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Save view", exact: true }).click();
-    await expect(page.getByRole("tab", { name: "All", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", { name: "Save view", exact: true })).toHaveCount(0);
     await page.reload();
     await page.getByRole("button", { name: "Display settings" }).click();
     await expect(page.getByRole("button", { name: "Ordering" })).toHaveText(/Title/);

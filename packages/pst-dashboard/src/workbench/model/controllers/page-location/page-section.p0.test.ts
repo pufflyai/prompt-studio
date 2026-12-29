@@ -1,0 +1,58 @@
+import { expect, test } from "bun:test";
+import type { PageRef } from "@pstdio/sdk/extensions";
+import { createWorkbench } from "../../workbench-core";
+import { createMemoryWorkbenchPageLocationBrowser } from "./page-location-memory";
+
+const ref = (id: string): PageRef => ({ extensionId: "acme.shop", kind: "page", id });
+
+const start = () => {
+  const browser = createMemoryWorkbenchPageLocationBrowser();
+  const workbench = createWorkbench({ defaultPage: ref("home"), pageLocationBrowser: browser });
+  workbench.modes.registerMode({ id: "project", activate: () => undefined });
+  for (const id of ["home", "cloud"]) {
+    workbench.views.registerView({ id, title: id, body: { kind: "react", render: () => null } });
+    workbench.pages.registerPage({
+      id,
+      ref: ref(id),
+      title: id,
+      path: id,
+      modeId: "project",
+      main: { kind: "view", view: { kind: "view", id }, cardinality: "one", presentation: "page" },
+      slots: [],
+    });
+  }
+  workbench.pageLocations.boot("p1");
+  const section = () => workbench.pages.store.getState().location?.tab;
+  const query = () => new URL(browser.current().url, "http://app").searchParams.get("tab");
+  return { workbench, browser, section, query };
+};
+
+test("the address names the selected section, and the default section leaves it out", () => {
+  const { workbench, section, query } = start();
+  workbench.pageLocations.navigate({ kind: "page", page: ref("cloud"), tab: "logs" });
+  expect([section(), query()]).toEqual(["logs", "logs"]);
+  workbench.pageLocations.selectTab("usage");
+  expect([section(), query()]).toEqual(["usage", "usage"]);
+  workbench.pageLocations.selectTab(undefined);
+  expect([section(), query()]).toEqual([undefined, null]);
+});
+
+test("a link opens the section it names", () => {
+  const first = start();
+  first.workbench.pageLocations.navigate({ kind: "page", page: ref("cloud"), tab: "logs" });
+  const second = start();
+  second.browser.replace({ url: first.browser.current().url });
+  second.workbench.pageLocations.boot("p1");
+  expect(second.section()).toBe("logs");
+});
+
+test("Back leaves the page instead of stepping through its sections", () => {
+  const { workbench, section } = start();
+  workbench.pageLocations.navigate({ kind: "page", page: ref("cloud") });
+  workbench.pageLocations.selectTab("logs");
+  workbench.pageLocations.selectTab("usage");
+  workbench.pageLocations.goBack();
+  expect(workbench.pages.store.getState().location?.page.id).toBe("home");
+  workbench.pageLocations.goForward();
+  expect(section()).toBe("usage");
+});

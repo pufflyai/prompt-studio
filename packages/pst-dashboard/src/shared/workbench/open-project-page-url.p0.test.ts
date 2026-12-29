@@ -183,6 +183,24 @@ test("the latest of two overlapping links to another project wins, whichever loo
   });
 });
 
+test("a link to a section of a page in the same project opens that section", async () => {
+  await withDashboard(async ({ open, workbench }) => {
+    const page = { kind: "page" as const, extensionId: "pstdio.agents", id: "agents" };
+    workbench.modes.registerMode({ id: "project", activate: () => undefined });
+    workbench.views.registerView({ id: "agents", title: "Agents", body: { kind: "react", render: () => null } });
+    workbench.pages.registerPage({
+      id: "agents",
+      ref: page,
+      path: "agents",
+      modeId: "project",
+      main: { kind: "view", view: { kind: "view", id: "agents" }, cardinality: "one", presentation: "page" },
+      slots: [],
+    });
+    await open(`/projects/${sourceProjectId}/extensions/pstdio.agents/agents?tab=runs`);
+    expect(workbench.pages.store.getState().location).toMatchObject({ page, tab: "runs" });
+  });
+});
+
 test("older resource links open in the app with the same project and validation", async () => {
   await withDashboard(async ({ open, assigned, external, openings }) => {
     const uri = ticketUri("PS-9").replace(/^pst:/, "pstdio:");

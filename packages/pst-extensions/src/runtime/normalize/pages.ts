@@ -9,7 +9,7 @@ import { validateDeclaration } from "./declaration-diagnostic";
 import { normalizeNavigationAction } from "./navigation-action";
 import { normalizePlacementTab } from "./placement-tab";
 import { normalizeContributionRef } from "./references";
-import { normalizePlacementItem } from "./resource-binding";
+import { normalizePageSlotItem } from "./resource-binding";
 
 interface NormalizePageInput {
   ext: NormalizedExtension;
@@ -60,7 +60,7 @@ const normalizeSlot = (input: NormalizePageInput, slot: PageSlot): RuntimePageSl
   const { tab, ...presentation } = slot;
   return {
     ...presentation,
-    item: normalizePlacementItem(input.ext, slot.item),
+    item: normalizePageSlotItem(input.ext, slot.item),
     tab: normalizePlacementTab({ ...input, id: `${input.pageId}.${slot.id}`, tab }),
   };
 };

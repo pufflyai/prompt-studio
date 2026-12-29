@@ -289,7 +289,6 @@ test("a declared read loses access when a deletion barrier retains its old tab",
       binding: {
         view: { kind: "view", id: "note" },
         kinds: [{ kind: "resource-kind", extensionId: "example.tool", id: "note" }],
-        cardinality: "one",
       },
     },
   });

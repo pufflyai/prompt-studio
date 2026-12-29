@@ -20,7 +20,6 @@ export const createResourceViewerFixture = (
   options: {
     tabs?: boolean;
     homePage?: boolean;
-    viewerCardinality?: "one" | "many";
     landing?: boolean;
     document?: boolean;
     saved?: Map<string | undefined, WorkbenchLayout>;
@@ -65,7 +64,7 @@ export const createResourceViewerFixture = (
     region: options.collection ? "main" : "side",
     item: {
       kind: "binding",
-      binding: { kinds, view: { kind: "view", id: "reader" }, cardinality: options.viewerCardinality ?? "many" },
+      binding: { kinds, view: { kind: "view", id: "reader" } },
     },
   });
   w.pages.registerPage({

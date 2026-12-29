@@ -31,6 +31,7 @@ export const HarnessControl = (props: HarnessControlProps) => {
       lockIdentity: param.lockIdentity,
       preserveSettings: param.preserveSettings,
       settingsMode: param.settingsMode,
+      requires: param.requires,
     },
     disabled: readOnly || Boolean(param.readOnly),
     onChange: (next) => {

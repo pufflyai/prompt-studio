@@ -18,6 +18,7 @@ import { registerWorkbenchExtensionFileRenderers } from "../contributions/file-r
 import { registerWorkbenchExtensionKanbanRenderers } from "../contributions/kanban-renderer-contributions";
 import { registerWorkbenchExtensionNavigationItems } from "../contributions/navigation-item-contributions";
 import { localizeParamSchema } from "../contributions/param-schema-localization";
+import { registerWorkbenchExtensionTabs } from "../contributions/tabs-contributions";
 import { registerWorkbenchExtensionTerminalRenderers } from "../contributions/terminal-renderer-contributions";
 import { registerWorkbenchExtensionTreeRenderers } from "../contributions/tree-renderer-contributions";
 import { registerResourceKinds } from "./resource-kind-contributions";
@@ -253,6 +254,7 @@ export const registerWorkbenchExtensionContributions = (sourceInput: RegisterWor
     disposables.push(installResourceChanges(sourceInput));
     disposables.push(registerWorkbenchExtensionChatRenderers(sourceInput));
     disposables.push(registerWorkbenchExtensionActionBars(sourceInput));
+    disposables.push(registerWorkbenchExtensionTabs(sourceInput));
     terminals = registerWorkbenchExtensionTerminalRenderers(sourceInput);
     disposables.push(terminals);
     disposables.push(registerCommands(context, input.metadata));

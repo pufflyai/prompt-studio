@@ -6,6 +6,7 @@ import { openDroppedPage, panelResourcePageTarget } from "../../model/controller
 import { resourcePageTab } from "../../model/controllers/navigation/resource-page-tab";
 import { replacedPageSlot } from "../../model/registries/modes/placement-replacement";
 import { pageSlots } from "../../model/registries/pages/page-main";
+import { opensTabPerResource } from "../../model/registries/placements/owned-placement-lifecycle";
 import { reportUserActionError, runUserAction } from "../../model/shared/run-user-action";
 
 const findPage = (workbench: WorkbenchCore, ref: PageRef) =>
@@ -20,10 +21,8 @@ const panelItem = (workbench: WorkbenchCore, panel: NavigationTargetPanel["panel
     (page && pageSlots(page).find((slot) => slot.id === panel.id)?.item)
   );
 };
-const panelAcceptsPin = (workbench: WorkbenchCore, panel: NavigationTargetPanel["panel"]) => {
-  const item = panelItem(workbench, panel);
-  return item?.kind === "binding" && item.binding.cardinality === "many";
-};
+const panelAcceptsPin = (workbench: WorkbenchCore, panel: NavigationTargetPanel["panel"]) =>
+  opensTabPerResource(panelItem(workbench, panel));
 type PageState = ReturnType<WorkbenchCore["pages"]["store"]["getState"]>;
 const portableDropTarget = (
   workbench: WorkbenchCore,

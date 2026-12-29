@@ -8,7 +8,7 @@ import {
   type WorkbenchRegion,
 } from "../../model";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
-import { useModeChrome } from "../region/mode-chrome";
+import { useModeChrome } from "../region/use-mode-chrome";
 import { usePanelSelection } from "../shared/use-workbench-store";
 
 interface WorkbenchRegionContentOptions {

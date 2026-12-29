@@ -52,6 +52,8 @@ export interface ChatPanelProps extends ChatLinkProps {
   emptyStateContent?: ReactNode;
   loaderComponent?: ReactNode;
   chatInputPlaceholder: string;
+  /** A likely reply offered in the empty composer. Space fills it in. */
+  suggestedReply?: string;
   chatInputDefaultValue?: string;
   /** Subscribe to text changes in the composer without updating the transcript. */
   chatInputDraft?: ChatInputDraftSource;
@@ -305,6 +307,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   attachmentList={attachmentList}
                   chatInputAutoFocus={chatInputAutoFocus}
                   chatInputPlaceholder={chatInputPlaceholder}
+                  suggestedReply={props.suggestedReply}
                   chatInputQuestionPrompt={activeQuestionPrompt}
                   {...questionComposer}
                   composerDecision={

@@ -69,7 +69,7 @@ export const migratePagePanelView = (
     placementId: placement.id,
     location: { section: widget.section, position: widget.position, pageContext: widget.pageContext },
     ...(placement.item.kind === "binding" && widget.resource ? { resource: widget.resource } : {}),
-    ...(placement.item.kind === "binding" && placement.item.binding.cardinality === "many"
+    ...(placement.item.kind === "binding"
       ? { open: widget.tabRetention === "preview" ? ("preview" as const) : ("pin" as const) }
       : {}),
   });
@@ -96,7 +96,7 @@ export const preparePageLanding = (
     if (target?.open) throw new Error("A static landing does not accept a resource open intent");
     return getOwnedPlacementPreparation(registry).open({ placementId: placement.id }, state);
   }
-  if (!page.resource || placement.item.binding.cardinality !== "many" || placement.region !== "main")
+  if (!page.resource || placement.region !== "main")
     throw new Error(`Page "${page.id}" requires a many-resource Main landing viewer`);
   const resource = target?.location.resource;
   if (!resource || !resourceMatchesConstraint(page.resource, resource))
