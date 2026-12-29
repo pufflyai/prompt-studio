@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
+import { createDocumentStorageDBService } from "../../services/extension-storage/document-storage";
+import { populateExtensionStorageFixture } from "../../services/extension-storage/extension-storage.fixture";
 import { createDb, openSqliteWorker } from "./remote";
 
 test("the API event loop runs during SQLite work, savepoints isolate failures and close drains", async () => {
@@ -101,5 +103,40 @@ test("failed host publication drains initialization, while interrupted legacy re
     expect(existsSync(legacy)).toBe(false);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+}, 30000);
+
+test("repeated counts and empty pages reflect edits, other owners and rolled-back reads", async () => {
+  const f = await populateExtensionStorageFixture(await createDb({ path: ":memory:" }));
+  try {
+    const owner = { workbenchId: f.projectAId, extensionId: "example.catalog" };
+    const service = createDocumentStorageDBService(f.db);
+    const first = service.open({ owner }).records;
+    const other = service.open({ owner: { ...owner, workbenchId: f.projectBId } }).records;
+    const index = { name: "items", prefix: "item/", fields: { name: { type: "string" as const, path: ["name"] } } };
+    await first.defineIndexes([index]);
+    await other.defineIndexes([index]);
+    const request = { index: "items" };
+    for (let i = 0; i < 2; i++) {
+      expect((await first.query(request)).records).toHaveLength(0);
+      expect((await first.aggregate(request)).count).toBe(0);
+    }
+    await first.commit({ operationId: "one", edits: [{ recordId: "item/1", replace: { name: "live" } }] });
+    expect((await first.query(request)).records).toHaveLength(1);
+    expect((await first.aggregate(request)).count).toBe(1);
+    expect((await other.aggregate(request)).count).toBe(0);
+    await rejects(
+      f.db.transaction(async (tx) => {
+        await tx.execute(sql`UPDATE records SET deleted=1 WHERE record_id='item/1'`);
+        const inside = createDocumentStorageDBService(tx).open({ owner }).records;
+        expect((await inside.aggregate(request)).count).toBe(0);
+        throw Error("undo temporary deletion");
+      }),
+      /undo temporary deletion/,
+    );
+    expect((await first.aggregate(request)).count).toBe(1);
+    await service.flushStatistics();
+  } finally {
+    await f.close();
   }
 }, 30000);

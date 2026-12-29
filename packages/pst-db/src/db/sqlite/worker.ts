@@ -1,6 +1,7 @@
 import { serializeDatabaseError } from "../database-worker/protocol";
 import { openFile } from "./open";
-import { execute, type Request } from "./requests";
+import { createWorkerExecutor } from "./read-summaries";
+import type { Request } from "./requests";
 
 declare const self: Worker;
 
@@ -11,10 +12,16 @@ export type Reply =
   | { type: "failure"; error: ReturnType<typeof serializeDatabaseError> };
 
 const send = (reply: Reply) => self.postMessage(reply);
-let file: ReturnType<typeof openFile> | undefined;
+let file: (ReturnType<typeof openFile> & { run: ReturnType<typeof createWorkerExecutor> }) | undefined;
 async function run(command: Command) {
   if (command.type === "open") {
-    file = openFile({ path: command.path, onLocked: () => send({ type: "locked" }) });
+    const opened = openFile({ path: command.path, onLocked: () => send({ type: "locked" }) });
+    try {
+      file = { ...opened, run: createWorkerExecutor(opened.sqlite) };
+    } catch (error) {
+      opened.dispose();
+      throw error;
+    }
     return;
   }
   if (!file) throw Error("SQLite database is closed");
@@ -23,7 +30,7 @@ async function run(command: Command) {
     file = undefined;
     return;
   }
-  return execute(file.sqlite, command);
+  return file.run(command);
 }
 self.onmessage = async ({ data }: MessageEvent<Command>) => {
   try {
