@@ -82,7 +82,7 @@ dashboard-ui:
           - packages/ui/public/font/**
           - design/prompt-studio-design-system.pen
 
-# Match a source and all exclusions on the same file. The policy script owns large-change.
+# Match a source and all exclusions on the same file. The policy script owns large-change and removes this label from PRs labeled bug.
 visual-change:
   - changed-files:
       - all-globs-to-any-file:

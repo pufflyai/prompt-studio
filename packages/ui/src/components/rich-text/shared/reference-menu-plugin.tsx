@@ -10,7 +10,7 @@ import {
   KEY_DOWN_COMMAND,
   PASTE_COMMAND,
 } from "lexical";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type ReferenceSearch, ReferenceSearchContext } from "./reference-context";
 import { ReferenceList } from "./reference-list";
@@ -35,22 +35,23 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
   const pending = results?.query !== query || results.pending;
   const rows = results?.options ?? [];
   const [editor] = useLexicalComposerContext();
-  useEffect(() => {
-    if (query === null || (!pending && rows.length)) return;
-    // Lexical passes Enter through when it has no selectable option. Keep the draft in that case.
+  // Chooses the highlighted row. Unset while the menu has nothing to choose yet.
+  const pickRef = useRef<"hidden" | (() => void)>(undefined);
+  useLayoutEffect(() => {
+    if (query === null) return;
+    // Lexical can take Enter only some time after it shows a row, and passes the key on until then.
+    // Decide here instead, so an open search never sends the draft.
     return editor.registerCommand(
       KEY_DOWN_COMMAND,
       (event) => {
-        if (
-          event.isComposing ||
-          event.shiftKey ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.altKey ||
-          (event.key !== "Enter" && (!pending || event.key !== "Tab"))
-        )
-          return false;
+        const pick = pickRef.current;
+        // Scrolling the token out of view hides the menu without ending the query.
+        if (pick === "hidden") return false;
+        if (event.isComposing || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return false;
+        if (event.key !== "Enter" && (event.key !== "Tab" || (!pending && !rows.length))) return false;
         event.preventDefault();
+        event.stopImmediatePropagation();
+        pick?.();
         return true;
       },
       COMMAND_PRIORITY_CRITICAL,
@@ -60,7 +61,10 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
     <LexicalTypeaheadMenuPlugin<ReferenceOption>
       options={pending ? [] : rows}
       commandPriority={COMMAND_PRIORITY_HIGH}
-      onQueryChange={setQuery}
+      onQueryChange={(next) => {
+        if (pickRef.current === "hidden") pickRef.current = undefined;
+        setQuery(next);
+      }}
       onClose={() => {
         setQuery(null);
         setResults(undefined);
@@ -87,6 +91,7 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
           ? createPortal(
               <ReferenceList
                 anchor={anchor}
+                pickRef={pickRef}
                 options={rows}
                 pending={pending}
                 more={pending ? undefined : results?.more}
