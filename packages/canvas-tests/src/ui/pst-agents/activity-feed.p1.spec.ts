@@ -24,3 +24,25 @@ test("a reply stays in view above later Planner changes, and a new conversation 
   await expect(frame.locator('[data-activity-part="prompt"]').last()).toContainText("Start something new");
   await expect(frame.locator('[data-activity-part="prompt"]').last()).toBeInViewport({ ratio: 1 });
 });
+
+test("a reply stays in view when Planner changes load below it", async ({ page }) => {
+  const frame = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#ChangesAfterReply",
+  );
+  const reply = frame.getByRole("textbox", { name: /Leave a reply/ }).last();
+  await reply.fill("Reply about the tickets");
+  await reply.press("Enter");
+  const sent = frame.locator('[data-activity-part="prompt"]').filter({ hasText: "Reply about the tickets" }).last();
+  await expect(sent).toBeInViewport({ ratio: 1 });
+  const lastChange = frame.getByText("created PS-40");
+  await expect(lastChange).toBeAttached();
+  // Wait past the list's own follow-up scrolling.
+  await page.waitForTimeout(300);
+  await expect(sent).toBeInViewport({ ratio: 1 });
+
+  // Coming back from a conversation still opens Activity at its end.
+  await frame.getByRole("button", { name: "Open a conversation" }).click();
+  await frame.getByRole("button", { name: "All activity" }).click();
+  await expect(lastChange).toBeInViewport();
+});

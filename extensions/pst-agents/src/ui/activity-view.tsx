@@ -100,6 +100,8 @@ export function ActivityView(props: ActivityViewProps) {
   const [showJump, setShowJump] = useState(false);
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
+  const endedWithChanges = useRef(false);
+  const sentHere = useRef(false);
   const focus = useRef(props.focus);
   const feed = activityFeed(items, props.sessionActions, !!queryThread);
   const sent = props.sentKey ? items.find((item) => item.sendKey === props.sentKey) : undefined;
@@ -108,19 +110,26 @@ export function ActivityView(props: ActivityViewProps) {
   const last = feed.at(-1);
   // A reply can go to an earlier thread, and Planner changes can follow the last one.
   const endsFeed = !!sent && !!last && "turns" in last && last.turns.includes(sent);
+  const endsWithChanges = !!last && "actions" in last;
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
       lastThread.current = queryThread;
       followsTail.current = true;
+      sentHere.current = false;
     }
     const node = viewport.current;
     const body = content.current;
     if (loading || !node || !body) return;
     if (sentKey && sentId && sentKey !== lastSeen.current) {
       lastSeen.current = sentKey;
+      sentHere.current = true;
       if (endsFeed) followsTail.current = true;
       else if (revealSent(node, sentId, footer.current?.offsetHeight ?? 0)) followsTail.current = false;
+    } else if (sentHere.current && endsWithChanges && !endedWithChanges.current) {
+      // Changes that load below a sent message must not scroll it away.
+      followsTail.current = false;
     }
+    endedWithChanges.current = endsWithChanges;
     const follow = () => {
       if (!node.clientHeight) return;
       setFooterHeight(footer.current?.offsetHeight ?? 0);
@@ -145,7 +154,7 @@ export function ActivityView(props: ActivityViewProps) {
     if (footer.current) observer.observe(footer.current);
     observer.observe(body);
     return () => observer.disconnect();
-  }, [queryThread, loading, sentKey, sentId, endsFeed]);
+  }, [queryThread, loading, sentKey, sentId, endsFeed, endsWithChanges]);
   const jump = t("agents.jumpLatest", "Scroll to latest");
   return (
     <Activity.Root h="100dvh" minH="0" gap="0" position="relative">
