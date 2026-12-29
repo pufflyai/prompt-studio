@@ -235,10 +235,12 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
   };
 
   return {
-    changeMembership: (id: string, remove = false) =>
+    /** `accepted` runs once Cloud has the choice, before the refresh that reads its result. */
+    changeMembership: (id: string, remove = false, accepted?: () => Promise<void>) =>
       removal.serialize(id, async () => {
         const login = await requireDevice(id);
         await writeProjectMembership(input.call, login, id, remove);
+        await accepted?.();
         if (remove) {
           await requireCurrent(login);
           // Drain discovery before forgetting its download marker. Other copy phases own separate user decisions.

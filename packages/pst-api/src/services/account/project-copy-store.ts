@@ -42,6 +42,8 @@ export type TeamAdmission = z.infer<typeof teamAdmissionSchema>;
 
 const copyFileSchema = z.strictObject({
   copies: z.array(copySchema),
+  /** Downloads whose project left the personal list, until every team was read and none of them has it. */
+  departed: z.array(copySchema).default([]),
   rosters: z.array(rosterSchema).default([]),
   teamProjects: z.array(teamProjectSchema).default([]),
   teamAdmissions: z.array(teamAdmissionSchema).default([]),
@@ -73,7 +75,13 @@ const checkDownloadMembership = (rosters: ProjectRoster[], copy: ProjectCopy) =>
 export const createProjectCopyStore = (accountFile: string) => {
   const path = `${accountFile}.project-copies.json`;
   const read = () =>
-    readPrivateFile(path, copyFileSchema, { copies: [], rosters: [], teamProjects: [], teamAdmissions: [] });
+    readPrivateFile(path, copyFileSchema, {
+      copies: [],
+      departed: [],
+      rosters: [],
+      teamProjects: [],
+      teamAdmissions: [],
+    });
   return {
     announcedProjectIds: (deviceId: string) =>
       serializeNativeWrite(path, async () => {
@@ -147,11 +155,11 @@ export const createProjectCopyStore = (accountFile: string) => {
      */
     changePlace: (
       login: Pick<ScopedDeviceLogin, "managerOrigin" | "accountId" | "deviceId">,
-      move: { projectId: string; from: string; to: string; grantId?: string; held?: ProjectCopy[] },
+      move: { projectId: string; from: string; to: string; grantId?: string },
     ) =>
       serializeNativeWrite(path, async () => {
         const current = await read();
-        const { projectId, from, to, grantId, held = [] } = move;
+        const { projectId, from, to, grantId } = move;
         const { managerOrigin, deviceId, accountId: person } = login;
         const scope = (accountId: string) => ({
           managerOrigin,
@@ -163,12 +171,13 @@ export const createProjectCopyStore = (accountFile: string) => {
         const isFrom = (row: ProjectCopy) => isCopy(row, scope(from));
         const isTo = (row: ProjectCopy) => isCopy(row, scope(to));
         // A refresh can follow the project before the request that moved it gets its answer.
-        const copy = current.copies.find(isFrom) ?? held.find(isFrom) ?? current.copies.find(isTo);
+        const copy = current.copies.find(isFrom) ?? current.departed.find(isFrom) ?? current.copies.find(isTo);
         const others = current.copies.filter((row) => !isFrom(row) && !isTo(row));
         const { userId: _, ...choice } = copy ?? {};
         await writePrivateFile(path, {
           ...current,
           copies: copy ? [...others, copySchema.parse({ ...choice, ...scope(to) })] : others,
+          departed: current.departed.filter((row) => !isFrom(row)),
           teamProjects: [
             ...current.teamProjects.filter((row) => row.projectId !== projectId),
             ...(to === person ? [] : [{ projectId, accountId: to, managerOrigin }]),
@@ -203,16 +212,41 @@ export const createProjectCopyStore = (accountFile: string) => {
         const departed = new Set(identity.userId ? [] : previous?.ids);
         for (const id of next.ids) departed.delete(id);
         for (const deletion of next.deletions) departed.delete(deletion.workbenchId);
+        const returned = new Set(next.ids);
+        const left = current.departed.filter((copy) => !matches(copy, identity) || !returned.has(copy.projectId));
         const copies = current.copies.filter((copy) => {
           if (copy.phase !== "downloading" || !matches(copy, identity) || !departed.has(copy.projectId)) return true;
-          if (canConfirmDeparture) return false;
+          if (canConfirmDeparture) {
+            left.push(copy);
+            return false;
+          }
           // Keep the last confirmed membership until Relay access and deletion receipts can both be read.
           next.ids.push(copy.projectId);
           return true;
         });
         if (JSON.stringify(previous) === JSON.stringify(next)) return;
         const otherDevices = current.rosters.filter((row) => !matches(row, identity));
-        await writePrivateFile(path, { ...current, copies, rosters: [...otherDevices, next] });
+        await writePrivateFile(path, { ...current, copies, departed: left, rosters: [...otherDevices, next] });
+      }),
+    forgetDeparted: (deviceId: string) =>
+      serializeNativeWrite(path, async () => {
+        const current = await read();
+        const departed = current.departed.filter((row) => row.deviceId !== deviceId);
+        if (departed.length !== current.departed.length) await writePrivateFile(path, { ...current, departed });
+      }),
+    /** The project can have changed place while its files were removed, so this finds it wherever it is now. */
+    finishRemoval: ({ managerOrigin, deviceId, projectId }: ProjectCopy) =>
+      serializeNativeWrite(path, async () => {
+        const current = await read();
+        const copies = current.copies.map((row) =>
+          row.phase === "removing" &&
+          row.projectId === projectId &&
+          row.deviceId === deviceId &&
+          row.managerOrigin === managerOrigin
+            ? { ...row, phase: "cloud-only" as const }
+            : row,
+        );
+        await writePrivateFile(path, { ...current, copies });
       }),
     stopDownload: (key: CopyIdentity) =>
       serializeNativeWrite(path, async () => {
