@@ -15,14 +15,11 @@ export type PgliteRetirementPhase = "database_retiring" | "database_retired";
 export const retiredHomePath = (activePath: string, now = new Date()) =>
   join(dirname(activePath), "backups", `pre-0.46-${now.toISOString().replaceAll(":", "-")}-${basename(activePath)}`);
 
-const messageOf = (error: unknown) => (error instanceof Error ? (error.stack ?? error.message) : String(error));
-
 export const prepareCurrentPgliteHome = async (options: {
   activePath: string;
   runtime: PGliteOptions;
   embedded: readonly EmbeddedEngineFile[];
   signal?: AbortSignal;
-  requireRetirementProof?: boolean;
   onImageRestored: () => void;
   onPhase?: (phase: PgliteRetirementPhase) => void;
 }) => {
@@ -35,12 +32,7 @@ export const prepareCurrentPgliteHome = async (options: {
       await mkdir(backup, { recursive: true });
       const worker = await resolveExportWorker(options.embedded);
       try {
-        const args = [
-          active,
-          join(backup, "export"),
-          worker.assets ?? "",
-          ...(options.requireRetirementProof ? ["verify-unmarked"] : []),
-        ];
+        const args = [active, join(backup, "export"), ...(worker.assets ? [worker.assets] : [])];
         await runExportWorker({ entry: worker.entry, args, signal: options.signal });
       } catch (error) {
         // A stopped export runs again on the next start, so the home stays and the partial backup goes.
@@ -48,12 +40,11 @@ export const prepareCurrentPgliteHome = async (options: {
           await rm(backup, { recursive: true, force: true });
           throw options.signal?.aborted ? options.signal.reason : error;
         }
-        if (options.requireRetirementProof)
-          throw Error("Cannot verify unmarked database. Preserve the home and check its engine marker.", {
-            cause: error,
-          });
         // The original folder is kept either way, so a failed export must not keep people out of the app.
-        await Bun.write(join(backup, "export-error.txt"), messageOf(error));
+        await Bun.write(
+          join(backup, "export-error.txt"),
+          error instanceof Error ? (error.stack ?? error.message) : String(error),
+        );
       } finally {
         await worker.dispose();
       }

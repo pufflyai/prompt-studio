@@ -7,6 +7,7 @@ import { engineFile, engineIdentity, flushDirectory } from "../pglite-home-recov
 import { renamePgliteHome as move } from "../rename-pglite-home";
 
 import { digest } from "./backup";
+import { exportUnmarked, retiredDirectory } from "./retire-unmarked";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
 
@@ -46,7 +47,7 @@ async function convert(path: string, target: string, options: UpgradeOptions) {
   const source = await openLockedDatabase(path, () => {}, {
     ...options,
     deferCleanup: true,
-    requireRetirementProof: true,
+
     onLegacyConversionError: ({ error }) => {
       throw error;
     },
@@ -76,7 +77,10 @@ async function syncFile(file: string) {
 
 // An interrupted publication must never trigger initialization of an empty database.
 // Only a verified pending candidate and its retained source can fill the vacant slot.
-async function recover(path: string, archive: string, candidate: string, retained: string) {
+function retainedPath(path: string, archive: string, retired: unknown) {
+  return retired === undefined ? join(archive, "pglite") : join(retiredDirectory(path, retired), "database");
+}
+async function recover(path: string, archive: string, candidate: string) {
   const parent = dirname(path);
 
   const receipt = join(archive, "receipt.json");
@@ -88,6 +92,7 @@ async function recover(path: string, archive: string, candidate: string, retaine
     const proof = JSON.parse(await readFile(receipt, "utf8"));
     if (proof.format !== 1 || proof.name !== basename(path) || !stat(candidate))
       throw Error("Active SQLite database missing. Preserve recovery files.");
+    const retained = retainedPath(path, archive, proof.retired);
     requirePrivateFile(candidate);
     if ((await readdir(archive)).some((n) => !["receipt.json", "candidate", "pglite"].includes(n)))
       throw Error("Unexpected migration recovery files");
@@ -110,17 +115,20 @@ async function recover(path: string, archive: string, candidate: string, retaine
 export async function upgradeInstalled(path: string, options: UpgradeOptions) {
   const parent = dirname(path);
   const archive = path + ".before-sqlite";
-  const retained = join(archive, "pglite");
+  let retired: string | undefined;
   const candidate = join(archive, "candidate");
-  if (await recover(path, archive, candidate, retained)) return;
+  if (await recover(path, archive, candidate)) return;
   await checkLegacy(path);
   const work = await mkdtemp(path + ".converting-");
   try {
     const file = join(work, "candidate");
-    await convert(path, file, options);
+    if (!stat(join(path, engineFile))) {
+      options.onPhase?.("database_retiring");
+      retired = await exportUnmarked(path, file);
+    } else await convert(path, file, options);
     await syncFile(file);
     const record = join(work, "receipt.json");
-    await Bun.write(record, JSON.stringify({ format: 1, name: basename(path), sha256: await digest(file) }));
+    await Bun.write(record, JSON.stringify({ format: 1, name: basename(path), retired, sha256: await digest(file) }));
     await syncFile(record);
     await flushDirectory(work);
     await move(work, archive);
@@ -129,8 +137,10 @@ export async function upgradeInstalled(path: string, options: UpgradeOptions) {
     throw error;
   }
   await flushDirectory(parent);
+  const retained = retainedPath(path, archive, retired);
   await move(path, retained);
-  await flushDirectory(archive);
+  await flushDirectory(dirname(retained));
+  if (retired) options.onPhase?.("database_retired");
   await flushDirectory(parent);
   await move(candidate, path);
   await flushDirectory(parent);

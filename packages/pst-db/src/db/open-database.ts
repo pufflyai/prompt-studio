@@ -13,7 +13,6 @@ export interface DbOpenOptions {
   onLegacyConversionError?: (failure: LegacyConversionFailure) => void;
   /** The runtime vacuums in the background and schedules deletion of retired rows. */
   deferCleanup?: boolean;
-  requireRetirementProof?: boolean;
 }
 
 export const createDb = async (options?: DbOpenOptions) => {

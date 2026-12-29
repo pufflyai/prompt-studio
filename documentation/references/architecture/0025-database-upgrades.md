@@ -1,38 +1,22 @@
-# Database Upgrades
+# Database upgrades
 
-Prompt Studio keeps local data in an embedded PGlite database. This page explains which databases a release opens and what happens to the others.
+Prompt Studio stores local state in a SQLite file. The installed worker converts supported PGlite directories under the home lock. See [Database contents](0031-database-contents.md) for the switch, backup and rollback procedure.
 
-## The 0.49 baseline
+## What happens at startup
 
-The schema starts at one generated migration in `pst-db/drizzle`, the 0.49 baseline. A new schema change adds a generated migration on top of it with `bun run --cwd packages/pst-db db:generate`. Never edit migration SQL by hand.
-
-Every database folder carries `.pstdio-engine.json`. It names the PGlite engine and the baseline:
-
-```json
-{ "format": 1, "engine": "pglite-0.4", "baseline": "0.49" }
-```
-
-## Homes from older releases
-
-At startup, `prepareCurrentPgliteHome` (`pst-db/src/db/pglite-current-home.ts`) checks the data folder.
-
-| Data folder | What happens |
+| What the worker finds | What it does |
 | --- | --- |
-| Missing or empty | Restore the built empty database and mark it. |
-| Marked 0.49 | Open it and apply later migrations. |
-| Marked 0.46 by a supported older host | Verify the released journal, convert the saved project data, and adopt the 0.49 baseline. |
-| Anything else | Retire it, then create an empty database. |
+| New home without recovery files | Create the SQLite schema in a private directory and publish it. |
+| Existing SQLite file | Check the database identity and schema before opening it. |
+| Supported PGlite marker for 0.46 or 0.49 | Run the previous release’s admission steps, verify the SQLite copy and keep the admitted directory at `pstdio.db.before-sqlite/pglite`. |
+| Unmarked PostgreSQL 17 directory with the released 0.45 journal | Export the old home, retain its directory in `backups` and start with empty SQLite storage. |
+| Unrecognized release, failed export or inconsistent recovery files | Stop and preserve the home for investigation. |
 
-Retiring writes `backups/pre-0.46-<time>-<folder>/` next to the database:
+For a pre-0.46 retirement, look in `backups/pre-0.46-<time>-<folder>/`. The original folder is in `database/`. The export contains one JSON row per line in `export/tables/<schema>.<table>.jsonl` and decoded extension records in `export/extension-records/<project id>/<extension id>.jsonl`. Follow `export/README.md` to recreate the data you need. This path requires manual recovery.
 
-- `export/tables/<schema>.<table>.jsonl`: every table, one JSON row per line.
-- `export/extension-records/<project id>/<extension id>.jsonl`: extension records, such as tickets, decoded from their Yjs documents.
-- `export/README.md`: how to bring data back with an agent.
-- `database/`: the original folder.
+## The legacy PGlite baseline
 
-The export runs in a separate worker (`pglite-export-worker.ts`) with the engine that wrote the folder. If it fails, startup writes `export-error.txt` and still moves the folder aside. Desktop shows the `retiring` phase while this runs. Startup emits `database_retiring` and `database_retired`.
-
-Restoring a retired pre-0.46 database requires manual recovery. An agent can read the export and recreate what you need with the `pst` CLI.
+The generated migration in `pst-db/drizzle` establishes the 0.49 baseline. Keep the existing migration SQL unchanged. A current PGlite directory identifies itself in `.pstdio-engine.json` with `{"format":1,"engine":"pglite-0.4","baseline":"0.49"}`.
 
 ## Upgrading existing projects to 0.49
 

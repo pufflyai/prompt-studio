@@ -7,6 +7,7 @@ import {
   openSync,
   readdirSync,
   readSync,
+  realpathSync,
   renameSync,
   rmSync,
 } from "node:fs";
@@ -101,9 +102,12 @@ export async function openWorkerFile(
   },
 ) {
   if (options.path === ":memory:") return openFile(options);
-  const path = resolve(options.path);
-  const release = homeLock(path);
+  const requested = resolve(options.path);
+  const release = homeLock(requested);
+  let path: string;
+
   try {
+    path = join(realpathSync.native(dirname(requested)), basename(requested));
     options.onLocked?.();
     if (
       !lstatSync(path, { throwIfNoEntry: false }) &&

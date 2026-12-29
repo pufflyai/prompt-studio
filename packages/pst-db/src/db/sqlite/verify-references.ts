@@ -6,8 +6,12 @@ import { assetReferenceSchema } from "pst-api-contracts";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import { createDocumentFiles } from "../../services/extension-storage/document-files";
 import { decodeOrderedJson } from "../../services/extension-storage/ordered-sql";
-import { createRecoveryFiles } from "../../services/extension-storage/recovery-files";
+import { createRecoveryFiles, decompressRecoveryBytes } from "../../services/extension-storage/recovery-files";
+import { readRetainedRecord } from "../../services/extension-storage/retained-records";
+import { attachFiles } from "../attach-files";
 import { digest } from "./backup";
+import { client } from "./driver";
+import { execute } from "./requests";
 
 export type HomeStorage = {
   upload(root: string, project: string, id: string): string;
@@ -22,7 +26,8 @@ type DocumentRow = {
   revision: number;
   folded_revision: number;
 };
-type RecoveryRow = { project_id: string; hours: number; sha256: string; bytes: number };
+type Owner = { project_id: string; extension_id: string };
+type RecoveryRow = Owner & { joined: number; hours: number; sha256: string; bytes: number };
 
 // The database records the live set. Comparing directory inventories alone
 // cannot detect a file already missing when the backup was taken.
@@ -55,9 +60,16 @@ export async function verifyReferences(db: Database, path: string, storage: Home
   }
   const recovery = createRecoveryFiles(`${path}-recovery`);
   for (const row of db
-    .query<RecoveryRow, []>("SELECT project_id,hours,sha256,bytes FROM recovery_point_owners")
+    .query<RecoveryRow, []>(
+      "SELECT p.project_id,o.extension_id,o.joined,p.hours,p.sha256,p.bytes FROM recovery_point_owners p JOIN owners o ON o.id=p.owner_id",
+    )
     .iterate()) {
-    await recovery.read(row.project_id, row.hours, row);
+    const saved = await recovery.read(row.project_id, row.hours, row);
+    if (!row.joined) {
+      const records: unknown = JSON.parse((await decompressRecoveryBytes(saved.records)).toString());
+      if (!Array.isArray(records)) throw Error("Invalid recovery records");
+      await requireAssets(storage, path, row, records);
+    }
   }
 }
 
@@ -113,7 +125,7 @@ export async function prepareUploadPaths(legacy: PGlite, stage: string, storage:
 
 // A pending envelope may hold an asset before the corresponding record
 // exists. Ordered edits can store the digest as a single leaf change.
-function pendingAssets(value: unknown) {
+function referencedAssets(value: unknown, ordered: boolean) {
   const found = new Set<string>();
   const stack = [value];
   while (stack.length) {
@@ -121,6 +133,7 @@ function pendingAssets(value: unknown) {
     if (!item || typeof item !== "object") continue;
     const change = item as { path?: unknown; set?: unknown };
     if (
+      ordered &&
       Array.isArray(change.path) &&
       change.path.at(-2) === "asset" &&
       change.path.at(-1) === "sha256" &&
@@ -137,6 +150,41 @@ function pendingAssets(value: unknown) {
   return found;
 }
 
+async function requireAssets(storage: HomeStorage, path: string, row: Owner, value: unknown, ordered = false) {
+  for (const sha of referencedAssets(value, ordered)) {
+    const file = storage.version(
+      join(dirname(path), "storage"),
+      { workbenchId: row.project_id, extensionId: row.extension_id },
+      sha,
+    );
+    if (!(await lstat(file)).isFile() || (await digest(file)) !== sha) throw Error("Referenced asset content mismatch");
+  }
+}
+
+// Deleted records may keep their only canonical body in retained pages.
+// A pending overlay may also hide a different confirmed asset in its base.
+async function verifyLocalHistory(db: Database, path: string, storage: HomeStorage) {
+  type History = Owner & { record_id: string; value: string | null; base: Uint8Array | null; retained: number };
+  const rows = db.query<
+    History,
+    []
+  >(`SELECT o.project_id,o.extension_id,r.record_id,r.value,r.base,json_extract(r.meta,'$.retained') AS retained
+ FROM records r JOIN owners o ON o.id=r.owner_id WHERE NOT o.joined AND
+ (r.base IS NOT NULL OR json_extract(r.meta,'$.retained')=1 OR instr(r.value,'sha256')>0)`);
+  const reader = client({ local: db, send: (request) => execute(db, request) });
+  attachFiles(reader.db, path);
+  for (const row of rows.iterate()) {
+    if (row.value) await requireAssets(storage, path, row, JSON.parse(row.value));
+    if (row.base) await requireAssets(storage, path, row, decodeOrderedJson(row.base));
+    else if (row.retained === 1) {
+      const owner = { workbenchId: row.project_id, extensionId: row.extension_id };
+      const saved = await reader.db.transaction((tx) => readRetainedRecord(tx, owner, row.record_id));
+      if (!saved) throw Error("Missing retained record");
+      await requireAssets(storage, path, row, saved.record);
+    }
+  }
+}
+
 type Asset = { project_id: string; extension_id: string; asset: string; required: number };
 async function verifyPendingAssets(db: Database, path: string, storage: HomeStorage) {
   // A joined owner can have undownloaded remote bytes. A pending local
@@ -150,25 +198,18 @@ async function verifyPendingAssets(db: Database, path: string, storage: HomeStor
   for (const row of pending.iterate()) {
     for (const payload of [row.envelope, row.admission]) {
       if (!payload) continue;
-      for (const sha of pendingAssets(decodeOrderedJson(payload))) {
-        const file = storage.version(
-          join(dirname(path), "storage"),
-          { workbenchId: row.project_id, extensionId: row.extension_id },
-          sha,
-        );
-        if (!(await lstat(file)).isFile() || (await digest(file)) !== sha)
-          throw Error("Pending asset content mismatch");
-      }
+      await requireAssets(storage, path, row, decodeOrderedJson(payload), true);
     }
   }
 }
 async function verifyAssets(db: Database, path: string, storage: HomeStorage) {
   await verifyPendingAssets(db, path, storage);
+  await verifyLocalHistory(db, path, storage);
   const versions = db.query<Asset, []>(`SELECT o.project_id,o.extension_id,r.asset,
  (NOT o.joined OR EXISTS(SELECT 1 FROM operations p,json_each(p.touches) t
  WHERE p.owner_id=r.owner_id AND p.envelope IS NOT NULL AND p.settled_epoch IS NULL AND t.value=r.record_id)) AS required
  FROM records r JOIN owners o ON o.id=r.owner_id
- WHERE NOT r.deleted AND r.asset IS NOT NULL AND json_type(r.asset)='object'
+ WHERE r.asset IS NOT NULL AND json_type(r.asset)='object'
  AND NOT EXISTS(SELECT 1 FROM json_each(r.native_sources) s WHERE json_type(s.value,'$.asset') IS NOT NULL)`);
   for (const row of versions.iterate()) {
     const { sha256, byteLength } = JSON.parse(row.asset);

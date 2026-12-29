@@ -17,6 +17,7 @@ import {
 } from "./app-runtime";
 import { createRuntimeRouteDeps } from "./app-runtime-control";
 import { createAppSessions } from "./app-sessions";
+import { registerBenchmarkCounters } from "./benchmark-counters";
 import { createAutomationService } from "./features/automation/automation-service";
 import type { RouteDeps } from "./features/deps";
 import { createArtifactMountWriteLedger } from "./features/extensions/artifact-mount-watch/write-ledger";
@@ -302,6 +303,7 @@ export const buildApp = async (
   let stopDeadRowCleanup = async () => {};
 
   try {
+    registerBenchmarkCounters(app, runtimeHost);
     registerAppRuntime(app, deps, input, {
       admission,
       extensionScheduler,

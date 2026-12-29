@@ -144,7 +144,6 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
     if (dbPath !== ":memory:") {
       await recoverBatchHome(dbPath);
       await prepareCurrentPgliteHome({
-        requireRetirementProof: options?.requireRetirementProof,
         activePath: dbPath,
         runtime: pgliteOpts,
         embedded,

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -97,7 +97,7 @@ test("resume a released reimport between publication renames before converting t
   const path = join(root, "pstdio.db");
   const { beginBatchHome, batchBackup, batchWork } = await import("../batch-reimport-home");
   try {
-    const staged = await beginBatchHome(path);
+    const staged = await beginBatchHome(join(realpathSync.native(root), "pstdio.db"));
     const generated = join(root, "seed");
     await seed(generated);
     rmSync(staged, { recursive: true });
@@ -283,6 +283,53 @@ test("only catalogued PostgreSQL count caches are disposable during upgrade", as
     } finally {
       await connection.close();
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("an interrupted 0.45 retirement resumes from its export and verified candidate", async () => {
+  const root = mkdtempSync(join(tmpdir(), "retire-restart-"));
+  const path = join(root, "pstdio.db");
+  const { PGlite } = await import("pglite-previous");
+  const { upgradeInstalled } = await import("./installed-upgrade");
+  const { readdir, readFile } = await import("node:fs/promises");
+  try {
+    const old = await PGlite.create(path);
+    try {
+      await old.exec(`CREATE SCHEMA drizzle;CREATE TABLE drizzle.__drizzle_migrations(hash text,created_at bigint);
+    INSERT INTO drizzle.__drizzle_migrations VALUES('b07dd09fd503b153945b8c24fd810df62fc8bbf9438a2c1dfaec9edf728d1582',1772963001191);
+    CREATE TABLE projects(id text PRIMARY KEY);INSERT INTO projects VALUES('preserved')`);
+    } finally {
+      await old.close();
+    }
+    const release = acquirePgliteLock(path);
+    try {
+      await rejects(
+        upgradeInstalled(path, {
+          onPhase(phase) {
+            if (phase === "database_retired") throw Error("interrupt");
+          },
+        }),
+        /interrupt/,
+      );
+    } finally {
+      release();
+    }
+    expect(existsSync(path)).toBe(false);
+    const resumed = await createDb({ path });
+    try {
+      expect((await resumed.db.execute(sql`SELECT id FROM projects`)).rows).toEqual([]);
+    } finally {
+      await resumed.close();
+    }
+    const backups = await readdir(join(root, "backups"));
+    expect(backups).toHaveLength(1);
+    const backup = join(root, "backups", backups[0]!);
+    expect(existsSync(join(backup, "database", "PG_VERSION"))).toBe(true);
+    expect(JSON.parse(await readFile(join(backup, "export", "tables", "public.projects.jsonl"), "utf8"))).toEqual({
+      id: "preserved",
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
