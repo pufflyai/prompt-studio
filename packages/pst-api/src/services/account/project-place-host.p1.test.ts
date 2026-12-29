@@ -290,4 +290,27 @@ test("a project does not move to the account of another person who signed in mea
   expect(asked).toEqual([]);
   await host.account.moveProject(id, undefined, { ...expected, accountId: "person" });
   expect(asked).toEqual([id]);
+
+  // The sign-in changes after the request arrived.
+  const store = createNativeStore(host.file);
+  const login = (await store.read())!;
+  const { get } = host.projects;
+  host.projects.get = async (projectId) => {
+    await store.save({ ...login, accountId: "somebody-else" });
+    return get(projectId);
+  };
+  await expect(host.account.moveProject(id, undefined, { ...expected, accountId: "person" })).rejects.toThrow(
+    "The signed-in account changed",
+  );
+  expect(asked).toEqual([id]);
+});
+
+test("a project that is only in Cloud stays in the list while it is paused", async () => {
+  const copy = { managerOrigin: service.url.origin, accountId: "person", deviceId, projectId: "notes", name: "Notes" };
+  await createProjectCopyStore(host.file).write({ ...copy, phase: "cloud-only" });
+  pausedProjects = { person: ["notes"] };
+  await host.account.refresh();
+  expect((await host.account.catalogProjects()).projects).toMatchObject([
+    { id: "notes", name: "Notes", presence: "cloud-only", actions: { download: false, deleteCloud: false } },
+  ]);
 });

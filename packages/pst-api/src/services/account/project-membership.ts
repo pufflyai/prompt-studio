@@ -6,7 +6,7 @@ import { AccountRequestError } from "./account-errors";
 import { cloudMembershipUnverified } from "./account-status";
 import { createLocalProjectStore } from "./local-project-store";
 import { ManagerRequestDenied } from "./manager-client";
-import { type DeviceReadIdentity, matchesDeviceAccount } from "./native-device-read";
+import type { DeviceReadIdentity } from "./native-device-read";
 import type { createNativeManagerCall } from "./native-manager-call";
 import { type DeviceLogin, type ScopedDeviceLogin, scopedAccountId, signedInIdentity } from "./native-store";
 import { serializeNativeWrite } from "./private-file";
@@ -118,10 +118,8 @@ export const createProjectMembership = (input: {
     /** Without an account it syncs to the person's own devices. */
     moveProject: (id: string, accountId?: string, expected?: DeviceReadIdentity) =>
       withProjectMembership(id, async () => {
-        if (expected && !matchesDeviceAccount(await input.current(), expected))
-          throw new AccountRequestError("The signed-in account changed");
         if (!(await input.projects.get(id))) throw new AccountRequestError("Unknown project");
-        const result = await move(id, accountId);
+        const result = await move(id, accountId, expected);
         await input.refresh();
         return result;
       }),
