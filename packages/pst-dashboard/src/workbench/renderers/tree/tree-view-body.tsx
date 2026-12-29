@@ -30,6 +30,7 @@ interface TreeViewBodyProps {
   onReorderNodes?: (sectionId: string, nextNodeIds: string[]) => void;
   canMove?: TreeListMovePolicy;
   onMoveNode?: (sourceNodeId: string, targetNodeId?: string, position?: "before" | "after" | "inside") => void;
+  onSelectionChange?: (nodeIds: string[]) => void;
   onNavigate: (event: Parameters<NonNullable<Parameters<typeof TreeList>[0]["onNavigate"]>>[0]) => void;
 }
 
@@ -62,6 +63,7 @@ export const TreeViewBody = (props: TreeViewBodyProps) => {
     onReorderNodes,
     canMove,
     onMoveNode,
+    onSelectionChange,
     onNavigate,
   } = props;
 
@@ -95,6 +97,9 @@ export const TreeViewBody = (props: TreeViewBodyProps) => {
       onReorderNodes={onReorderNodes}
       canMove={canMove}
       onMoveNode={onMoveNode}
+      onSelectionChange={onSelectionChange}
+      modifierSelection
+      moveSelection={Boolean(onSelectionChange)}
       onNavigate={onNavigate}
     />
   );
