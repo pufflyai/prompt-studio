@@ -1,7 +1,7 @@
 import { Avatar, HStack, Stack, Text } from "@chakra-ui/react";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { ReadErrorRecovery } from "@pstdio/ui";
-import { Cloud, CloudOff, KeyRound, RefreshCw } from "lucide-react";
+import { Cloud, CloudAlert, CloudOff, KeyRound, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
@@ -21,7 +21,7 @@ import { usePlaceName } from "./place-names";
 
 const useWidgetStatus = (projectId: string): CloudStatusPresentation => {
   const { t } = useTranslation("projects");
-  const { account, place, pending, movingTo } = useProjectPlace(projectId);
+  const { account, place, pending, movingTo, unconfirmed, error } = useProjectPlace(projectId);
   const placeName = usePlaceName(account);
   const sync = useCloudProjectStatus(projectId);
   const presentation = useCloudStatusPresentation(sync);
@@ -30,6 +30,14 @@ const useWidgetStatus = (projectId: string): CloudStatusPresentation => {
     return { label: t("cloudWidget.signingIn", { defaultValue: "Signing in…" }), icon: Cloud, color: "fg.muted" };
   if (!isSignedIn(account))
     return { label: t("cloudWidget.signIn", { defaultValue: "Sign in" }), icon: KeyRound, color: "fg.muted" };
+  if (error)
+    return {
+      label: t("cloudStatus.attention", { defaultValue: "Sync needs attention" }),
+      icon: CloudAlert,
+      color: "fg.warning",
+    };
+  if (unconfirmed)
+    return { label: t("cloudStatus.offline", { defaultValue: "Offline" }), icon: CloudOff, color: "fg.muted" };
   if (movingTo || (pending && place !== "device"))
     return { label: t("cloudStatus.syncing", { defaultValue: "Syncing" }), icon: RefreshCw, color: "fg.info" };
   if (place === "device")

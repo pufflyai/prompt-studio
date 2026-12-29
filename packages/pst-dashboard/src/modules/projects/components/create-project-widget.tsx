@@ -30,7 +30,7 @@ export const CreateProjectWidget = (props: CreateProjectWidgetProps) => {
     setOpenError(undefined);
     const initialProjectId = getDashboardSelectedProjectId(input.workbench);
     const available = onProjectOpening ? Promise.withResolvers<ProjectReceipt>() : undefined;
-    const creating = creation.open(path, teamAccountId, available?.resolve);
+    const creating = creation.open(path, teamAccountId, available?.resolve, Boolean(yourDevices));
     const opened = available ? Promise.race([creating, available.promise]) : creating;
     const setup = onProjectOpening?.(opened);
     // The project is ready to use before it syncs. The Cloud item shows a failure and offers the choice again.

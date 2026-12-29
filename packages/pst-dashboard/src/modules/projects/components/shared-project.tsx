@@ -14,7 +14,7 @@ import { projectTeamAccountId } from "../data/project-copy-scope";
 import { findDashboardProject } from "../data/project-data";
 import { CloudSignIn, isSignedIn } from "./cloud-sign-in";
 
-/** A new team shows up within seconds. After this time, the person probably used another account in the browser. */
+/** A new project shows up within seconds. After this time, the person probably used another account in the browser. */
 const patienceMs = 20_000;
 
 interface WaitingProps {
@@ -28,19 +28,20 @@ const Waiting = ({ account, projectId, openSettings }: WaitingProps) => {
   const { t } = useTranslation("projects");
   const runtime = getRuntimeCollections();
   const [late, setLate] = useState(false);
-  // The app may not know yet that this person joined a team in the browser. Reading the teams lets it find out now.
-  useQuery({
+  // The app may not know yet that this person joined a team in the browser, or that a team has a new project.
+  const search = useQuery({
     queryKey: ["shared-project-teams", runtime.id, account.login?.accountId, projectId],
-    queryFn: ({ signal }) => getRuntimeApiClient(runtime).account.teams({ signal }),
+    queryFn: ({ signal }) => getRuntimeApiClient(runtime).account.teams({ signal, refresh: true }),
     refetchInterval: 5000,
     gcTime: 0,
     retry: false,
+    networkMode: "always",
   });
   useEffect(() => {
     const timer = setTimeout(() => setLate(true), patienceMs);
     return () => clearTimeout(timer);
   }, []);
-  if (late)
+  if (late && search.isSuccess)
     return (
       <Stack gap="md" align="start">
         <Text role="status">

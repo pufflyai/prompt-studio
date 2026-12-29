@@ -88,9 +88,14 @@ test("a person who joined in the browser signs in and gets the shared project", 
   cloud.state.teams = [{ ...studio, role: "member" }];
   cloud.state.places["shared-plan"] = "studio";
   cloud.state.cloudOnly = [{ id: "shared-plan", name: "Launch plan", teamId: "studio" }];
-  await cloud.changed(id);
+  // The waiting dialog asks for new projects. That alone has to bring this one.
+  cloud.state.refreshed = () => {
+    cloud.state.refreshed = () => {};
+    void cloud.changed(id);
+  };
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("dialog").filter({ hasText: "Launch plan" })).toBeVisible();
+  const download = page.getByRole("dialog").filter({ hasText: "Launch plan" });
+  await expect(download.getByRole("button", { name: "Download", exact: true })).toBeVisible();
 });
 
 test("a link to a project on this device only selects its tab", async ({ page, request }) => {

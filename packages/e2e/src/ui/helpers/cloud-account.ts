@@ -19,14 +19,20 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
   const state = {
     signedIn: input.signedIn,
     access: true,
+    /** False while the service cannot be reached after the app started. */
+    reachable: true,
     loginAttempt: undefined as { id: string; status: "pending" | "complete" } | undefined,
     teams: [] as PretendTeam[],
     /** "you", or the account ID of a team. */
     places: {} as Record<string, string>,
     cloudOnly: [] as { id: string; name: string; teamId?: string }[],
     refuseMoves: undefined as string | undefined,
+    /** Cloud answers a move before it has finished. The test then sets the place. */
+    slowMoves: false,
     refuseInvites: undefined as string | undefined,
     invites: 0,
+    /** Runs when the app asks for the newest projects of the teams. */
+    refreshed: () => {},
     calls: [] as { method: string; path: string; body?: unknown }[],
   };
   const teamAccount = ({ relay = true, ...team }: PretendTeam) => ({ ...team, features: { relay } });
@@ -44,19 +50,25 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
         }
       : null,
     loginAttempt: state.loginAttempt,
-    features: state.signedIn ? { relay: state.access } : null,
-    cloudProjectsLoaded: true,
+    features: state.signedIn && state.reachable ? { relay: state.access } : null,
+    cloudProjectsLoaded: state.reachable,
     cloudProjects: inPlace((place) => place === "you").map(([id]) => id),
-    teamProjects: Object.fromEntries(inPlace((place) => place !== "you")),
+    teamProjects: !state.reachable ? undefined : Object.fromEntries(inPlace((place) => place !== "you")),
     teamProjectOwners: Object.fromEntries(inPlace((place) => place !== "you")),
-    teamAccounts: state.signedIn ? state.teams.map(teamAccount) : [],
+    teamAccounts: state.signedIn && state.reachable ? state.teams.map(teamAccount) : [],
   });
   const catalog = (scope: string) => ({
     account: { accountId: scope, managerOrigin },
     membershipKnown: true,
     projects: state.cloudOnly
       .filter(({ teamId }) => (teamId ?? accountId) === scope)
-      .map(({ id, name }) => ({ id, name, presence: "cloud-only", devices: [] })),
+      .map(({ id, name }) => ({
+        id,
+        name,
+        presence: "cloud-only",
+        online: true,
+        actions: { removeLocal: false, download: true, deleteCloud: false },
+      })),
     deletions: [],
   });
   // biome-ignore lint/suspicious/noExplicitAny: each request has its own small body
@@ -82,7 +94,10 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       { userId: "alex", name: "Alex Kim", role: "owner" },
       { userId: "morgan", name: "Morgan Lee", role: "member" },
     ],
-    "GET /teams": () => state.teams.map(teamAccount),
+    "GET /teams": (_body, url) => {
+      if (url.searchParams.has("refresh")) state.refreshed();
+      return state.teams.map(teamAccount);
+    },
     "POST /team-membership/write": () => {
       if (state.refuseInvites) return Response.json({ error: state.refuseInvites }, { status: 400 });
       state.invites += 1;
@@ -94,7 +109,11 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       };
     },
     "POST /teams": ({ name }) => {
-      const team: PretendTeam = { accountId: "new-team", name, role: "owner" };
+      const team: PretendTeam = {
+        accountId: state.teams.length ? `team-${state.teams.length + 1}` : "new-team",
+        name,
+        role: "owner",
+      };
       state.teams.push(team);
       return teamAccount(team);
     },
@@ -103,6 +122,7 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
   const projectAnswers: typeof answers = {
     "PUT place": ({ teamAccountId }, url) => {
       if (state.refuseMoves) return Response.json({ error: state.refuseMoves }, { status: 400 });
+      if (state.slowMoves) return { state: "moving" };
       state.places[projectIn(url)] = teamAccountId ?? "you";
       return { state: "moved" };
     },
