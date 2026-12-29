@@ -29,6 +29,7 @@ export {
   type AccountClient,
   type AccountDevice,
   type AccountStatus,
+  type BillingStatus,
   type CloudDeploymentSelection,
   type CloudDeploymentStatus,
   type DeviceLogin,

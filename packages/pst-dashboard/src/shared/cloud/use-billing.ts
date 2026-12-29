@@ -66,12 +66,11 @@ export const useBillingFormat = () => {
   const { i18n } = useTranslation();
   return {
     price(status: BillingStatus, amount: number) {
-      const format = new Intl.NumberFormat(i18n.language, {
-        style: "currency",
-        currency: status.currency,
-        trailingZeroDisplay: "stripIfInteger",
-      });
-      return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 0));
+      const currency = { style: "currency", currency: status.currency } as const;
+      const digits = new Intl.NumberFormat(i18n.language, currency).resolvedOptions().maximumFractionDigits ?? 0;
+      const value = amount / 10 ** digits;
+      const whole = Number.isInteger(value) && { minimumFractionDigits: 0 };
+      return new Intl.NumberFormat(i18n.language, { ...currency, ...whole }).format(value);
     },
     date: (date: string) => new Date(date).toLocaleDateString(i18n.language, { day: "numeric", month: "long" }),
   };
