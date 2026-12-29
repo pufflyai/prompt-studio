@@ -1,6 +1,7 @@
 import { defineCommand, type ExtensionContextBase, params } from "@pstdio/sdk/extensions";
 import { reviewsChanged } from "./events";
 import { key, listReviews, snapshot } from "./history";
+import { requestMerge } from "./merge";
 import { readPreview } from "./preview";
 import { catalog, decisionFor, imagePath, manifest, screenshot } from "./reviews";
 import { historyLimit, type Review } from "./types";
@@ -75,7 +76,8 @@ export const reviewCommands = {
       comment: params.text({}),
     },
     async run(ctx, { fingerprint, revision, status, comment }) {
-      const choice = decisionFor(await gallery(ctx), fingerprint, status, comment);
+      const rows = await gallery(ctx);
+      const choice = decisionFor(rows, fingerprint, status, comment);
       const { records, ids } = ctx.storage.scope({ type: "project" });
       const recordId = records.id(key(fingerprint));
       const [current] = await records.readMany([recordId]);
@@ -87,6 +89,7 @@ export const reviewCommands = {
       });
       if (committed.state === "refused") throw new Error("Another review was saved. Check it before deciding again.");
       await ctx.events.emit(reviewsChanged, {});
+      if (choice.status === "approved") await requestMerge(ctx, rows.find((row) => row.fingerprint === fingerprint)!);
       return choice;
     },
   }),

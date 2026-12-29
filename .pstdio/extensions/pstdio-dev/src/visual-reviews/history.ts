@@ -63,7 +63,7 @@ export const listReviews = async (ctx: ExtensionContextBase, rows: ReturnType<ty
     for (const [index, record] of result.entries()) saved.set(batch[index]!, snapshot(record));
   }
   return rows
-    .map(({ preview, submissions, ...row }) => {
+    .map(({ preview, session: _, submissions, ...row }) => {
       const { revision, decision } = saved.get(row.fingerprint)!;
       return {
         ...row,

@@ -195,6 +195,11 @@ export default defineExtension({
       source: packageAsset("./skills/analyze-agent-sessions", import.meta.url),
     }),
     defineSkill({
+      id: "hand-off-visual-review",
+      title: "Hand off a visual review",
+      source: packageAsset("./skills/hand-off-visual-review", import.meta.url),
+    }),
+    defineSkill({
       id: "restore-repository",
       title: "Restore the Prompt Studio repository",
       source: packageAsset("./skills/restore-repository", import.meta.url),

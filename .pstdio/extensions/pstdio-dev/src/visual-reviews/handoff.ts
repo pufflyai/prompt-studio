@@ -61,6 +61,7 @@ const handoff = async (input: string) => {
       images.push({ hash, label });
     }
   }
+  const session = process.env.PSTDIO_SESSION_ID;
   const preview = data.previewWorkspaceId ? await getPreview(data.previewWorkspaceId) : undefined;
   await publish(
     storage,
@@ -71,10 +72,10 @@ const handoff = async (input: string) => {
       if ("fingerprint" in data) {
         if (current[index]?.fingerprint !== data.fingerprint)
           throw new Error("The review changed. Check the latest screenshots before updating its preview.");
-        rows[index] = { ...rows[index]!, preview };
+        rows[index] = { ...rows[index]!, preview, session: session ?? rows[index]!.session };
       } else {
         const { pr, title, source, description } = data;
-        const entry = { pr, title, source, description, images, preview };
+        const entry = { pr, title, source, description, images, preview, session: session ?? rows[index]?.session };
         if (index === -1) rows.push(entry);
         else rows[index] = entry;
       }

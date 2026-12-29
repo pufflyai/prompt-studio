@@ -10,7 +10,7 @@ Use **←** and **→** or the arrow buttons beside the PR to move between revie
 
 **Activity** below the demo shows the latest changes, decisions and feedback first. **Updated** means the evidence changed and needs another review. Activity covers the last 10 submissions per PR and the last 10 decisions per evidence set. Older entries may have no date.
 
-**Approve** records approval for the entire displayed set. **Implemented** marks finished work separately and moves it out of the queue. **Request changes** asks for a revision. **Reject** declines the demo. Both require a comment. A revised demo returns to **To review** with the earlier feedback in Activity. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
+**Approve** records approval for the entire displayed set. **Implemented** marks finished work separately and moves it out of the queue. **Request changes** asks for a revision. **Reject** declines the demo. Both require a comment. A revised demo returns to **To review** with the earlier feedback in Activity. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. **Approve** also asks the agent session that handed off the review to merge the PR. If that session no longer exists, a new one starts. The other decisions send nothing. None of them changes GitHub or Planner directly.
 
 Choose **Open preview** beside the PR to try a live build. Each reviewer signs in to Cloud. Hover over the button to see its deadline in local time. After the deadline, **Preview expired** replaces the button. Screenshots remain available.
 
@@ -215,6 +215,8 @@ The Release Dry Run workflow verifies the next stable candidate at 09:00 and 21:
 Only one repair or escalation session runs at a time, and a session waiting for input still counts. A failed run gets at most one repair session. A newer run, including a rerun that is still going, replaces older failures. When the same job fails three dry runs in a row with a repair after each, the automation starts an escalation session instead. That session changes no code: it files a planner ticket with the evidence and asks the maintainer to decide. Escalated jobs stay with the maintainer until a green dry run ends the red streak: later repairs in that streak leave them alone, and other failing jobs still get repaired. The command needs an authenticated `gh` CLI.
 
 ## Skills
+
+[Hand off a visual review](skills/hand-off-visual-review/SKILL.md) covers publishing a PR to **Visual reviews**, acting on feedback and merging after approval.
 
 [Prune tests](skills/prune-tests/SKILL.md) removes duplicate tests and checks that guard no intended behavior. Pass an optional path to limit the review.
 

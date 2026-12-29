@@ -31,12 +31,14 @@ export interface Submission {
 export interface Entry extends Evidence {
   submissions?: Submission[];
   preview?: Preview;
+  // The session that handed off this review and merges it once approved.
+  session?: string;
 }
 
 export const catalog = (rows: unknown) => {
   if (!Array.isArray(rows) || rows.length > 100) throw new Error("Expected a gallery of up to 100 pull requests.");
   const seen = new Set<number>();
-  return rows.map(({ pr, title, description, source, images, preview, submissions }: Entry) => {
+  return rows.map(({ pr, title, description, source, images, preview, session, submissions }: Entry) => {
     if (!Number.isSafeInteger(pr) || pr < 1 || seen.has(pr)) throw new Error("Invalid or duplicate pull request.");
     seen.add(pr);
     if (!Array.isArray(images) || !images.length) throw new Error(`No screenshots for PR #${pr}.`);
@@ -64,7 +66,7 @@ export const catalog = (rows: unknown) => {
     });
     // Older galleries have no submission dates. Keep their original decision keys.
     const timeline = history?.[0]?.fingerprint === fingerprint ? history : [{ fingerprint, source, updated: false }];
-    return { ...evidence, preview: readPreview(preview), fingerprint, submissions: timeline };
+    return { ...evidence, preview: readPreview(preview), session, fingerprint, submissions: timeline };
   });
 };
 
