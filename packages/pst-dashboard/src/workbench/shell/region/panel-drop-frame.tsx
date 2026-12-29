@@ -13,6 +13,7 @@ import {
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ATTACHED_PANEL_DEFAULT_SIZE_PX, SECONDARY_PANEL_SIZE } from "../workbench/panel-default-sizes";
 import { DockingPanel } from "./docking-panel";
+import { activePanelElement } from "./panel-lanes";
 import { useTabDrag } from "./tab-drag-context";
 
 interface PanelInsertionTargetProps {
@@ -38,7 +39,7 @@ const isVertical = (edge: WorkbenchPanelPosition) => edge === "left" || edge ===
 
 /** How much of the frame the panel takes at this edge. */
 const landingSize = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion, edge: WorkbenchPanelPosition) => {
-  const handle = document.querySelector(`[data-workbench-panel-drag="${region}"]`);
+  const handle = activePanelElement(`[data-workbench-panel-drag="${region}"]`);
   const rect = (handle?.closest("[data-workbench-panel]") ?? handle)?.getBoundingClientRect();
   if (rect && region === "activity") return Math.min(rect.width, rect.height);
   const current = resolvePanelPosition(workbench.shell.getArrangement(), region);

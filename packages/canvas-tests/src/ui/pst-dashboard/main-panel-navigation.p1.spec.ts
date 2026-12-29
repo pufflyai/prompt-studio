@@ -7,9 +7,22 @@ test("the navigation header moves Main and preserves its live content", async ({
     page,
     "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#HeaderlessWebview",
   );
-  const main = preview.locator('[data-workbench-panel="main"]');
+  // Desktop keeps a previously visited project mounted before the active one.
+  await preview
+    .locator("[data-ui-scope]")
+    .first()
+    .evaluate((active) => {
+      const previous = active.ownerDocument.createElement("div");
+      previous.dataset.uiScope = "";
+      previous.hidden = true;
+      previous.inert = true;
+      previous.innerHTML =
+        '<div><div data-workbench-panel="main"></div><div data-workbench-panel="secondary"></div></div>';
+      active.before(previous);
+    });
+  const main = preview.locator('[data-workbench-panel="main"]:visible');
   const nav = preview.locator('[data-workbench-region="nav"][data-workbench-panel-drag="main"]');
-  const secondary = preview.locator('[data-workbench-panel="secondary"]');
+  const secondary = preview.locator('[data-workbench-panel="secondary"]:visible');
   const draft = main.frameLocator('iframe[title="Headerless webview"]').getByRole("textbox", { name: "Webview draft" });
   await draft.fill("Keep Main's unsaved content");
   await expect(main.locator('[data-workbench-region="nav"]')).toBeVisible();

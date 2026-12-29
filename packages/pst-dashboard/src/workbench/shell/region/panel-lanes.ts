@@ -11,12 +11,16 @@ export interface PanelLane {
   commit(past: LaneItem): void;
 }
 
+// Desktop keeps other projects mounted in inert scopes before the current one.
+export const activePanelElement = (selector: string) =>
+  document.querySelector<HTMLElement>(`${selector}:not([inert] *)`);
+
 const splitPane = (content: Element | null) => content?.closest("[data-split-panel-content]")?.parentElement;
 
 export const findPanel = (region: WorkbenchPositionedRegion): HTMLElement | null | undefined => {
-  if (region === "activity") return document.querySelector<HTMLElement>('[data-workbench-panel-drag="activity"]');
-  if (region === "secondary") return splitPane(document.querySelector('[data-workbench-panel="secondary"]'));
-  const slot = document.querySelector(`[data-workbench-column="${region}"]`);
+  if (region === "activity") return activePanelElement('[data-workbench-panel-drag="activity"]');
+  if (region === "secondary") return splitPane(activePanelElement('[data-workbench-panel="secondary"]'));
+  const slot = activePanelElement(`[data-workbench-column="${region}"]`);
   return region === "main" ? slot?.parentElement : splitPane(slot);
 };
 
@@ -41,9 +45,7 @@ const stackLane = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion):
     axis: "y",
     items: top ? ["secondary", "main"] : ["main", "secondary"],
     find: (item) =>
-      item === "main"
-        ? document.querySelector<HTMLElement>('[data-workbench-panel="main"]')?.parentElement
-        : findPanel("secondary"),
+      item === "main" ? activePanelElement('[data-workbench-panel="main"]')?.parentElement : findPanel("secondary"),
     commit: () => workbench.shell.repositionPanel("secondary", top ? "bottom" : "top"),
   };
 };

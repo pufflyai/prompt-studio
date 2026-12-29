@@ -123,11 +123,13 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
     const index = plan.widgets.findIndex((widget) => widget.widgetId === placement.widgetId);
     const next = plan.widgets[index + 1];
     const previous = plan.widgets[index - 1];
+    // Anchor to the hovered tab when its neighbor might be hidden or scrolled away.
+    const after = !next || (previous && previous.widgetId === widgetId);
     return {
       region,
       position,
-      widgetId: next?.widgetId ?? previous?.widgetId,
-      edge: next ? "before" : "after",
+      widgetId: after ? previous?.widgetId : next.widgetId,
+      edge: after ? "after" : "before",
       panelPosition: data.panelPosition as WorkbenchPanelPosition | undefined,
     } satisfies TabDrop;
   };
@@ -242,6 +244,16 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
   );
 };
 
+const hasVisibleTabEdge = (anchor: HTMLElement, edge: TabDrop["edge"]) => {
+  const viewport = anchor.closest('[data-scope="scroll-area"][data-part="viewport"]');
+  const bounds = anchor.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return false;
+  if (!viewport) return true;
+  const clip = viewport.getBoundingClientRect();
+  const x = edge === "after" ? bounds.right : bounds.left;
+  return x >= clip.left && x <= clip.right;
+};
+
 export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; visible?: boolean }) => {
   const { region, visible = true } = props;
   const { activeId, activeTitle, drop, destinations } = useTabDrag();
@@ -250,7 +262,7 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
   const allowed = dragging && Boolean(destinations?.includes(region));
   const { setNodeRef } = useDroppable({ id, data: { region }, disabled: !allowed });
   const { droppableContainers } = useDndContext();
-  // Hidden tabs remain in the layout but have no mounted tab to anchor a copy.
+  // Use a panel preview if the insertion edge cannot be seen in the tab strip.
   const anchor = drop?.widgetId && droppableContainers.get(drop.widgetId)?.node.current;
   const highlighted = allowed && drop?.region === region && !drop.panelPosition;
   return (
@@ -266,7 +278,9 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
       pointerEvents={dragging ? "auto" : "none"}
       visibility={dragging ? "visible" : "hidden"}
     >
-      {highlighted && !anchor ? <DockedPanelPreview title={activeTitle} /> : null}
+      {highlighted && (!anchor || !hasVisibleTabEdge(anchor, drop.edge)) ? (
+        <DockedPanelPreview title={activeTitle} />
+      ) : null}
     </Box>
   );
 };

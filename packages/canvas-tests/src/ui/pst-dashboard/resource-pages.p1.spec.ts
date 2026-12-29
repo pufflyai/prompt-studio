@@ -30,6 +30,16 @@ test("a resource page moves into tabs and reopening brings the same live editor 
   await page.mouse.down();
   await page.mouse.move(source.x + source.width * 0.65, source.y + source.height / 2 + 10, { steps: 3 });
   const previewTab = side.locator("[data-tab-drop-preview]");
+  const sideViewport = side.locator('[data-scope="scroll-area"][data-part="viewport"]:has([role=tablist])');
+  await sideViewport.evaluate((node) => {
+    node.style.width = "20px";
+  });
+  const body = (await side.filter({ visible: true }).boundingBox())!;
+  await page.mouse.move(body.x + body.width / 2, body.y + body.height / 2, { steps: 6 });
+  await expect(side.locator("[data-panel-preview]")).toBeVisible();
+  await sideViewport.evaluate((node) => {
+    node.style.removeProperty("width");
+  });
   await page.mouse.move(target.x + target.width * 0.25, target.y + target.height / 2, { steps: 12 });
   await expect(previewTab).toBeVisible();
   await expect(previewTab).toHaveAttribute("data-tab-drop-preview", "before");
