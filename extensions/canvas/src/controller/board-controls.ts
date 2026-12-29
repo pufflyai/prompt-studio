@@ -18,6 +18,7 @@ export const createBoardControls = (
   let active: string | undefined;
   let startPoint: Point | undefined;
   const inputs = new Set<(input: Point | "escape" | "leave") => void>();
+  const preview = (id: string) => (drag?.id === id ? drag : get().positions[id]);
   const board = {
     onFrameInput(listener: (input: Point | "escape" | "leave") => void) {
       inputs.add(listener);
@@ -43,9 +44,9 @@ export const createBoardControls = (
       schedule();
     },
     bounds(id: string) {
-      const position = get().positions[id],
-        size = sizes.get(id);
-      return position && size ? { ...position, width: size.width, height: size.height } : undefined;
+      const position = preview(id);
+      const size = sizes.get(id);
+      return position && size ? { x: position.x, y: position.y, width: size.width, height: size.height } : undefined;
     },
   };
   return {
@@ -53,7 +54,7 @@ export const createBoardControls = (
     frameInput(input: Point | "escape" | "leave") {
       for (const listener of inputs) listener(input);
     },
-    preview: (id: string) => (drag?.id === id ? drag : get().positions[id]),
+    preview,
     beginDrag(id: string) {
       const initial = get().positions[id];
       startPoint = initial;

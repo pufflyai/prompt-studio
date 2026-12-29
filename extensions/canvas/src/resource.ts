@@ -1,4 +1,4 @@
-import { defineCommand, defineResourceKind, params, type ResourceRef } from "@pstdio/sdk/extensions";
+import { defineCommand, defineResourceKind, l10n, params, type ResourceRef } from "@pstdio/sdk/extensions";
 import { buildFiles, readBuild } from "./build-mount";
 
 const canvasIcon = "gallery-thumbnails";
@@ -24,7 +24,7 @@ export const resolveCanvasCommand = defineCommand({
 });
 export const resolveCanvases = defineCommand({
   id: "resolve-canvases",
-  title: "Resolve shared canvases",
+  title: l10n("command.resolveCanvases", "Resolve shared canvases"),
   readOnly: true,
   params: { resources: params.json<ResourceRef[]>() },
   async run(ctx, { resources }) {
@@ -41,7 +41,7 @@ export const resolveCanvases = defineCommand({
 });
 export const authorizeCanvas = defineCommand({
   id: "authorize-live",
-  title: "Check shared canvas access",
+  title: l10n("command.authorizeCanvas", "Check shared canvas access"),
   readOnly: true,
   params: {
     operation: params.text({ required: true }),
