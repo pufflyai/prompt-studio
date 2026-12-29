@@ -40,7 +40,7 @@ const openWorkspace = async (page: import("@playwright/test").Page, workspaceNam
     .getByRole("navigation", { name: "breadcrumb" });
   await expect(breadcrumb).toContainText(workspaceName);
   await expect(
-    page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Files", exact: true }),
+    page.getByRole("region", { name: "Main", exact: true }).getByRole("tab", { name: "Files", exact: true }),
   ).toBeVisible();
 };
 

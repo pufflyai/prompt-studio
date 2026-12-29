@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import extension from "../extension";
 import { createNote, deleteNote, readNote, readNoteTitle, renameNote } from "./notes";
-import { editor } from "./pages";
 import { createNotesMount } from "./test-mount";
 
 const fixture = (files = "write") => {
@@ -35,7 +34,9 @@ test("a note selects its public source and projects complete Markdown without re
   const { mount, ctx, events } = fixture();
   const original = "---\r\ntitle: 'Kept title'\r\ncustom: [one, two] # retain this\r\n---\r\n\r\nOld body";
   await mount.writeText("selected/content.md", original);
-  const loaded = await editor.body.load(
+  const editor = extension.views.find((view) => view.id === "note-editor")?.body;
+  if (editor?.kind !== "file") throw new Error("Expected the note editor");
+  const loaded = await editor.load(
     ctx as never,
     { renderer: { rendererId: "notes", resource: { type: "note", id: "selected" } } } as never,
   );

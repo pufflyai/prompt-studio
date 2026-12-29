@@ -38,11 +38,10 @@ test("new related tabs keep the selected shell tab and global focus", async () =
   registerTray(s);
   s.workbench.shellPlacements.openPlacement({ placementId: "manual", resource: ref("document", "kept"), open: "pin" });
   s.workbench.shell.setRegionOpen("side", true);
-  s.workbench.layout.activateWidget(s.workbench.layout.listPanelInstances("main")[0]!.instanceId);
-  const active = s.workbench.layout.getLayout().activeWidgetId;
+  s.workbench.focus.setActiveRegion("main");
   await s.controller.open(s.source);
   expect(s.workbench.layout.getActivePanel("side")?.resource?.id).toBe("kept");
-  expect(s.workbench.layout.getLayout().activeWidgetId).toBe(active);
+  expect(s.workbench.getActiveResource()?.id).toBe(s.source.id);
   expect(s.workbench.layout.listPanelInstances("side").map((p) => p.resource?.id)).toEqual(["related", "kept"]);
   s.controller.dispose();
 });
@@ -57,7 +56,7 @@ test("an already open related target keeps the selected tab in its actual tray",
   });
   s.workbench.shellPlacements.openPlacement({ placementId: "manual", resource: ref("document", "kept"), open: "pin" });
   s.workbench.shell.setRegionOpen("secondary", true);
-  s.workbench.layout.activateWidget(s.workbench.layout.listPanelInstances("main")[0]!.instanceId);
+  s.workbench.focus.setActiveRegion("main");
   await s.controller.open(s.source);
   expect(s.workbench.layout.getActivePanel("secondary")?.resource?.id).toBe("kept");
   expect(s.workbench.layout.listPanelInstances("side")).toEqual([]);

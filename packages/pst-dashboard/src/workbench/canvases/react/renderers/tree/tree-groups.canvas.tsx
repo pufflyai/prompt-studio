@@ -76,8 +76,7 @@ const TreeGroups = (props: { counts?: boolean; chrome?: boolean }) => {
       title: "Tree groups",
       path: "groups",
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "group-guide" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "group-guide" },
     });
     workbench.shellPlacements.registerPlacement({
       id: "group-navigation",

@@ -1,7 +1,6 @@
 import type { PageLocation, ResourceConstraint, ResourceRef } from "pst-api-contracts/extension-kernel";
 import { isWorkbenchModePanelAvailable } from "../../registries/modes/mode-layout";
 import { removeLocationResources } from "../../registries/pages/page-location-resource-removal";
-import { isSingleViewPage } from "../../registries/pages/page-main";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { departingPagePreviews } from "../page-runtime/page-preview-lifetime";
 import { getWorkbenchPanelLayout } from "../page-runtime/workbench-layout-context";
@@ -51,7 +50,7 @@ export const restorePageLocation = (
       ),
   );
   if (!conflict) return location;
-  if (isSingleViewPage(page) && page?.main.empty) {
+  if (page.empty) {
     const { resource: _resource, section: _section, position: _position, ...landing } = location;
     return landing;
   }

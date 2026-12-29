@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { createWorkbench } from "../../workbench-core";
-import { pageRef as collectionPageRef, modePanelFixture } from "../page-runtime/mode-panel-state.fixture";
 
 const owner = "acme.notes";
 const pageRef = (id: string) => ({ kind: "page" as const, extensionId: owner, id });
@@ -18,14 +17,13 @@ const setup = (input: Parameters<typeof createWorkbench>[0] = {}) => {
         ref: pageRef(id),
         modeId: "project",
         path: id,
-        slots: [],
         ...(id === "collection"
           ? {}
           : {
               parentId: "collection",
               resource: { kinds: [{ kind: "resource-kind" as const, id: "note", extensionId: owner }] },
             }),
-        main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: id === "collection" ? "one" : "many" },
+        view: { kind: "view", id: "editor" },
       }),
     );
   core.pageLocations.setProject("project");
@@ -66,9 +64,8 @@ test("removal updates inactive page state without moving the active route", () =
   expect(core.getPrimaryResource()?.id).toBe("c");
   const openIds = () => core.getOpenResources().map((item) => item.id);
   expect(openIds()).not.toContain("a");
-  expect(openIds()).toContain("b");
-  core.resources.removed({ ...resource("b"), projectId: "different" });
-  expect(openIds()).toContain("b");
+  core.resources.removed({ ...resource("c"), projectId: "different" });
+  expect(openIds()).toContain("c");
 });
 
 test("deleting a resource in an inactive project clears its saved route and navigation memory", () => {
@@ -111,11 +108,11 @@ test("inactive project deletion clears routes owned by an extension unavailable 
 test("an editor can retain its dirty placement while other bindings are removed", () => {
   const { core, open } = setup();
   open("a");
-  const identity = core.layout.getLayout().regions.main.widgets[0]!.placementIdentity!;
+  const identity = core.pages.getContent()!.placementIdentity!;
   const subscription = core.resources.onWillRemove(() => [identity]);
   core.resources.removed(resource("a"));
   expect(core.getPrimaryResource()?.id).toBe("a");
-  expect(core.layout.getLayout().regions.main.widgets).toHaveLength(1);
+  expect(core.pages.getContent()?.resource?.id).toBe("a");
   subscription.dispose();
   core.resources.removed(resource("a"));
   expect(core.pages.store.getState().activePageId).toBe("collection");
@@ -140,8 +137,7 @@ test("removal reconciles mode and shell bindings including inactive cached shell
       ref: pageRef(id),
       modeId: "project",
       path: id,
-      main: { kind: "panels", empty: { kind: "view", id: "editor" } },
-      slots: [],
+      view: { kind: "view", id: "editor" },
     });
   const placement = {
     id: "notes",
@@ -181,69 +177,6 @@ test("removal reconciles mode and shell bindings including inactive cached shell
   core.pageLocations.navigate({ kind: "page", page: pageRef("one") });
   expect(core.layout.getLayout().regions.secondary.widgets).toHaveLength(0);
 });
-
-for (const scoped of [true, false])
-  test(`removing the routed resource closes its tab in a panel collection, scoped=${scoped}`, () => {
-    const s = modePanelFixture(undefined, scoped, [], "");
-    const library = { kind: "placement", extensionId: "test", id: "library" } as const;
-    const viewer = { kind: "placement", extensionId: "test", id: "viewer" } as const;
-    s.w.modePlacements.registerPlacement({
-      id: "library",
-      ref: library,
-      modeId: "alpha",
-      region: "main",
-      item: { kind: "view", view: { kind: "view", id: "document" }, presence: "closed" },
-    });
-    s.w.modePlacements.registerPlacement({
-      id: "viewer",
-      ref: viewer,
-      modeId: "alpha",
-      region: "main",
-      item: {
-        kind: "binding",
-        binding: {
-          kinds: [{ kind: "resource-kind", id: "document" }],
-          view: { kind: "view", id: "document" },
-        },
-      },
-    });
-    s.w.pages.registerPage({
-      id: "library",
-      ref: collectionPageRef("library"),
-      path: "library",
-      modeId: "alpha",
-      main: { kind: "panels", landing: library },
-      panelView: library,
-      slots: [],
-    });
-    s.w.pages.registerPage({
-      id: "library-detail",
-      ref: collectionPageRef("library-detail"),
-      path: "library/view",
-      modeId: "alpha",
-      parentId: "library",
-      resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
-      main: { kind: "panels", landing: viewer },
-      slots: [],
-    });
-    const open = (id: string) =>
-      s.w.pageLocations.navigate({
-        kind: "page",
-        page: collectionPageRef("library-detail"),
-        resource: { type: "document", id },
-        open: "pin",
-      });
-    s.navigate("library");
-    open("a");
-    open("b");
-    expect(s.ids("main")).toEqual(["a", "b"]);
-    s.w.resources.removed({ type: "document", id: "b" });
-    expect(s.w.pages.store.getState().activePageId).toBe("library");
-    expect(s.ids("main")).toEqual(["a"]);
-    open("a");
-    s.navigate("library");
-    expect(s.ids("main")).toEqual(["a"]);
-  });
 
 test("historical removals leave an unrelated active page and its saved navigation untouched", () => {
   let saves = 0;

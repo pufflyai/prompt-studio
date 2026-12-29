@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { navigatePackagedPage } from "./packaged-page-navigation";
-import { verifyTabDropPinning } from "./packaged-tab-drop-pinning";
 
 type Navigate = () => Promise<unknown>;
 export const verifyClosedSidePreference = async (page: Page, preview: Locator, leave: Navigate, reopen: Navigate) => {
@@ -28,7 +27,7 @@ export const verifyClosedSidePreference = async (page: Page, preview: Locator, l
   const workspaceUrl = page.url();
   await page.reload();
   await expect(page).toHaveURL(workspaceUrl);
-  const main = page.locator('[data-workbench-tab-tray="main"]');
+  const main = page.locator('[data-workbench-panel="main"]');
   await expect(main.getByRole("tab", { name: "Files", exact: true })).toBeVisible();
   await expect(main.getByRole("tab", { name: "Changes", exact: true })).toBeVisible();
   await expect(side).toHaveCount(0);
@@ -40,7 +39,6 @@ export const verifyClosedSidePreference = async (page: Page, preview: Locator, l
   await expect(side).toHaveCount(0);
   await revealPlacedPreview();
   await reset();
-  await verifyTabDropPinning(page, preview);
 };
 
 export const verifyGlobalSideState = async (page: Page, terminalTab: Locator, reopen: Navigate, leave: Navigate) => {

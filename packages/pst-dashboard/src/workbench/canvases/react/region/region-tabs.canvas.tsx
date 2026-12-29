@@ -1,14 +1,30 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { PageRef } from "@pstdio/sdk/extensions";
-import {
-  createWorkbench,
-  type WorkbenchPageSlot,
-  workbenchPanelRegions,
-  workbenchRegionTabLeadingMenuPath,
-} from "../../../model/index";
+import { createWorkbench, workbenchPanelRegions, workbenchRegionTabLeadingMenuPath } from "../../../model/index";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
+const registerPanels = (
+  workbench: ReturnType<typeof createWorkbench>,
+  options: { multiple?: boolean; closable?: boolean },
+) => {
+  for (const region of ["secondary", "side"] as const) {
+    for (const suffix of options.multiple ? ["first", "second"] : ["first"]) {
+      const id = `${region}.${suffix}`;
+      workbench.modePlacements.registerPlacement({
+        id,
+        ref: { kind: "placement", extensionId: "preview", id },
+        modeId: "panel-tabs",
+        region,
+        item: {
+          kind: "view",
+          view: { kind: "view", id },
+          presence: options.closable || suffix === "second" ? "open" : "fixed",
+        },
+      });
+    }
+  }
+};
 const createPanelWorkbench = (
   options: {
     alwaysShowTabs?: boolean;
@@ -18,9 +34,6 @@ const createPanelWorkbench = (
     resource?: boolean;
     menu?: boolean;
     menusOnly?: boolean;
-    cardinality?: "one" | "many";
-    resourceLabel?: string;
-    tabLabel?: string;
   } = {},
 ) => {
   const page: PageRef = { extensionId: "preview", kind: "page", id: "panel-tabs" };
@@ -66,42 +79,14 @@ const createPanelWorkbench = (
       side: "right",
     });
   }
-  const slots: WorkbenchPageSlot[] = workbenchPanelRegions.flatMap((region) => [
-    ...(region === "main" || options.menusOnly
-      ? []
-      : [
-          {
-            id: `${region}.first`,
-            region,
-            item: {
-              kind: "view" as const,
-              view: { kind: "view" as const, id: `${region}.first` },
-              presence: options.closable ? ("open" as const) : ("fixed" as const),
-            },
-          },
-        ]),
-    ...(options.multiple
-      ? [
-          {
-            id: `${region}.second`,
-            region,
-            item: {
-              kind: "view" as const,
-              view: { kind: "view" as const, id: `${region}.second` },
-              presence: "open" as const,
-            },
-          },
-        ]
-      : []),
-  ]);
+  if (!options.menusOnly) registerPanels(workbench, options);
   workbench.pages.registerPage({
     id: "panel-tabs",
     ref: page,
     title: "Panel tabs",
     path: "panel-tabs",
     modeId: "panel-tabs",
-    main: { kind: "view", view: { kind: "view", id: "main.first" }, cardinality: "one" },
-    slots,
+    view: { kind: "view", id: "main.first" },
   });
   const resourcePage = { ...page, id: "document" };
   workbench.pages.registerPage({
@@ -112,13 +97,7 @@ const createPanelWorkbench = (
     modeId: "panel-tabs",
     parentId: "panel-tabs",
     resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
-    main: {
-      kind: "view",
-      view: { kind: "view", id: "main.first" },
-      cardinality: options.cardinality ?? "one",
-      ...(options.tabLabel ? { tab: { getSnapshot: () => ({ label: options.tabLabel }) } } : {}),
-    },
-    slots,
+    view: { kind: "view", id: "main.first" },
   });
   workbench.pageLocations.switchProject("preview-panel-tabs");
   if (options.menusOnly) {
@@ -138,7 +117,7 @@ const createPanelWorkbench = (
     workbench.pageLocations.navigate({
       kind: "page",
       page: resourcePage,
-      resource: { type: "document", id: "one", label: options.resourceLabel },
+      resource: { type: "document", id: "one", label: "Design notes" },
     });
   }
   return workbench;
@@ -160,7 +139,7 @@ const meta = {
   title: "Product/Workbench/Panels/Panel tabs",
   component: WorkbenchStory,
   description:
-    "Single-resource Main pages have no tab. Pages supporting many resources and optional panels keep their last tab and Close button. alwaysShowTabs overrides the single-tab default. Header actions remain available without tabs.",
+    "Pages have no tab. Side and Bottom keep their last tab and Close button. alwaysShowTabs overrides the single-tab default. Header actions remain available without tabs.",
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;
 export default meta;
@@ -189,10 +168,6 @@ export const SingleResourceWithMenu: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--single-resource-with-menu",
   args: { workbench: createPanelWorkbench({ resource: true, menu: true }) },
 };
-export const CloseResourcePage: Story = {
-  id: "pstdio-workbench-reference-core-api-panel-tabs--close-resource-page",
-  args: { workbench: createPanelWorkbench({ resource: true, cardinality: "many" }) },
-};
 export const SingleClosablePanel: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--single-closable-panel",
   args: { workbench: createPanelWorkbench({ closable: true }) },
@@ -200,22 +175,6 @@ export const SingleClosablePanel: Story = {
 export const HiddenSingleTabs: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--hidden-single-tabs",
   args: { workbench: createPanelWorkbench({ closable: true, alwaysShowTabs: false }) },
-};
-export const ResourceTabLabel: Story = {
-  id: "pstdio-workbench-reference-core-api-panel-tabs--resource-tab-label",
-  args: { workbench: createPanelWorkbench({ resource: true, resourceLabel: "Design notes", cardinality: "many" }) },
-};
-export const ExplicitTabLabel: Story = {
-  id: "pstdio-workbench-reference-core-api-panel-tabs--explicit-tab-label",
-  args: {
-    workbench: createPanelWorkbench({
-      resource: true,
-      cardinality: "many",
-      resourceLabel: "Design notes",
-      tabLabel: "Unsaved notes",
-      alwaysShowTabs: true,
-    }),
-  },
 };
 export const AlwaysShowClosablePanel: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--always-show-closable-panel",

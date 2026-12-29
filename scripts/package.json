@@ -50,7 +50,7 @@
     "typescript": "6.0.2",
     "channels": "workspace:*",
     "channel-slack": "workspace:*",
-    "@pstdio/sdk": "0.53.0-preview.sha-89041d97fbcbf0683e69b9d96306a78c61530e13"
+    "@pstdio/sdk": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e"
   },
   "exports": {
     "./owned-process-tree": "./ci/owned-process-tree.ts",

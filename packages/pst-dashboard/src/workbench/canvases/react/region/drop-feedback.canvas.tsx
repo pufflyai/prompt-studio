@@ -28,8 +28,7 @@ const createDropFeedbackWorkbench = (pinned = false, floating = false) => {
     ref: page,
     modeId: "drop-feedback",
     path: "drop-feedback",
-    main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "document" },
   });
   workbench.pageLocations.switchProject("drop-feedback");
   for (const region of ["side", "secondary"] as const) {

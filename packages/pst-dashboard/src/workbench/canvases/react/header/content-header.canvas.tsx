@@ -95,8 +95,7 @@ const createHeaderWorkbench = (renderHeader = (_input: WorkbenchPanelRenderInput
     title: "Extensions",
     path: "tool",
     modeId: "project",
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "extensions" } },
-    slots: [],
+    view: { kind: "view", id: "extensions" },
   });
   workbench.pages.registerPage({
     id: "collection",
@@ -104,10 +103,7 @@ const createHeaderWorkbench = (renderHeader = (_input: WorkbenchPanelRenderInput
     title: "Tools",
     path: "tools",
     modeId: "project",
-    main: { kind: "panels", empty: { kind: "view", id: "notes" } },
-    slots: [
-      { id: "notes", region: "main", item: { kind: "view", presence: "fixed", view: { kind: "view", id: "notes" } } },
-    ],
+    view: { kind: "view", id: "notes" },
   });
   workbench.pageLocations.setProject("header-preview");
   workbench.pageLocations.navigate({ kind: "page", page: tool });
@@ -116,7 +112,7 @@ const createHeaderWorkbench = (renderHeader = (_input: WorkbenchPanelRenderInput
 export default {
   title: "Product/Workbench/Header/Menu header",
   description:
-    "Pages put view controls and menus in their page header. Tabs alone have a movable menu header, hidden when empty. Built-in menus start on the right; different edges may stay open together. Narrow menus float at the parent content edge, hugging their content up to the parent height. Drag a tab menu header to dock it and its buttons to reorder.",
+    "Pages put view controls and menus in their page header. Tabs have a movable menu header, hidden when empty. Built-in menus start on the right; different edges may stay open together. Narrow menus float at the parent content edge, hugging their content up to the parent height. Drag a tab menu header to dock it and its buttons to reorder.",
   fullscreen: true,
 } satisfies CanvasMeta;
 
@@ -155,7 +151,7 @@ export const MovableMenuHeader = () => {
           Move page to Bottom
         </Button>
         <Button size="xs" onClick={() => workbench.navigation.openTarget({ kind: "page", page: collection })}>
-          Show tabbed Main
+          Show Tools page
         </Button>
       </HStack>
       <Box flex="1" minH="0" overflow="hidden">

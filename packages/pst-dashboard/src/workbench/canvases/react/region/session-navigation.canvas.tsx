@@ -43,21 +43,9 @@ const registerDocuments = (w: ReturnType<typeof createWorkbench>) => {
     ref: page("documents"),
     path: "documents",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [
-      {
-        id: "note",
-        region: "main",
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [{ kind: "resource-kind", extensionId: "preview", id: "note" }],
-            view: { kind: "view", id: "notes" },
-            cardinality: "many",
-          },
-        },
-      },
-    ],
+    parentId: "home",
+    resource: { kinds: [{ kind: "resource-kind", extensionId: "preview", id: "note" }] },
+    view: { kind: "view", id: "notes" },
   });
 };
 // Match the dashboard: Bottom starts closed, so pages that become addable there don't open an empty panel.
@@ -145,8 +133,6 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
       ref: page("home"),
       path: "",
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [],
     });
     w.views.registerView({
       id: "tickets",
@@ -176,14 +162,8 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
             }
           : {}),
         ...(id === "tickets" ? { panelView: ticketsPanel } : {}),
-        main: {
-          kind: "view",
-          view: { kind: "view", id: id === "sessions" ? "session" : id },
-          cardinality: "one",
-          presentation: "page",
-          empty: { kind: "view", id: "session" },
-        },
-        slots: [],
+        view: { kind: "view", id: id === "sessions" ? "session" : id },
+        empty: { kind: "view", id: "session" },
       });
     registerDocuments(w);
     w.views.registerView({
@@ -198,8 +178,7 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
       modeId: "project",
       parentId: "home",
       resource: { kinds: [{ kind: "resource-kind", extensionId: "preview", id: "file" }] },
-      main: { kind: "view", view: { kind: "view", id: "files" }, cardinality: "many", presentation: "tabs" },
-      slots: [],
+      view: { kind: "view", id: "files" },
     });
     w.commands.registerCommand(
       { id: "new-session", label: "New session" },
@@ -238,16 +217,9 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
                 label: "Sample note",
                 resource: { type: "note", id: "sample", extensionId: "preview", label: "Sample note" },
                 target: {
-                  kind: "compound",
-                  targets: [
-                    { kind: "page", page: page("documents") },
-                    {
-                      kind: "panel",
-                      panel: { kind: "page-slot", page: page("documents"), id: "note" },
-                      resource: { type: "note", id: "sample", extensionId: "preview", label: "Sample note" },
-                      open: "pin",
-                    },
-                  ],
+                  kind: "page",
+                  page: page("documents"),
+                  resource: { type: "note", id: "sample", extensionId: "preview", label: "Sample note" },
                 },
               },
               { id: "tickets", label: "Tickets", canHide: true, target: { kind: "page", page: page("tickets") } },

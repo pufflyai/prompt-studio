@@ -70,6 +70,7 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
       <ChatInputEditor
         key={`${conversationKey ?? ""}:${queuedComposer.editorKey}`}
         replaceDraft={queuedComposer.replaceDraft}
+        quoteRef={props.quoteRef}
         recentUserMessages={recentUserMessages}
         placeholder={hint?.placeholder ?? chatInputPlaceholder}
         ariaDescription={hint?.description}

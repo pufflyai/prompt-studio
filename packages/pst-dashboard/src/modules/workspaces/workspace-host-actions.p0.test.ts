@@ -97,8 +97,6 @@ test("command navigation opens the explicit clicked workspace when another works
     path: "workspace",
     modeId: "project",
     resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({

@@ -24,8 +24,7 @@ const registerExtensionPage = (
           resource: { kinds: [{ kind: "resource-kind", extensionId: "lab", id: input.resourceKind }] },
         }
       : {}),
-    main: { kind: "view", view: { kind: "view", id: `lab.view.${input.id}` }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: `lab.view.${input.id}` },
   });
 };
 

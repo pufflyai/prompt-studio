@@ -50,5 +50,4 @@ export const registerWorkbenchViewPlacement = (
 export const modePlacementContributionId = (placementId: string) =>
   `workbench.mode-placement.${encodeURIComponent(placementId)}`;
 
-export const pagePlacementContributionId = (pageId: string, slotId: string) =>
-  `workbench.page-placement.${encodeURIComponent(pageId)}.${encodeURIComponent(slotId)}`;
+export const pageContentContributionId = (pageId: string) => `workbench.page-content.${encodeURIComponent(pageId)}`;

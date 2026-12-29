@@ -1,6 +1,4 @@
 import { expect, test } from "bun:test";
-import { resolvePageParams } from "pst-api-contracts";
-import { createWorkbench } from "../../workbench-core";
 import { createWorkbenchPageBreadcrumbItems } from "./page-breadcrumbs";
 import { createPageLocationHarness, pageRef, ticketTarget } from "./page-location-controller.test-support";
 
@@ -103,74 +101,6 @@ test("contextual parents restore their own params", () => {
   expect(h.registry.store.getState().location?.params).toEqual({ range: "now-6h" });
 });
 
-test("closing auxiliary and inactive Main panels preserves current page params", () => {
-  const h = createHarness();
-  const board = h.registry.getPage("board")!;
-  h.registry.registerPage({
-    ...board,
-    id: "closable",
-    ref: pageRef("acme", "closable"),
-    path: "closable",
-    slots: [
-      { id: "rows", region: "side", item: { kind: "view", view: { kind: "view", id: "rows" }, presence: "open" } },
-    ],
-  });
-  h.controller.navigate({ kind: "page", page: pageRef("acme", "closable"), params: { range: "now-6h" } });
-  const side = h.registry.store
-    .getState()
-    .placements.find((p) => p.identity.kind === "page" && p.identity.slotId === "rows")!;
-  const url = h.browser.current().url;
-  expect(h.controller.closePlacement(side.identity).ok).toBe(true);
-  expect(h.registry.store.getState().location?.params).toEqual({ range: "now-6h" });
-  expect(resolvePageParams(board.params, h.registry.store.getState().location?.params).range).toBe("now-6h");
-  expect(h.persistence.values.get("p1")?.location?.params).toEqual({ range: "now-6h" });
-  expect(h.browser.current().url).toBe(url);
-
-  const resourceRef = pageRef("acme", "resource-board");
-  h.registry.registerPage({
-    ...h.registry.getPage("ticket")!,
-    id: "resource-board",
-    ref: resourceRef,
-    path: "resource-board",
-    params: board.params,
-    slots: [
-      {
-        id: "cards",
-        region: "main",
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [{ kind: "resource-kind", id: "ticket" }],
-            view: { kind: "view", id: "ticket" },
-            cardinality: "many",
-          },
-        },
-      },
-    ],
-  });
-  h.controller.navigate({
-    kind: "page",
-    page: resourceRef,
-    resource: { type: "ticket", id: "PS-2" },
-    params: { range: "now-24h" },
-  });
-  for (const id of ["PS-1", "PS-2"])
-    h.registry.openSlot({ pageId: "resource-board", slotId: "cards", resource: { type: "ticket", id }, open: "pin" });
-  const resourceUrl = h.browser.current().url;
-  expect(
-    h.controller.closePlacement({
-      kind: "page",
-      pageId: "resource-board",
-      slotId: "cards",
-      instanceKey: "pstdio://ticket/PS-1",
-    }).ok,
-  ).toBe(true);
-  expect(h.registry.store.getState().location?.resource?.id).toBe("PS-2");
-  expect(h.registry.store.getState().location?.params).toEqual({ range: "now-24h" });
-  expect(h.persistence.values.get("p1")?.location?.params).toEqual({ range: "now-24h" });
-  expect(h.browser.current().url).toBe(resourceUrl);
-});
-
 test("breadcrumb clicks restore parent params and preserve every ancestor", () => {
   const h = createHarness();
   const middle = pageRef("acme", "middle");
@@ -189,7 +119,6 @@ test("breadcrumb clicks restore parent params and preserve every ancestor", () =
     },
   });
   const crumbs = createWorkbenchPageBreadcrumbItems({
-    layout: createWorkbench().layout.getLayout(),
     location: h.registry.store.getState().location!,
     pages: Object.values(h.registry.store.getState().pages),
     navigationTrees: h.navigationTrees,
@@ -227,34 +156,4 @@ test("removing a contextual parent preserves the active page params", () => {
   expect(h.registry.store.getState().location?.params).toEqual({ range: "now-6h" });
   expect(h.persistence.values.get("p1")?.location?.params).toEqual({ range: "now-6h" });
   expect(h.browser.current().url).toContain("range=now-6h");
-});
-
-test("updating page parameters preserves the selected panel", async () => {
-  const { createResourceViewerFixture, viewerPage } = await import("../resource-viewers/resource-viewer-test-fixture");
-  const { w } = createResourceViewerFixture();
-  w.pages.registerPage({
-    id: "comparison",
-    ref: viewerPage("comparison"),
-    title: "Comparison",
-    path: "comparison",
-    modeId: "project",
-    params: { comparison: { type: "string", default: "fork_point" } },
-    main: { kind: "panels", landing: "files" },
-    slots: [
-      { id: "files", region: "main", item: { kind: "view", view: { kind: "view", id: "reader" }, presence: "open" } },
-      {
-        id: "changes",
-        region: "main",
-        item: { kind: "view", view: { kind: "view", id: "browser" }, presence: "open" },
-      },
-    ],
-  });
-  w.pageLocations.navigate({ kind: "page", page: viewerPage("comparison") });
-  const changes = w.layout.listPanelInstances("main").find((panel) => panel.viewId === "browser")!;
-  w.layout.activatePanel(changes.instanceId);
-  expect(w.layout.getActivePanel("main")?.instanceId).toBe(changes.instanceId);
-  w.pageLocations.updateParams({ comparison: "current" });
-  expect(w.layout.getActivePanel("main")?.instanceId).toBe(changes.instanceId);
-  expect(w.pages.store.getState().location?.params).toEqual({ comparison: "current" });
-  w.dispose();
 });

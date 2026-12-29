@@ -22,9 +22,8 @@ import {
   plannerOwnerFor,
   ticketResourceReference,
 } from "../data/ticket-resource-hierarchy";
-import { renderFileRow } from "../row-content";
 import { isImageAttachment } from "../utils/is-image-attachment";
-import { createTicketFileCommand } from "./ticket-files";
+import { createTicketFileCommand, deleteTicketFileCommand, renameTicketFileCommand } from "./ticket-files";
 import { readTicketTreeData } from "./ticket-files-tree-data";
 import { mergeTicketLinkSections, ticketLinkTypeNodes, ticketRelationshipSections } from "./ticket-link-sections";
 import { buildSessionsSection } from "./ticket-sessions-tree";
@@ -128,7 +127,24 @@ export const listTicketFilesTree = async (
       icon: "FileText",
       target: ticketFileTarget(ticketResource, file),
       selected: selectedDocument === file.id,
-      ...renderFileRow(ticketId, file.id, file.name),
+      contextMenuActions: [
+        {
+          id: "rename",
+          label: "Rename",
+          icon: "Pencil",
+          command: renameTicketFileCommand.ref,
+          params: { ticketId, fileId: file.id, name: file.name },
+          submitLabel: "Save",
+          input: { name: params.text({ label: "File name", required: true, defaultValue: file.name }) },
+        },
+        {
+          id: "delete",
+          label: "Delete",
+          icon: "Trash",
+          command: deleteTicketFileCommand.ref,
+          params: { ticketId, fileId: file.id },
+        },
+      ],
     })),
     // Image attachments open read-only in the editor's image preview.
     ...(ticket.attachments ?? []).filter(isImageAttachment).map((attachment) => ({

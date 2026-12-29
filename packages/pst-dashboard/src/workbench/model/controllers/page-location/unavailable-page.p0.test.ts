@@ -127,8 +127,6 @@ test("saved and available default destinations choose their own mode on project 
     ref: defaultPage,
     path: "start",
     modeId: "beta",
-    main: { kind: "panels" },
-    slots: [],
   });
   fixture.navigate("alpha");
   fixture.w.pageLocations.switchProject("new");
@@ -155,8 +153,6 @@ test("a rejected boot browser commit does not fall back to an empty mode", () =>
     ref: { kind: "page", extensionId: "pstdio", id: "tool" },
     path: "tool",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   core.pageLocations.setProject("project");
   core.modes.setActiveMode("project");
@@ -175,7 +171,7 @@ test("Back and Forward restore ordinary tools and an unavailable default without
   core.modes.registerMode({ id: "project", activate() {} });
   for (const id of ["one", "two"]) {
     const ref = { kind: "page" as const, extensionId: "example", id };
-    core.pages.registerPage({ id, ref, path: id, modeId: "project", main: { kind: "panels" }, slots: [] });
+    core.pages.registerPage({ id, ref, path: id, modeId: "project" });
     core.navigationTrees.registerContribution({
       id,
       owner: ref,
@@ -218,8 +214,6 @@ test("history keeps an unavailable configured page empty and restores it after r
       ref,
       path: ref.id,
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [],
     });
   const installed = register(home);
   register(tool);
@@ -249,8 +243,6 @@ test("a native history entry from another project cannot clear the current tool 
       ref,
       path: ref.id,
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [],
     });
   const installed = register(home);
   register(tool);

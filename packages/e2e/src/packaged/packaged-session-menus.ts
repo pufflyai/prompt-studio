@@ -10,7 +10,6 @@ import { verifyPageSessionTab } from "./packaged-page-session-tab";
 import { verifyClosedSidePreference, verifyGlobalSideState } from "./packaged-related-resource-preferences";
 import { createPackagedSessionWorkspace } from "./packaged-session-workspace";
 import { verifySharedPageTab } from "./packaged-shared-page-tab";
-import { verifyRetainedTerminalDrop } from "./packaged-tab-drop-pinning";
 
 const createSessionFixture = async (baseUrl: string, projectId: string, authorization: Record<string, string>) => {
   const workspace = await createPackagedSessionWorkspace(baseUrl, projectId, authorization);
@@ -187,7 +186,6 @@ export const verifyPackagedSessionMenus = async (
   await expect(createdTab).toBeVisible();
   await verifyGlobalSideState(page, terminalTab, reopenWorkspace, leaveWorkspace);
   await verifyModePanelState(page, terminalTab);
-  await verifyRetainedTerminalDrop(page, terminalTab, new URL(workspaceUrl, baseUrl).href);
   await terminalInput.pressSequentially('printf "__navigation_%s__\\n" "$PSTDIO_NAVIGATION_STATE"');
   await terminalInput.press("Enter");
   await expect(page.locator(".xterm:visible .xterm-rows")).toContainText("__navigation_retained__");
@@ -257,9 +255,7 @@ export const verifyPackagedSessionMenus = async (
   await openViewActions(page);
   await viewAction(page, "Delete session").click();
   await page.getByRole("button", { name: "Delete session", exact: true }).click();
-  await expect(page).toHaveURL(
-    new RegExp(`/projects/${projectId}/extensions/pstdio.session-browser/conversations/compose$`),
-  );
+  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/extensions/pstdio.session-browser/conversations$`));
   const deleted = await fetch(`${baseUrl}/v1/sessions/${session.id}`, { headers: authorization });
   expect(deleted.status).toBe(404);
   await verifyExtensionModeSessionRestore(page, projectId);

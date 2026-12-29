@@ -112,9 +112,6 @@ test("navigates ticket ancestry to a linked workspace and back", async ({ page, 
     await expect(page).not.toHaveURL(/document=/);
     await expect(breadcrumb).toContainText(root.shorthand);
     await expect(breadcrumb).toContainText(child.shorthand);
-    await expect(
-      page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Workspaces", exact: true }),
-    ).toHaveCount(0);
     for (const name of ["New file", "Create workspace"])
       await expect(links.getByRole("button", { name, exact: true, includeHidden: true })).toHaveCount(1);
   } catch (error) {

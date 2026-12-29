@@ -31,15 +31,10 @@ const registerNavigationPage = (workbench: WorkbenchCore, page: (typeof navigati
     title: page.title,
     path: page.id,
     modeId: "project",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: contributionId,
-      },
-      cardinality: "one",
+      id: contributionId,
     },
-    slots: [],
   });
 };
 export const createTreeWorkbench = () => {

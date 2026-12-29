@@ -1,5 +1,6 @@
-import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { removeViewContextResources } from "../../registries/pages/page-location-resource-removal";
 import { getOwnedPlacementPreparation } from "../../registries/placements/owned-placement-preparation";

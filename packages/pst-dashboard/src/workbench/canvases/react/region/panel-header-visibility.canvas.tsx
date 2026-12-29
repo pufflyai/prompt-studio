@@ -7,19 +7,20 @@ const createPanelWorkbench = (
   options: { changes?: boolean; collapsed?: boolean; action?: boolean; panelResource?: boolean } = {},
 ) => {
   const page = { kind: "page", extensionId: "preview", id: "panel-header" } as const;
-  const workbench = createWorkbench({ defaultPage: page });
+  const workbench = createWorkbench({ defaultPage: page, initialSidePanelMode: "attached" });
   workbench.modes.registerMode({
     id: "panel-header",
     label: "Panel header",
     activate: () => undefined,
     regionSettings: {
-      main: {
+      side: {
         showHeader: Boolean(options.changes || options.collapsed || options.action),
         alwaysShowTabs: Boolean(options.changes || options.collapsed),
       },
     },
   });
   for (const [id, title] of [
+    ["overview", "Overview"],
     ["files", "Files"],
     ["changes", "Changes"],
     ["file-tree", "File tree"],
@@ -44,34 +45,32 @@ const createPanelWorkbench = (
     title: "Panel header",
     path: "panel-header",
     modeId: "panel-header",
-    resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
-    main: { kind: "panels", empty: { kind: "view", id: "files" } },
-    slots: [
-      { id: "files", region: "main", item: { kind: "view", view: { kind: "view", id: "files" }, presence: "fixed" } },
-      {
-        id: "changes",
-        region: "main",
-        isAvailable: () => options.changes === true,
-        item: { kind: "view", view: { kind: "view", id: "changes" }, presence: "fixed" },
-      },
-    ],
+    view: { kind: "view", id: "overview" },
   });
+  for (const id of options.changes ? ["files", "changes"] : ["files"])
+    workbench.modePlacements.registerPlacement({
+      id,
+      ref: { kind: "placement", extensionId: "preview", id },
+      modeId: "panel-header",
+      region: "side",
+      item: { kind: "view", view: { kind: "view", id }, presence: "fixed" },
+    });
   if (options.action) {
     workbench.commands.registerCommand({ id: "refresh", label: "Refresh files" }, { execute: () => undefined });
-    workbench.layout.registerMenuItem(headerTrailingMenuPath("main"), {
+    workbench.layout.registerMenuItem(headerTrailingMenuPath("side"), {
       commandId: "refresh",
       group: "primary",
       ...(options.panelResource ? { when: 'workbench.resource.type == "file"' } : {}),
     });
   }
   workbench.pageLocations.switchProject("preview-panel-header");
-  workbench.pageLocations.navigate({ kind: "page", page, resource: { type: "workspace", id: "workspace-1" } });
+  workbench.pageLocations.navigate({ kind: "page", page });
   if (options.panelResource) {
-    const panel = workbench.layout.listPanelInstances("main")[0];
+    const panel = workbench.layout.listPanelInstances("side")[0];
     if (panel) workbench.layout.updatePanel(panel.instanceId, { resource: { type: "file", id: "notes.md" } });
   }
   if (options.collapsed) {
-    const menu = workbench.layout.listPanelInstances("main-left-menu")[0];
+    const menu = workbench.layout.listPanelInstances("side-left-menu")[0];
     if (menu) workbench.panelMenuState.setOpen(`panel-menu:${menu.instanceId}`, false);
   }
   return workbench;
@@ -130,8 +129,7 @@ export const SinglePageHeader: Story = {
         title: "Start",
         path: "",
         modeId: "start",
-        main: { kind: "view", view: { kind: "view", id: "start" }, cardinality: "one" },
-        slots: [],
+        view: { kind: "view", id: "start" },
       });
       core.pageLocations.switchProject("preview-start-header");
       core.pageLocations.navigate({ kind: "page", page });
