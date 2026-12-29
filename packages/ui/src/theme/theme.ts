@@ -7,7 +7,6 @@ import { borderWidths, radii, sizes, spacing } from "./primitives/sizes";
 import { alertSlotRecipe } from "./recipes/alert";
 import { badgeRecipe } from "./recipes/badge";
 import { buttonRecipe } from "./recipes/button";
-import { liveBoardMarksSlotRecipe } from "./recipes/canvas";
 import { chartRecipe } from "./recipes/chart";
 import { chatMessageSenderRecipe } from "./recipes/chat-message-sender";
 import { chatOutlineRecipe } from "./recipes/chat-outline";
@@ -31,6 +30,7 @@ import { keyboardBubbleSlotRecipe } from "./recipes/keyboard-bubble";
 import { keyframeTimelineRecipe } from "./recipes/keyframe-timeline";
 import { linkRecipe } from "./recipes/link";
 import { listRowAccessoryRecipe } from "./recipes/list-row-accessory";
+import { liveBoardMarksSlotRecipe } from "./recipes/live-board-marks";
 import { menuSlotRecipe } from "./recipes/menu";
 import {
   bubbleLauncherRecipe,
