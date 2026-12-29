@@ -98,7 +98,7 @@ export const streamResourceLive = async (deps: Deps, input: Input, sink: Session
     unwatch = deps.accountService.watch(renew);
     await Promise.race([view.ready, stopped.promise]);
     if (controller.signal.aborted) return;
-    void sink.write("live_ready", { token: view.token, viewId: view.viewId }).catch(stop);
+    void sink.write("live_ready", { token: view.token, viewId: view.viewId, stateSocket: true }).catch(stop);
     await stopped.promise;
   } catch {
     // Offline, local and revoked projects retain their local editing surface.

@@ -149,3 +149,80 @@ test("stalled live requests time out and release both slots for queued state", a
     for (const view of views) view.close();
   }
 });
+
+test("state flows before the first acknowledgement and pressure retains a clear then the latest position", async () => {
+  const full = Promise.withResolvers<void>();
+  const frames: { id: number; message: { value: unknown } }[] = [];
+  let release = () => {};
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req, host) {
+      if (!host.upgrade(req, { headers: { "sec-websocket-protocol": "pstdio" } }))
+        return new Response(null, { status: 403 });
+    },
+    websocket: {
+      message(ws, data) {
+        const frame = JSON.parse(String(data));
+        frames.push(frame);
+        const ack = (id: number) => ws.send(JSON.stringify({ id, result: "sent" }));
+        if (frames.length === 12) {
+          release = () => {
+            for (const item of frames) ack(item.id);
+          };
+          full.resolve();
+        } else if (frames.length > 12) ack(frame.id);
+      },
+    },
+  });
+  const { liveStateSocket } = await import("./live-state-socket");
+  const stream = liveStateSocket({ baseUrl: server.url.origin }, "board", "token", () => {});
+  try {
+    expect(await stream.ready).toBe(true);
+    const sent = Array.from({ length: 20 }, (_, x) => stream.state({ x }));
+    sent.push(stream.state(null), stream.state({ x: 21 }), stream.state({ x: 22 }));
+    await full.promise;
+    expect(frames).toHaveLength(12);
+    release();
+    expect((await Promise.all(sent)).filter((result) => result === "sent")).toHaveLength(14);
+    expect(frames.slice(-2).map((item) => item.message.value)).toEqual([null, { x: 22 }]);
+  } finally {
+    stream.close();
+    await server.stop(true);
+  }
+});
+
+test("a refused socket upgrade keeps authorized HTTP state and never replays to a closed view", async () => {
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(null, { status: 403 }) });
+  const ready = Promise.withResolvers<void>();
+  let receive!: (event: string, data: unknown) => void;
+  const post = mock(async () => "sent");
+  const client = createResourceLiveClient(
+    post as never,
+    {
+      subscribe: (_: unknown, listener: { onEvent: typeof receive }) => {
+        receive = listener.onEvent;
+        return { close() {} };
+      },
+    } as never,
+    { baseUrl: server.url.origin },
+  );
+  const view = client.open({
+    visible: true,
+    resource: { projectId: "project", type: "board", id: "board", extensionId: "tools.board" },
+    onUpdate: (update) => {
+      if (update.kind === "ready") ready.resolve();
+    },
+  });
+  try {
+    receive("live_ready", { token: "secret", viewId: "view", stateSocket: true });
+    await ready.promise;
+    expect(await view.state({ x: 4 })).toBe("sent");
+    view.close();
+    expect(await view.state(null)).toBe("unavailable");
+    expect(post).toHaveBeenCalledTimes(1);
+  } finally {
+    view.close();
+    await server.stop(true);
+  }
+});
