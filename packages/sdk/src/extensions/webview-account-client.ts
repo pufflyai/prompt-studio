@@ -53,7 +53,7 @@ export const createWebviewAccountClient = (host: GuestHost) =>
     moveProject: ({ teamAccountId }, projectId) =>
       host.call("account.manage", {
         op: "moveProject",
-        ...(teamAccountId ? { teamAccountId } : {}),
+        ...(teamAccountId === undefined ? {} : { teamAccountId }),
         ...(projectId ? { projectId } : {}),
       }),
     stopProjectSync: (projectId) =>

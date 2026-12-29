@@ -58,6 +58,8 @@ test("a download that left the personal list keeps its newest folder until its n
   await listed([]);
   expect(await copies.forDevice(deviceId)).toEqual([]);
   const move = { movedFrom: { plans: ["person"] } };
+  // Someone else who signs in here has no say in this.
+  await copies.forgetDeparted({ ...personal, accountId: "somebody-else" });
   const restarted = createProjectCopyStore(join(root, "account.json"));
   await createProjectFollower(restarted, login)("studio", move);
   expect(await copies.forDevice(deviceId)).toEqual([{ ...inTeam("studio"), ...download, folder: "/work/newer" }]);
@@ -66,9 +68,19 @@ test("a download that left the personal list keeps its newest folder until its n
   await createProjectFollower(copies, login)("person", { movedFrom: { plans: ["studio"] } });
   await listed(["plans"]);
   await listed([]);
-  await copies.forgetDeparted(deviceId);
+  await copies.forgetDeparted(personal);
   await createProjectFollower(copies, login)("studio", move);
   expect(await copies.forDevice(deviceId)).toEqual([]);
+});
+
+test("a download continues when its project comes back before the other place was read", async () => {
+  const listed = (ids: string[]) =>
+    copies.rememberRoster(personal, { ids, deletions: [], projectDeletion: true }, true);
+  await listed(["plans"]);
+  await copies.write({ ...personal, ...download });
+  await listed([]);
+  await listed(["plans"]);
+  expect(await copies.forDevice(deviceId)).toEqual([{ ...personal, ...download }]);
 });
 
 test("a project that moves while its files are removed ends as removed in its new place", async () => {
@@ -124,21 +136,23 @@ const mover = (answer: (path: string) => unknown) => {
 };
 
 test("sharing a project waits for Cloud and then syncs it in the team", async () => {
-  const states = ["moving", "moving", "moved"];
-  const { move, paths } = mover((path) =>
-    path.includes("/move") ? { state: states.shift() } : [{ workbenchId: "plans", grantId: "grant" }],
-  );
+  let reads = 0;
+  const { move, paths } = mover((path) => {
+    if (path.includes("/move")) return { state: "moving" };
+    return ++reads < 3 ? [] : [{ workbenchId: "plans", grantId: "grant" }];
+  });
   expect(await move("plans", "studio")).toEqual({ state: "moved" });
+  // It asks to move only once. Asking again could undo a newer choice from another device.
   expect(paths).toEqual([
-    ...Array(3).fill("/v1/workbenches/plans/move?accountId=studio"),
-    "/v1/workbenches?accountId=studio",
+    "/v1/workbenches/plans/move?accountId=studio",
+    ...Array(3).fill("/v1/workbenches?accountId=studio"),
   ]);
   expect(await copies.teamProjects()).toEqual([{ projectId: "plans", accountId: "studio", managerOrigin }]);
   expect(await copies.teamAdmissions(login)).toMatchObject([{ accountId: "studio", grantId: "grant" }]);
 });
 
 test("a move that takes longer keeps the project where it is until Cloud has finished", async () => {
-  const { move } = mover(() => ({ state: "moving" }));
+  const { move } = mover((path) => (path.includes("/move") ? { state: "moving" } : []));
   expect(await move("plans", "studio")).toEqual({ state: "moving" });
   expect(await copies.teamProjects()).toEqual([]);
 });
