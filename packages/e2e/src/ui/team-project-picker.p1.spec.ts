@@ -4,8 +4,7 @@ import { pretendCloud } from "./helpers/cloud-account";
 import { test } from "./helpers/team-feature";
 
 const openPicker = async (page: Page) => {
-  const switcher = page.getByRole("button", { name: "Switch project", exact: true });
-  if (await switcher.isVisible()) await switcher.click();
+  await page.getByRole("button", { name: "Switch project", exact: true }).click();
   return page.getByRole("dialog", { name: "Projects", exact: true });
 };
 
