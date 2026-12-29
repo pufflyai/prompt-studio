@@ -8,10 +8,11 @@ import { join } from "node:path";
 import { createDb as openWorker, sql } from "pst-db";
 import {
   createLegacyDb as createDb,
+  createInstalledDb,
   retryPendingEdit as retry,
   retryLegacy,
   seedClosedHome as seed,
-} from "pst-db/tools";
+} from "pst-db-migration/tools";
 import { hashExtensionSource } from "pst-extensions/authoring";
 import { assetBytePaths, createFilesStorageService, readableFilePath, resolveFileStoragePath } from "pst-storage";
 import { migrateBackup } from "./database-backup";
@@ -176,7 +177,7 @@ test("rollback of a closed installed upgrade carries subsequent SQLite edits bac
     const path = join(root, "home", "pstdio.db");
     await mkdir(join(root, "home"));
     await seed(path);
-    const upgraded = await openWorker({ path });
+    const upgraded = await createInstalledDb({ path });
     try {
       await retry(upgraded.db);
       await upgraded.db.run(sql`UPDATE projects SET name='After switch' WHERE id='p'`);
@@ -193,7 +194,7 @@ test("rollback of a closed installed upgrade carries subsequent SQLite edits bac
     } finally {
       await prior.close();
     }
-    const again = await openWorker({ path: join(ready, "pstdio.db") });
+    const again = await createInstalledDb({ path: join(ready, "pstdio.db") });
     try {
       expect(await again.db.all(sql`SELECT name FROM projects WHERE id='p'`)).toEqual([{ name: "After switch" }]);
       await retry(again.db);

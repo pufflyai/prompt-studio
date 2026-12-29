@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 // Run in a child so a failed filesystem operation cannot replace another test's filesystem boundary.
-const actual = await import("../../db/pglite-home-recovery");
+const actual = await import("../../db/flush-directory");
 const flush = actual.flushDirectory;
 const root = await mkdtemp(join(tmpdir(), "recovery-directory-durability-"));
 const folder = join(root, "new", "custom", "database-recovery");
@@ -14,7 +14,7 @@ const slot = join(folder, "p-70726f6a656374", "24");
 const calls: string[] = [];
 let fail = true;
 let file = "";
-mock.module("../../db/pglite-home-recovery", () => ({
+mock.module("../../db/flush-directory", () => ({
   ...actual,
   flushDirectory: async (path: string) => {
     calls.push(path);

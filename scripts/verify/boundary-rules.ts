@@ -32,6 +32,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pst-benchmarks",
     "storage-scale-fixture",
   ],
+  "pst-db-migration": ["pst-db", "pst-diagnostics", "pst-api-contracts", "pst-paths", "pst-sync", "pst-sync-contracts"],
   "pst-wt": ["pst-file-types"],
   "pst-storage": ["pst-paths", "pst-sync-contracts"],
   "@pstdio/sdk": ["pst-api-contracts", "pst-sync", "pst-sync-contracts"],
@@ -49,6 +50,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pst-api-contracts",
     "pst-api-runtime-host",
     "pst-db",
+    "pst-db-migration",
     "pst-extensions",
     "pst-logging",
     "pst-paths",
@@ -84,6 +86,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pst-api",
     "pst-api-contracts",
     "pst-db",
+    "pst-db-migration",
     "pst-diagnostics",
     "pst-extensions",
     "pst-sync",
@@ -139,7 +142,41 @@ export const EXTENSION_ALLOWED_DEPS = ["@pstdio/sdk", "@pstdio/ui"];
 
 // Specifiers a package's sources must never reference or declare.
 export const FORBIDDEN_SPECIFIERS: Record<string, string[]> = {
+  // PostgreSQL sources, drivers and compatibility tools belong to the offline migration package.
+  "pst-db": [
+    "pst-db-migration",
+    "pg",
+    "@types/pg",
+    "pg-native",
+    "postgres",
+    "pglite",
+    "pglite-previous",
+    "@electric-sql/pglite",
+    "@electric-sql/pglite-icu-full",
+    "drizzle-orm/pg-core",
+    "drizzle-orm/pglite",
+    "drizzle-orm/node-postgres",
+    "drizzle-orm/postgres-js",
+  ],
   "@pstdio/ui": ["@tanstack/react-router", "@tanstack/react-query"],
+};
+
+// A package alias can hide a forbidden engine behind an otherwise innocuous name.
+export const declaredDependencies = (owner: string, manifest: Record<string, unknown>) => {
+  const forbidden = FORBIDDEN_SPECIFIERS[owner];
+  const declared = new Set<string>();
+  for (const key of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
+    for (const [name, version] of Object.entries((manifest[key] as Record<string, string>) ?? {})) {
+      declared.add(name);
+      if (!forbidden) continue;
+      const alias = /^(?:npm|workspace):((?:@[^/]+\/)?[\w.-]+)(?:@.*)?$/.exec(version)?.[1];
+      const local = /^(?:file|link|workspace):(?:.*?\/)?((?:@[^/]+\/)?[^/]+)\/?$/.exec(version)?.[1];
+      const target = alias ?? local;
+      // Aliases do not satisfy the requirement to declare a workspace dependency under its own name.
+      if (target && forbidden.includes(target)) declared.add(target);
+    }
+  }
+  return declared;
 };
 
 // Generated packaging glue that intentionally reaches across package roots.
@@ -165,6 +202,10 @@ export const FORBIDDEN_FOLDER_SPECIFIERS: Record<string, { folder: string; speci
 // Adding an owned module needs an architecture change. Removing an entry lowers the limit.
 export const DEFAULT_PRIVATE_EXPORT_LIMIT = 2;
 export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
+  // SQLite service, tools, isolated worker and migration sink.
+  "pst-db": 4,
+  // Offline migration, tools and backup.
+  "pst-db-migration": 3,
   // These are ownership boundaries, not file-level escape hatches.
   // Operator API, token verification and isolated service fixtures.
   "pst-account-manager": 3,

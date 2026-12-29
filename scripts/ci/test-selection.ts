@@ -16,6 +16,9 @@ type WorkspacePackage = ReturnType<typeof readWorkspacePackages>[number];
 // queue's job count low while the longest shard stays within its critical path.
 const contractJobs = 2;
 
+// These packages run by priority in dedicated shards, outside the generic package and contract jobs.
+export const databaseTestOwners = new Set(["pst-api", "pst-db", "pst-db-migration"]);
+
 const partition = (files: string[], maximum: number, target: number, timings: Record<string, number>) => {
   const count = Math.min(maximum, Math.ceil(files.length / target));
   return Array.from(
@@ -75,7 +78,7 @@ export const selectCiTests = (
   });
   const databaseMatrix = priorities.flatMap((priority) =>
     packages
-      .filter((pkg) => ["pst-api", "pst-db"].includes(pkg.name))
+      .filter((pkg) => databaseTestOwners.has(pkg.name))
       .flatMap((pkg) => {
         const matching = selected.filter(
           (file) => file.startsWith(`${pkg.dir}/`) && /\.test\.tsx?$/.test(file) && priorityFromFile(file) === priority,
@@ -111,7 +114,7 @@ export const selectCiTests = (
     const names = packages
       .filter(
         (pkg) =>
-          !["pst-api", "pst-db"].includes(pkg.name) &&
+          !databaseTestOwners.has(pkg.name) &&
           selected.some(
             (file) =>
               file.startsWith(`${pkg.dir}/`) && testRunner(file) === "bun" && priorityFromFile(file) === priority,

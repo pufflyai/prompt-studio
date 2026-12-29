@@ -11,6 +11,7 @@ database:
   - changed-files:
       - any-glob-to-any-file:
           - packages/pst-db/**
+          - packages/pst-db-migration/**
           - packages/pst-storage/**
           - services/account-manager/**
 extension-runtime:

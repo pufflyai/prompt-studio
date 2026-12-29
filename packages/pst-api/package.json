@@ -31,6 +31,7 @@
     "pst-api-contracts": "workspace:*",
     "pst-api-runtime-host": "workspace:*",
     "pst-db": "workspace:*",
+    "pst-db-migration": "workspace:*",
     "pst-extensions": "workspace:*",
     "pst-logging": "workspace:*",
     "pst-paths": "workspace:*",

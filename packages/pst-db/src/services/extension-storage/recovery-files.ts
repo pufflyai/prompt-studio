@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
 
-import { flushDirectory } from "../../db/pglite-home-recovery";
+import { flushDirectory } from "../../db/flush-directory";
 
 export interface RecoveryReference {
   sha256: string;

@@ -165,3 +165,59 @@ test("a private package cannot expose an export pattern within its export limit"
     `${dashboard}: private package export "./workbench-source/*" must name an explicit subpath`,
   ]);
 });
+
+test("the live SQLite package cannot load migration code or PostgreSQL drivers, even in tests", () => {
+  const root = mkdtempSync(join(tmpdir(), "sqlite-boundaries-"));
+  const packageDir = join(root, "packages/pst-db");
+  try {
+    mkdirSync(packageDir, { recursive: true });
+    writeFileSync(join(root, "package.json"), JSON.stringify({ workspaces: ["packages/*"] }));
+    writeFileSync(join(root, "bun.lock"), '{"packages":{}}');
+    writeFileSync(
+      join(packageDir, "package.json"),
+      JSON.stringify({
+        name: "pst-db",
+        dependencies: { pg: "*", prior: "npm:@electric-sql/pglite@0.3.16" },
+        devDependencies: { "pg-native": "*" },
+        peerDependencies: { "@types/pg": "*" },
+        optionalDependencies: { "@electric-sql/pglite-icu-full": "*", legacy: "file:../pst-db-migration" },
+      }),
+    );
+    writeFileSync(
+      join(packageDir, "check.p0.test.ts"),
+      [
+        'import type { Snapshot } from "pst-db-migration/tools";',
+        'export * from "pg/lib";',
+        'void import("@electric-sql/pglite/template");',
+        'require("pglite-previous");',
+        'import "../pst-db-migration/src/index";',
+        'import "drizzle-orm/pg-core";',
+        'import "./node_modules/pg/lib";',
+      ].join("\n"),
+    );
+    writeFileSync(join(packageDir, "worker.mjs"), 'import "drizzle-orm/pglite";');
+    const errors = verifyBoundaries(root).join("\n");
+    for (const dep of [
+      "pg",
+      "pg-native",
+      "@electric-sql/pglite",
+      "pst-db-migration",
+      "@types/pg",
+      "@electric-sql/pglite-icu-full",
+    ])
+      expect(errors).toContain(`declares forbidden dependency "${dep}"`);
+    for (const specifier of [
+      "pst-db-migration/tools",
+      "pg/lib",
+      "@electric-sql/pglite/template",
+      "pglite-previous",
+      "drizzle-orm/pglite",
+      "drizzle-orm/pg-core",
+      "./node_modules/pg/lib",
+    ])
+      expect(errors).toContain(`forbidden import "${specifier}"`);
+    expect(errors).toContain('relative import escapes the package root ("../pst-db-migration/src/index")');
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});

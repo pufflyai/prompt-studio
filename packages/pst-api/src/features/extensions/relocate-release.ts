@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
-import type { InstalledRelease } from "pst-db/tools";
+import type { InstalledRelease } from "pst-db-migration/backup";
 import type { PreparedExtensionRevision } from "pst-extensions";
 import { revisionDigest } from "pst-extensions/prepared-cache";
 

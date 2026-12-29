@@ -63,11 +63,10 @@ interface Snapshot {
   enums: Record<string, { values: string[] }>;
 }
 
-// Use the repository's declared schema. Opening the runtime's PGlite directory
-// would compete with its exclusive lock, and file sizes cannot establish columns or keys.
+// Inspect the released PostgreSQL snapshot without opening a user's database.
 export const readDatabaseSchema = async (projectRoot: string | null) => {
   if (!projectRoot) throw new Error("The schema browser needs a project workspace.");
-  const folder = "packages/pst-db/drizzle/meta";
+  const folder = "packages/pst-db-migration/drizzle/meta";
   const snapshots = (await readdir(join(projectRoot, folder)))
     .filter((name) => /^\d+_snapshot\.json$/.test(name))
     .sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10));

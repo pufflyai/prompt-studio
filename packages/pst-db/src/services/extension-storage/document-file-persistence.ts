@@ -232,7 +232,7 @@ export const saveFileDocument = async (
   const revision = row.revision + Number(changed);
   if (!Number.isSafeInteger(revision)) throw new Error("Document revision space is exhausted");
   const previous = await readFileDocumentHead(files, projectId, row);
-  const fold = replace || previous.imported || revision - row.folded_revision >= 128;
+  const fold = replace || previous.imported || revision - row.folded_revision >= resourceFoldEvery;
   let head: DocumentFileHead;
   if (fold) {
     head = {
@@ -266,3 +266,5 @@ export const saveFileDocument = async (
     .where(eq(documents.id, row.id));
   return revision;
 };
+
+export const resourceFoldEvery = 128;

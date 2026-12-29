@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { DbClient } from "./client";
-import { flushDirectory } from "./pglite-home-recovery";
+import { flushDirectory } from "./flush-directory";
 import { file_projections } from "./sqlite/tables/file-projections";
 
 // Retain admission decisions beside the exact migration archive. A later explicit

@@ -3,9 +3,8 @@ import { restoreArtifactProjectionAdmission } from "../artifact-projection-admis
 import { deserializeDatabaseError } from "../database-worker/protocol";
 import { attachConnection } from "./open";
 import type { Request, Response } from "./requests";
-import type { Command, Reply } from "./worker";
+import type { Command, Reply } from "./serve-worker";
 
-declare const PSTDIO_BUILD_DATABASE_WORKER: string | undefined;
 const busy = new Set<Worker>();
 export async function waitForDatabaseWorkersIdle(maxMs: number) {
   const end = performance.now() + maxMs;
@@ -18,13 +17,11 @@ export async function openSqliteWorker(options: {
   storageRoot?: string;
   onPhase?: (phase: import("../client").DbOpenPhase) => void;
   onUnexpectedExit: (error: Error) => void;
+  workerUrl?: string;
   createWorker?: (url: string) => Worker;
 }) {
   const path = options.path === ":memory:" ? options.path : resolve(options.path);
-  const url =
-    typeof PSTDIO_BUILD_DATABASE_WORKER === "string"
-      ? PSTDIO_BUILD_DATABASE_WORKER
-      : new URL("./worker.ts", import.meta.url).href;
+  const url = options.workerUrl ?? new URL("./worker.ts", import.meta.url).href;
   const worker = options.createWorker?.(url) ?? new Worker(url);
   // The session queue owns admission, including all savepoints in a transaction.
   // Exactly one reply can be outstanding, even while opening and draining.

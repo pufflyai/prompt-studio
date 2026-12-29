@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, opendir, readFile, rename, rm, rmdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { flushDirectory } from "../../db/pglite-home-recovery";
+import { flushDirectory } from "../../db/flush-directory";
 
 export interface DocumentFileReference {
   sha256: string;

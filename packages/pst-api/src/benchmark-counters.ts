@@ -1,6 +1,6 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { sql } from "pst-db";
-import type { LegacyDbClient } from "pst-db/tools";
+import type { LegacyDbClient } from "pst-db-migration/tools";
 import type { RuntimeHost } from "./features/runtime/routes";
 import { isRuntimeBearerAuthorized, isRuntimeOriginAllowed } from "./features/runtime/runtime-auth";
 import type { AppBindings } from "./types";

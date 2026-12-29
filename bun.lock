@@ -786,6 +786,7 @@
         "pst-benchmarks": "workspace:*",
         "pst-dashboard": "workspace:*",
         "pst-db": "workspace:*",
+        "pst-db-migration": "workspace:*",
         "pst-diagnostics": "workspace:*",
         "pst-extensions": "workspace:*",
         "pst-relay": "workspace:*",
@@ -820,6 +821,7 @@
         "pst-api-contracts": "workspace:*",
         "pst-api-runtime-host": "workspace:*",
         "pst-db": "workspace:*",
+        "pst-db-migration": "workspace:*",
         "pst-diagnostics": "workspace:*",
         "pst-extensions": "workspace:*",
         "pst-logging": "workspace:*",
@@ -920,11 +922,7 @@
     "packages/pst-db": {
       "name": "pst-db",
       "dependencies": {
-        "@electric-sql/pglite": "0.4.6",
-        "@electric-sql/pglite-icu-full": "0.1.0",
         "drizzle-orm": "^0.45.2",
-        "pg": "^8.20.0",
-        "pglite-previous": "npm:@electric-sql/pglite@0.3.16",
         "pst-api-contracts": "workspace:*",
         "pst-diagnostics": "workspace:*",
         "pst-paths": "workspace:*",
@@ -935,10 +933,30 @@
       "devDependencies": {
         "@pstdio/sdk": "workspace:*",
         "@types/bun": "1.4.4",
-        "@types/pg": "^8.18.0",
         "drizzle-kit": "^0.31.9",
         "pst-benchmarks": "workspace:*",
         "storage-scale-fixture": "workspace:*",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pst-db-migration": {
+      "name": "pst-db-migration",
+      "dependencies": {
+        "@electric-sql/pglite": "0.4.6",
+        "@electric-sql/pglite-icu-full": "0.1.0",
+        "drizzle-orm": "^0.45.2",
+        "pglite-previous": "npm:@electric-sql/pglite@0.3.16",
+        "pst-api-contracts": "workspace:*",
+        "pst-db": "workspace:*",
+        "pst-diagnostics": "workspace:*",
+        "pst-paths": "workspace:*",
+        "pst-sync": "workspace:*",
+        "pst-sync-contracts": "workspace:*",
+        "yjs": "^13.6.29",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "drizzle-kit": "^0.31.9",
         "typescript": "6.0.2",
       },
     },
@@ -4589,6 +4607,8 @@
     "pst-dashboard": ["pst-dashboard@workspace:packages/pst-dashboard"],
 
     "pst-db": ["pst-db@workspace:packages/pst-db"],
+
+    "pst-db-migration": ["pst-db-migration@workspace:packages/pst-db-migration"],
 
     "pst-diagnostics": ["pst-diagnostics@workspace:packages/pst-diagnostics"],
 

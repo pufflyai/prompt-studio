@@ -20,6 +20,7 @@ import {
   ALLOWED_WORKSPACE_DEPS,
   DEFAULT_PRIVATE_EXPORT_LIMIT,
   DEVELOPMENT_ONLY_WORKSPACE_DEPS,
+  declaredDependencies,
   EXTENSION_ALLOWED_DEPS,
   FORBIDDEN_FOLDER_SPECIFIERS,
   FORBIDDEN_SPECIFIERS,
@@ -69,16 +70,13 @@ const discoverPackages = (root: string) => {
     }
     if (!manifest.name) continue;
     const dependencies = (manifest.dependencies as Record<string, string>) ?? {};
-    const declared = new Set<string>();
-    for (const key of ["dependencies", "devDependencies", "peerDependencies"]) {
-      for (const dep of Object.keys((manifest[key] as Record<string, string>) ?? {})) declared.add(dep);
-    }
     packages.push({
       name: manifest.name,
       dir,
-      declared,
+      declared: declaredDependencies(manifest.name, manifest),
       runtimeDeclared: new Set([
         ...Object.keys(dependencies),
+        ...Object.keys((manifest.optionalDependencies as Record<string, string>) ?? {}),
         ...Object.keys((manifest.peerDependencies as Record<string, string>) ?? {}),
       ]),
       dependencies,
@@ -210,7 +208,8 @@ const isWithin = (dir: string, target: string) => target === dir || target.start
 
 const checkSpecifier = (specifier: string, context: FileContext, errors: string[]) => {
   const { pkg, pkgRoot, file, relativeFile, workspace } = context;
-  if (matchesPackage(specifier, FORBIDDEN_SPECIFIERS[pkg.name] ?? [])) {
+  const imported = specifier.replaceAll("\\", "/").split("/node_modules/").at(-1)!;
+  if (matchesPackage(imported, FORBIDDEN_SPECIFIERS[pkg.name] ?? [])) {
     errors.push(`${relativeFile}: forbidden import "${specifier}"`);
   }
   if (
@@ -228,7 +227,7 @@ const checkSpecifier = (specifier: string, context: FileContext, errors: string[
     errors.push(`${relativeFile}: ${folderRule.rule} "${specifier}"`);
   }
   if (specifier.startsWith(".")) {
-    const resolved = path.resolve(path.dirname(file), specifier);
+    const resolved = path.resolve(path.dirname(file), specifier.replaceAll("\\", "/"));
     if (!isWithin(pkgRoot, resolved) && !RELATIVE_ESCAPE_ALLOWLIST.includes(relativeFile)) {
       errors.push(`${relativeFile}: relative import escapes the package root ("${specifier}")`);
     }
@@ -246,7 +245,8 @@ const checkSpecifier = (specifier: string, context: FileContext, errors: string[
 
 const checkSourceImports = (pkg: WorkspacePackage, workspace: Workspace, errors: string[]) => {
   const pkgRoot = path.join(workspace.root, pkg.dir);
-  for (const file of collectFiles(pkgRoot, /\.(?:[cm]?ts|tsx)$/)) {
+  const pattern = pkg.name === "pst-db" ? /\.(?:[cm]?[tj]s|[tj]sx)$/ : /\.(?:[cm]?ts|tsx)$/;
+  for (const file of collectFiles(pkgRoot, pattern)) {
     const relativeFile = path.relative(workspace.root, file).replaceAll("\\", "/");
     const source = readFileSync(file, "utf8");
     const workbenchFileViolation = dashboardWorkbenchFileViolation(relativeFile);

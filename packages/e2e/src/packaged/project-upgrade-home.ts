@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { access, lstat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { createLegacyDb, openClosedDocumentStorage, readClosedDocumentText, restoreLegacy } from "pst-db/tools";
+import {
+  createLegacyDb,
+  openClosedDocumentStorage,
+  readClosedDocumentText,
+  restoreLegacy,
+} from "pst-db-migration/tools";
 import type { StackApi } from "pst-scripts/testing";
 import * as Y from "yjs";
 import savedQuota from "./fixtures/home-quota-047.json";

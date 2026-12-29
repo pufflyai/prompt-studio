@@ -16,7 +16,7 @@ import { isDeepStrictEqual } from "node:util";
 import { isLocaleQueryText } from "pst-sync/records";
 
 import { attachFiles, idleCollection } from "../attach-files";
-import { acquirePgliteLock as acquireHomeLock } from "../pglite-lock";
+import { acquireHomeLock } from "../home-lock";
 import { createStorageCleanup } from "../retired-storage-cleanup";
 import { scheduleCleanup } from "../schedule-cleanup";
 import { timestampSortKey } from "../time";
@@ -94,11 +94,17 @@ function homeLock(path: string) {
 }
 
 type OpenOptions = { path: string; onLocked?: () => void };
+export type PrepareHome = (
+  path: string,
+  options: { storageRoot?: string; onPhase?: (phase: import("../client").DbOpenPhase) => void },
+) => Promise<void>;
+
 export async function openWorkerFile(
   options: OpenOptions & {
     storageRoot?: string;
     onPhase?: (phase: import("../client").DbOpenPhase) => void;
   },
+  prepare?: PrepareHome,
 ) {
   if (options.path === ":memory:") return openFile(options);
   const requested = resolve(options.path);
@@ -108,18 +114,7 @@ export async function openWorkerFile(
   try {
     path = join(realpathSync.native(dirname(requested)), basename(requested));
     options.onLocked?.();
-    if (
-      !lstatSync(path, { throwIfNoEntry: false }) &&
-      lstatSync(path + ".reimport-0.49", { throwIfNoEntry: false })?.isDirectory()
-    ) {
-      const { recoverBatchHome } = await import("../batch-reimport-home");
-      await recoverBatchHome(path);
-    }
-    const current = lstatSync(path, { throwIfNoEntry: false });
-    if (current?.isDirectory() || (!current && lstatSync(path + ".before-sqlite", { throwIfNoEntry: false }))) {
-      const { upgradeInstalled } = await import("./installed-upgrade");
-      await upgradeInstalled(path, { storageRoot: options.storageRoot, onPhase: options.onPhase });
-    }
+    await prepare?.(path, options);
   } catch (error) {
     release();
     throw error;

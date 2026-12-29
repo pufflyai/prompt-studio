@@ -2,21 +2,21 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { acquireHomeLock } from "./home-lock";
 import { acquirePgliteLock as acquireLegacyLock } from "./pglite-legacy-lock.fixture";
-import { acquirePgliteLock } from "./pglite-lock";
 
 test("upgraded homes exclude older runtimes during ownership and after release", () => {
   const root = mkdtempSync(join(tmpdir(), "pglite-lock-upgrade-"));
   try {
     const path = join(root, "database");
-    const release = acquirePgliteLock(path);
+    const release = acquireHomeLock(path);
     try {
       expect(() => acquireLegacyLock(path)).toThrow();
     } finally {
       release();
     }
     expect(() => acquireLegacyLock(path)).toThrow();
-    acquirePgliteLock(path)();
+    acquireHomeLock(path)();
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -27,9 +27,9 @@ test("an existing old owner excludes the new runtime before the lock protocol up
   const path = join(root, "database");
   const release = acquireLegacyLock(path);
   try {
-    expect(() => acquirePgliteLock(path)).toThrow("Stop its runtime");
+    expect(() => acquireHomeLock(path)).toThrow("Stop its runtime");
     release();
-    acquirePgliteLock(path)();
+    acquireHomeLock(path)();
   } finally {
     release();
     rmSync(root, { recursive: true, force: true });
@@ -39,7 +39,7 @@ test("an existing old owner excludes the new runtime before the lock protocol up
 test("old and new runtimes cannot both open a home during competing starts", async () => {
   const root = mkdtempSync(join(tmpdir(), "pglite-lock-mixed-start-"));
   const modules = [
-    new URL("./pglite-lock.ts", import.meta.url),
+    new URL("./home-lock.ts", import.meta.url),
     new URL("./pglite-legacy-lock.fixture.ts", import.meta.url),
   ];
   const iterations = 30;
@@ -49,12 +49,12 @@ test("old and new runtimes cannot both open a home during competing starts", asy
       "-e",
       `
     import fs from 'node:fs'; import path from 'node:path';
-    import {acquirePgliteLock} from ${JSON.stringify(module.href)};
+    import {${index === 0 ? "acquireHomeLock" : "acquirePgliteLock as acquireHomeLock"}} from ${JSON.stringify(module.href)};
     const [root,name,count]=process.argv.slice(1);
     for(let i=0;i<Number(count);i++) {
       const dir=path.join(root,String(i));
       while(!fs.existsSync(path.join(dir,'start'))) await Bun.sleep(1);
-      try { const release=acquirePgliteLock(path.join(dir,'database'));
+      try { const release=acquireHomeLock(path.join(dir,'database'));
         fs.writeFileSync(path.join(dir,name),'acquired');
         while(!fs.existsSync(path.join(dir,'release'))) await Bun.sleep(1); release();
       } catch { fs.writeFileSync(path.join(dir,name),'rejected'); }
@@ -97,7 +97,7 @@ test("a symlink cannot stand in for either permanent lock format directory", () 
         mkdirSync(`${path}.lock`);
         symlinkSync(empty, join(`${path}.lock`, "sqlite-format.active"), "dir");
       }
-      expect(() => acquirePgliteLock(path)).toThrow();
+      expect(() => acquireHomeLock(path)).toThrow();
     }
   } finally {
     rmSync(root, { recursive: true, force: true });

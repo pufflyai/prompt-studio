@@ -1,4 +1,4 @@
-import { openSqliteWorker } from "pst-db";
+import { openInstalledDatabase } from "pst-db-migration";
 import type { AppLifecycle } from "./app-contracts";
 import { apiLogger } from "./lib/logger";
 import { logStartupPhase } from "./lib/startup-phase";
@@ -7,7 +7,7 @@ export const openAppDatabase = async (path: string, lifecycle: AppLifecycle = {}
   apiLogger.info({ event: "db.open", engine: "sqlite", thread: "worker" }, "Opening the database");
   try {
     let opened = false;
-    const database = await openSqliteWorker({
+    const database = await openInstalledDatabase({
       path,
       storageRoot,
       onPhase(phase) {

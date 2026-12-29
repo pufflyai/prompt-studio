@@ -15,8 +15,8 @@ import {
 } from ".";
 
 test("normalizes Windows embedded file names", () => {
-  expect(normalizeEmbeddedFileName("..\\..\\pst-db\\vendor\\pglite\\pglite.data")).toBe(
-    "../../pst-db/vendor/pglite/pglite.data",
+  expect(normalizeEmbeddedFileName("..\\..\\pst-db-migration\\vendor\\pglite\\pglite.data")).toBe(
+    "../../pst-db-migration/vendor/pglite/pglite.data",
   );
 });
 

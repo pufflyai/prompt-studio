@@ -186,7 +186,7 @@ Expand **Diagnostics** in the project navigation to open **Startup timeline** or
 
 Select a known database table to inspect its definition in **Schema**, or search and filter the table list there. Table details include columns, primary keys, nullability, defaults, enum values, indexes, and foreign keys. Select a foreign key to open its referenced table. **Graph** shows the entire schema with primary and foreign key columns. Choose a table to show all columns in that table and its direct relationships. Use the shared diagram controls to zoom, pan, or open fullscreen.
 
-Definitions come from the newest checked-in PostgreSQL snapshot in `packages/pst-db/drizzle/meta`, read from the project's default workspace. They describe the declared schema and can differ from the running database. **Reload schema** reads the snapshot again without measuring files or opening the database.
+These definitions describe the legacy converter input. They come from the newest checked-in PostgreSQL snapshot in `packages/pst-db-migration/drizzle/meta`, read from the project's default workspace. They describe the declared schema and can differ from the running database. **Reload schema** reads the snapshot again without measuring files or opening the database.
 
 ```sh
 pst pstdio.dev diagnostics startup-timeline

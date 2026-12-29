@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { seedClosedHome } from "pst-db/tools";
+import { seedClosedHome } from "pst-db-migration/tools";
 import * as startup from "./lib/startup-phase";
 import { openAppDatabase } from "./open-app-database";
 import { createTestApp } from "./test-utils/create-test-app";

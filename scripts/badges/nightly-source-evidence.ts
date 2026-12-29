@@ -135,7 +135,8 @@ export const readNightlySourceProducer = (root: string, producer: string, revisi
     ([path, evidence]) =>
       basename(path) === "cases.json" && evidence.lane !== "quarantine" && evidence.priority !== "P3",
   );
-  const singleDatabase = records.length === 1 && records[0]![1].packageDir === "packages/pst-db";
+  const singleDatabase =
+    records.length === 1 && ["packages/pst-db", "packages/pst-db-migration"].includes(records[0]![1].packageDir ?? "");
   if (!selections.length && !singleDatabase) throw new Error(`Missing nightly source selection: ${producer}`);
   const reports: CoverageReport[] = [];
   const reportedFiles = new Set<string>();

@@ -16,12 +16,12 @@ For a pre-0.46 retirement, look in `backups/pre-0.46-<time>-<folder>/`. The orig
 
 ## The legacy PGlite baseline
 
-The generated migration in `pst-db/drizzle` establishes the 0.49 baseline. Keep the existing migration SQL unchanged. A current PGlite directory identifies itself in `.pstdio-engine.json` with `{"format":1,"engine":"pglite-0.4","baseline":"0.49"}`.
+The generated migration in `pst-db-migration/drizzle` establishes the 0.49 baseline. Keep the existing migration SQL unchanged. A current PGlite directory identifies itself in `.pstdio-engine.json` with `{"format":1,"engine":"pglite-0.4","baseline":"0.49"}`.
 
 ## Upgrading existing projects to 0.49
 
 Fresh databases use one generated schema migration. The SQL and checksums in
-`pst-db/drizzle-0.46` are frozen inputs for the one-time upgrade.
+`pst-db-migration/drizzle-0.46` are frozen inputs for the one-time upgrade.
 Published 0.46.0 and 0.47.0 databases can upgrade directly. They run the earlier
 conversions they missed, then adopt the 0.49 baseline. The local-only reset
 applies specifically to the later 0.48 storage format.
@@ -201,7 +201,7 @@ A home written by the latest published nightly must open in the next build. `pac
 
 ## Extension data belongs to extensions
 
-The core database does not own extension data, so database code and migrations must not name extension ids. `pst-db/src/services/legacy-resource-links.ts` translates the released anchor arrays under [ADR 0061](../../adrs/0061-project-resource-anchors.md) until their grouped breaking removal. `pst-db/src/db/extension-owned-ids.p0.test.ts` fails when another file names a first-party extension id.
+The core database does not own extension data, so database code and migrations must not name extension ids. `pst-db/src/services/legacy-resource-links.ts` translates the released anchor arrays under [ADR 0061](../../adrs/0061-project-resource-anchors.md) until their grouped breaking removal. `scripts/verify/database-ownership.p0.test.ts` fails when another file names a first-party extension id.
 
 An extension that renames its own commands, schedules, or stored values ships its migration with the extension, using [versioned storage migrations](../extensions/0018-data-migrations.md) and `ctx.storage.migrate` ([ADR 0077](../../adrs/0077-extension-owned-data-migrations.md)). Since 0.46, `ctx.storage.readLegacy` always resolves to `undefined`.
 

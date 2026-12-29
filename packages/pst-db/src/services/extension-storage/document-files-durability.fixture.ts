@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 
 // Isolate injection from all other database/filesystem tests in a Bun child.
-const actual = await import("../../db/pglite-home-recovery");
+const actual = await import("../../db/flush-directory");
 const flush = actual.flushDirectory;
 const root = await realpath(await mkdtemp(join(tmpdir(), "document-directory-durability-")));
 const database = join(root, "database");
@@ -36,7 +36,7 @@ const blocked = new Promise<void>((resolve) => {
 const released = new Promise<void>((resolve) => {
   release = resolve;
 });
-mock.module("../../db/pglite-home-recovery", () => ({
+mock.module("../../db/flush-directory", () => ({
   ...actual,
   flushDirectory: async (path: string) => {
     calls.push(path);

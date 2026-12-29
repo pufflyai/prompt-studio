@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { createLegacyDb } from "pst-db/tools";
+import { createLegacyDb } from "pst-db-migration/tools";
 import { registerBenchmarkCounters } from "./benchmark-counters";
 import type { RuntimeHost } from "./features/runtime/routes";
 import { registerSqliteBenchmarkCounters } from "./sqlite-benchmark-counters";

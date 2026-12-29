@@ -931,7 +931,7 @@ jobs:
           install-strategy: native
           windows-dev-drive: "true"
       - name: "[phase:build] Build native contract dependencies"
-        run: bun run build -- --scope pst-api --scope pst-db --scope @pstdio/desktop --include-dependencies
+        run: bun run build -- --scope pst-api --scope pst-db --scope pst-db-migration --scope @pstdio/desktop --include-dependencies
       - name: "[phase:test] Check Windows native contracts"
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:

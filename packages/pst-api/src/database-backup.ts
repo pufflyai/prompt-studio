@@ -1,4 +1,4 @@
-import { migrateBackup as convert } from "pst-db/tools";
+import { migrateBackup as convert } from "pst-db-migration/backup";
 import { hashExtensionSource } from "pst-extensions/authoring";
 import { assetBytePaths, resolveFileStoragePath } from "pst-storage";
 import { relocateRelease } from "./features/extensions/relocate-release";

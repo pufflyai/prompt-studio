@@ -1,8 +1,7 @@
 import { AsyncResource } from "node:async_hooks";
-import type { PGlite } from "@electric-sql/pglite";
-import { currentRuntimeOperationOrigin, finishRuntimeOperation, startRuntimeOperation } from "pst-diagnostics";
+import { finishRuntimeOperation, startRuntimeOperation } from "pst-diagnostics";
 
-// PGlite settles its queued statements back to back in microtasks. Without a macrotask turn, a burst
+// The worker settles its queued statements back to back in microtasks. Without a macrotask turn, a burst
 // of extension writes keeps health probes, cancellation and every other request waiting until it ends.
 const DEFAULT_SLICE_MS = 10;
 // Core persistence and interactive reads go first, but sustained core work still leaves extensions a turn.
@@ -16,7 +15,7 @@ type Turn = () => void;
  * Orders top-level database work: core first, extensions in turn, and an event-loop turn before
  * extension work once a slice of continuous work has run. Order within one owner stays first-in, first-out.
  */
-export const createDatabaseAdmission = ({ sliceMs = DEFAULT_SLICE_MS, closedMessage = "PGlite is closed" } = {}) => {
+export const createDatabaseAdmission = ({ sliceMs = DEFAULT_SLICE_MS, closedMessage = "Database is closed" } = {}) => {
   const core: Turn[] = [];
   // Map order is the round-robin order. An extension leaves the map when its queue empties.
   const extensions = new Map<string, Turn[]>();
@@ -119,25 +118,4 @@ export const createDatabaseAdmission = ({ sliceMs = DEFAULT_SLICE_MS, closedMess
   };
 
   return { run, close };
-};
-
-/**
- * PGlite routes query, exec and transaction through one exclusive section, and transaction
- * handles run inside it. Admitting that section schedules every top-level statement exactly once.
- * Pauses between slices let shutdown start mid-burst, so close waits for the admitted work first.
- */
-export const admitPgliteWork = <Database extends Pick<PGlite, "_runExclusiveTransaction" | "close">>(
-  database: Database,
-  admission = createDatabaseAdmission(),
-) => {
-  const exclusive = database._runExclusiveTransaction;
-  database._runExclusiveTransaction = function <T>(this: Database, work: () => Promise<T>) {
-    return admission.run(currentRuntimeOperationOrigin()?.extensionId, () => exclusive.call(this, work) as Promise<T>);
-  };
-  const close = database.close;
-  database.close = async function (this: Database) {
-    await admission.close();
-    return close.call(this);
-  };
-  return database;
 };

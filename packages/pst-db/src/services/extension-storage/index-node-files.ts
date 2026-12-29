@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import type { StorageOwner } from "pst-sync";
 import { type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
 
-import { flushDirectory } from "../../db/pglite-home-recovery";
+import { flushDirectory } from "../../db/flush-directory";
 import { renameWithWindowsSharing } from "../../db/rename-with-windows-sharing";
 
 /**

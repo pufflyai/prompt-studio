@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createLegacyDb } from "pst-db/tools";
+import { createLegacyDb } from "pst-db-migration/tools";
 import { hashExtensionSource } from "pst-extensions/authoring";
 import { revisionDigest } from "pst-extensions/prepared-cache";
 import { migrateBackup } from "../../database-backup";

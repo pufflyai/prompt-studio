@@ -5,12 +5,8 @@ import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb as openSqlite, sql } from "pst-db";
-import {
-  createLegacyDb as createDb,
-  createTextLogOwnerFixture,
-  readSqliteDocumentHistory,
-  seedDocumentHistory,
-} from "pst-db/tools";
+import { readSqliteDocumentHistory } from "pst-db/tools";
+import { createLegacyDb as createDb, createTextLogOwnerFixture, seedDocumentHistory } from "pst-db-migration/tools";
 import { editResourceDocument } from "pst-sync/records";
 import { encodeRecordFrame } from "pst-sync/relay";
 import { buildBinary } from "./packaged-helpers";

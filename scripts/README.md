@@ -25,8 +25,8 @@ under a checked root.
   // Pattern must end with `/**` (only suffix glob is supported).
   "globs": [
     "packages/pst-dashboard/dist/**",
-    "packages/pst-db/drizzle/**",
-    "packages/pst-db/vendor/**",
+    "packages/pst-db-migration/drizzle/**",
+    "packages/pst-db-migration/vendor/**",
     "extensions/pstdio-planner/**",
     "extensions/pstdio-skills/**"
   ],

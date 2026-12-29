@@ -22,6 +22,7 @@
     "pst-dashboard",
     "pst-diagnostics",
     "pst-db",
+    "pst-db-migration",
     "pst-extensions",
     "pst-file-types",
     "pst-logging",

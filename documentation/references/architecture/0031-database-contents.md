@@ -4,11 +4,13 @@ Prompt Studio keeps structured state and references in SQLite at `PSTDIO_HOME/ps
 
 ## SQLite application
 
-The CLI, API and installed extensions share one SQLite worker. The package also carries the PGlite reader and its migration assets for upgrades. A fresh home and a converted home both use SQLite for normal operation.
+The CLI, API and installed extensions share one SQLite worker. The installed application selects the [upgrade worker](../../../packages/pst-db-migration/src/worker.ts). It takes the same home lock as the SQLite worker and loads the converter only for an older installation or an interrupted switch. The lock stays held through the first SQLite open and until the connection closes.
+
+`pst-db` owns SQLite. It has no dependency on `pst-db-migration`. Opening the SQLite worker directly refuses a legacy directory. The migration package imports the SQLite schema and shared storage helpers, owns both PGlite versions, their journals and assets, and exposes offline conversion separately. The executable still ships those assets. The two packages run in the same process. A fresh home and a converted home both use SQLite for normal operation.
 
 ### What changes in the stored model
 
-The [SQLite tables](../../../packages/pst-db/src/db/sqlite/tables.ts) define the application model. The same definitions drive the queries and the strict SQLite schema. Only a conversion or recovery of an older home needs the [PGlite schema](../../../packages/pst-db/src/db/schemas.pg.ts). The converter still includes code for reading old documents, admitting pending edits and repairing older release formats. A normal SQLite open does not start that engine.
+The [SQLite tables](../../../packages/pst-db/src/db/sqlite/tables.ts) define the application model. The same definitions drive the queries and the strict SQLite schema. Only a conversion or recovery of an older home needs the [PGlite schema](../../../packages/pst-db-migration/src/db/schemas.pg.ts). The converter still includes code for reading old documents, admitting pending edits and repairing older release formats. A normal SQLite open does not start that engine.
 
 Both models have 29 tables and 36 foreign keys. A record with pending changes needs both its visible value and its last confirmed state. Those share a row in `records`. An authored save can affect several records, so it has its own identity in `operations`.
 

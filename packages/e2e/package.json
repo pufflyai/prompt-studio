@@ -51,6 +51,7 @@
     "pst-benchmarks": "workspace:*",
     "pst-dashboard": "workspace:*",
     "pst-db": "workspace:*",
+    "pst-db-migration": "workspace:*",
     "pst-diagnostics": "workspace:*",
     "pst-extensions": "workspace:*",
     "notes": "workspace:*",

@@ -9,6 +9,7 @@ import { shardTestFiles } from "./test-file-shards";
 import { createTestPlan, mergeTestPlans, type PlanInput, type SourceIdentity, sealTestPlan } from "./test-plan";
 import { matchesPlatform, quarantineFiles, quarantineRegistry, quarantineRunnerForTest } from "./test-quarantine";
 import { createTestRuns } from "./test-runs";
+import { databaseTestOwners } from "./test-selection";
 import type { TestTimingSnapshot } from "./test-timing-snapshot";
 
 type Scope = ReturnType<typeof resolveCiScope>;
@@ -52,7 +53,7 @@ export const createCiTestPlan = (
     add(
       `package-${row.shard}`,
       select(
-        row.packages.filter((owner) => !["pst-api", "pst-db"].includes(owner)),
+        row.packages.filter((owner) => !databaseTestOwners.has(owner)),
         "P0",
         "bun",
       ),

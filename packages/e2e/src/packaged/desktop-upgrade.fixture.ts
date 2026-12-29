@@ -4,7 +4,7 @@ import { rename } from "node:fs/promises";
 
 import { join } from "node:path";
 
-import { createTextLogOwnerFixture } from "pst-db/tools";
+import { createTextLogOwnerFixture } from "pst-db-migration/tools";
 
 const [action, home] = process.argv.slice(2);
 assert(home, "Supply an isolated test home");

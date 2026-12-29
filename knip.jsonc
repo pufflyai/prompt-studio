@@ -234,11 +234,8 @@
     },
     "packages/pst-db": {
       "entry": [
-        "drizzle.config.ts",
-        "scripts/**/*.ts",
         "src/index.ts",
-        // The database asset build bundles this isolated child entrypoint by path.
-        "src/db/pglite-export-worker.ts",
+        "src/db/sqlite/worker.ts",
         "src/services/extension-storage/critical-store.p3.bench.ts",
         "src/services/extension-storage/document-scale.diagnostic.ts",
         "src/services/extension-storage/record-read-scale.diagnostic.ts",
@@ -249,6 +246,21 @@
         "src/**/*.integration.ts",
         "src/**/*.fixture.ts",
         "src/**/*.canvas.tsx"
+      ],
+      "project": ["src/**/*.ts"],
+      "ignore": ["dist/**"]
+    },
+    "packages/pst-db-migration": {
+      "entry": [
+        "drizzle.config.ts",
+        "scripts/**/*.ts",
+        "src/index.ts",
+        // The app and the database asset build launch these workers by path.
+        "src/worker.ts",
+        "src/db/pglite-export-worker.ts",
+        "src/**/*.test.ts",
+        "src/**/*.integration.ts",
+        "src/**/*.fixture.ts"
       ],
       "project": ["drizzle.config.ts", "scripts/**/*.ts", "src/**/*.ts"],
       "ignore": ["dist/**", "vendor/**"]

@@ -324,10 +324,10 @@ See [runtime commands](../../references/cli/0003-setup.md) for how the runtime s
 
 ## Database Development
 
-The database package is `packages/pst-db`. Generate Drizzle migrations from the schema source:
+The SQLite application schema lives in `packages/pst-db/src/db/sqlite/tables.ts`. The worker initializes and verifies the file using that schema. Only the historical PGlite converter in `packages/pst-db-migration` uses Drizzle journals. To regenerate a historical migration from its schema source, run
 
 ```bash
-bun run --cwd packages/pst-db db:generate
+bun run --cwd packages/pst-db-migration db:generate
 ```
 
 Never edit generated SQL by hand. Keep one migration entry per PR. Verify migrations through isolated test/startup workflows. Do not connect directly to the local PGlite database or run Drizzle Studio against production state. Use public APIs for inspection. See [database ownership and clean shutdown](../../lessons-learned/0002-pglite-wal-corruption.md).
