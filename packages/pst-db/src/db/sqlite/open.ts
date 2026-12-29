@@ -87,15 +87,44 @@ function publishEmptyDatabase(path: string) {
   }
 }
 
-export function openFile(options: { path: string; onLocked?: () => void }) {
-  const memory = options.path === ":memory:";
-  const path = memory ? options.path : resolve(options.path);
-  if (!memory) {
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    regularFile(path);
-    for (const suffix of ["", "-journal", "-wal", "-shm"]) regularFile(`${path}.lock.sqlite${suffix}`);
+function homeLock(path: string) {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  for (const suffix of ["", "-journal", "-wal", "-shm"]) regularFile(`${path}.lock.sqlite${suffix}`);
+  return acquireHomeLock(path);
+}
+
+type OpenOptions = { path: string; onLocked?: () => void };
+export async function openWorkerFile(
+  options: OpenOptions & {
+    storageRoot?: string;
+    onPhase?: (phase: import("../connection.pglite").DbOpenPhase) => void;
+  },
+) {
+  if (options.path === ":memory:") return openFile(options);
+  const path = resolve(options.path);
+  const release = homeLock(path);
+  try {
+    options.onLocked?.();
+    const current = lstatSync(path, { throwIfNoEntry: false });
+    if (current?.isDirectory() || (!current && lstatSync(path + ".before-sqlite", { throwIfNoEntry: false }))) {
+      const { upgradeInstalled } = await import("./installed-upgrade");
+      await upgradeInstalled(path, { storageRoot: options.storageRoot, onPhase: options.onPhase });
+    }
+  } catch (error) {
+    release();
+    throw error;
   }
-  const release = memory ? () => {} : acquireHomeLock(path);
+  return openLockedFile({ path }, release);
+}
+
+export function openFile(options: OpenOptions) {
+  const path = options.path === ":memory:" ? options.path : resolve(options.path);
+  return openLockedFile({ ...options, path }, path === ":memory:" ? () => {} : homeLock(path));
+}
+
+function openLockedFile(options: OpenOptions, release: () => void) {
+  const path = options.path;
+  const memory = path === ":memory:";
   let database: Database | undefined;
   let checkpoint = false;
   function dispose() {

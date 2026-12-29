@@ -25,6 +25,10 @@ const workerDefines = (target: string) => [
 ];
 const EMBED_MANIFEST = "./packages/pstdio/src/_embed-manifest.generated.ts";
 
+// 0. Vendor PGlite runtime assets locally so the embedded imports do not reach
+//    into node_modules. Idempotent: skipped when files are already up to date.
+console.log("Vendoring PGlite runtime assets into packages/pst-db/vendor...");
+await $`bun run --cwd packages/pst-db vendor:pglite`;
 
 // 1. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
@@ -33,6 +37,7 @@ const allFiles = resolveEmbedFiles(config);
 console.log(
   `  Resolved ${allFiles.length} files to embed (${config.files.length} explicit + ${allFiles.length - config.files.length} from globs)`,
 );
+console.log("  PGlite assets (pglite.wasm, pglite.data) are embedded via direct file imports in connection.pglite.ts");
 
 // 2. Generate embed manifest — imports each file with { type: "file" } so Bun embeds them
 const manifestDir = join("packages", "pstdio", "src");

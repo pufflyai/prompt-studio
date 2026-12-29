@@ -13,14 +13,18 @@ export { assertListenHostAllowed } from "./listen-host";
 
 export const createApp = async (input: CreateAppInput, dependencies?: AppDependencies) => {
   let services: Promise<typeof import("./app-services")> | undefined;
-  const database = await openAppDatabase(input.config.database.path, {
-    onDatabaseLockAcquired() {
-      input.lifecycle?.onDatabaseLockAcquired?.();
-      services = import("./app-services");
-      // Opening owns the worker until the service graph is ready or its import fails.
-      void services.catch(() => {});
+  const database = await openAppDatabase(
+    input.config.database.path,
+    {
+      onDatabaseLockAcquired() {
+        input.lifecycle?.onDatabaseLockAcquired?.();
+        services = import("./app-services");
+        // Opening owns the worker until the service graph is ready or its import fails.
+        void services.catch(() => {});
+      },
     },
-  });
+    input.config.storage.root,
+  );
   try {
     const app = await (await services!).buildApp(input, dependencies, database);
     logStartupPhase("app_ready");

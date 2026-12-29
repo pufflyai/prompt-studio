@@ -1,10 +1,22 @@
 # What belongs in the database
 
-The released PGlite database (`PSTDIO_HOME/pstdio.db`) holds structured data and references. Bytes live in files. PGlite has no autovacuum, every startup opens the whole database, and every storage owner's work reads it, so anything large or unbounded there slows the whole app and is hard to reclaim. Rule [0006.2.16](../../guidance/0006-engineering.md#2-system-design) states the rule; this page explains how to apply it.
+Prompt Studio keeps structured state and references in SQLite at `PSTDIO_HOME/pstdio.db`. Files hold large content. Rule [0006.2.16](../../guidance/0006-engineering.md#2-system-design) covers the storage boundary.
 
-## Isolated SQLite application
+## SQLite application
 
-In the PS-1698 branch the CLI, API and installed extensions use SQLite. The compiled application contains one database engine. PGlite is a development dependency for offline conversion, compatibility tests and measurements. Keep this build isolated from installed runtimes.
+The CLI, API and installed extensions share one SQLite worker. The package also carries the PGlite reader and its migration assets for upgrades. A fresh home and a converted home both use SQLite for normal operation.
+
+### Upgrade an installation
+
+Stop all processes using the installation and make a complete backup after clean shutdown before trying a nightly. Keep enough free space for both databases, temporary files and the backup. Never copy a live PGlite directory. Keep the original application available.
+
+On first launch the worker takes the existing home lock. It uses the previous release’s schema and file upgrades, reads the admitted PGlite database in a transaction and checks each copied value, sequence position, foreign key and SQLite integrity. A 0.45 home still follows its established export and retirement path. Its projects remain in the export and the old database under `backups/`. It starts empty.
+
+The worker syncs the new file and a receipt before moving the old directory to `pstdio.db.before-sqlite/pglite`. It publishes the new file at the previous path. Uploads and document files stay in place. The retained database reflects the legacy admission step. It cannot replace a full backup or recover later SQLite edits.
+
+If conversion stops, close the app and preserve the whole home, including sidecars and any conversion folders. Free space if needed and retry. A restart can finish the interrupted switch when the candidate matches its receipt and the retained source exists. If verification fails, keep both copies and restore a complete backup into a separate directory. Do not initialize a new database over the failed home. To carry later edits back, use the reverse conversion below. Windows supports retry after process interruption. Power-loss durability across the directory moves has not been verified.
+
+### Test a private home
 
 ```sh
 trial=$(mktemp -d)
@@ -12,7 +24,7 @@ env -u PSTDIO_DB_PATH -u PSTDIO_STORAGE_PATH -u PSTDIO_ACCOUNT_FILE PSTDIO_HOME=
   bun --no-env-file packages/pstdio/src/index.ts serve --foreground --host 127.0.0.1 --port 0
 ```
 
-Reuse the trial directory after clean shutdown to check persistence. The optional engine flag requires an explicit home and rejects storage overrides. Startup refuses a PGlite directory, another application’s database and incompatible table definitions.
+Reuse the trial directory after clean shutdown to check persistence. The optional engine flag requires an explicit home and rejects storage overrides. Startup refuses foreign SQLite files and incompatible SQLite table definitions.
 
 ```mermaid
 flowchart TD
@@ -40,13 +52,13 @@ bun run --cwd packages/pst-api db:convert upgrade /private/closed-backup /privat
 
 Only the printed `ready` home is usable. Keep it at the published path because upload and installed extension paths refer to it. Run the isolated command above with `trial` set to that path only in a sandbox that cannot reach the original home, external repositories, accounts or relay. Repository paths, credentials and sync identities still refer to the original resources. The tool does not clone workspaces or disconnect accounts. Backups with external extensions, missing or mismatched extension source hashes, symbolic links, unsupported hard links, missing required assets or uncheckpointed changes can be refused.
 
-If conversion stops or runs out of space, retain the input, discard only the private incomplete output and retry to a new directory. No automatic startup switch occurs. To reverse later SQLite edits, stop the trial, make a clean full backup of it and run the reverse conversion into a new directory.
+If conversion stops or runs out of space, retain the input, discard only the private incomplete output and retry to a new directory. To reverse later SQLite edits, stop the trial, make a clean full backup of it and run the reverse conversion into a new directory.
 
 ```sh
 bun run --cwd packages/pst-api db:convert rollback /private/closed-sqlite-backup /private/reverse
 ```
 
-Validate the resulting `ready` home with the previous PGlite build in the same isolation. Restoring the original backup alone omits edits made after conversion. PS-1691 tracks remaining qualification on real full homes, live sync and desktop performance. Keep the release on PGlite.
+Validate the resulting `ready` home with the previous PGlite build in the same isolation. Restoring the original backup alone omits edits made after conversion. PS-1691 tracks remaining qualification on real full homes, live sync and desktop performance.
 
 ## Belongs in the database
 

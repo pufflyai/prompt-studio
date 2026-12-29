@@ -3,11 +3,15 @@ import type { AppLifecycle } from "./app-contracts";
 import { apiLogger } from "./lib/logger";
 import { logStartupPhase } from "./lib/startup-phase";
 
-export const openAppDatabase = async (path: string, lifecycle: AppLifecycle = {}) => {
+export const openAppDatabase = async (path: string, lifecycle: AppLifecycle = {}, storageRoot?: string) => {
   apiLogger.info({ event: "db.open", engine: "sqlite", thread: "worker" }, "Opening the database");
   try {
     const database = await openSqliteWorker({
       path,
+      storageRoot,
+      onPhase(phase) {
+        if (phase !== "database_opened") logStartupPhase(phase);
+      },
       onLocked() {
         logStartupPhase("database_locked");
         lifecycle.onDatabaseLockAcquired?.();

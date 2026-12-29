@@ -15,6 +15,8 @@ export async function waitForDatabaseWorkersIdle(maxMs: number) {
 export async function openSqliteWorker(options: {
   path: string;
   onLocked?: () => void;
+  storageRoot?: string;
+  onPhase?: (phase: import("../connection.pglite").DbOpenPhase) => void;
   onUnexpectedExit: (error: Error) => void;
   createWorker?: (url: string) => Worker;
 }) {
@@ -43,9 +45,10 @@ export async function openSqliteWorker(options: {
   worker.onerror = (e) => fail(Error(e.message || "SQLite worker failed"));
   worker.addEventListener("close", () => fail(Error("SQLite worker exited")));
   worker.onmessage = ({ data }: MessageEvent<Reply>) => {
-    if (data.type === "locked") {
+    if (data.type === "locked" || data.type === "phase") {
       try {
-        options.onLocked?.();
+        if (data.type === "locked") options.onLocked?.();
+        else options.onPhase?.(data.phase);
       } catch (error) {
         // Do not kill a worker halfway through creating a new file.
         publicationError = error instanceof Error ? error : Error(String(error));
@@ -82,7 +85,7 @@ export async function openSqliteWorker(options: {
     }
   }
   try {
-    await call({ type: "open", path });
+    await call({ type: "open", path, storageRoot: options.storageRoot });
     if (publicationError) throw publicationError;
     const connection = attachConnection(
       path,

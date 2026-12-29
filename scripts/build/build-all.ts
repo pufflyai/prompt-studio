@@ -30,6 +30,10 @@ const EMBED_MANIFEST = "./packages/pstdio/src/_embed-manifest.generated.ts";
 console.log("Building packages...");
 buildPackageArtifacts();
 
+// 1b. Vendor PGlite runtime assets locally so the embedded imports do not reach
+//     into node_modules. Idempotent: skipped when files are already up to date.
+console.log("Vendoring PGlite runtime assets into packages/pst-db/vendor...");
+await $`bun run --cwd packages/pst-db vendor:pglite`;
 
 // 2. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");

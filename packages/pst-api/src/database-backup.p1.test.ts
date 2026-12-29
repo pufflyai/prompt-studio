@@ -147,3 +147,40 @@ test("neither missing external data nor uncheckpointed WAL can publish a rollbac
     await rm(root, { recursive: true, force: true });
   }
 }, 30000);
+
+test("rollback of a closed installed upgrade carries subsequent SQLite edits back to PGlite", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ps-installed-reverse-"));
+  try {
+    const path = join(root, "home", "pstdio.db");
+    await mkdir(join(root, "home"));
+    await seed(path);
+    const upgraded = await openWorker({ path });
+    try {
+      await retry(upgraded.db);
+      await upgraded.db.execute(sql`UPDATE projects SET name='After switch' WHERE id='p'`);
+    } finally {
+      await upgraded.close();
+    }
+    const ready = await migrateBackup("rollback", join(root, "home"), join(root, "reversed"));
+    const prior = await createDb({ path: join(ready, "pstdio.db") });
+    try {
+      expect((await prior.pglite.query("SELECT name FROM projects WHERE id='p'")).rows).toEqual([
+        { name: "After switch" },
+      ]);
+      await retry(prior.db);
+    } finally {
+      await prior.close();
+    }
+    const again = await openWorker({ path: join(ready, "pstdio.db") });
+    try {
+      expect((await again.db.execute(sql`SELECT name FROM projects WHERE id='p'`)).rows).toEqual([
+        { name: "After switch" },
+      ]);
+      await retry(again.db);
+    } finally {
+      await again.close();
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60000);

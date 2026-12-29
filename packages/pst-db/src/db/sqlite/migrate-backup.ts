@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { lstat, mkdir, open, readFile, realpath, rename } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, open, readFile, realpath, rename } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { createDb as openLegacy } from "../open-database";
@@ -94,6 +94,16 @@ export async function migrateBackup(
     if (!isDeepStrictEqual(original, check)) throw Error("Backup changed during migration");
     // The converter may create a lock, but must never edit other home files.
     await checkExternalFiles(stage, original);
+    // The returned PGlite home may be upgraded again. Preserve the previous
+    // switch receipt and database outside the next switch's reserved slot.
+    if (direction === "rollback" && original.has(`pstdio.db.before-sqlite${sep}`)) {
+      const backups = join(stage, "backups");
+      await mkdir(backups, { recursive: true, mode: 0o700 });
+      const saved = await mkdtemp(join(backups, "pre-rollback-"));
+      await rename(file + ".before-sqlite", join(saved, "pstdio.db.before-sqlite"));
+      await flushDirectory(saved);
+      await flushDirectory(backups);
+    }
     await assertClosed(stage, direction === "upgrade" ? "rollback" : "upgrade");
     if ((await lstat(file)).isFile()) {
       const handle = await open(file, process.platform === "win32" ? "r+" : "r");

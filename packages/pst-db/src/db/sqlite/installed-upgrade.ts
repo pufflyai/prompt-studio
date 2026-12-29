@@ -1,0 +1,136 @@
+import { Database } from "bun:sqlite";
+import { lstatSync } from "node:fs";
+import { mkdtemp, open, readdir, readFile, rm } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { type DbOpenPhase, openLockedDatabase } from "../connection.pglite";
+import { engineFile, engineIdentity, flushDirectory } from "../pglite-home-recovery";
+import { renamePgliteHome as move } from "../rename-pglite-home";
+import { digest } from "./backup";
+import { initialize } from "./schema";
+import { copySnapshot } from "./snapshot";
+
+const stat = (path: string) => lstatSync(path, { throwIfNoEntry: false });
+function requirePrivateFile(path: string) {
+  const entry = stat(path);
+  if (!entry?.isFile() || entry.nlink !== 1) throw Error("Missing or unsafe migration file");
+}
+
+async function checkLegacy(path: string) {
+  const marker = join(path, engineFile);
+  const version = join(path, "PG_VERSION");
+  requirePrivateFile(version);
+  const major = (await readFile(version, "utf8")).trim();
+  if (!stat(join(path, "global"))?.isDirectory()) throw Error("Invalid PGlite home");
+  requirePrivateFile(join(path, "global", "pg_control"));
+  if (!stat(marker)) {
+    // The pre-0.46 release used PostgreSQL 17 without an engine marker.
+    if (major !== "17") throw Error("Unsupported unmarked database");
+    return;
+  }
+  requirePrivateFile(marker);
+  const id = JSON.parse(await readFile(marker, "utf8"));
+  if (
+    major !== "17" ||
+    id.format !== engineIdentity.format ||
+    id.engine !== engineIdentity.engine ||
+    ![engineIdentity.baseline, "0.46"].includes(id.baseline)
+  )
+    throw Error("Unrecognized database release");
+}
+
+type UpgradeOptions = { storageRoot?: string; onPhase?: (phase: DbOpenPhase) => void };
+async function convert(path: string, target: string, options: UpgradeOptions) {
+  // Use the released admission machinery for older schema journals, files and
+  // pending recovery snapshots. The worker keeps the outer lock until SQLite closes.
+  const source = await openLockedDatabase(path, () => {}, {
+    ...options,
+    deferCleanup: true,
+    onLegacyConversionError: ({ error }) => {
+      throw error;
+    },
+  });
+  try {
+    const db = new Database(target, { create: true, readwrite: true, strict: true });
+    try {
+      db.exec("PRAGMA foreign_keys=ON;PRAGMA synchronous=FULL");
+      initialize(db);
+      await copySnapshot(source.pglite, db);
+    } finally {
+      db.close(true);
+    }
+  } finally {
+    await source.close();
+  }
+}
+
+async function syncFile(file: string) {
+  const handle = await open(file, process.platform === "win32" ? "r+" : "r");
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+// An interrupted publication must never trigger initialization of an empty database.
+// Only a verified pending candidate and its retained source can fill the vacant slot.
+async function recover(path: string, archive: string, candidate: string, retained: string) {
+  const parent = dirname(path);
+
+  const receipt = join(archive, "receipt.json");
+  for (const suffix of ["-wal", "-shm", "-journal"])
+    if (stat(path + suffix)) throw Error("Unexpected SQLite recovery files");
+  if (stat(archive)) {
+    if (!stat(archive)?.isDirectory()) throw Error("Unsafe database recovery directory");
+    requirePrivateFile(receipt);
+    const proof = JSON.parse(await readFile(receipt, "utf8"));
+    if (proof.format !== 1 || proof.name !== basename(path) || !stat(candidate))
+      throw Error("Active SQLite database missing. Preserve recovery files.");
+    requirePrivateFile(candidate);
+    if ((await readdir(archive)).some((n) => !["receipt.json", "candidate", "pglite"].includes(n)))
+      throw Error("Unexpected migration recovery files");
+    if (!stat(path)) {
+      if (!stat(retained)?.isDirectory() || proof.sha256 !== (await digest(candidate)))
+        throw Error("Invalid migration recovery files");
+      await checkLegacy(retained);
+      await move(candidate, path);
+      await flushDirectory(parent);
+      await flushDirectory(archive);
+      return true;
+    }
+    // A previous attempt stopped before retiring PGlite. It may have been
+    // reopened and edited since then. Never promote that stale candidate.
+    if (stat(retained) || !stat(path)?.isDirectory()) throw Error("Conflicting database recovery files");
+    await move(archive, join(await mkdtemp(path + ".superseded-"), "unpublished"));
+  }
+  return false;
+}
+export async function upgradeInstalled(path: string, options: UpgradeOptions) {
+  const parent = dirname(path);
+  const archive = path + ".before-sqlite";
+  const retained = join(archive, "pglite");
+  const candidate = join(archive, "candidate");
+  if (await recover(path, archive, candidate, retained)) return;
+  await checkLegacy(path);
+  const work = await mkdtemp(path + ".converting-");
+  try {
+    const file = join(work, "candidate");
+    await convert(path, file, options);
+    await syncFile(file);
+    const record = join(work, "receipt.json");
+    await Bun.write(record, JSON.stringify({ format: 1, name: basename(path), sha256: await digest(file) }));
+    await syncFile(record);
+    await flushDirectory(work);
+    await move(work, archive);
+  } catch (error) {
+    await rm(work, { recursive: true, force: true });
+    throw error;
+  }
+  await flushDirectory(parent);
+  await move(path, retained);
+  await flushDirectory(archive);
+  await flushDirectory(parent);
+  await move(candidate, path);
+  await flushDirectory(parent);
+  await flushDirectory(archive);
+}

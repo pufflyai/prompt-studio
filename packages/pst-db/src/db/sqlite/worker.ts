@@ -1,21 +1,27 @@
 import { serializeDatabaseError } from "../database-worker/protocol";
-import { openFile } from "./open";
+import { openWorkerFile } from "./open";
 import { createWorkerExecutor } from "./read-summaries";
 import type { Request } from "./requests";
 
 declare const self: Worker;
 
-export type Command = { type: "open"; path: string } | { type: "close" } | Request;
+export type Command = { type: "open"; path: string; storageRoot?: string } | { type: "close" } | Request;
 export type Reply =
   | { type: "locked" }
+  | { type: "phase"; phase: import("../connection.pglite").DbOpenPhase }
   | { type: "success"; result: unknown }
   | { type: "failure"; error: ReturnType<typeof serializeDatabaseError> };
 
 const send = (reply: Reply) => self.postMessage(reply);
-let file: (ReturnType<typeof openFile> & { run: ReturnType<typeof createWorkerExecutor> }) | undefined;
+let file: (Awaited<ReturnType<typeof openWorkerFile>> & { run: ReturnType<typeof createWorkerExecutor> }) | undefined;
 async function run(command: Command) {
   if (command.type === "open") {
-    const opened = openFile({ path: command.path, onLocked: () => send({ type: "locked" }) });
+    const opened = await openWorkerFile({
+      path: command.path,
+      storageRoot: command.storageRoot,
+      onPhase: (phase) => send({ type: "phase", phase }),
+      onLocked: () => send({ type: "locked" }),
+    });
     try {
       file = { ...opened, run: createWorkerExecutor(opened.sqlite) };
     } catch (error) {

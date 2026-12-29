@@ -1,11 +1,9 @@
 import { beforeAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
-import { migrateBackup } from "./offline-conversion";
 import { buildBinary } from "./packaged-helpers";
-import { prepareBackupHome } from "./packaged-package-cache";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import { preparePublishedNightlyHost } from "./published-nightly-host";
@@ -54,19 +52,19 @@ test(
     };
     try {
       if (!nightly) return;
-      const source = join(root, "source");
-      prepareBackupHome(source);
-      const database = join(source, "pstdio.db");
       let projectId: string;
       let marker: string;
-      const folder = join(root, "project");
-      await mkdir(folder);
       try {
-        host = await startPackagedServe(source, { PSTDIO_DB_PATH: database }, nightly.path);
+        const folder = join(root, "project");
+        await mkdir(folder);
+        host = await startPackagedServe(root, {}, nightly.path);
         projectId = (await request("POST", "/v1/projects", folderProjectInput({ name: "Nightly project" }, folder))).id;
         await stopProcess(host.child);
         host = undefined;
-        marker = (await Bun.file(join(database, ".pstdio-engine.json")).text()).trim();
+        const file = join(root, "db.sqlite");
+        marker = (await lstat(file)).isDirectory()
+          ? (await Bun.file(join(file, ".pstdio-engine.json")).text()).trim()
+          : "sqlite";
       } catch (error) {
         console.warn(`Skipping the nightly home check: ${nightly.tag} could not write a home: ${error}`);
         return;
@@ -74,8 +72,7 @@ test(
       if (deliberateRetirements.includes(marker)) return;
 
       const log = join(root, "candidate.log");
-      const ready = await migrateBackup("upgrade", source, join(root, "converted"));
-      host = await startPackagedServe(ready, { PSTDIO_LOG_PATH: log, PSTDIO_DB_PATH: join(ready, "pstdio.db") });
+      host = await startPackagedServe(root, { PSTDIO_LOG_PATH: log });
       expect(
         await retirementPhases(log),
         `${nightly.tag} wrote ${marker}, which this build retires. Rebase on main if it already has a newer baseline. Otherwise starting a new baseline needs an ADR and an entry in deliberateRetirements.`,

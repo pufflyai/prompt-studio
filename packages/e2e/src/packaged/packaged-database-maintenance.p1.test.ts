@@ -13,7 +13,6 @@ import {
 } from "pst-db/tools";
 import { editResourceDocument } from "pst-sync/records";
 import { encodeRecordFrame } from "pst-sync/relay";
-import { migrateBackup } from "./offline-conversion";
 import { buildBinary } from "./packaged-helpers";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
@@ -58,9 +57,8 @@ test(
         await seed.close();
       }
       const log = join(root, "startup.jsonl");
-      const ready = await migrateBackup("upgrade", backup, join(root, "migration"));
-      const target = join(ready, "pstdio.db");
-      host = await startPackagedServe(ready, { PSTDIO_DB_PATH: target, PSTDIO_LOG_PATH: log });
+      const target = join(backup, "pstdio.db");
+      host = await startPackagedServe(backup, { PSTDIO_DB_PATH: target, PSTDIO_LOG_PATH: log });
       const projects = await fetch(`${host.baseUrl}/v1/projects/query`, {
         headers: { authorization: `Bearer ${host.descriptor.token}` },
       });
@@ -138,11 +136,10 @@ test.each([
       await previous.close();
       previousClosed = true;
       await rename(previous.path, join(backup, "pstdio.db"));
-      const ready = await migrateBackup("upgrade", backup, join(root, "migration"));
-      const path = join(ready, "pstdio.db");
+      const path = join(backup, "pstdio.db");
       let expected: unknown[] = [];
       for (let open = 0; open < 2; open++) {
-        host = await startPackagedServe(ready, { PSTDIO_DB_PATH: path });
+        host = await startPackagedServe(backup, { PSTDIO_DB_PATH: path });
         const response = await fetch(`${host.baseUrl}/v1/projects/query`, {
           headers: { authorization: `Bearer ${host.descriptor.token}` },
         });
