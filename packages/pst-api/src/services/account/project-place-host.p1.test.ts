@@ -16,10 +16,12 @@ let unreadable: string[];
 let move: (projectId: string) => Response;
 let enroll: (url: URL) => void;
 let deviceId: string;
+let teams: { accountId: string; name: string; role: "owner" | "member"; features: { relay: boolean } }[];
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "project-place-host-"));
   rosters = { person: [], studio: [] };
+  teams = [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }];
   unreadable = [];
   move = () => Response.json({ state: "moved" });
   enroll = () => {};
@@ -35,7 +37,7 @@ beforeEach(async () => {
       if (project) return move(project);
       if (request.method === "POST" && pathname.startsWith("/v1/workbenches/")) enroll(url);
       const answers: Record<string, unknown> = {
-        "/v1/teams": [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }],
+        "/v1/teams": teams,
         "/v1/account": { features: { relay: true }, projectDeletion: true },
         "/v1/project-deletions": [],
         "/v1/workbenches": rosters[accountId],
@@ -151,4 +153,16 @@ test.each([["/v1/teams"], ["studio"]])("a moved project keeps syncing while %s c
   rosters = { person: [], studio: [] };
   await host.account.refresh();
   expect(host.synced()).toEqual([]);
+});
+
+test("reading the teams after joining one in the browser brings its projects at once", async () => {
+  teams.push({ accountId: "guests", name: "Guests", role: "member", features: { relay: true } });
+  rosters.guests = [{ workbenchId: "shared", grantId: "grant" }];
+  expect((await host.account.status()).teamProjects).toEqual({});
+  const changed = Promise.withResolvers<void>();
+  const stop = host.account.watch(() => changed.resolve());
+  await host.account.listTeams();
+  await changed.promise;
+  stop();
+  expect((await host.account.status()).teamProjects).toEqual({ shared: "guests" });
 });

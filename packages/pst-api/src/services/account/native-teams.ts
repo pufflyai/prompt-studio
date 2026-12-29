@@ -19,6 +19,8 @@ export const createNativeTeams = (input: {
   call: ReturnType<typeof createNativeManagerCall>;
   copies: ReturnType<typeof createProjectCopyStore>;
   refresh: () => Promise<void>;
+  /** The teams that the last refresh found. */
+  known: (login: DeviceLogin) => TeamAccount[] | undefined;
   personalProjects: (login: DeviceLogin) => Promise<string[] | undefined>;
   projects: { get: (id: string) => Promise<Project | null> };
 }) => {
@@ -110,6 +112,9 @@ export const createNativeTeams = (input: {
       const login = await input.current();
       const teams = await read(login, signal);
       if ((await input.current()).token !== login.token) throw new AccountRequestError("The signed-in account changed");
+      // Someone who joined in the browser gets the team's projects now, and not at the next scheduled refresh.
+      const known = new Set(input.known(login)?.map(({ accountId }) => accountId));
+      if (teams.some(({ accountId }) => !known.has(accountId))) void input.refresh();
       return teams;
     },
     async create(name: string, expected?: DeviceReadIdentity, options?: CreateTeamOptions) {

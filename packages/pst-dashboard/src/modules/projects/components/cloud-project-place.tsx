@@ -3,7 +3,7 @@ import type { AccountStatus, DeviceLogin } from "@pstdio/sdk/client";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { AlertMessage, DeleteConfirmationModal, SearchableMenu, Tooltip } from "@pstdio/ui";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
@@ -18,10 +18,12 @@ import {
   useChangePlace,
   useProjectPlace,
 } from "../data/project-place";
+import { InviteDialog } from "./invite-dialog";
 import { NewTeamDialog } from "./new-team-dialog";
 import { placeIcon, usePlaceName } from "./place-names";
 
-const TeamPeople = ({ teamId, login }: { teamId: string; login: DeviceLogin }) => {
+const TeamPeople = ({ teamId, login, onInvite }: { teamId: string; login: DeviceLogin; onInvite?: () => void }) => {
+  const { t } = useTranslation("projects");
   const runtime = getRuntimeCollections();
   const { accountId, managerOrigin } = login;
   const { data: people } = useScopedQuery(
@@ -36,16 +38,23 @@ const TeamPeople = ({ teamId, login }: { teamId: string; login: DeviceLogin }) =
         ),
     }),
   );
-  if (!people?.length) return null;
   return (
-    <HStack gap="2xs" flexWrap="wrap">
-      {people.map((person) => (
-        <Tooltip key={person.userId} content={person.name}>
-          <Avatar.Root size="2xs">
-            <Avatar.Fallback name={person.name} />
-          </Avatar.Root>
-        </Tooltip>
-      ))}
+    <HStack gap="sm" justify="space-between">
+      <HStack gap="2xs" flexWrap="wrap">
+        {people?.map((person) => (
+          <Tooltip key={person.userId} content={person.name}>
+            <Avatar.Root size="2xs">
+              <Avatar.Fallback name={person.name} />
+            </Avatar.Root>
+          </Tooltip>
+        ))}
+      </HStack>
+      {onInvite && (
+        <Button size="xs" variant="ghost" flexShrink="0" onClick={onInvite}>
+          <UserPlus size={14} aria-hidden />
+          {t("invite.open", { defaultValue: "Invite" })}
+        </Button>
+      )}
     </HStack>
   );
 };
@@ -127,10 +136,13 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const placeName = usePlaceName(account);
   const [leaving, setLeaving] = useState<ProjectPlace>();
   const [creatingTeam, setCreatingTeam] = useState(false);
+  const [inviting, setInviting] = useState<string>();
   if (!account) return null;
   const Icon = placeIcon(place);
   const shared = isTeamPlace(place);
   const moveTo = (to: ProjectPlace) => change.mutate({ projectId, to });
+  const owned = ownedTeams(account);
+  const invitedTeam = owned.find((team) => team.accountId === inviting);
   const staysShared = leaving && isTeamPlace(leaving);
 
   return (
@@ -166,7 +178,24 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
         </Text>
       )}
       {error && <AlertMessage compact status="error" title={error.message} />}
-      {shared && <TeamPeople key={place} teamId={place} login={login} />}
+      {shared && (
+        <TeamPeople
+          key={place}
+          teamId={place}
+          login={login}
+          onInvite={owned.some((team) => team.accountId === place) ? () => setInviting(place) : undefined}
+        />
+      )}
+      {invitedTeam && (
+        <InviteDialog
+          key={invitedTeam.accountId}
+          login={login}
+          team={{ id: invitedTeam.accountId, name: invitedTeam.name }}
+          // While the project still moves to the team, a link cannot name it yet.
+          projectId={account.teamProjects?.[projectId] === invitedTeam.accountId ? projectId : undefined}
+          onClose={() => setInviting(undefined)}
+        />
+      )}
       {leaving && (
         <DeleteConfirmationModal
           open
@@ -197,7 +226,10 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           login={login}
           onClose={() => setCreatingTeam(false)}
           // A project that already belongs to a team stays there.
-          onCreated={(teamId) => !shared && moveTo(teamId)}
+          onCreated={(teamId) => {
+            if (shared) return setInviting(teamId);
+            change.mutate({ projectId, to: teamId }, { onSuccess: () => setInviting(teamId) });
+          }}
         />
       )}
     </Stack>
