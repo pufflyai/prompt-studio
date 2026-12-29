@@ -46,7 +46,7 @@ Open **Settings → Cloud → Cloud settings → Your devices**. Choose **Rename
 
 ## Make a project local
 
-In **Settings → Cloud → Cloud settings**, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy. With the Teams flag on, choose **Only this device** in [the status bar](#share-a-project-from-the-status-bar) instead.
+In **Settings → Cloud → Cloud settings**, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy. With the Teams flag on, you can choose **Only this device** in [the status bar](#share-a-project-from-the-status-bar) instead. For a team project, only the owner of the team can do that.
 
 Choose **Sync with Cloud** to enable syncing again. The copies merge. Where both copies changed the same thing, one change is kept.
 

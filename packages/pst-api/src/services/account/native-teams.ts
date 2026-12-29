@@ -101,7 +101,7 @@ export const createNativeTeams = (input: {
     follower: (login: DeviceLogin) => createProjectFollower(input.copies, login),
     acceptDiscovery,
     /** Every team was read, so a download that left the personal list and is in none of them has ended. */
-    forgetDeparted: (login: DeviceLogin) => input.copies.forgetDeparted(login.deviceId),
+    forgetDeparted: (login: DeviceLogin) => input.copies.forgetDeparted(login),
     prepareProject,
     async localProjectNames(managerOrigin: string, accountId: string) {
       const rows = (await input.copies.teamProjects()).filter(

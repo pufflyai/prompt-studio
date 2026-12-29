@@ -14,6 +14,8 @@ const ownerRequired = () => new AccountRequestError("Open this project's owner d
 const conversionRequired = () =>
   new AccountRequestError("Export or delete this project's private data before sharing it.");
 const removingManifests = new Set<string>();
+/** Sealed for a project that Cloud did not accept yet. An export or a deletion makes the seal the owner's. */
+const provisionalSeals = new Set<string>();
 
 const assertNotRemoving = (manifest: string) => {
   if (removingManifests.has(manifest)) throw new AccountRequestError("This project is being removed.");
@@ -108,6 +110,7 @@ export const createProjectPrivateData = (input: {
       locked(projectId, async ({ root, manifest }) => {
         requireOwner(owner);
         assertNotRemoving(manifest);
+        provisionalSeals.delete(manifest);
         const state = await read(manifest);
         await writePrivateFile(manifest, { ...state, sealed: true });
         // Export is an owner-only finite response, never a project save or durable command receipt.
@@ -124,6 +127,7 @@ export const createProjectPrivateData = (input: {
       locked(projectId, async ({ root, manifest }) => {
         requireOwner(owner);
         assertNotRemoving(manifest);
+        provisionalSeals.delete(manifest);
         // Persist the seal before removing bytes. Interrupted deletion remains blocked and retryable.
         // Explicit owner deletion also settles corrupt manifests; ordinary admission never repairs one.
         await writePrivateFile(manifest, { sealed: true, decisionRequired: true, entries: [] });
@@ -154,14 +158,13 @@ export const createProjectPrivateData = (input: {
         if (await hasPrivateFiles(root)) throw conversionRequired();
         if (state.sealed) return false;
         await writePrivateFile(manifest, { sealed: true, decisionRequired: false, entries: [] });
+        provisionalSeals.add(manifest);
         return true;
       }),
     /** Cloud refused the project that was sealed for it. An export or a deletion keeps its seal. */
     unseal: (projectId: string) =>
       locked(projectId, async ({ manifest }) => {
-        const state = await read(manifest);
-        if (state.sealed && !state.decisionRequired && !state.entries.length)
-          await writePrivateFile(manifest, emptyPrivateManifest());
+        if (provisionalSeals.delete(manifest)) await writePrivateFile(manifest, emptyPrivateManifest());
       }),
   };
 };

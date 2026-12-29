@@ -36,10 +36,12 @@ export const CreateProjectWidget = (props: CreateProjectWidgetProps) => {
     // The project is ready to use before it syncs. The Cloud item shows a failure and offers the choice again.
     if (yourDevices)
       void creating.then(
-        ({ id }) => {
+        async ({ id }) => {
           // The folder can hold a project that a team already has. Opening it must not stop the sharing.
-          const account = getDashboardAccountStatusQuery().getSnapshot().data;
-          if (projectPlace(account, id) === "device") changePlace.mutate({ projectId: id, to: "you" });
+          const status = getDashboardAccountStatusQuery();
+          await status.refresh().catch(() => undefined);
+          if (projectPlace(status.getSnapshot().data, id) === "device")
+            changePlace.mutate({ projectId: id, to: "you" });
         },
         () => undefined,
       );
