@@ -26,6 +26,8 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     /** "you", or the account ID of a team. */
     places: {} as Record<string, string>,
     cloudOnly: [] as { id: string; name: string; teamId?: string }[],
+    /** The team that this device's copy belongs to, also after the person left it. */
+    copyOwners: {} as Record<string, string>,
     refuseMoves: undefined as string | undefined,
     /** Cloud answers a move before it has finished. The test then calls `finishMove`. */
     slowMoves: false,
@@ -55,7 +57,7 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     cloudProjectsLoaded: state.reachable,
     cloudProjects: inPlace((place) => place === "you").map(([id]) => id),
     teamProjects: !state.reachable ? undefined : Object.fromEntries(inPlace((place) => place !== "you")),
-    teamProjectOwners: Object.fromEntries(inPlace((place) => place !== "you")),
+    teamProjectOwners: { ...state.copyOwners, ...Object.fromEntries(inPlace((place) => place !== "you")) },
     movingProjects: !state.signedIn
       ? undefined
       : Object.fromEntries(Object.entries(state.moving).map(([id, to]) => [id, to === "you" ? accountId : to])),

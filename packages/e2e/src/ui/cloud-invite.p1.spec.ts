@@ -67,6 +67,8 @@ const openFromInvitation = (page: Page, projectId: string, sharedId: string) =>
 
 test("a person who joined in the browser signs in and gets the shared project", async ({ page, request }) => {
   const cloud = await pretendCloud(page, request, { signedIn: false });
+  // Another account had the project here before. That does not let this person open it.
+  cloud.state.copyOwners = { "shared-plan": "studio" };
   // The person who joins may not have the Teams flag.
   await request.patch("/v1/settings", { data: { teams_enabled: false } });
   const id = await cloud.openProject("My own notes");
