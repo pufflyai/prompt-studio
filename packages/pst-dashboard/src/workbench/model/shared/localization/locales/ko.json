@@ -7,6 +7,8 @@
   "retry": "다시 시도",
   "close": "닫기",
   "delete": "삭제",
+  "deleteItems": "항목 {{count}}개 삭제",
+  "deleteItemsDescription": "다음 항목과 그 안의 모든 내용이 영구적으로 삭제됩니다: {{items}}",
   "clear": "지우기",
   "download": "다운로드",
   "link": "연결",

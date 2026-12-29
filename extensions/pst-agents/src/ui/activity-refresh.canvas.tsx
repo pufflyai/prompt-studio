@@ -60,11 +60,22 @@ function createHost() {
           opening: { text: plan, truncated: true },
           answer: finished ? { text: "The release is ready.", truncated: false } : null,
         }),
+        row("notes", 0, {
+          threadId: "notes",
+          sessionId: "notes",
+          isAutomated: true,
+          opening: { text: "I will write the release notes.", truncated: true },
+        }),
       ],
       upcoming: [],
       nextCursor: null,
     }),
     "ui.activity.sessions": async () => ({ items: [], nextCursor: null }),
+    "ui.activity.resources": async ({ sessionIds }: { sessionIds: string[] }) =>
+      sessionIds.map((sessionId) => ({
+        sessionId,
+        resources: [{ id: "ticket", type: "ticket", label: "PS-148 Release notes", target: { kind: "page" } }],
+      })),
     "ui.activity.answers": async (input: { ids: string[] }) => {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       return input.ids.map(() => ({ answer, opening: undefined }));
@@ -72,6 +83,7 @@ function createHost() {
     "ui.activity.message": async (input: { id: string }) => {
       const messages: Record<string, string> = {
         long: "The report starts here.\n\nThe report ends here.",
+        notes: "I will write the release notes.\n\nThen I will share them.",
         wake: "The build passed.\n\nNo step was slow.",
         live: finished ? `${plan}\n\nThen the notes.\n\nThen the version.` : `${plan}\n\nThen the notes.`,
       };

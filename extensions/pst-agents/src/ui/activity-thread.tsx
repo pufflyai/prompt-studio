@@ -4,6 +4,7 @@ import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { type PlannerChange, rowKey, type ThreadRow, threadRows } from "./activity-feed";
 import { Files } from "./activity-files";
 import { CollapseIcon, ExpandIcon, MessageText } from "./activity-message";
+import { ThreadResources } from "./activity-thread-resources";
 import type { ActivityTurn, ActivityViewProps, ThreadView } from "./activity-view";
 import { MessageComposer } from "./message-composer";
 import { activityStatus, isTyping } from "./status";
@@ -135,14 +136,15 @@ function Message({
   const message = post ?? answer;
   const at = part === "prompt" ? item.createdAt : (post?.createdAt ?? answer?.createdAt);
   const slack = post?.sentTo?.kind === "slack" ? post.sentTo.channel : undefined;
+  const hasLinks = !!view.resources?.get(item.threadId)?.length;
   const place = (content: ReactNode, toggle?: ReactNode) => {
     if (root)
       return (
         <>
           {content}
-          {/* Reach the edges of the card, past the padding of its body. */}
+          {/* Reach the edges of the card, past the padding of its body. Linked resources sit below the button. */}
           {toggle && (
-            <Box mt="sm" mx="-md" mb="-md">
+            <Box mt="sm" mx="-md" mb={hasLinks ? "0" : "-md"}>
               {toggle}
             </Box>
           )}
@@ -255,6 +257,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ThreadVie
           )}
         </HStack>
       }
+      resources={<ThreadResources view={view} threadId={id} />}
       composer={canReply && <MessageComposer view={view} threadId={id} />}
       replies={replies.map((row, index) =>
         row.part === "expand" ? (

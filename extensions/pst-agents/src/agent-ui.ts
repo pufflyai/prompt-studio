@@ -1,16 +1,11 @@
 import { type CommandContext, defineCommand, params, type StoragePredicate } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingActions } from "./activity-actions";
 import { activityAnswers, activityIds } from "./activity-answers";
-import {
-  readActivityAnswers,
-  readActivityTurn,
-  readSessionActions,
-  readSessions,
-  readTurnReceipt,
-  taskText,
-} from "./activity-details";
+import { readActivityAnswers, readActivityTurn, readSessions, readTurnReceipt, taskText } from "./activity-details";
 import { readPosts } from "./activity-post";
+import { activityResources } from "./activity-resources";
 import { activityMessage, activitySessions } from "./activity-sessions";
+import { readSessionActions } from "./activity-tickets";
 import { ensureSupervisor } from "./agent-directory";
 import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -290,6 +285,7 @@ export const uiCommands = [
   activityAnswers,
   activityMessage,
   activitySessions,
+  activityResources,
   settingsRead,
   routinesList,
   activityOpen,
@@ -305,6 +301,7 @@ export const uiCommandMap = {
   "ui.activity.answers": activityAnswers,
   "ui.activity.message": activityMessage,
   "ui.activity.sessions": activitySessions,
+  "ui.activity.resources": activityResources,
   "ui.settings.read": settingsRead,
   "ui.routines.list": routinesList,
   "ui.activity.open": activityOpen,

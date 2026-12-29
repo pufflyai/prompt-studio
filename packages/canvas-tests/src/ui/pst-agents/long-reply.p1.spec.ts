@@ -110,3 +110,24 @@ test("a message expanded during its run shows the rest once the run ends", async
   await preview.getByRole("button", { name: "Finish the runs" }).click();
   await expect(preview.getByText("Then the version.")).toBeVisible();
 });
+
+test("Show more on an opening message stays clear of the linked resources below it", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+  );
+  const thread = message(preview, "notes");
+  const links = thread.getByRole("group", { name: "Linked resources" });
+  await expect(links).toBeVisible();
+  const clearOfLinks = async (name: string) => {
+    const [button, group] = await Promise.all([
+      thread.getByRole("button", { name }).boundingBox(),
+      links.boundingBox(),
+    ]);
+    expect(button!.y + button!.height).toBeLessThanOrEqual(group!.y);
+  };
+  await clearOfLinks("Show more");
+  await thread.getByRole("button", { name: "Show more" }).click();
+  await expect(preview.getByText("Then I will share them.")).toBeVisible();
+  await clearOfLinks("Show less");
+});

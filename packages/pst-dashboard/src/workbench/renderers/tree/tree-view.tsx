@@ -38,7 +38,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     actionInput,
     visibilityItems,
     resetCustomization,
-    activeNodeSelection,
     levelTransition,
     visibleHeaderSections,
     visibleSections,
@@ -51,6 +50,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     onMoveSection,
     onReorderSections,
     onReorderNodes,
+    selection,
   } = controller;
   return (
     <TreeListDragProvider
@@ -103,14 +103,16 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
                 <TreeViewBody
                   restore={restore}
                   {...treeControls}
-                  activeNodeId={activeNodeSelection}
+                  activeNodeId={selection.activeNodeId}
+                  onMoveNode={selection.onMoveNode}
+                  onSelectionChange={selection.onSelectionChange}
                   expandedNodeIds={treeState.expandedNodeIds}
                   expandedSectionIds={treeState.expandedSectionIds}
                   loadingContent={props.loadingContent}
                   error={error}
                   loading={loading}
                   moduleLoading={treeState.loading}
-                  sections={visibleSections}
+                  sections={selection.sections}
                   backgroundContextActions={
                     isSidenav ? undefined : createTreeBackgroundActions(visibleSections, backgroundContextActions)
                   }

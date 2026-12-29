@@ -241,38 +241,6 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   return Object.assign(read, { readOpening });
 }
 
-export async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
-  try {
-    const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 50 });
-    return page.items.flatMap((event) => {
-      const metadata = event.payloadJson.metadata;
-      if (
-        !metadata ||
-        typeof metadata !== "object" ||
-        !("kind" in metadata) ||
-        metadata.kind !== "planner.ticket-change"
-      )
-        return [];
-      const related = event.payloadJson.related;
-      const ticket =
-        Array.isArray(related) &&
-        related.find(
-          (ref) =>
-            ref?.type === "ticket" &&
-            ref.extensionId === "pstdio.planner" &&
-            ref.projectId === ctx.projectId &&
-            typeof ref.id === "string",
-        );
-      const href = ticket
-        ? `pst://extension-resource/ticket/${encodeURIComponent(ticket.id)}?extensionId=pstdio.planner&projectId=${encodeURIComponent(ctx.projectId)}`
-        : undefined;
-      return [{ id: event.id, summary: event.summary, createdAt: event.createdAt, href }];
-    });
-  } catch {
-    return [];
-  }
-}
-
 function savedAdmissionStatus(receipt: SessionSubmissionReceipt | null, run: AgentRun) {
   if (receipt) return receipt.status;
   if (run.status === "refused" || run.status === "abandoned") return run.status;
