@@ -1,5 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
+import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getCollection, getWriter } from "@/lib/sync/collections";
 import { ProjectStoryFixture } from "@/modules/projects/data/project-story-fixture";
 import { createProjectsModule } from "@/modules/projects/module";
@@ -12,9 +13,10 @@ import { WorkbenchOverlayLayer } from "@/workbench/public/react";
 interface SearchOverlayStoryProps {
   overlay: "Projects";
   projectCount?: number;
+  withTeam?: boolean;
 }
 const SearchOverlayStory = (props: SearchOverlayStoryProps) => {
-  const { overlay, projectCount = 8 } = props;
+  const { overlay, projectCount = 8, withTeam = false } = props;
   const [workbench] = useState(() => createWorkbench());
   useEffect(() => {
     const previousSettings = readSettings();
@@ -28,8 +30,17 @@ const SearchOverlayStory = (props: SearchOverlayStoryProps) => {
         })),
       );
     }
+    const account = getDashboardAccountStatusQuery();
+    const previousAccount = account.getSnapshot().data;
+    if (withTeam && previousAccount) {
+      account.accept({
+        ...previousAccount,
+        teamAccounts: [{ accountId: "studio", name: "Studio Team", role: "owner", features: { relay: true } }],
+        teamProjectOwners: { "preview-project-0": "studio" },
+      });
+    }
     receiveSettings({
-      teams_enabled: false,
+      teams_enabled: withTeam,
       managed_extensions_enabled: false,
     });
     const projects = workbench.registerModule(createProjectsModule());
@@ -38,11 +49,12 @@ const SearchOverlayStory = (props: SearchOverlayStoryProps) => {
     void workbench.commands.executeCommand(command);
     return () => {
       projects.dispose();
+      if (withTeam && previousAccount) account.accept(previousAccount);
       if (overlay === "Projects") getWriter("projects")?.truncateAndWrite(previousProjects);
       if (previousSettings) receiveSettings(previousSettings);
       else getWriter("settings")?.remove("global");
     };
-  }, [overlay, projectCount, workbench]);
+  }, [overlay, projectCount, withTeam, workbench]);
   return <WorkbenchOverlayLayer workbench={workbench} />;
 };
 const meta = {
@@ -80,4 +92,9 @@ export const OneProject: Story = {
 export const FilterProjects: Story = {
   id: "dashboard-search-overlays--filter-projects",
   args: { overlay: "Projects", projectCount: 8 },
+};
+export const TeamProjects: Story = {
+  id: "dashboard-search-overlays--team-projects",
+  args: { overlay: "Projects", projectCount: 4, withTeam: true },
+  description: "Switch from Personal to Studio Team in the footer to find Project 1.",
 };
