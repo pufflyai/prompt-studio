@@ -46,6 +46,21 @@ test("the project switcher groups projects by place, and only while Teams is on"
   await expect(list.getByRole("option", { name: /Website/ })).toHaveCount(0);
 });
 
+test("the projects of a team stay in the switcher while the personal list cannot be read", async ({
+  page,
+  request,
+}) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.teams = [{ accountId: "studio", name: "Studio", role: "owner" }];
+  cloud.state.cloudOnly = [{ id: "website", name: "Website", teamId: "studio" }];
+  await page.route(/\/v1\/account\/projects(?:\?(?!.*accountId).*)?$/, (route) =>
+    route.fulfill({ status: 502, json: { error: "Cloud is away" } }),
+  );
+  await cloud.openProject("Scratchpad");
+  const picker = await openPicker(page);
+  await expect(picker.getByRole("option", { name: /Website/ })).toBeVisible();
+});
+
 test("a new project starts in the place that the person chose", async ({ page, request }) => {
   const cloud = await pretendCloud(page, request, { signedIn: true });
   cloud.state.teams = [
