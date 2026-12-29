@@ -32,7 +32,7 @@ afterEach(() => rm(root, { recursive: true, force: true }));
 test("another device follows a project into a team, and back, without losing its running download", async () => {
   await copies.rememberRoster(personal, { ids: ["plans"], deletions: [], projectDeletion: true }, true);
   await copies.write({ ...personal, ...download });
-  const follow = await createProjectFollower(copies, login);
+  const follow = createProjectFollower(copies, login);
   // The personal list is read first, and the project has already left it.
   await copies.rememberRoster(personal, { ids: [], deletions: [], projectDeletion: true }, true);
   await follow("studio", { movedFrom: { plans: ["person"] }, grantIds: { plans: "grant" } });
@@ -42,16 +42,48 @@ test("another device follows a project into a team, and back, without losing its
   // The same access is already admitted, so unsent changes are not treated as a return from time away.
   expect(await copies.teamAdmissions(login)).toMatchObject([{ accountId: "studio", grantId: "grant" }]);
 
-  const followBack = await createProjectFollower(copies, login);
+  const followBack = createProjectFollower(copies, login);
   await followBack("person", { movedFrom: { plans: ["studio"] } });
   expect(await copies.teamProjects()).toEqual([]);
   expect(await copies.forDevice(deviceId)).toEqual([{ ...personal, ...download }]);
   expect(await copies.teamAdmissions(login)).toEqual([]);
 });
 
+test("a download that left the personal list keeps its newest folder until its new place is read, also after a restart", async () => {
+  const listed = (ids: string[]) =>
+    copies.rememberRoster(personal, { ids, deletions: [], projectDeletion: true }, true);
+  await listed(["plans"]);
+  await copies.write({ ...personal, ...download });
+  await copies.write({ ...personal, ...download, folder: "/work/newer" });
+  await listed([]);
+  expect(await copies.forDevice(deviceId)).toEqual([]);
+  const move = { movedFrom: { plans: ["person"] } };
+  const restarted = createProjectCopyStore(join(root, "account.json"));
+  await createProjectFollower(restarted, login)("studio", move);
+  expect(await copies.forDevice(deviceId)).toEqual([{ ...inTeam("studio"), ...download, folder: "/work/newer" }]);
+
+  // A project that no team has was taken out of Cloud. Its choice must not come back with a later move.
+  await createProjectFollower(copies, login)("person", { movedFrom: { plans: ["studio"] } });
+  await listed(["plans"]);
+  await listed([]);
+  await copies.forgetDeparted(deviceId);
+  await createProjectFollower(copies, login)("studio", move);
+  expect(await copies.forDevice(deviceId)).toEqual([]);
+});
+
+test("a project that moves while its files are removed ends as removed in its new place", async () => {
+  const removing = { ...personal, projectId: "plans", name: "Plans", phase: "removing" } as const;
+  await copies.write(removing);
+  await createProjectFollower(copies, login)("studio", { movedFrom: { plans: ["person"] } });
+  await copies.finishRemoval(removing);
+  expect(await copies.forDevice(deviceId)).toEqual([
+    { ...inTeam("studio"), projectId: "plans", name: "Plans", phase: "cloud-only" },
+  ]);
+});
+
 test("a device follows only from the place where its own copy syncs", async () => {
   await copies.bindTeamProject({ projectId: "notes", accountId: "other", managerOrigin }, async () => true);
-  const follow = await createProjectFollower(copies, login);
+  const follow = createProjectFollower(copies, login);
   await follow("studio", { movedFrom: { notes: ["person"], colleague: ["somebody-else"] } });
   expect(await copies.teamProjects()).toEqual([{ projectId: "notes", accountId: "other", managerOrigin }]);
   await follow("studio", { movedFrom: { notes: ["person", "other"] } });
@@ -138,7 +170,7 @@ test("a download keeps its chosen folder when a refresh follows the move before 
   await copies.write({ ...personal, ...download });
   const { move } = mover(async (path) => {
     if (!path.includes("/move")) return [];
-    await (await createProjectFollower(copies, login))("studio", { movedFrom: { plans: ["person"] } });
+    await createProjectFollower(copies, login)("studio", { movedFrom: { plans: ["person"] } });
     return { state: "moved" };
   });
   await move("plans", "studio");

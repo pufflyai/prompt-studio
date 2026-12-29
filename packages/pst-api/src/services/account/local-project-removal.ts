@@ -82,7 +82,7 @@ export const createLocalProjectRemoval = (input: {
       await input.withdraw(copy.projectId);
       await hooks!.detach?.(copy.projectId);
       await hooks!.cleanup!(copy);
-      await input.copies.write({ ...copy, phase: "cloud-only" });
+      await input.copies.finishRemoval(copy);
     } catch (error) {
       throw new LocalRemovalPending(error);
     }

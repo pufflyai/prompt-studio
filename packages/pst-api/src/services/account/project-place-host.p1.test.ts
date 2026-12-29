@@ -16,10 +16,12 @@ let unreadable: string[];
 let move: (projectId: string) => Response;
 let enroll: (url: URL) => void;
 let deviceId: string;
+let teams: { accountId: string; name: string; role: "owner" | "member"; features: { relay: boolean } }[];
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "project-place-host-"));
   rosters = { person: [], studio: [] };
+  teams = [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }];
   unreadable = [];
   move = () => Response.json({ state: "moved" });
   enroll = () => {};
@@ -35,7 +37,7 @@ beforeEach(async () => {
       if (project) return move(project);
       if (request.method === "POST" && pathname.startsWith("/v1/workbenches/")) enroll(url);
       const answers: Record<string, unknown> = {
-        "/v1/teams": [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }],
+        "/v1/teams": teams,
         "/v1/account": { features: { relay: true }, projectDeletion: true },
         "/v1/project-deletions": [],
         "/v1/workbenches": rosters[accountId],
@@ -92,6 +94,29 @@ test("a later choice counts more than a share whose answer was lost", async () =
   rosters.studio.push({ workbenchId: other.id, grantId: "grant" });
   await host.account.refresh();
   expect(host.synced().map(({ workbenchId }) => workbenchId)).toEqual([id]);
+});
+
+test("a team that refuses a project leaves it with the team that took it without an answer", async () => {
+  teams.push({ accountId: "design", name: "Design", role: "owner", features: { relay: true } });
+  rosters.design = [];
+  const { id } = await host.projects.create({ name: "Plans" });
+  move = () => new Response("", { status: 504 });
+  await expect(host.account.moveProject(id, "studio")).rejects.toThrow();
+  move = () => new Response("", { status: 503 });
+  await expect(host.account.moveProject(id, "design")).rejects.toThrow("cannot move projects");
+  rosters.studio = [{ workbenchId: id, grantId: "grant" }];
+  await host.account.refresh();
+  expect(host.synced()).toMatchObject([{ accountId: "studio", workbenchId: id }]);
+});
+
+test("stopping sync also ends a share whose answer was lost, when the team has the project already", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  move = () => new Response("", { status: 504 });
+  await expect(host.account.moveProject(id, "studio")).rejects.toThrow();
+  rosters.studio = [{ workbenchId: id, grantId: "grant" }];
+  await host.account.stopProjectSync(id);
+  await host.account.refresh();
+  expect(host.synced()).toEqual([]);
 });
 
 test("a share that failed leaves the project local, also when Cloud did not say why", async () => {

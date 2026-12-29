@@ -22,13 +22,13 @@ const connectionFor = (login: ScopedDeviceLogin, workbenchId: string, grantId?: 
   renewalGrant: login.token,
 });
 
-type Follow = Awaited<ReturnType<ReturnType<typeof createNativeTeams>["follower"]>>;
+type Follow = ReturnType<ReturnType<typeof createNativeTeams>["follower"]>;
 interface LoadInput {
   login: DeviceLogin | null;
   current: () => Promise<DeviceLogin | null>;
   reject: (login: DeviceLogin) => Promise<unknown>;
   catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "readCloud">;
-  teams: Pick<ReturnType<typeof createNativeTeams>, "read" | "acceptDiscovery" | "follower">;
+  teams: Pick<ReturnType<typeof createNativeTeams>, "read" | "acceptDiscovery" | "follower" | "forgetDeparted">;
   signal: AbortSignal;
 }
 
@@ -37,8 +37,6 @@ export const createNativeCloudState = () => {
   let teamAccounts: TeamAccount[] = [];
   let teams = new Map<string, CloudRoster>();
   let online = false;
-  /** Set while the last refresh could not read every team, with the downloads that were running before it. */
-  let unfinished: Follow | undefined;
   const scopesFor = (login: DeviceLogin | null) =>
     [personal, ...teams.values()].filter(
       (snapshot): snapshot is CloudRoster => snapshot !== undefined && matchesManagerLogin(snapshot, login),
@@ -47,7 +45,6 @@ export const createNativeCloudState = () => {
     personal = undefined;
     teamAccounts = [];
     teams.clear();
-    unfinished = undefined;
   };
 
   /** A project can leave the personal list for an owned team that could not be read. It stays here until it was. */
@@ -71,7 +68,10 @@ export const createNativeCloudState = () => {
     try {
       const scoped = scopeDeviceLogin(login, team.accountId);
       const snapshot = await catalog.readCloud(scoped, signal);
-      await follow(team.accountId, snapshot);
+      // A colleague's access can have ended before the project moved here. Only the owner's surely continued, so the
+      // changes that anyone else made meanwhile are checked like those of a new grant.
+      const { movedFrom, grantIds } = snapshot;
+      await follow(team.accountId, { movedFrom, ...(team.role === "owner" && { grantIds }) });
       const ids: string[] = [];
       for (const id of snapshot.ids) {
         if (await accept(login, connectionFor(scoped, id, snapshot.grantIds?.[id]))) ids.push(id);
@@ -98,8 +98,8 @@ export const createNativeCloudState = () => {
       teamAccounts = listed;
     }
     const complete = reads?.every((read) => read.complete);
-    unfinished = complete ? undefined : follow;
-    if (!complete) keepDeparted(before);
+    if (complete) await input.teams.forgetDeparted(login);
+    else keepDeparted(before);
   };
 
   const snapshotFor = (login: ScopedDeviceLogin) => {
@@ -136,7 +136,7 @@ export const createNativeCloudState = () => {
       }
       if (!matchesManagerLogin(personal, login)) clear();
       const before = personal;
-      const follow = unfinished ?? (await input.teams.follower(login));
+      const follow = input.teams.follower(login);
       try {
         personal = await catalog.readCloud(login, signal);
         await follow(login.accountId, personal);

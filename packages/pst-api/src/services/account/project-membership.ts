@@ -77,11 +77,8 @@ export const createProjectMembership = (input: {
   };
   const claims = createTeamClaimStore(input.file);
   // This choice replaces an earlier one for a team, also when that team's answer never arrived.
-  const changeMembership = async (id: string, remove?: boolean) => {
-    const result = await input.catalog.changeMembership(id, remove);
-    await claims.withdraw(id);
-    return result;
-  };
+  const changeMembership = (id: string, remove?: boolean) =>
+    input.catalog.changeMembership(id, remove, () => claims.withdraw(id));
   const move = createProjectMover({
     ...input,
     claims,
