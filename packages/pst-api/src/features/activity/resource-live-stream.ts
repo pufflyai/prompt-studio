@@ -3,6 +3,7 @@ import { type ResourceRef, resourceKey } from "pst-api-contracts/extension-kerne
 import type { RouteDeps } from "../deps";
 import { createAccessCheck } from "../extensions/command-environment/resource-access";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
+import { sameRuntimeContributions } from "../extensions/project-runtime-execution";
 import type { SessionEventSink } from "../sessions/session-stream-connections";
 
 type Deps = ExtensionsRouteDeps & Pick<RouteDeps, "nativeDocuments">;
@@ -32,8 +33,8 @@ const writer = (sink: SessionEventSink, stop: () => void, signal: AbortSignal) =
 const authorize = async (deps: Deps, { project_id: projectId, resource }: Input, signal: AbortSignal) => {
   const extensionId = resource.extensionId;
   if (!extensionId || resource.device || resource.projectId !== projectId) throw new Error("Shared resource required");
-  const { runtime } = await deps.extensionRuntimeCatalog.get(projectId);
-  const owner = runtime.resourceKinds.find((k) => k.extensionId === extensionId && k.localId === resource.type);
+  const initial = await deps.extensionRuntimeCatalog.get(projectId);
+  const owner = initial.runtime.resourceKinds.find((k) => k.extensionId === extensionId && k.localId === resource.type);
   const definition = resourceLiveDefinitionSchema.parse(owner?.contribution.live);
   const check = createAccessCheck(deps, {
     projectId,
@@ -44,7 +45,7 @@ const authorize = async (deps: Deps, { project_id: projectId, resource }: Input,
   });
   const verify = async () => {
     const access = await check(resource, "view");
-    if (!access.allowed || (await deps.extensionRuntimeCatalog.get(projectId)).runtime !== runtime)
+    if (!access.allowed || !sameRuntimeContributions(initial, await deps.extensionRuntimeCatalog.get(projectId)))
       throw new Error("Live access unavailable");
     return access.participant;
   };
@@ -84,7 +85,7 @@ export const streamResourceLive = async (deps: Deps, input: Input, sink: Session
     const renew = () => {
       if (checking || controller.signal.aborted) return;
       checking = true;
-      void verify().then((next) => {
+      return verify().then((next) => {
         if (next.personId !== participant.personId || next.deviceId !== participant.deviceId) return stop();
         if (controller.signal.aborted) return;
         clearTimeout(expiry);

@@ -176,6 +176,16 @@ export const registerRuntimeAdmission = (
 export const authorizeRuntimeInvocation = (snapshot: Snapshot): RuntimeAuthorization =>
   admissions.get(snapshot)?.authorize ?? (async (_extensionId, invoke) => invoke());
 
+// Rebuilding a webview publishes a fresh snapshot without retiring its commands.
+// The catalog retires the admission on contribution, index or enablement changes.
+export const sameRuntimeContributions = (initial: Snapshot, latest: Snapshot) => {
+  if (initial === latest) return true;
+  const first = admissions.get(initial);
+  const last = admissions.get(latest);
+  if (!first || !last || initial.stale || latest.stale) return false;
+  return first.executions === last.executions && first.current() && last.current();
+};
+
 export const runWithRuntimeSnapshot = async <T>(
   readSnapshot: () => Promise<Snapshot>,
   options: { signal?: AbortSignal; streaming?: boolean } & ExecutionIdentity,
