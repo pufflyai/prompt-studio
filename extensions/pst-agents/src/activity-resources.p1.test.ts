@@ -41,12 +41,12 @@ test("a conversation shows its linked resources and changed tickets once, withou
   await ctx.resources.addAnchors(ref("pstdio", "session", "worker"), [session]);
   const [row] = await activityResources.run(ctx, { agentId, sessionIds: ["s1"] });
   expect(row.sessionId).toBe("s1");
-  expect(row.resources.map(({ type, label }) => [type, label]).sort()).toEqual([
+  expect(row.resources!.map(({ type, label }) => [type, label]).sort()).toEqual([
     ["preview", "Open run"],
     ["session", "Open worker"],
     ["ticket", "PS-7 Open ticket-id"],
   ]);
-  expect(row.resources.every(({ target }) => target.kind === "page")).toBe(true);
+  expect(row.resources!.every(({ target }) => target.kind === "page")).toBe(true);
 });
 
 test("a resource without a readable name stays hidden instead of showing its ID", async () => {
@@ -58,7 +58,7 @@ test("a resource without a readable name stays hidden instead of showing its ID"
       item.resource.id === "other-device" ? { ...item, resource: { ...item.resource, label: undefined } } : item,
     );
   const [row] = await activityResources.run(ctx, { agentId, sessionIds: ["s1"] });
-  expect(row.resources.map(({ type }) => type).sort()).toEqual(["preview", "ticket"]);
+  expect(row.resources!.map(({ type }) => type).sort()).toEqual(["preview", "ticket"]);
 });
 
 test("a conversation with more than one page of links shows all of them", async () => {
@@ -67,7 +67,38 @@ test("a conversation with more than one page of links shows all of them", async 
   for (let offset = 0; offset < previews.length; offset += 50)
     await ctx.resources.addAnchors(session, previews.slice(offset, offset + 50));
   const [row] = await activityResources.run(ctx, { agentId, sessionIds: ["s1"] });
-  expect(row.resources.filter(({ type }) => type === "preview")).toHaveLength(101);
+  expect(row.resources!.filter(({ type }) => type === "preview")).toHaveLength(101);
+});
+
+test("every ticket a session changed is listed, even beyond the first page of its activity", async () => {
+  const { ctx, agentId } = await fixture();
+  ctx.sessions.listActivity = async (id, input) => {
+    const page = plannerActivity(id);
+    if (!input?.cursor) return { ...page, nextCursor: "older" };
+    const [event] = page.items;
+    const related = [{ ...event.payloadJson.related[0], id: "earlier" }];
+    return { ...page, items: [{ ...event, payloadJson: { ...event.payloadJson, related } }] };
+  };
+  const [row] = await activityResources.run(ctx, { agentId, sessionIds: ["s1"] });
+  expect(row.resources?.map(({ label }) => label).sort()).toEqual(["PS-7 Open earlier", "PS-7 Open ticket-id"]);
+});
+
+test("a session whose activity cannot be read reports that, and others keep their links", async () => {
+  const { ctx, agentId } = await fixture();
+  const saved = (await ctx.sessions.get("s1"))!;
+  ctx.sessions.query = async (input) => ({
+    items: (input?.ids ?? []).map((id) => ({ ...saved, id })),
+    nextCursor: null,
+  });
+  ctx.sessions.listActivity = async (id) => {
+    if (id === "s2") throw new Error("Unavailable");
+    return plannerActivity(id);
+  };
+  const rows = await activityResources.run(ctx, { agentId, sessionIds: ["s1", "s2"] });
+  expect(rows.map(({ sessionId, resources }) => [sessionId, resources?.length ?? null])).toEqual([
+    ["s1", 1],
+    ["s2", null],
+  ]);
 });
 
 test("sessions of another profile return no links", async () => {

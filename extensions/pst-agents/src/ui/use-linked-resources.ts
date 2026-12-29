@@ -12,7 +12,8 @@ export interface Conversation {
 
 const request = () => Promise.withResolvers<LinkedResource[]>();
 
-type Read = (sessionIds: string[]) => Promise<{ sessionId: string; resources: LinkedResource[] }[]>;
+/** `null` means the links of that session could not be read. */
+type Read = (sessionIds: string[]) => Promise<{ sessionId: string; resources: LinkedResource[] | null }[]>;
 
 /** Combine reads made in the same tick, so a page of threads needs one command. */
 export function createResourceReader(read: Read) {
@@ -25,7 +26,11 @@ export function createResourceReader(read: Read) {
       read(requests.map(([id]) => id)).then(
         (rows) => {
           const found = new Map(rows.map((row) => [row.sessionId, row.resources]));
-          for (const [id, pending] of requests) pending.resolve(found.get(id) ?? []);
+          for (const [id, pending] of requests) {
+            const resources = found.get(id);
+            if (resources === null) pending.reject(new Error("Could not read the linked resources."));
+            else pending.resolve(resources ?? []);
+          }
         },
         (error) => {
           for (const [, pending] of requests) pending.reject(error);

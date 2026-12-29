@@ -34,6 +34,14 @@ test("threads read their links in batches, and a failed batch fails only its own
   expect(calls).toHaveLength(3);
 });
 
+test("a session that could not be read fails alone, so its last links stay", async () => {
+  const read = createResourceReader(async (ids) =>
+    ids.map((sessionId) => ({ sessionId, resources: sessionId === "bad" ? null : [resource(sessionId)] })),
+  );
+  const [good, bad] = await Promise.allSettled([read("good"), read("bad")]);
+  expect([good.status, bad.status]).toEqual(["fulfilled", "rejected"]);
+});
+
 test("a thread with several sessions shows each resource once", () => {
   const threads = resourcesByThread(
     [

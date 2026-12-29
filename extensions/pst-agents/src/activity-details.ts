@@ -244,10 +244,11 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   return Object.assign(read, { readOpening });
 }
 
-/** Planner changes this session made, newest first, with the ticket each one changed. */
-async function ticketChanges(ctx: ExtensionContextBase, sessionId: string) {
-  const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 50 });
-  return page.items.flatMap((event) => {
+type SessionEvent = Awaited<ReturnType<ExtensionContextBase["sessions"]["listActivity"]>>["items"][number];
+
+/** Planner changes among these events, with the ticket each one changed. */
+function ticketChanges(ctx: ExtensionContextBase, events: SessionEvent[]) {
+  return events.flatMap((event) => {
     const metadata = event.payloadJson.metadata;
     if (!metadata || typeof metadata !== "object" || !("kind" in metadata) || metadata.kind !== "planner.ticket-change")
       return [];
@@ -265,21 +266,32 @@ async function ticketChanges(ctx: ExtensionContextBase, sessionId: string) {
   });
 }
 
+/** Every ticket this session changed. Throws when its activity cannot be read. */
 export async function readSessionTickets(ctx: ExtensionContextBase, sessionId: string) {
-  const changes = await ticketChanges(ctx, sessionId).catch(() => []);
-  return changes.flatMap(({ ticket }) => (ticket ? [ticket] : []));
+  const tickets = new Map<string, ResourceRef>();
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 100, cursor });
+    for (const { ticket } of ticketChanges(ctx, page.items)) if (ticket) tickets.set(ticket.id, ticket);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return [...tickets.values()];
 }
 
 export async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
-  const changes = await ticketChanges(ctx, sessionId).catch(() => []);
-  return changes.map(({ event, ticket }) => ({
-    id: event.id,
-    summary: event.summary,
-    createdAt: event.createdAt,
-    href: ticket
-      ? `pst://extension-resource/ticket/${encodeURIComponent(ticket.id)}?extensionId=pstdio.planner&projectId=${encodeURIComponent(ctx.projectId)}`
-      : undefined,
-  }));
+  try {
+    const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 50 });
+    return ticketChanges(ctx, page.items).map(({ event, ticket }) => ({
+      id: event.id,
+      summary: event.summary,
+      createdAt: event.createdAt,
+      href: ticket
+        ? `pst://extension-resource/ticket/${encodeURIComponent(ticket.id)}?extensionId=pstdio.planner&projectId=${encodeURIComponent(ctx.projectId)}`
+        : undefined,
+    }));
+  } catch {
+    return [];
+  }
 }
 
 function savedAdmissionStatus(receipt: SessionSubmissionReceipt | null, run: AgentRun) {

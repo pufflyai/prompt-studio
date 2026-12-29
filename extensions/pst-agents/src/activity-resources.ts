@@ -88,12 +88,15 @@ export const activityResources = defineCommand({
       includeArchived: true,
       limit: ids.length,
     });
-    const linked = await Promise.all(items.map(async ({ id }) => ({ sessionId: id, refs: await linkedRefs(ctx, id) })));
-    const unique = new Map(linked.flatMap(({ refs }) => refs.map((ref) => [resourceKey(ref), ref] as const)));
+    // One unreadable session must not hide the links of the others.
+    const linked = await Promise.all(
+      items.map(async ({ id }) => ({ sessionId: id, refs: await linkedRefs(ctx, id).catch(() => null) })),
+    );
+    const unique = new Map(linked.flatMap(({ refs }) => (refs ?? []).map((ref) => [resourceKey(ref), ref] as const)));
     const resolved = await resolveLinked(ctx, [...unique.values()]);
     return linked.map(({ sessionId, refs }) => ({
       sessionId,
-      resources: refs.flatMap((ref) => resolved.get(resourceKey(ref)) ?? []),
+      resources: refs?.flatMap((ref) => resolved.get(resourceKey(ref)) ?? []) ?? null,
     }));
   },
 });
