@@ -25,6 +25,8 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     places: {} as Record<string, string>,
     cloudOnly: [] as { id: string; name: string; teamId?: string }[],
     refuseMoves: undefined as string | undefined,
+    refuseInvites: undefined as string | undefined,
+    invites: 0,
     calls: [] as { method: string; path: string; body?: unknown }[],
   };
   const teamAccount = ({ relay = true, ...team }: PretendTeam) => ({ ...team, features: { relay } });
@@ -80,6 +82,17 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       { userId: "alex", name: "Alex Kim", role: "owner" },
       { userId: "morgan", name: "Morgan Lee", role: "member" },
     ],
+    "GET /teams": () => state.teams.map(teamAccount),
+    "POST /team-membership/write": () => {
+      if (state.refuseInvites) return Response.json({ error: state.refuseInvites }, { status: 400 });
+      state.invites += 1;
+      return {
+        id: `invite-${state.invites}`,
+        url: `${managerOrigin}/team-invitation#link-${state.invites}`,
+        expiresAt: "2030-05-17T12:00:00.000Z",
+        usesLeft: 10,
+      };
+    },
     "POST /teams": ({ name }) => {
       const team: PretendTeam = { accountId: "new-team", name, role: "owner" };
       state.teams.push(team);

@@ -92,8 +92,13 @@ function showOutcome(view) {
   }
   title.textContent = view.teamName ? "You are in " + view.teamName : "Team invitation";
   message.textContent = "Open the app to get started.";
+  const project = view.projectId && encodeURIComponent(view.projectId);
   show(
-    { label: "Open Prompt Studio", primary: true, href: "pst://open" },
+    {
+      label: "Open Prompt Studio",
+      primary: true,
+      href: project ? "pst://extension-resource/project/" + project + "?extensionId=pstdio&projectId=" + project : "pst://open",
+    },
     { label: "Download Prompt Studio", href: "https://prompt.studio" },
   );
 }

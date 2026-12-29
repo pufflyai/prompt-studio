@@ -1,4 +1,4 @@
-import { Button, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, CloseButton, Input, Stack, Text } from "@chakra-ui/react";
 import type { DeviceLogin } from "@pstdio/sdk/client";
 import { AlertMessage, ScopedDialog as Dialog, Portal } from "@pstdio/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,6 +60,9 @@ export const InviteDialog = ({ login, team, projectId, onClose }: InviteDialogPr
               <Dialog.Title>
                 {t("invite.title", { defaultValue: "Invite people to {{team}}", team: team.name })}
               </Dialog.Title>
+              <Dialog.CloseTrigger asChild>
+                <CloseButton size="sm" aria-label={t("cloudPlace.close", { defaultValue: "Close" })} />
+              </Dialog.CloseTrigger>
             </Dialog.Header>
             <Dialog.Body>
               <Stack gap="sm">

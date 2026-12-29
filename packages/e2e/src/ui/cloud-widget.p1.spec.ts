@@ -81,6 +81,10 @@ test("a project moves to all devices, to a new team and back", async ({ page, re
   await dialog.getByRole("textbox", { name: "Team name" }).fill("Studio");
   await dialog.getByRole("textbox", { name: "Team name" }).press("Enter");
   await expect(dialog).toHaveCount(0);
+  const invite = page.getByRole("dialog", { name: "Invite people to Studio", exact: true });
+  await expect(invite.getByRole("textbox", { name: "Invite link" })).toHaveValue(/#link-1$/);
+  await invite.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(invite).toHaveCount(0);
   await expect(place).toHaveText("Studio");
   await expect(cloudItem(page)).toHaveText("Synced · Studio");
   expect(cloud.state.calls).toContainEqual(
@@ -137,6 +141,7 @@ test("a member sees the team of a project but cannot take it out", async ({ page
   const widget = await openCloudWidget(page);
   await expect(widget.getByText("Guests", { exact: true })).toBeVisible();
   await expect(widget.getByRole("button", { name: placeMenu })).toHaveCount(0);
+  await expect(widget.getByRole("button", { name: "Invite", exact: true })).toHaveCount(0);
 });
 
 test("an account without Cloud access is told so", async ({ page, request }) => {
