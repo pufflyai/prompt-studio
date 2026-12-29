@@ -1,5 +1,4 @@
 import type { PageLocation, ResourceRef, ViewLocation } from "@pstdio/sdk/extensions";
-import { isSingleViewPage } from "./page-main";
 import type { WorkbenchPageContribution } from "./page-registry-types";
 
 export const removeLocationResources = (
@@ -11,7 +10,7 @@ export const removeLocationResources = (
   const next = parent === location.parent ? location : { ...location, parent };
   if (!next.resource || !removed(next.resource)) return next;
   const page = pages.find((page) => page.ref.id === next.page.id && page.ref.extensionId === next.page.extensionId);
-  if (isSingleViewPage(page) && page?.main.empty) {
+  if (page?.empty) {
     const { resource: _resource, section: _section, position: _position, ...landing } = next;
     return landing;
   }

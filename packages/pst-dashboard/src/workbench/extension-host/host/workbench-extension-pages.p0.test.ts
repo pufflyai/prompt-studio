@@ -83,46 +83,6 @@ describe("extension page registration", () => {
     unsubscribe();
     registration.dispose();
   });
-  test("keeps an extension page open as its Main panels close independently", () => {
-    const workbench = createWorkbench();
-    const registration = registerWorkbenchExtensionContributions({
-      executeCommand: () => undefined,
-      metadata: {
-        ...metadata,
-        pages: [
-          {
-            ...metadata.pages[0],
-            main: { kind: "panels", empty: metadata.pages[0].main.view },
-            slots: [
-              ...["files", "changes"].map((id) => ({
-                id,
-                region: "main" as const,
-                item: { kind: "view" as const, view: metadata.pages[0].main.view, presence: "open" as const },
-              })),
-            ],
-          },
-        ],
-      },
-      projectId: "project-1",
-      workbench,
-    });
-    workbench.pageLocations.setProject("project-1");
-    expect(
-      workbench.pageLocations.navigate({ kind: "page", page: { extensionId, kind: "page", id: "review" } }).ok,
-    ).toBe(true);
-    const location = workbench.pages.store.getState().location;
-    for (const slotId of ["changes", "files"]) {
-      const active = workbench.layout.getActivePanel("main")!;
-      const placement = workbench.layout
-        .getLayout()
-        .regions.main.widgets.find((item) => item.widgetId === active.instanceId)!;
-      expect(placement.placementIdentity).toMatchObject({ slotId });
-      expect(workbench.pageLocations.closePlacement(placement.placementIdentity!).ok).toBe(true);
-      expect(workbench.pages.store.getState().location).toEqual(location);
-    }
-    expect(workbench.layout.getLayout().regions.main.widgets).toHaveLength(0);
-    registration.dispose();
-  });
   test("keeps placeholder menu resources in the host project", () => {
     const workbench = createWorkbench();
     const pageRef = { extensionId, kind: "page" as const, id: "review" };
@@ -134,7 +94,7 @@ describe("extension page registration", () => {
           {
             ...metadata.pages[0],
             main: {
-              kind: "panels",
+              ...metadata.pages[0].main,
               empty: {
                 view: metadata.pages[0].main.view,
                 breadcrumb: {
@@ -159,7 +119,7 @@ describe("extension page registration", () => {
       projectId: "project-1",
       workbench,
     });
-    const empty = workbench.pages.getPage(pageId)?.main.empty;
+    const empty = workbench.pages.getPage(pageId)?.empty;
     if (!empty || !("view" in empty)) throw new Error("Missing placeholder");
     expect(empty.breadcrumb?.menu?.[0]?.rows[0]?.action).toMatchObject({
       kind: "navigation",
@@ -181,8 +141,7 @@ describe("extension page registration", () => {
       title: "Review",
       path: "review",
       modeId,
-      main: metadata.pages[0].main,
-      slots: [],
+      view: metadata.pages[0].main.view,
     });
     registration.dispose();
     expect(workbench.pages.getPage(pageId)).toBeUndefined();

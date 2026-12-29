@@ -27,8 +27,6 @@ test("background navigation leaves the window history with the active workbench"
     title: "Start",
     path: "",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   background.pages.registerPage({
     id: "start",
@@ -36,8 +34,6 @@ test("background navigation leaves the window history with the active workbench"
     title: "Start",
     path: "",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   visible.modes.registerMode({ id: "project", activate: () => undefined });
   background.modes.registerMode({ id: "project", activate: () => undefined });
@@ -68,8 +64,6 @@ test("retained workbenches traverse their own history after several switches and
         ref: ref(id),
         path: id,
         modeId: "project",
-        main: { kind: "panels" },
-        slots: [],
       });
     expect(workbench.pageLocations.boot(project).ok).toBe(true);
     return workbench;
@@ -119,8 +113,6 @@ test("reloaded workbench controls traverse history from before reload", async ()
         ref: ref(id),
         path: id,
         modeId: "project",
-        main: { kind: "panels" },
-        slots: [],
       });
     expect(workbench.pageLocations.boot("a").ok).toBe(true);
     return workbench;

@@ -16,7 +16,7 @@ const canvases = new Set(["checkout-flow", "settings"]);
 const createFixture = () => {
   const w = createWorkbench({ defaultPage: home, pageLocationBrowser: createMemoryWorkbenchPageLocationBrowser() });
   w.modes.registerMode({ id: "project", activate() {} });
-  w.pages.registerPage({ id: "home", ref: home, path: "", modeId: "project", main: { kind: "panels" }, slots: [] });
+  w.pages.registerPage({ id: "home", ref: home, path: "", modeId: "project" });
   for (const [ref, path, kind] of [
     [ticketPage, "tickets", "ticket"],
     [canvasPage, "canvases/design", "canvas"],
@@ -29,8 +29,7 @@ const createFixture = () => {
       parentId: "home",
       modeId: "project",
       resource: { kinds: [{ kind: "resource-kind", extensionId: ref.extensionId, id: kind }] },
-      main: { kind: "view", view: { kind: "view", id: ref.id }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id: ref.id },
     });
   }
   // The owner reports a deleted canvas as missing, while another canvas is still available.

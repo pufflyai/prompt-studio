@@ -14,7 +14,7 @@ const RetainedDocumentPresence = () => {
   const [closed, setClosed] = useState(0);
   const [fixture] = useState(() => {
     const page = { kind: "page" as const, extensionId: "storybook", id: "notes" };
-    const workbench = createWorkbench({ defaultPage: page });
+    const workbench = createWorkbench({ defaultPage: page, initialSidePanelMode: "attached" });
     const resource = (id: string) => ({
       type: "note",
       id,
@@ -81,32 +81,22 @@ const RetainedDocumentPresence = () => {
         connectDocument: (note) => connect(note!.id),
       },
     });
-    workbench.pages.registerPage({
-      id: "notes",
-      ref: page,
-      path: "notes",
+    const panel = { kind: "placement" as const, extensionId: "storybook", id: "note" };
+    workbench.modePlacements.registerPlacement({
+      id: panel.id,
+      ref: panel,
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [
-        {
-          id: "note",
-          region: "main",
-          mountStrategy: "keep-mounted",
-          item: {
-            kind: "binding",
-            binding: {
-              kinds: [{ kind: "resource-kind", id: "note" }],
-              view: { kind: "view", id: "note-editor" },
-              cardinality: "many",
-            },
-          },
-        },
-      ],
+      region: "side",
+      mountStrategy: "keep-mounted",
+      item: {
+        kind: "binding",
+        binding: { kinds: [{ kind: "resource-kind", id: "note" }], view: { kind: "view", id: "note-editor" } },
+      },
     });
+    workbench.pages.registerPage({ id: "notes", ref: page, path: "notes", modeId: "project" });
     workbench.pageLocations.setProject("presence");
     workbench.pageLocations.navigate({ kind: "page", page });
-    const open = (id: string) =>
-      workbench.pages.openSlot({ pageId: "notes", slotId: "note", resource: resource(id), open: "pin" });
+    const open = (id: string) => workbench.modePlacements.openPlacement({ panel, resource: resource(id), open: "pin" });
     const close = (id: string) => {
       const placement = workbench.host.getOpenPlacements().find((value) => value.resource?.id === id);
       if (placement?.placementIdentity) workbench.closePlacement(placement.placementIdentity);

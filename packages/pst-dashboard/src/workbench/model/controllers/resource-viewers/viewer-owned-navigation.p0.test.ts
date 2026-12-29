@@ -12,8 +12,7 @@ test("a Main viewer keeps its parameters and contextual parent when switching it
     modeId: "project",
     parentId: "home",
     resource: { kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "folder" }] },
-    main: { kind: "view", presentation: "page", view: { kind: "view", id: "browser" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "browser" },
   });
   w.pageLocations.navigate({
     kind: "page",
@@ -35,59 +34,35 @@ test("a Main viewer keeps its parameters and contextual parent when switching it
   });
 });
 
-for (const region of ["main", "side"] as const) {
-  test(`a page-owned resource tab switches in ${region} without creating another tab`, async () => {
-    const { w, openMain } = createResourceViewerFixture({ tabs: true });
-    await openMain("x");
-    const original = w.layout.getActivePanel("main")!;
-    if (region === "side") w.movePanel(original.instanceId, "side");
-    w.viewers.change(original.placementIdentity!, {
-      operation: "switch",
-      from: viewerResource("x"),
-      resource: viewerResource("y"),
-    });
-    expect(w.layout.listPanelInstances(region)).toHaveLength(1);
-    expect(w.layout.getActivePanel(region)).toMatchObject({
-      resource: viewerResource("y"),
-      tabRetention: "persistent",
-    });
-    if (region === "side") expect(w.layout.getActivePanel(region)?.instanceId).toBe(original.instanceId);
-    if (region === "main") expect(w.pages.store.getState().location?.resource).toEqual(viewerResource("y"));
+test("a page viewer switches its resource and the route in Main", async () => {
+  const { w, openMain } = createResourceViewerFixture();
+  await openMain("x");
+  w.viewers.change(w.pages.getContent()!.placementIdentity!, {
+    operation: "switch",
+    from: viewerResource("x"),
+    resource: viewerResource("y"),
   });
-  test(`a resource slot switches in ${region} without creating another tab`, () => {
-    const { w } = createResourceViewerFixture();
-    const home = w.pages.getPage("home")!;
-    home.slots = [
-      {
-        id: "viewer",
-        region,
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "record" }],
-            view: { kind: "view", id: "reader" },
-            cardinality: "many",
-          },
-        },
-      },
-    ];
-    w.pages.registerPage({ ...home, id: "slots", ref: viewerPage("slots"), path: "slots" });
-    w.pageLocations.navigate({ kind: "page", page: viewerPage("slots") });
-    w.pages.openSlot({ pageId: "slots", slotId: "viewer", region, resource: viewerResource("x"), open: "pin" });
-    const original = w.layout.getActivePanel(region)!;
-    w.viewers.change(original.placementIdentity!, {
-      operation: "switch",
-      from: viewerResource("x"),
-      resource: viewerResource("y"),
-    });
-    expect(w.layout.listPanelInstances(region)).toHaveLength(1);
-    expect(w.layout.getActivePanel(region)).toMatchObject({
-      instanceId: original.instanceId,
-      resource: viewerResource("y"),
-      tabRetention: "persistent",
-    });
+  expect(w.pages.getContent()?.resource).toEqual(viewerResource("y"));
+  expect(w.pages.store.getState().location?.resource).toEqual(viewerResource("y"));
+});
+
+test("a page viewer moved to Side switches its resource in the same tab", async () => {
+  const { w, openMain, side } = createResourceViewerFixture();
+  await openMain("x");
+  w.movePanel(w.pages.getContent()!.widgetId, "side");
+  const moved = side();
+  w.viewers.change(moved.placementIdentity!, {
+    operation: "switch",
+    from: viewerResource("x"),
+    resource: viewerResource("y"),
   });
-}
+  expect(w.layout.listPanelInstances("side")).toHaveLength(1);
+  expect(side()).toMatchObject({
+    instanceId: moved.instanceId,
+    resource: viewerResource("y"),
+    tabRetention: "persistent",
+  });
+});
 
 test("Back does not reopen a resource deleted after its history entry was captured", async () => {
   const browser = createMemoryWorkbenchPageLocationBrowser();
@@ -130,8 +105,7 @@ test.each([
     modeId: "project",
     parentId: "home",
     resource: { kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "folder" }] },
-    main: { kind: "view", presentation: "page", view: { kind: "view", id: "browser" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "browser" },
   });
   w.pageLocations.navigate({
     kind: "page",

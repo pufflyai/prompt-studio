@@ -1,13 +1,19 @@
 import { defineExtension, packageAsset } from "@pstdio/sdk/extensions";
 import { terminals } from "./src/resources";
-import { renderTerminal } from "./src/rich-views";
-import { openTerminal, openWorkspaceTerminal, terminal, terminalPlacement, terminalResource } from "./src/terminal";
+import {
+  openTerminal,
+  openWorkspaceTerminal,
+  terminal,
+  terminalPlacement,
+  terminalResource,
+  workspaceActions,
+} from "./src/terminal";
 
 export default defineExtension({
   commandPaletteResources: [terminals],
-  resourceKinds: [terminalResource],
+  resourceKinds: [terminalResource, workspaceActions],
   commands: [openTerminal, openWorkspaceTerminal],
-  views: [renderTerminal(terminal)],
+  views: [terminal],
   placements: [terminalPlacement],
   translations: {
     es: packageAsset("./l10n/es.json", import.meta.url),

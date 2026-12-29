@@ -40,16 +40,13 @@ const fixture = (missingDefault: boolean, reject: () => boolean = () => false) =
       ref: viewerPage("home"),
       path: "home",
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [],
     });
     w.pages.registerPage({
       id: "settings",
       ref: viewerPage("settings"),
       path: "settings",
       modeId: "settings",
-      main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "settings" } },
-      slots: [],
+      view: { kind: "view", id: "settings" },
     });
     w.pageLocations.setProject("project");
     return w;

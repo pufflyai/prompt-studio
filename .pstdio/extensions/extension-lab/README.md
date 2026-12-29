@@ -13,7 +13,7 @@ Extension Lab has eight example apps, all built with the public extension API. T
 | Observatory | Things in the sky | A planetarium: turn the night, point the telescope from inside the dome and take photos       |
 | Remix       | Zipline's issues  | One release as a dashboard, a board, a plan and a brief, built from Prompt Studio's own parts |
 
-Each example adds its own pages, mode and views. A mode is a workbench layout with its own navigation, panels, and theme. Every example sets `singleHeader: true`, so the location, the page links and the view's controls share one row at the top.
+Each example adds its own pages, mode and views. A mode is a workbench layout with its own navigation, panels, and theme. Every example sets `singleHeader: true`, so the location, the page links and the view's controls share one row at the top. Put filters, sections and actions in that same row when you build a view, because every extra row takes space from the content.
 
 ## Native parts and custom views
 
@@ -45,7 +45,7 @@ Open an example from the project's **Examples** group. You do not need a setup c
 
 The samples are ready right away. Your changes are saved in the extension's storage for the project. Views use the public editing-session API to share edits immediately across panels, while its save command persists changed fields. Storage events refresh that shared session after external changes. Kiln derives its playback frame from one saved start frame and time, so newly opened views stay in sync. Marmalade retains serialized document edits and saves history with each change.
 
-Boombox, Kiln and Observatory keep the selected item in the page's declared `selection` parameter. Native views read it as `renderer.pageParams.selection`; custom views subscribe with `client.page.subscribe` and change it with `client.page.updateParams`. Selecting an item updates every panel of the page without changing the page. Pigeon and Zipline open a message or an issue in the Side Panel with `ctx.navigation.open`. Scribble, Marmalade and Remix give each note, document or issue its own page. No view reads the host's database or internal registries.
+Boombox, Kiln and Observatory keep the selected item in the page's declared `selection` parameter. Native views read it as `renderer.pageParams.selection`; custom views subscribe with `client.page.subscribe` and change it with `client.page.updateParams`. Selecting an item updates every panel of the page without changing the page. Pigeon and Zipline open a message or an issue in the Side Panel with `ctx.navigation.open`. **Open full page** gives an issue a page of its own. Scribble, Marmalade and Remix give each note, document or issue its own page. No view reads the host's database or internal registries.
 
 In Scribble, a note's first heading is its title, so you edit it like any other text and the tree and location follow. Search matches titles and text. Drag notes or use Alt+Up/Down to reorder them, and drop a note on another notebook to move it. Markdown links such as `[Field notes](#note/field-notes)` open the other note. **Links** lists the notes a page links to and the notes that link back; choosing one opens it beside the page.
 
@@ -58,16 +58,16 @@ pst extension-lab state read --name kiln
 
 ## Compose views
 
-A native view has two parts: a source that reads and saves data, and a layout that places the parts of the view. `composeView` writes the layout as JSX. `renderView` puts panels, live controls and actions around any view. Both run once, when the extension loads. The host receives only the resulting layout, so your components never run inside the workbench.
+A view is either composed from built-in components or a webview of your own. A composed view returns JSX from `render`. The JSX runs once, when the extension loads. The host draws the result with its own components, so nothing needs to load in a frame.
 
-**Observatory** plans a night of photographing the sky with one telescope. The sky turns, so each galaxy, nebula or star cluster is high enough for only part of the night, and it takes many photos to get a clear picture. Drag the night along, choose an object and take a photo. Start with [`content.tsx`](src/observatory/content.tsx):
+**Observatory** plans a night of photographing the sky with one telescope. The sky turns, so each galaxy, nebula or star cluster is high enough for only part of the night, and it takes many photos to get a clear picture. Drag the night along, choose an object and take a photo. Start with [`views.tsx`](src/observatory/views.tsx):
 
-- `renderNight` wraps every page. It adds the sidebar with the pages and the objects, a panel on the right, and a button that points the telescope at the next object. The same function wraps a native board, a native table and the React sky.
-- `renderTarget` adds the actions for one object. They also appear in the menu of every card and row for that object. **Take photo** shows only while the telescope is on it, because the status travels in its resource metadata and [`resolveTarget`](src/observatory/commands.ts) keeps it current.
-- [`layouts.tsx`](src/observatory/layouts.tsx) puts the table's paging beside its filters and moves the list's search below it.
+- Every page adds `nightFrame` from [`content.tsx`](src/observatory/content.tsx) to its view. It holds the sidebar with the pages and the objects, a panel on the right, and a button that points the telescope at the next object. The same function serves a board, a table and the React sky.
+- The table puts its paging beside its filters, and the object list keeps its search below the list. Both place their parts with `Table.*` and `Tree.*`.
+- The actions for one object belong to its resource kind, in [`observatory.ts`](src/examples/observatory.ts). They appear in the menu of every card and row for that object. **Take photo** shows only while the telescope is on it, because the status travels in its resource metadata and [`resolveTarget`](src/observatory/commands.ts) keeps it current.
 - [`planetarium.tsx`](src/observatory/planetarium.tsx) is the one custom view. [`sky.ts`](src/observatory/sky.ts) places each object where it stands at that hour for a latitude of 52°, and [`dome/`](src/observatory/dome) builds the stars, the building and the telescope with Three.js.
 
-**Remix** follows one release, Zipline 4.2, through Prompt Studio's own parts. Every page reads Zipline's issues. Change a status on any page, or in Zipline, and the other pages follow. Its sidebar is a native tree ([`navigation.ts`](src/remix/navigation.ts)), and [`pages.tsx`](src/remix/pages.tsx) puts a panel beside each page that needs one:
+**Remix** follows one release, Zipline 4.2, through Prompt Studio's own parts. Every page reads Zipline's issues. Change a status on any page, or in Zipline, and the other pages follow. Its sidebar is a native tree ([`navigation.tsx`](src/remix/navigation.tsx)). A page that needs a panel beside it declares the panel in its own view, as **Overview** does in [`pages.tsx`](src/remix/pages.tsx):
 
 - **Overview** is the `DashboardRenderer` from `@pstdio/ui`. [`dashboard-sources.tsx`](src/remix/dashboard-sources.tsx) turns the issues into metrics, charts, a table and a Gantt chart. **Edit dashboard** moves, resizes and adds widgets, and the layout is saved. Beside it, `Activity` components show recent comments and changes. Edits that one person makes to an issue within an hour read as one ([`merge-changes.ts`](src/remix/merge-changes.ts)); the issue keeps them all.
 - **Board** is the native board. [`board.tsx`](src/remix/board.tsx) puts the title first on each card.
@@ -77,7 +77,7 @@ A native view has two parts: a source that reads and saves data, and a layout th
 
 [`zipline-history.ts`](src/zipline-history.ts) is the one place that saves an issue. It also records each change in the issue's Activity.
 
-Use `defineReactView` and `createReactView` when you need your own components, hooks or drawing. Every custom view in this extension uses them through [`create-view.tsx`](src/create-view.tsx).
+Use a view with `kind: "webview"` and `createReactView` when you need your own components, hooks or drawing. Every custom view in this extension mounts through [`create-view.tsx`](src/create-view.tsx).
 
 ## Canvas previews
 
@@ -85,7 +85,7 @@ Use `defineReactView` and `createReactView` when you need your own components, h
 
 ## Marmalade
 
-Open **Examples → Marmalade** to edit the Great Wave sample, or choose **New document** for a blank one. The canvas is a React view. `renderView` puts native Layers and Properties panels beside it, and a native table lists every document. See [Marmalade](docs/0001-marmalade.md) for the controls, commands, state ownership, and sample-image attribution.
+Open **Examples → Marmalade** to edit the Great Wave sample, or choose **New document** for a blank one. The canvas is a webview. A composed view includes it and puts native Layers and Properties panels beside it, and a native table lists every document. See [Marmalade](docs/0001-marmalade.md) for the controls, commands, state ownership, and sample-image attribution.
 
 ## Mode defaults
 
@@ -121,4 +121,4 @@ Example saves commit the complete field batch to one shared record. A failed bat
 
 [Discover two data sources](docs/0002-shared-contracts.md) shows a standalone webview and two command providers.
 
-*Updated at: 2026-12-26*
+*Updated at: 2026-12-28*

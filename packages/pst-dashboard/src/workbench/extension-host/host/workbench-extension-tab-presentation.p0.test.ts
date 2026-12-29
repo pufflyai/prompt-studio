@@ -300,8 +300,6 @@ test("tab presentation follows a viewer's page parameters without reusing anothe
     path: "skill",
     modeId: "project",
     params: { file: { type: "string", default: "SKILL.md" } },
-    main: { kind: "panels" },
-    slots: [],
   });
   const seen: unknown[] = [];
   const tab = createWorkbenchExtensionTabPresentation(
@@ -353,8 +351,6 @@ test("an active page's tab presentation rebinds when route parameters change", a
     path: "skill",
     modeId: "project",
     params: { file: { type: "string", default: "SKILL.md" } },
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page });
@@ -373,7 +369,7 @@ test("an active page's tab presentation rebinds when route parameters change", a
     instanceId: "viewer",
     panelId: "skill",
     closable: false,
-    placementIdentity: { kind: "page", pageId: "skill", slotId: "main", instanceKey: "one" },
+    placementIdentity: { kind: "page", pageId: "skill", instanceKey: "one" },
   };
   const subscription = tab.subscribe!(() => {}, instance);
   try {

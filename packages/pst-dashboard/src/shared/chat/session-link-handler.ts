@@ -1,5 +1,4 @@
 import { PstdioApiError } from "@pstdio/sdk/client";
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { type ChatLinkCandidate, type ChatLinkHandler, isGuessedChatLink, parseChatLink } from "@pstdio/ui/chat-links";
 import {
   defaultPageResourceCodec,
@@ -24,7 +23,7 @@ import {
   type DashboardWorkspaceOption,
 } from "@/shared/workspaces/workspace-options";
 import { toWorkbenchNavigationTarget } from "@/workbench/public/extensions";
-import type { WorkbenchCore } from "@/workbench/public/index";
+import type { PlacementIdentity, WorkbenchCore } from "@/workbench/public/index";
 import { resolveResourcePath, withSourcePosition } from "./resource-path-resolution";
 
 interface SessionLinkHandlerInput {

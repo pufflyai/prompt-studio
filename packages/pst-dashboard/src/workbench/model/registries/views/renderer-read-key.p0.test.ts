@@ -7,7 +7,7 @@ test("reopening a resource-less placement keeps its read owner while duplicate p
     instanceId: "mounted-1",
     panelId: "tickets",
     closable: true,
-    placementIdentity: { kind: "page", pageId: "tickets", slotId: "main", instanceKey: "first" },
+    placementIdentity: { kind: "page", pageId: "tickets", instanceKey: "first" },
   };
   expect(rendererReadKey({ ...placement, instanceId: "mounted-2" })).toBe(rendererReadKey(placement));
   expect(
@@ -20,7 +20,7 @@ test("a single placement keeps its read owner when its resource changes", () => 
     instanceId: "animation-preview",
     panelId: "preview",
     closable: false,
-    placementIdentity: { kind: "page", pageId: "animation", slotId: "main", instanceKey: "one" },
+    placementIdentity: { kind: "page", pageId: "animation", instanceKey: "one" },
     resource: { type: "animation", id: "first" },
   };
   expect(rendererReadKey({ ...placement, resource: { type: "animation", id: "second" } })).toBe(

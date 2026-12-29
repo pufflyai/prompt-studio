@@ -41,7 +41,8 @@ const layoutScopeWorkbench = createLayoutScopeExampleWorkbench();
 const hostTerminalWorkbench = createHostTerminalWorkbench();
 export const PageComposition: Story = {
   id: "pstdio-workbench-reference-core-api-visual-states--page-composition",
-  description: "Pages declare the complete set of page-owned placements. Navigation replaces that set atomically.",
+  description:
+    "A page names the view that fills Main. Its mode owns the panels beside it, so opening a page in another mode swaps both at once.",
   render: () => <WorkbenchStory workbench={pageCompositionWorkbench} />,
 };
 export const HelloWorld: Story = {

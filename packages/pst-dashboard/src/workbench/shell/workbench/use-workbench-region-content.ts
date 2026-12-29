@@ -27,7 +27,7 @@ export const useWorkbenchRegionContent = (
     const pages = workbench.pages.store.getState();
     const resource = pages.location?.resource;
     const page = pages.pages[pages.activePageId ?? ""];
-    const hasPageContent = region === "main" && Boolean(resolvePageContent(pages) || page?.main.empty);
+    const hasPageContent = region === "main" && Boolean(resolvePageContent(pages) || page?.empty);
     const modePanel = getWorkbenchModePanelForRegion(region);
     const panelAvailable =
       !modePanel || isWorkbenchModePanelAvailable(modeId ? workbench.modes.getMode(modeId) : undefined, modePanel);

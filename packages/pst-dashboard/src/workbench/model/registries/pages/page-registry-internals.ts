@@ -1,50 +1,39 @@
-import type { PageLocation, PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { PageLocation } from "@pstdio/sdk/extensions";
 import type { Disposable } from "../../shared/disposable";
 import type { PlacementDestination } from "../layout/placement-reconciliation";
 import type { createPagePreparation } from "./page-preparation";
 import type {
+  WorkbenchPageContentState,
   WorkbenchPageOpenInput,
   WorkbenchPageRegistry,
   WorkbenchPageRegistryStoreState,
   WorkbenchPageResourceCodec,
-  WorkbenchPageRuntimeState,
 } from "./page-registry-types";
 
 export interface WorkbenchPageLocationCommitInput extends WorkbenchPageOpenInput {
   projectId: string;
   location: PageLocation;
   action: string;
-  pageStates?: Readonly<Record<string, WorkbenchPageRuntimeState>>;
-}
-
-export interface WorkbenchPageCloseResolution {
-  kind: "stay";
-  pageStates: Readonly<Record<string, WorkbenchPageRuntimeState>>;
-  target: WorkbenchPageOpenInput;
-  locationChanged: boolean;
+  /** What pages show after a change that also affects closed ones, such as a removed resource. */
+  pageStates?: Readonly<Record<string, WorkbenchPageContentState>>;
 }
 
 export interface WorkbenchPageRegistryInternals<Value> {
   resources: WorkbenchPageResourceCodec;
   prepare: ReturnType<typeof createPagePreparation<Value>>;
-  publish(state: WorkbenchPageRegistryStoreState<Value>, action: string, operation?: "navigate" | "select"): void;
+  publish(state: WorkbenchPageRegistryStoreState<Value>, action: string): void;
   onDidCommit(listener: () => void): Disposable;
   getPublishingState(): WorkbenchPageRegistryStoreState<Value>;
   connectRuntime(
     apply: (
       state: WorkbenchPageRegistryStoreState<Value>,
-      operation: "navigate" | "select",
     ) => WorkbenchPageRegistryStoreState<Value>["layoutActivation"],
-    normalize?: (
-      state: WorkbenchPageRegistryStoreState<Value>,
-      operation: "navigate" | "select",
-    ) => WorkbenchPageRegistryStoreState<Value>,
+    normalize?: (state: WorkbenchPageRegistryStoreState<Value>) => WorkbenchPageRegistryStoreState<Value>,
   ): Disposable;
   activateLocation(input: WorkbenchPageLocationCommitInput): void;
   refreshModePlacements(destination?: PlacementDestination): void;
   refreshShellPlacements(destination?: PlacementDestination): void;
   clearProject(projectId: string | undefined): void;
-  resolveClosePlacement(identity: PlacementIdentity): WorkbenchPageCloseResolution;
 }
 
 const registryInternals = new WeakMap<object, WorkbenchPageRegistryInternals<unknown>>();

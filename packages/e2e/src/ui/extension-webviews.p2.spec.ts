@@ -76,9 +76,9 @@ terminalTest("opens host terminal tabs from the Side Panel", async ({ page, requ
   try {
     const terminalRows = page.locator('[data-workbench-panel="side"] .xterm-rows:visible');
     const visibleTerminalText = async () => (await terminalRows.allTextContents()).join("\n");
-    const expectVisibleTerminalOutput = async () => {
+    const expectVisibleTerminalOutput = async (message?: string) => {
       // Playwright's last default interval can end a short poll before a late renderer appears.
-      await expect.poll(visibleTerminalText, { timeout: 2000, intervals: [100] }).toMatch(/\S/);
+      await expect.poll(visibleTerminalText, { message, timeout: 2000, intervals: [100] }).toMatch(/\S/);
       const text = await visibleTerminalText();
       expect(text).not.toContain("cannot set terminal process group");
       expect(text).not.toContain("no job control in this shell");
@@ -102,7 +102,7 @@ terminalTest("opens host terminal tabs from the Side Panel", async ({ page, requ
     };
 
     await addTerminal();
-    await expectVisibleTerminalOutput();
+    await expectVisibleTerminalOutput("First Side terminal output");
 
     await addTerminal();
     await expect(terminalTabs).toHaveCount(2);

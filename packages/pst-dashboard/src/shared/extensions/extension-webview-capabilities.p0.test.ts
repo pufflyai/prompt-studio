@@ -56,8 +56,7 @@ test("dashboard adapters preserve command outcomes and qualify navigation once",
     title: "Tickets",
     path: "tickets",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "tickets" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "tickets" },
   });
   workbench.pageLocations.setProject("project-1");
   const outcome = { ok: false, status: "rejected", code: "stale_revision", reason: "Changed", data: { revision: 2 } };

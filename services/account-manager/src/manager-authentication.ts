@@ -20,6 +20,7 @@ import type { ManagedPackageObjects } from "./managed-package-objects";
 import { microsoftSignIn } from "./microsoft-provider";
 import { type NativeLoginAttempt, nativeApprovalId, nativeLoginApproval } from "./native-login-approval";
 import { acknowledgeProjectDeletion, listProjectDeletionJobs } from "./project-deletion";
+import { finishProjectMove, listProjectMoveJobs, startProjectMove } from "./project-move";
 import { readProviderIdentity } from "./provider-identity";
 import { socialProviders } from "./provider-registry";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
@@ -32,7 +33,7 @@ import { createWorkspaceAccess } from "./workspace-access";
 
 export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: ManagedPackageObjects) => {
   const config = parseManagerAuthConfig(input);
-  const connection = connectManager(config.databaseUrl, config.databasePoolMax);
+  const connection = connectManager(config.databaseUrl, config.databasePoolMax, config.cloudAccess);
   const rememberDirectoryClaim: Parameters<typeof microsoftSignIn>[1] = async (claim) => {
     const [stored] = await connection.db
       .insert(microsoftIdentityClaims)
@@ -91,6 +92,11 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       jobs: () => listProjectDeletionJobs(connection.db),
       acknowledge: (input: Parameters<typeof acknowledgeProjectDeletion>[1]) =>
         acknowledgeProjectDeletion(connection.db, input),
+    },
+    projectMoves: {
+      jobs: () => listProjectMoveJobs(connection.db),
+      start: (operationId: string) => startProjectMove(connection.db, operationId),
+      finish: (operationId: string) => finishProjectMove(connection.db, operationId),
     },
     handler: auth.handler,
     // The relay origin comes from the manager's own configuration, never from the client.

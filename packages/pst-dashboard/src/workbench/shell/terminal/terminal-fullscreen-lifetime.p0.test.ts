@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { modePanelFixture } from "../../model/controllers/page-runtime/mode-panel-state.fixture";
 import { createWorkbenchTerminalModule, openWorkbenchTerminal } from "./terminal-module";
 
-for (const region of ["main", "side", "secondary"] as const) {
+for (const region of ["side", "secondary"] as const) {
   test(`manual ${region} terminals survive fullscreen, page and mode transitions`, async () => {
     const { w, navigate } = modePanelFixture();
     w.registerModule(createWorkbenchTerminalModule());

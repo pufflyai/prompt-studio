@@ -1,11 +1,13 @@
-import type { NavigationTarget } from "@pstdio/sdk/extensions";
+import type { NavigationTarget, PlacementRef } from "@pstdio/sdk/extensions";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { toPageSectionTarget } from "./page-slot-target";
 
 const ownedRef = <T extends { extensionId?: string }>(ref: T): T =>
   ref.extensionId ? { ...ref, extensionId: canonicalExtensionId(ref.extensionId) } : ref;
 
 /** Decode typed navigation owners without touching resource IDs, params, hrefs or content. */
-export const canonicalNavigationOwners = (target: NavigationTarget): NavigationTarget => {
+export const canonicalNavigationOwners = (requested: NavigationTarget): NavigationTarget => {
+  const target = toPageSectionTarget(requested);
   if (target.kind === "href") return target;
   if (target.kind === "command")
     return { ...target, target: { ...target.target, command: ownedRef(target.target.command) } };
@@ -31,9 +33,6 @@ export const canonicalNavigationOwners = (target: NavigationTarget): NavigationT
   return {
     ...target,
     resource: target.resource && ownedRef(target.resource),
-    panel:
-      target.panel.kind === "page-slot"
-        ? { ...target.panel, page: ownedRef(target.panel.page) }
-        : ownedRef(target.panel),
+    panel: ownedRef(target.panel as PlacementRef),
   };
 };

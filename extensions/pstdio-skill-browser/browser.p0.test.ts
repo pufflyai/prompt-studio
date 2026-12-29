@@ -32,7 +32,7 @@ const context = () =>
 test("opens a project skill from its browser tree and reads its files through the CLI command", async () => {
   const tree = extension.views?.find((view) => view.id === "skill-list")?.body;
   if (tree?.kind !== "tree") throw new Error("Skills need a navigation tree");
-  const sections = await tree.body(context());
+  const sections = await tree.body(context(), { renderer: { rendererId: "skill-list" } });
   expect(sections[0]?.nodes[0]).toMatchObject({
     id: "skill-id",
     label: "Review",
@@ -58,7 +58,7 @@ test("opens each extension's skill when two extensions provide the same name", a
   });
   const tree = extension.views?.find((view) => view.id === "skill-list")?.body;
   if (tree?.kind !== "tree") throw new Error("Skills need a navigation tree");
-  const sections = await tree.body(ctx);
+  const sections = await tree.body(ctx, { renderer: { rendererId: "skill-list" } });
   const nodes = sections.flatMap((section) => section.nodes);
   expect(nodes.map((node) => node.id)).toEqual([skill.id, duplicate.id]);
   const view = extension.views?.find((view) => view.id === "skill")?.body;
@@ -146,7 +146,7 @@ test("groups skills by source extension display name and keeps project skills se
       },
     },
   });
-  const sections = await tree.body(ctx);
+  const sections = await tree.body(ctx, { renderer: { rendererId: "skill-list" } });
   expect(
     sections.map((section) => ({
       label: typeof section.label === "string" ? section.label : section.label?.default,

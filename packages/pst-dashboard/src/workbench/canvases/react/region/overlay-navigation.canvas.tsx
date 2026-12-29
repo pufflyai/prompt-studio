@@ -115,8 +115,7 @@ const createOverlayWorkbench = () => {
       ref: pageRef(id),
       path: id,
       modeId: id === "other" ? "other" : "first",
-      main: { kind: "view", view: { kind: "view", id: pageViews[id] ?? "destination" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: pageViews[id] ?? "destination" },
     });
   }
   workbench.pageLocations.switchProject("overlay-navigation");
