@@ -207,6 +207,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     call,
     copies,
     refresh: () => refresh(),
+    teamsRead: (login) => cloud.teamsRead(login),
     personalProjects: (login) => catalog.knownProjectIds(login),
   });
   const catalog = createProjectCloudCatalog({

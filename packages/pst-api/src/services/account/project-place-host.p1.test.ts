@@ -168,6 +168,11 @@ test("asking for new projects brings those of a new team and of a team that was 
   await host.account.listTeams();
   expect((await host.account.status()).teamProjects).toEqual({ shared: "guests" });
   expect(await listed()).toEqual({ shared: "guests", second: "guests" });
+
+  unreadable = ["studio"];
+  await expect(host.account.listTeams(undefined, true)).rejects.toThrow("Could not get the newest projects");
+  unreadable = [];
+  expect(await host.account.listTeams(undefined, true)).toHaveLength(2);
 });
 
 test("a shared project is known to be a team's before that team has answered", async () => {

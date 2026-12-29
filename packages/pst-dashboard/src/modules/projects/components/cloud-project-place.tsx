@@ -64,11 +64,13 @@ interface PlaceMenuProps {
   account: AccountStatus;
   place: ProjectPlace;
   disabled: boolean;
+  /** Choosing the current place then keeps the project there. */
+  moving: boolean;
   onChoose: (place: ProjectPlace) => void;
   onNewTeam: () => void;
 }
 
-const PlaceMenu = ({ account, place, disabled, onChoose, onNewTeam }: PlaceMenuProps) => {
+const PlaceMenu = ({ account, place, disabled, moving, onChoose, onNewTeam }: PlaceMenuProps) => {
   const { t } = useTranslation("projects");
   const placeName = usePlaceName(account);
   const Icon = placeIcon(place);
@@ -80,7 +82,7 @@ const PlaceMenu = ({ account, place, disabled, onChoose, onNewTeam }: PlaceMenuP
     isSelected: id === place,
     isDisabled: !enabled,
     secondaryLabel: enabled ? undefined : t("cloudPlace.notEnabled", { defaultValue: "Not enabled yet" }),
-    onSelect: () => id !== place && onChoose(id),
+    onSelect: () => (moving || id !== place) && onChoose(id),
   });
   return (
     <SearchableMenu
@@ -132,7 +134,7 @@ interface CloudProjectPlaceProps {
 /** Shows who can open the project and lets its owner change that. */
 export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjectPlaceProps) => {
   const { t } = useTranslation("projects");
-  const { account, place, pending, movingTo, error } = useProjectPlace(projectId);
+  const { account, place, pending, movingTo, error, dismissError } = useProjectPlace(projectId);
   const change = useChangePlace();
   const placeName = usePlaceName(account);
   const [leaving, setLeaving] = useState<{ to: ProjectPlace; invite?: boolean }>();
@@ -145,7 +147,7 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const owned = ownedTeams(account);
   const invitedTeam = owned.find((team) => team.accountId === inviting);
   // Everybody else stops getting changes, so this asks first.
-  const asksFirst = (to: ProjectPlace) => shared || to === "device";
+  const asksFirst = (to: ProjectPlace) => to !== place && (shared || to === "device");
   const choose = (to: ProjectPlace) => (asksFirst(to) ? setLeaving({ to }) : moveTo(to));
   const moveAndInvite = (to: ProjectPlace) => moveTo(to, () => setInviting(to));
 
@@ -158,7 +160,8 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
         <PlaceMenu
           account={account}
           place={place}
-          disabled={pending || Boolean(movingTo)}
+          disabled={pending}
+          moving={Boolean(movingTo)}
           onChoose={choose}
           onNewTeam={() => setCreatingTeam(true)}
         />
@@ -180,7 +183,7 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           {t("cloudPlace.moving", { defaultValue: "Moving to {{place}}", place: placeName(movingTo) })}
         </Text>
       )}
-      {error && <AlertMessage compact status="error" title={error.message} />}
+      {error && <AlertMessage compact status="error" title={error.message} onClose={dismissError} />}
       {shared && (
         <TeamPeople
           key={place}

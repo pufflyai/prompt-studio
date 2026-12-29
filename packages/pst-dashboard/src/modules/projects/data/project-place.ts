@@ -1,6 +1,7 @@
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import { useMutation, useMutationState } from "@tanstack/react-query";
+import { type MutationStatus, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useEffectEvent } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -61,7 +62,7 @@ export const useChangePlace = () => {
   const { data: account } = useScopedQuery(getDashboardAccountStatusQuery(runtime));
   return useMutation({
     mutationKey: changesOf(account),
-    // A failure stays until the person chooses again.
+    // A failure stays until the person dismisses it, chooses again, or the project is there after all.
     gcTime: Number.POSITIVE_INFINITY,
     // Moving a project hours later, when the network returns, would surprise the person.
     networkMode: "always",
@@ -79,29 +80,49 @@ export const useChangePlace = () => {
 };
 
 export const useProjectPlace = (projectId: string) => {
+  const cache = useQueryClient().getMutationCache();
   const { data: account } = useScopedQuery(getDashboardAccountStatusQuery());
-  const change = useMutationState({
-    filters: {
-      mutationKey: changesOf(account),
-      predicate: ({ state }) => (state.variables as PlaceChange)?.projectId === projectId,
-    },
+  const mutationKey = changesOf(account);
+  const changes = useMutationState({
+    filters: { mutationKey },
     select: ({ state }) => ({
-      to: (state.variables as PlaceChange).to,
+      ...(state.variables as PlaceChange),
       status: state.status,
       result: state.data,
       error: state.error,
     }),
-  }).at(-1);
-  const current = projectPlace(account, projectId);
+  });
+  const forget = (matches: (change: PlaceChange, status: MutationStatus) => boolean) => {
+    for (const mutation of cache.findAll({ mutationKey }))
+      if (matches(mutation.state.variables as PlaceChange, mutation.state.status)) cache.remove(mutation);
+  };
+  const isReached = (change: PlaceChange & { status: MutationStatus }) =>
+    change.status !== "pending" && projectPlace(account, change.projectId) === change.to;
+  // A project can leave the place again later, on another device. Its old change must not come back then.
+  const reached = changes
+    .filter(isReached)
+    .map((change) => change.projectId)
+    .join(" ");
+  const forgetReached = useEffectEvent((ids: string[]) =>
+    forget((change, status) => status !== "pending" && ids.includes(change.projectId)),
+  );
+  useEffect(() => {
+    if (reached) forgetReached(reached.split(" "));
+  }, [reached]);
+
+  const own = changes.filter((change) => change.projectId === projectId);
+  const latest = own.at(-1);
+  const change = latest?.status !== "pending" && own.some(isReached) ? undefined : latest;
   const pending = change?.status === "pending";
   return {
     account,
     /** The place the person chose, also while the project still moves there. */
-    place: pending ? change.to : current,
+    place: pending ? change.to : projectPlace(account, projectId),
     pending,
     unconfirmed: isPlaceUnconfirmed(account, projectId),
     /** Cloud finishes this move by itself. Until then the project syncs in its current place. */
-    movingTo: change?.result === "moving" && change.to !== current ? change.to : undefined,
+    movingTo: change?.result === "moving" ? change.to : undefined,
     error: change?.status === "error" ? change.error : undefined,
+    dismissError: () => forget((change, status) => status === "error" && change.projectId === projectId),
   };
 };

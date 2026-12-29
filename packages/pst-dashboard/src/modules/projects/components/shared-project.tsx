@@ -41,16 +41,18 @@ const Waiting = ({ account, projectId, openSettings }: WaitingProps) => {
     const timer = setTimeout(() => setLate(true), patienceMs);
     return () => clearTimeout(timer);
   }, []);
-  if (late && search.isSuccess)
+  const unavailable = t("sharedProject.unavailable", {
+    defaultValue:
+      "{{account}} cannot open this project yet. If you joined with another account, sign in with that one.",
+    account: account.login?.email ?? t("sharedProject.thisAccount", { defaultValue: "This account" }),
+  });
+  const unreachable = t("sharedProject.unreachable", {
+    defaultValue: "Prompt Studio cannot reach Cloud. The project opens as soon as it can.",
+  });
+  if (late)
     return (
       <Stack gap="md" align="start">
-        <Text role="status">
-          {t("sharedProject.unavailable", {
-            defaultValue:
-              "{{account}} cannot open this project yet. If you joined with another account, sign in with that one.",
-            account: account.login?.email ?? t("sharedProject.thisAccount", { defaultValue: "This account" }),
-          })}
-        </Text>
+        <Text role="status">{search.isSuccess ? unavailable : unreachable}</Text>
         <Button size="sm" variant="outline" onClick={openSettings}>
           {t("cloudStatus.settings", { defaultValue: "Cloud settings" })}
         </Button>

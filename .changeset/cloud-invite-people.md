@@ -1,4 +1,5 @@
 ---
+"@pstdio/sdk": patch
 "pstdio": patch
 ---
 
