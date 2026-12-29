@@ -21,7 +21,7 @@
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "^11.0.0",
     "@pstdio/sdk": "0.52.0-preview.sha-8972481ae4fbc2819b1addd72f1aea9a90b9c22e",
-    "@pstdio/ui": "0.52.0-preview.sha-8972481ae4fbc2819b1addd72f1aea9a90b9c22e",
+    "@pstdio/ui": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
     "lucide-react": "^0.556.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
