@@ -91,10 +91,13 @@ const CloudManagerSettings = ({
 
 const CloudConnectedSettings = ({ account, projectId }: { account?: AccountStatus; projectId?: string }) => {
   const { t } = useTranslation("settings");
-  // With Teams on, the Cloud item in the status bar shows and changes where the project syncs.
   const teamsEnabled = useTeamsEnabled();
   const login = account?.login;
   if (!account || !login || account.signInRequired) return null;
+  const teamId = projectId && (account.teamProjectOwners?.[projectId] ?? account.teamProjects?.[projectId]);
+  const isMember = account.teamAccounts?.some((team) => team.accountId === teamId && team.role === "member");
+  // With Teams on, the Cloud item in the status bar changes where a project syncs. Only a team's owner can use it.
+  const showProject = !teamsEnabled || isMember;
   const sessionKey = JSON.stringify([login.managerOrigin, login.accountId, login.deviceId]);
   return (
     <>
@@ -103,7 +106,7 @@ const CloudConnectedSettings = ({ account, projectId }: { account?: AccountStatu
           {t("cloud.noAccess", { defaultValue: "Cloud sync is coming soon for this account." })}
         </Text>
       )}
-      {projectId && !teamsEnabled && (
+      {projectId && showProject && (
         <CloudProjectControls key={`${sessionKey}:${projectId}`} projectId={projectId} account={account} />
       )}
       <CloudDevices key={sessionKey} login={login} />

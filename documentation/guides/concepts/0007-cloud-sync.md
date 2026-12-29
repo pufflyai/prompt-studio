@@ -72,7 +72,7 @@ Open **Prompt Studio Cloud** in the status bar. After you sign in, choose where 
 
 Choose **New team…** to create a team and share the project with it in one step. Members of a team created here can open all its projects. The project keeps its history, files and sessions when it changes place, and your other devices follow. Your own sessions stay private to you.
 
-If you take a project out of a team, its members stop getting changes. Everyone keeps the copy they have. Only the team owner can do this.
+If you take a project out of a team, its members stop getting changes. Everyone keeps the copy they have. The status bar item offers this only to the team owner. Members find **Make local** in **Settings → Cloud → Cloud settings**.
 
 The project picker groups projects by place. **Create project** asks where the new project belongs, then for its folder.
 
