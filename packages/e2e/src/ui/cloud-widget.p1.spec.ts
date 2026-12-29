@@ -92,12 +92,32 @@ test("a project moves to all devices, to a new team and back", async ({ page, re
   );
   expect(JSON.stringify(cloud.state.calls)).toContain('"membersOpenAllProjects":true');
 
+  // A project that has a team moves to the new one only after the person says so.
+  await choose("New team…");
+  await dialog.getByRole("textbox", { name: "Team name" }).fill("Partners");
+  await dialog.getByRole("button", { name: "Create team", exact: true }).click();
+  const move = page.getByRole("dialog", { name: "Move Launch plan to Partners?", exact: true });
+  await expect(move).toContainText("Studio stops getting changes. Everyone keeps the copy they have.");
+  // Until Cloud has moved the project, a link could not open it.
+  cloud.state.slowMoves = true;
+  await move.getByRole("button", { name: "Move", exact: true }).click();
+  const partners = page.getByRole("dialog", { name: "Invite people to Partners", exact: true });
+  await expect(partners.getByRole("status")).toHaveText("The project is still moving to the team.");
+  await expect(partners.getByRole("button", { name: "Copy link", exact: true })).toBeDisabled();
+  expect(cloud.state.invites).toBe(1);
+  cloud.state.places[id] = "team-2";
+  await cloud.changed(id);
+  await expect(partners.getByRole("textbox", { name: "Invite link" })).toHaveValue(/#link-2$/);
+  expect(cloud.state.calls.at(-1)?.body).toMatchObject({ request: { accountId: "team-2", workbenchId: id } });
+  await partners.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(place).toHaveText("Partners");
+
   await choose("Only this device");
   const confirm = page.getByRole("dialog", { name: "Stop sharing Launch plan?", exact: true });
-  await expect(confirm).toContainText("Studio stops getting changes. Everyone keeps the copy they have.");
+  await expect(confirm).toContainText("Partners stops getting changes. Everyone keeps the copy they have.");
   await confirm.getByRole("button", { name: "Close", exact: true }).last().click();
-  await expect(place).toHaveText("Studio");
-  expect(cloud.state.places[id]).toBe("new-team");
+  await expect(place).toHaveText("Partners");
+  expect(cloud.state.places[id]).toBe("team-2");
 
   await choose("Only this device");
   await confirm.getByRole("button", { name: "Stop sharing", exact: true }).click();
@@ -122,6 +142,7 @@ test("a move that fails leaves the project where it was and says why", async ({ 
   await expect(page.getByRole("menuitem", { name: "Waiting" })).toBeDisabled();
   await page.getByRole("menuitem", { name: "Studio", exact: true }).click();
   await expect(widget.getByRole("alert")).toContainText(cloud.state.refuseMoves);
+  await expect(cloudItem(page)).toHaveText("Sync needs attention");
   await expect(place).toHaveText("Only this device");
 
   cloud.state.refuseMoves = undefined;
@@ -151,4 +172,49 @@ test("an account without Cloud access is told so", async ({ page, request }) => 
   const widget = await openCloudWidget(page);
   await expect(widget.getByText("Cloud access is not enabled for this account yet.")).toBeVisible();
   await expect(widget.getByRole("button", { name: placeMenu })).toHaveCount(0);
+});
+
+test("the Cloud item follows the open project and asks before all devices stop syncing", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  const local = await cloud.openProject("Beta");
+  const synced = await cloud.openProject("Alpha");
+  cloud.state.places[synced] = "you";
+  await cloud.changed(synced);
+  await expect(cloudItem(page)).toHaveText("Synced");
+  const open = async (name: string) => {
+    await page.getByRole("button", { name: "Switch project", exact: true }).click();
+    await page.getByRole("option", { name }).click();
+  };
+  await open("Beta");
+  await expect(page).toHaveURL(new RegExp(local));
+  await expect(cloudItem(page)).toHaveText("Local");
+  await open("Alpha");
+  await expect(cloudItem(page)).toHaveText("Synced");
+
+  const widget = await openCloudWidget(page);
+  const place = widget.getByRole("button", { name: placeMenu });
+  await place.click();
+  await page.getByRole("menuitem", { name: "Only this device", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Make Alpha local?", exact: true });
+  await expect(confirm).toContainText("Sync stops on all devices. Each device keeps its copy.");
+  expect(cloud.state.places[synced]).toBe("you");
+  await confirm.getByRole("button", { name: "Make local", exact: true }).click();
+  await expect(place).toHaveText("Only this device");
+  expect(cloud.state.places[synced]).toBeUndefined();
+});
+
+test("a shared project does not look local while Cloud cannot be reached", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.teams = [{ accountId: "studio", name: "Studio", role: "owner" }];
+  const id = await cloud.openProject("Offline notes");
+  cloud.state.places[id] = "studio";
+  cloud.state.reachable = false;
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Offline");
+  const widget = await openCloudWidget(page);
+  await expect(widget.getByText("Only this device")).toHaveCount(0);
+  await expect(widget.getByRole("button", { name: placeMenu })).toHaveCount(0);
+  cloud.state.reachable = true;
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Synced · Studio");
 });

@@ -152,7 +152,11 @@ export const createAccountClient = (request: RequestFn) => {
       setCancellation: (cancel: boolean, expected?: AccountReadIdentity) =>
         request<BillingStatus>("/v1/account/billing/cancellation", { method: "POST", body: { cancel, expected } }),
     },
-    teams: (options?: AccountReadOptions) => request<TeamAccount[]>("/v1/account/teams", options),
+    /** `refresh` also looks for projects that the teams got since the last refresh, and waits for the result. */
+    teams: (options?: AccountReadOptions & { refresh?: boolean }) =>
+      request<TeamAccount[]>(`/v1/account/teams${options?.refresh ? "?refresh=true" : ""}`, {
+        signal: options?.signal,
+      }),
     createTeam: (name: string, expected?: AccountReadIdentity, options?: CreateTeamOptions) =>
       request<TeamAccount>("/v1/account/teams", { method: "POST", body: { name, expected, options } }),
     readTeamMembership: <Input extends TeamMembershipRead>(input: Input, expected?: AccountReadIdentity) =>

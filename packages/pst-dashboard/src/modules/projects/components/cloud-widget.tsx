@@ -24,7 +24,7 @@ const labelStaleMs = 60 * 60 * 1000;
 
 const useWidgetStatus = (projectId: string): CloudStatusPresentation => {
   const { t } = useTranslation("projects");
-  const { account, place, pending, movingTo } = useProjectPlace(projectId);
+  const { account, place, pending, movingTo, unconfirmed, error } = useProjectPlace(projectId);
   const placeName = usePlaceName(account);
   const sync = useCloudProjectStatus(projectId);
   const presentation = useCloudStatusPresentation(sync);
@@ -45,6 +45,14 @@ const useWidgetStatus = (projectId: string): CloudStatusPresentation => {
     };
   if (place !== "device" && account.cloudProjectsLoaded && !hasCloudAccess(account))
     return { label: t("cloudWidget.paused", { defaultValue: "Paused" }), icon: CloudAlert, color: "fg.warning" };
+  if (error)
+    return {
+      label: t("cloudStatus.attention", { defaultValue: "Sync needs attention" }),
+      icon: CloudAlert,
+      color: "fg.warning",
+    };
+  if (unconfirmed)
+    return { label: t("cloudStatus.offline", { defaultValue: "Offline" }), icon: CloudOff, color: "fg.muted" };
   if (movingTo || (pending && place !== "device"))
     return { label: t("cloudStatus.syncing", { defaultValue: "Syncing" }), icon: RefreshCw, color: "fg.info" };
   if (place === "device")

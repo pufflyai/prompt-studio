@@ -13,12 +13,14 @@ interface InviteDialogProps {
   login: DeviceLogin;
   team: { id: string; name: string };
   /** The project that opens for the person who joins. */
-  projectId?: string;
+  projectId: string;
+  /** Cloud still moves the project to the team. A link made now could not open it. */
+  moving: boolean;
   onClose: () => void;
 }
 
 /** Cloud shows a link only once, so each opening of this dialog makes one. Links that were sent keep working. */
-export const InviteDialog = ({ login, team, projectId, onClose }: InviteDialogProps) => {
+export const InviteDialog = ({ login, team, projectId, moving, onClose }: InviteDialogProps) => {
   const { t, i18n } = useTranslation("projects");
   const runtime = getRuntimeCollections();
   const queryClient = useQueryClient();
@@ -37,6 +39,7 @@ export const InviteDialog = ({ login, team, projectId, onClose }: InviteDialogPr
   const link = useQuery({
     queryKey,
     queryFn: () => createLink(),
+    enabled: !moving,
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
     retry: false,
@@ -71,6 +74,11 @@ export const InviteDialog = ({ login, team, projectId, onClose }: InviteDialogPr
             </Dialog.Header>
             <Dialog.Body>
               <Stack gap="sm">
+                {moving && !link.data && (
+                  <Text role="status" color="fg.muted">
+                    {t("invite.moving", { defaultValue: "The project is still moving to the team." })}
+                  </Text>
+                )}
                 <Input
                   readOnly
                   aria-label={t("invite.link", { defaultValue: "Invite link" })}

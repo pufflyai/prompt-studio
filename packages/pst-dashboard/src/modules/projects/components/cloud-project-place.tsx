@@ -2,7 +2,7 @@ import { Avatar, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus, DeviceLogin } from "@pstdio/sdk/client";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import { AlertMessage, DeleteConfirmationModal, SearchableMenu, Tooltip } from "@pstdio/ui";
+import { AlertMessage, SearchableMenu, Tooltip } from "@pstdio/ui";
 import { ChevronDown, Plus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +21,7 @@ import {
 } from "../data/project-place";
 import { CloudAccess } from "./cloud-access";
 import { InviteDialog } from "./invite-dialog";
+import { LeavePlace } from "./leave-place";
 import { NewTeamDialog } from "./new-team-dialog";
 import { placeIcon, usePlaceName } from "./place-names";
 
@@ -45,7 +46,7 @@ const TeamPeople = ({ teamId, login, onInvite }: { teamId: string; login: Device
       <HStack gap="2xs" flexWrap="wrap">
         {people?.map((person) => (
           <Tooltip key={person.userId} content={person.name}>
-            <Avatar.Root size="2xs">
+            <Avatar.Root size="2xs" role="img" aria-label={person.name}>
               <Avatar.Fallback name={person.name} />
             </Avatar.Root>
           </Tooltip>
@@ -138,10 +139,10 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const { account, place, pending, movingTo, error } = useProjectPlace(projectId);
   const change = useChangePlace();
   const placeName = usePlaceName(account);
-  const [leaving, setLeaving] = useState<ProjectPlace>();
+  const [leaving, setLeaving] = useState<{ to: ProjectPlace; invite?: boolean }>();
   const [creatingTeam, setCreatingTeam] = useState(false);
   const [inviting, setInviting] = useState<string>();
-  const [subscribing, setSubscribing] = useState<{ goal: SubscribeGoal; moves: boolean }>();
+  const [subscribing, setSubscribing] = useState<{ goal: SubscribeGoal; confirmed: boolean }>();
   const billing = useBilling(login);
   if (!account) return null;
   const Icon = placeIcon(place);
@@ -149,19 +150,17 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const owned = ownedTeams(account);
   const plan = billing.data;
   const canSubscribe = plan?.state === "none" || plan?.state === "ended";
-  const subscribeFor = (goal: SubscribeGoal, moves = !shared) => setSubscribing({ goal, moves });
+  const subscribeFor = (goal: SubscribeGoal, confirmed = false) => setSubscribing({ goal, confirmed });
+  const move = (to: ProjectPlace, onSuccess?: () => void) => change.mutate({ projectId, to }, { onSuccess });
+  const moveAndInvite = (teamId: string) => move(teamId, () => setInviting(teamId));
+  const shareWith = (to: string) => (shared ? setLeaving({ to, invite: true }) : moveAndInvite(to));
   const moveTo = (to: ProjectPlace) => {
-    const team = owned.find(({ accountId }) => accountId === to);
-    if (team && !team.features.relay) return subscribeFor({ kind: "team", teamId: to }, true);
-    change.mutate({ projectId, to });
+    const withoutCloud = owned.some((team) => team.accountId === to && !team.features.relay);
+    return withoutCloud ? subscribeFor({ kind: "team", teamId: to }, true) : move(to);
   };
-  // A project that already belongs to a team stays there, unless the person chose to move it.
-  const continueWithTeam = (teamId: string, moves = !shared) => {
-    if (!moves) return setInviting(teamId);
-    change.mutate({ projectId, to: teamId }, { onSuccess: () => setInviting(teamId) });
-  };
+  // Everybody else stops getting changes, so this asks first.
+  const choose = (to: ProjectPlace) => (shared || to === "device" ? setLeaving({ to }) : moveTo(to));
   const invitedTeam = owned.find((team) => team.accountId === inviting);
-  const staysShared = leaving && isTeamPlace(leaving);
 
   return (
     <Stack gap="xs" w="full">
@@ -174,8 +173,7 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           place={place}
           canSubscribe={canSubscribe}
           disabled={pending || Boolean(movingTo)}
-          // Teammates stop getting changes, so leaving a team asks first.
-          onChoose={shared ? setLeaving : moveTo}
+          onChoose={choose}
           onNewTeam={() => setCreatingTeam(true)}
         />
       ) : (
@@ -206,41 +204,26 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           key={invitedTeam.accountId}
           login={login}
           team={{ id: invitedTeam.accountId, name: invitedTeam.name }}
-          // While the project still moves to the team, a link cannot name it yet.
-          projectId={account.teamProjects?.[projectId] === invitedTeam.accountId ? projectId : undefined}
+          projectId={projectId}
+          moving={account.teamProjects?.[projectId] !== invitedTeam.accountId}
           onClose={() => setInviting(undefined)}
         />
       )}
       {leaving && (
-        <DeleteConfirmationModal
-          open
+        <LeavePlace
+          projectName={projectName}
+          from={place}
+          to={leaving.to}
+          placeName={placeName}
+          onConfirm={() => (leaving.invite ? moveAndInvite(leaving.to) : moveTo(leaving.to))}
           onClose={() => setLeaving(undefined)}
-          onDelete={() => moveTo(leaving)}
-          headline={
-            staysShared
-              ? t("cloudPlace.confirmMove", {
-                  defaultValue: "Move {{name}} to {{place}}?",
-                  name: projectName,
-                  place: placeName(leaving),
-                })
-              : t("cloudPlace.confirmStop", { defaultValue: "Stop sharing {{name}}?", name: projectName })
-          }
-          notificationText={t("cloudPlace.leaveEffect", {
-            defaultValue: "{{team}} stops getting changes. Everyone keeps the copy they have.",
-            team: placeName(place),
-          })}
-          buttonText={
-            staysShared
-              ? t("cloudPlace.move", { defaultValue: "Move" })
-              : t("cloudPlace.stop", { defaultValue: "Stop sharing" })
-          }
         />
       )}
       {creatingTeam && (
         <NewTeamDialog
           login={login}
           onClose={() => setCreatingTeam(false)}
-          onCreated={(teamId) => continueWithTeam(teamId)}
+          onCreated={shareWith}
           onNeedsPayment={canSubscribe ? (teamId) => subscribeFor({ kind: "team", teamId }) : undefined}
         />
       )}
@@ -250,8 +233,10 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           goal={subscribing.goal}
           onClose={() => setSubscribing(undefined)}
           onSubscribed={(done) => {
-            if (done.kind === "devices") moveTo("you");
-            if (done.kind === "team" && done.teamId) continueWithTeam(done.teamId, subscribing.moves);
+            if (done.kind === "devices") return shared ? setLeaving({ to: "you" }) : move("you");
+            if (done.kind !== "team" || !done.teamId) return;
+            if (subscribing.confirmed) moveAndInvite(done.teamId);
+            else shareWith(done.teamId);
           }}
         />
       )}

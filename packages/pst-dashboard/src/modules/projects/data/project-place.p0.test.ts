@@ -45,3 +45,18 @@ test("the place cannot change before Cloud has answered, after sign-out or witho
   // Access through an owned team is enough.
   expect(canChangePlace({ ...account, features: { relay: false } } as AccountStatus, "scratchpad")).toBe(true);
 });
+
+test("a team project counts as the team's until that team has answered, and nobody can move it", () => {
+  for (const change of [
+    { cloudProjectsLoaded: false, teamProjects: undefined, teamAccounts: undefined },
+    { teamProjectsLoaded: false, teamProjects: { brief: "client" } },
+  ]) {
+    const waiting = { ...account, ...change } as AccountStatus;
+    expect(["website", "journal", "scratchpad"].map((id) => projectPlace(waiting, id))).toEqual([
+      "studio",
+      "you",
+      "device",
+    ]);
+    expect(canChangePlace(waiting, "website")).toBe(false);
+  }
+});
