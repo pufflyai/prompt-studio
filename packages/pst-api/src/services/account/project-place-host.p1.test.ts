@@ -15,7 +15,7 @@ let service: ReturnType<typeof Bun.serve>;
 let rosters: Record<string, Roster>;
 let unreadable: string[];
 let move: (projectId: string) => Response;
-let enroll: (url: URL) => void;
+let enroll: (url: URL) => Response | undefined;
 let deviceId: string;
 let teams: { accountId: string; name: string; role: "owner" | "member"; features: { relay: boolean } }[];
 
@@ -25,7 +25,7 @@ beforeEach(async () => {
   teams = [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }];
   unreadable = [];
   move = () => Response.json({ state: "moved" });
-  enroll = () => {};
+  enroll = () => undefined;
   service = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -36,7 +36,8 @@ beforeEach(async () => {
       if (unreadable.includes(pathname) || unreadable.includes(accountId)) return new Response("", { status: 502 });
       const project = /^\/v1\/workbenches\/([^/]+)\/move$/.exec(pathname)?.[1];
       if (project) return move(project);
-      if (request.method === "POST" && pathname.startsWith("/v1/workbenches/")) enroll(url);
+      const enrolled = request.method === "POST" && pathname.startsWith("/v1/workbenches/") && enroll(url);
+      if (enrolled) return enrolled;
       const answers: Record<string, unknown> = {
         "/v1/teams": teams,
         "/v1/account": { features: { relay: true }, projectDeletion: true },
@@ -97,6 +98,17 @@ test("a later choice counts more than a share whose answer was lost", async () =
   expect(host.synced().map(({ workbenchId }) => workbenchId)).toEqual([id]);
 });
 
+test("a project that is still moving keeps syncing when the person wants it only here", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  await host.account.moveProject(id);
+  rosters.person = [{ workbenchId: id }];
+  await host.account.refresh();
+  enroll = ({ pathname }) => (pathname.endsWith("/remove") ? new Response("", { status: 409 }) : undefined);
+  await expect(host.account.stopProjectSync(id)).rejects.toThrow("still moving to another place");
+  await host.account.refresh();
+  expect(host.synced()).toMatchObject([{ accountId: "person", workbenchId: id }]);
+});
+
 test("a share that failed leaves the project local, also when Cloud did not say why", async () => {
   const { id } = await host.projects.create({ name: "Plans" });
   await expect(host.account.canApproveSession(id, true)).resolves.toBe(true);
@@ -110,6 +122,7 @@ test("a share that failed leaves the project local, also when Cloud did not say 
   let enrolled: string | null = "nothing asked";
   enroll = (url) => {
     enrolled = url.searchParams.get("accountId");
+    return undefined;
   };
   await host.account.syncProject(id);
   expect(enrolled).toBeNull();
@@ -169,8 +182,10 @@ test("asking for new projects brings those of a new team and of a team that was 
   expect((await host.account.status()).teamProjects).toEqual({ shared: "guests" });
   expect(await listed()).toEqual({ shared: "guests", second: "guests" });
 
-  unreadable = ["studio"];
-  await expect(host.account.listTeams(undefined, true)).rejects.toThrow("Could not get the newest projects");
+  for (const failing of ["studio", "/v1/workbenches"]) {
+    unreadable = [failing];
+    await expect(host.account.listTeams(undefined, true)).rejects.toThrow("Could not get the newest projects");
+  }
   unreadable = [];
   expect(await host.account.listTeams(undefined, true)).toHaveLength(2);
 });

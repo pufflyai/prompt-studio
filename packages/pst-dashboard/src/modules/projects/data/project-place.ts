@@ -66,6 +66,7 @@ export const useChangePlace = () => {
     gcTime: Number.POSITIVE_INFINITY,
     // Moving a project hours later, when the network returns, would surprise the person.
     networkMode: "always",
+    onMutate: ({ projectId }: PlaceChange) => ({ from: projectPlace(account, projectId) }),
     async mutationFn({ projectId, to }: PlaceChange) {
       const actions = getRuntimeApiClient(runtime).account;
       let state: "moved" | "moving" = "moved";
@@ -87,6 +88,7 @@ export const useProjectPlace = (projectId: string) => {
     filters: { mutationKey },
     select: ({ state }) => ({
       ...(state.variables as PlaceChange),
+      from: (state.context as { from: ProjectPlace } | undefined)?.from,
       status: state.status,
       result: state.data,
       error: state.error,
@@ -96,9 +98,9 @@ export const useProjectPlace = (projectId: string) => {
     for (const mutation of cache.findAll({ mutationKey }))
       if (matches(mutation.state.variables as PlaceChange, mutation.state.status)) cache.remove(mutation);
   };
-  const isReached = (change: PlaceChange & { status: MutationStatus }) =>
-    change.status !== "pending" && projectPlace(account, change.projectId) === change.to;
-  // A project can leave the place again later, on another device. Its old change must not come back then.
+  // A failed request can still have moved the project. One that only asked to stay where it was proves nothing.
+  const isReached = ({ projectId: id, from, to, status }: (typeof changes)[number]) =>
+    projectPlace(account, id) === to && (status === "success" || (status === "error" && from !== to));
   const reached = changes
     .filter(isReached)
     .map((change) => change.projectId)
@@ -111,8 +113,10 @@ export const useProjectPlace = (projectId: string) => {
   }, [reached]);
 
   const own = changes.filter((change) => change.projectId === projectId);
-  const latest = own.at(-1);
-  const change = latest?.status !== "pending" && own.some(isReached) ? undefined : latest;
+  const settled = own.some(isReached) ? [] : own;
+  const change = own.at(-1)?.status === "pending" ? own.at(-1) : settled.at(-1);
+  // A refused choice does not stop an earlier move.
+  const accepted = settled.filter(({ status }) => status === "success").at(-1);
   const pending = change?.status === "pending";
   return {
     account,
@@ -121,7 +125,7 @@ export const useProjectPlace = (projectId: string) => {
     pending,
     unconfirmed: isPlaceUnconfirmed(account, projectId),
     /** Cloud finishes this move by itself. Until then the project syncs in its current place. */
-    movingTo: change?.result === "moving" ? change.to : undefined,
+    movingTo: !pending && accepted?.result === "moving" ? accepted.to : undefined,
     error: change?.status === "error" ? change.error : undefined,
     dismissError: () => forget((change, status) => status === "error" && change.projectId === projectId),
   };
