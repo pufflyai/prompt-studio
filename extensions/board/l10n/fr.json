@@ -1,0 +1,9 @@
+{
+  "board.resolve": "Résoudre les tableaux partagés",
+  "board.access": "Vérifier l’accès au tableau partagé",
+  "board.board": "Tableau",
+  "board.boards": "Tableaux",
+  "board.save": "Enregistrer la forme",
+  "board.watch": "Suivre le tableau",
+  "board.open": "Ouvrir le tableau"
+}
