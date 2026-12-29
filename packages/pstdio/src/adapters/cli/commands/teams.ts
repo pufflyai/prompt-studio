@@ -63,6 +63,25 @@ export const teamsCommand = {
         print(await apiClient().account.writeTeamMembership({ op: "inviteCode", accountId }));
       })
       .command(
+        "invite-link <accountId>",
+        "Create a link that several people can use to join a team",
+        (command) =>
+          team(command).option("reset", {
+            type: "boolean",
+            default: false,
+            describe: "Stop every earlier link of this team",
+          }),
+        async ({ accountId, reset }) => {
+          print(
+            await apiClient().account.writeTeamMembership({
+              op: "inviteLink",
+              accountId,
+              ...(reset && { reset }),
+            }),
+          );
+        },
+      )
+      .command(
         "invite <accountId> <email>",
         "Create an invitation to share privately",
         (command) => team(command).positional("email", { type: "string", demandOption: true }),

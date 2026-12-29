@@ -11,6 +11,7 @@ import {
   teamInvitationSchema,
   teamInvitationViewSchema,
   teamInviteCodeSchema,
+  teamInviteLinkSchema,
   teamInviteSecretSchema,
   teamMemberSchema,
   teamOwnershipOfferSchema,
@@ -137,6 +138,18 @@ export const createNativeTeamMembership = (input: {
             }
             case "inviteCode":
               return createdTeamInviteCodeSchema.parse(await call(`${teamPath(request.accountId)}/invite-codes`, {}));
+            case "inviteLink": {
+              const { workbenchId, reset } = request;
+              return teamInviteLinkSchema.parse(
+                await call(`${teamPath(request.accountId)}/invite-links`, { workbenchId, reset }).catch((error) => {
+                  if (!(error instanceof ManagerRequestDenied)) throw error;
+                  if (error.status === 409) throw new AccountRequestError("This project is not in the team");
+                  if ([404, 405].includes(error.status))
+                    throw new AccountRequestError("This Cloud service cannot create invite links yet");
+                  throw error;
+                }),
+              );
+            }
             case "acceptInviteCode":
               return joinedTeamSchema.parse(await call("/v1/team-invitations/accept", { secret: request.code }));
             case "invite":
