@@ -23,8 +23,7 @@ const setup = () => {
       ref: { kind: "page", id, extensionId: "test" },
       modeId: id === "other" ? "other" : "project",
       path: id,
-      main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "document" },
     });
   const navigate = (id: string) =>
     workbench.pageLocations.navigate({ kind: "page", page: { kind: "page", id, extensionId: "test" } });

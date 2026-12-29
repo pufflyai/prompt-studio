@@ -94,7 +94,6 @@ test("moving a webview between panels preserves its browsing context", async ({ 
     }, project.id);
     await page.goto(`/projects/${project.id}/extensions/test.webview-host/host`);
     const tab = page.getByRole("tab", { name: "Host page", exact: true });
-    await expect(tab).toBeVisible();
     const element = page.locator('iframe[title="Host page"]');
     await expect(element).toBeVisible();
     await expect(element.contentFrame().getByRole("heading", { name: "Host contract" })).toBeVisible();
@@ -102,7 +101,8 @@ test("moving a webview between panels preserves its browsing context", async ({ 
     expect(frame).toBeTruthy();
     await frame!.evaluate(() => Reflect.set(window, "placementMarker", "original context"));
     for (const destination of ["Side", "Main"]) {
-      await tab.click({ button: "right" });
+      if (destination === "Side") await page.getByRole("button", { name: "Page actions" }).click();
+      else await tab.click({ button: "right" });
       await page.getByRole("menuitem", { name: `Move to ${destination}`, exact: true }).click();
       await expect(
         page
@@ -111,8 +111,8 @@ test("moving a webview between panels preserves its browsing context", async ({ 
       ).toBeVisible();
       expect(frame!.isDetached()).toBe(false);
       expect(await frame!.evaluate(() => Reflect.get(window, "placementMarker"))).toBe("original context");
-      await expect(tab).toBeVisible();
       if (destination === "Side") {
+        await expect(tab).toBeVisible();
         await expect(page.getByTestId("workbench-side-panel-attached")).toBeVisible();
         await page.getByRole("button", { name: "Float Side Panel", exact: true }).click();
         await page.getByRole("button", { name: "Reattach Side Panel", exact: true }).click();

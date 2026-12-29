@@ -1,13 +1,7 @@
-import type {
-  NavigationTargetPage,
-  PageLocation,
-  PageParamValue,
-  PageRef,
-  PlacementIdentity,
-  ResourceRef,
-} from "@pstdio/sdk/extensions";
+import type { NavigationTargetPage, PageLocation, PageParamValue, PageRef, ResourceRef } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import type { NavigationTreeRegistry } from "../../registries/navigation/navigation-tree-registry";
-import type { WorkbenchPageRegistry, WorkbenchPageRuntimeState } from "../../registries/pages/page-registry";
+import type { WorkbenchPageContentState, WorkbenchPageRegistry } from "../../registries/pages/page-registry";
 import type { WorkbenchStore } from "../../shared/store/workbench-store";
 import type { NavigationLevelModes } from "./navigation-level";
 
@@ -113,15 +107,14 @@ export interface WorkbenchPageLocationController {
   /** Select a section of the active page. Omit the section for the page's default one. */
   selectTab(tab: string | undefined): void;
   replay(location: PageLocation): WorkbenchPageNavigationResult;
-  /** Update Main's route after selecting a view already in its current tray. */
-  select(location: PageLocation): WorkbenchPageNavigationResult;
+  /** Updates what the open page points at, such as a new position, without a history entry. */
+  updateLocation(location: PageLocation): WorkbenchPageNavigationResult;
   navigateToParent(): WorkbenchPageNavigationResult;
   /** Shows the project's navigation root. From an app mode, first returns to the last project page. */
   navigateToProject(): void;
   /** Returns to where the user was before the active mode, or to the project when that is unknown. */
   navigateToPreviousMode(): void;
   navigateToDefaultPage(): WorkbenchPageNavigationResult;
-  closePlacement(identity: PlacementIdentity): WorkbenchPageNavigationResult;
   removeResource(resource: ResourceRef, retained: readonly PlacementIdentity[], placementsChanged?: boolean): void;
   goBack(): void;
   goForward(): void;
@@ -137,6 +130,6 @@ export interface ResolvedPageLocation {
   pageId: string;
   location: PageLocation;
   open?: NavigationTargetPage["open"];
-  pageStates?: Readonly<Record<string, WorkbenchPageRuntimeState>>;
+  pageStates?: Readonly<Record<string, WorkbenchPageContentState>>;
   consumeRemembered?: PageLocation;
 }

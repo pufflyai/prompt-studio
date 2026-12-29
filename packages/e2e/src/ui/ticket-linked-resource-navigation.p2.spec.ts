@@ -53,8 +53,8 @@ test("ticket resource badges keep keyboard navigation after a linked session is 
         sent.url().includes("file-tree.tree.body/execute") && (sent.postData() ?? "").includes(attempt.workspace.id),
     );
     await page.keyboard.press("Space");
-    // A workspace previews its declared Files landing in Side, and that tab carries the workspace actions.
-    const workspaceTab = sideTabs.getByRole("tab", { name: "Files", exact: true });
+    // The tab of the workspace opens on Files and carries the workspace actions.
+    const workspaceTab = sideTabs.getByRole("tab", { name: attempt.workspace.workspace_shorthand, exact: true });
     await expect(workspaceTab).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(new URL(board, uiOrigin).href);
     await workspaceTab.click({ button: "right" });

@@ -73,7 +73,7 @@ const ModePageContent = (props: { input: WorkbenchPanelRenderInput; page: GuideP
         Mode-owned Sidenav: <strong>{page.modeId === "project" ? "Northstar navigation" : "Session S-104"}</strong>
       </Text>
       <Text>
-        Page-owned content: <strong>{page.pageContribution}</strong> in Secondary and this panel in Main
+        Page-owned content: <strong>{page.pageContribution}</strong> in the panel beside this content
       </Text>
       <HStack gap="sm" flexWrap="wrap">
         {page.links.map((link) => (
@@ -130,14 +130,14 @@ const registerModeSidenav = (workbench: WorkbenchCore, modeId: GuidePage["modeId
 };
 const registerPage = (workbench: WorkbenchCore, page: GuidePage) => {
   const mainId = `host.${page.id}.main`;
-  const sidenavId = `host.${page.id}.sidenav`;
+  const menuId = `host.${page.id}.menu`;
   workbench.views.registerView({
     id: mainId,
     title: page.title,
     body: { kind: "react", render: (input) => <ModePageContent input={input} page={page} /> },
   });
   workbench.views.registerView({
-    id: sidenavId,
+    id: menuId,
     title: page.pageContribution,
     body: {
       kind: "react",
@@ -150,34 +150,23 @@ const registerPage = (workbench: WorkbenchCore, page: GuidePage) => {
       ),
     },
   });
+  workbench.viewMenus.registerViewMenu({
+    id: menuId,
+    ownerViewId: mainId,
+    viewId: menuId,
+    side: "right",
+    hiddenByDefault: false,
+  });
   workbench.pages.registerPage({
     id: `host.${page.id}`,
     ref: page.ref,
     title: page.title,
     path: page.path,
     modeId: page.modeId,
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: mainId,
-      },
-      cardinality: "one",
+      id: mainId,
     },
-    slots: [
-      {
-        id: "tools",
-        region: "secondary",
-        item: {
-          kind: "view",
-          view: {
-            kind: "view",
-            id: sidenavId,
-          },
-          presence: "open",
-        },
-      },
-    ],
   });
 };
 export const createModeContributionWorkbench = () => {

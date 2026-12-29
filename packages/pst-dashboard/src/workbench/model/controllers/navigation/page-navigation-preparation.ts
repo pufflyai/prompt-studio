@@ -7,7 +7,6 @@ import { getOwnedPlacementPreparation } from "../../registries/placements/owned-
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getPageLocationPreparation } from "../page-location/page-location-preparation";
 import type { ResolvedPageLocation } from "../page-location/page-location-types";
-import { preparePageLanding } from "../page-runtime/page-panel-view";
 
 type PageState = WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>;
 const requireProject = (state: PageState) => {
@@ -41,16 +40,13 @@ const restorePageOwners = (
   const shell = getOwnedPlacementPreparation(core.shellPlacements);
   const mode = getOwnedPlacementPreparation(core.modePlacements);
   const nextShell = shell.restore?.(context, shellState, placementContext(state)) ?? shellState;
-  const restored = state.activeModeId === page.modeId ? modeState : (mode.restore?.(context, modeState) ?? modeState);
-  const landing = preparePageLanding(page, core.modePlacements, restored, resolved);
-  const nextMode = landing?.state ?? restored;
+  const nextMode = state.activeModeId === page.modeId ? modeState : (mode.restore?.(context, modeState) ?? modeState);
   return {
     mode: nextMode,
     shell: nextShell,
     placements: {
       shell: shell.resolve(undefined, nextShell),
       mode: mode.resolve(page.modeId, nextMode),
-      ...(landing ? { landing: landing.identity } : {}),
     },
   };
 };
@@ -73,7 +69,6 @@ export const preparePageNavigation = (
       resource: resolved.location.resource,
       section: resolved.location.section,
       position: resolved.location.position,
-      open: resolved.open,
       action: "preparePageNavigation",
     },
     current,

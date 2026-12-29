@@ -1,8 +1,8 @@
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore } from "../../model";
 import { presentedWidgetId } from "../../model/controllers/resource-viewers/presented-widget";
 import { currentViewerSource } from "../../model/controllers/resource-viewers/viewer-source";
 import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
+import type { PlacementIdentity } from "../../model/registries/layout/placement-identity";
 import { createUnsavedChangesReporter } from "../../model/registries/layout/placement-unsaved-changes";
 import { isWorkbenchRetiring } from "../../model/workbench-required-work";
 import { liveControls } from "../../renderers/controls/live-controls";

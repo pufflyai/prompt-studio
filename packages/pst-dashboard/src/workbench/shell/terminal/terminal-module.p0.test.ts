@@ -53,15 +53,10 @@ const openPrimaryWorkspace = async (workbench: ReturnType<typeof setup>, panelId
         },
       ],
     },
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: panelId,
-      },
-      cardinality: "one",
+      id: panelId,
     },
-    slots: [],
   });
   workbench.pageLocations.setProject("project-1");
   workbench.pageLocations.navigate({
@@ -95,10 +90,7 @@ describe("createWorkbenchTerminalModule", () => {
     });
     expect(workbench.shell.getRegionState("secondary").open).toBe(true);
   });
-  test.each([
-    "main",
-    "side",
-  ] as const)("adding a terminal to the %s panel keeps the secondary panel closed", async (region) => {
+  test("adding a terminal to the side panel keeps the secondary panel closed", async () => {
     const workbench = setup();
     workbench.shell.setRegionOpen("secondary", false);
     const terminalPanelId = shellPlacementContributionId(WORKBENCH_TERMINAL_WIDGET_ID);
@@ -106,11 +98,11 @@ describe("createWorkbenchTerminalModule", () => {
     const unsubscribe = workbench.layout.store.subscribe(() => {
       observed.push(workbench.layout.listPanelInstances("secondary").length);
     });
-    const add = workbench.composition.panelsFor(region).addable.find((panel) => panel.panelId === terminalPanelId);
+    const add = workbench.composition.panelsFor("side").addable.find((panel) => panel.panelId === terminalPanelId);
     await add?.open?.();
     unsubscribe();
     expect(observed.every((count) => count === 0)).toBe(true);
-    const widgets = workbench.layout.getLayout().regions[region].widgets;
+    const widgets = workbench.layout.getLayout().regions.side.widgets;
     expect(widgets.some((placement) => placement.viewId === WORKBENCH_TERMINAL_WIDGET_ID)).toBe(true);
     expect(workbench.shell.getRegionState("secondary").open).toBe(false);
   });
@@ -201,6 +193,7 @@ describe("createWorkbenchTerminalModule", () => {
     });
     await openPrimaryWorkspace(workbench, "test.primary-workspace", workspaceResource);
     workbench.layout.openPanel("test.active-workspace", { resource: activeWorkspaceResource });
+    workbench.focus.setActiveRegion("side");
     await workbench.commands.executeCommand(WORKBENCH_TERMINAL_OPEN_COMMAND_ID);
     const terminal = workbench.layout
       .getLayout()

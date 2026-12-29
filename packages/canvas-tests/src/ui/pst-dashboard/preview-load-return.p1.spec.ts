@@ -17,11 +17,5 @@ test("leaving during preview loading starts a fresh working preview on return", 
   await expect(preview.getByLabel("Pending loads")).toHaveText("1");
   await preview.getByRole("button", { name: "Finish loading", exact: true }).click();
   await expect(guest.getByText("Preview ready", { exact: true })).toBeVisible();
-  await preview.getByRole("button", { name: "Pin canvas", exact: true }).click();
-  await guest.getByRole("textbox", { name: "Preview draft" }).fill("Keep this pinned canvas");
-  await preview.getByRole("button", { name: "Home", exact: true }).click();
-  await expect(preview.getByText("Home content", { exact: true })).toBeVisible();
-  await preview.getByRole("button", { name: "Canvas", exact: true }).click();
-  await expect(guest.getByRole("textbox", { name: "Preview draft" })).toHaveValue("Keep this pinned canvas");
   await expect(preview.getByLabel("Pending loads")).toHaveText("0");
 });

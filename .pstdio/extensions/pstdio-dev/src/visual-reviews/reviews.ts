@@ -1,0 +1,56 @@
+import { createHash } from "node:crypto";
+import { commentLimit, type Decision, type Evidence } from "./types";
+
+export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+export const manifest = "visual-reviews/gallery.json";
+export const imagePath = (hash: string) => {
+  if (!/^[a-f0-9]{64}$/.test(hash)) throw new Error("Invalid screenshot ID.");
+  return `visual-reviews/${hash}.txt`;
+};
+
+export const screenshot = (value: string, hash: string) => {
+  if (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value) || digest(value) !== hash)
+    throw new Error("The screenshot is missing or damaged. Import the gallery again.");
+  return value;
+};
+
+const label = (value: unknown) => {
+  if (typeof value !== "string" || !value.trim()) throw new Error("Missing gallery text.");
+  return value;
+};
+
+export const catalog = (rows: unknown) => {
+  if (!Array.isArray(rows) || rows.length > 100) throw new Error("Expected a gallery of up to 100 pull requests.");
+  const seen = new Set<number>();
+  return rows.map(({ pr, title, description, source, images }: Evidence) => {
+    if (!Number.isSafeInteger(pr) || pr < 1 || seen.has(pr)) throw new Error("Invalid or duplicate pull request.");
+    seen.add(pr);
+    if (!Array.isArray(images) || !images.length) throw new Error(`No screenshots for PR #${pr}.`);
+    const evidence = {
+      pr,
+      title: label(title),
+      description: label(description),
+      source: label(source),
+      images: images.map((item) => {
+        imagePath(item.hash);
+        return { hash: item.hash, label: label(item.label) };
+      }),
+    };
+    return { ...evidence, fingerprint: digest(JSON.stringify(evidence)) };
+  });
+};
+
+export const decisionFor = (
+  rows: ReturnType<typeof catalog>,
+  fingerprint: string,
+  status: string,
+  comment?: string,
+): Decision => {
+  if (!rows.some((row) => row.fingerprint === fingerprint))
+    throw new Error("The evidence changed. Check the latest screenshots before reviewing.");
+  if (status === "approved") return { status };
+  if (status !== "rejected") throw new Error("Choose approve or reject.");
+  const reason = comment?.trim();
+  if (!reason || reason.length > commentLimit) throw new Error(`Enter a comment of 1–${commentLimit} characters.`);
+  return { status, comment: reason };
+};

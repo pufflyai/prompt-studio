@@ -14,12 +14,12 @@ test("a resource link transfers its independent viewer into Main and applies its
 });
 
 test("a resource link brings its moved page viewer into Main with the requested section", async () => {
-  const { w, openMain } = createResourceViewerFixture({ tabs: true });
+  const { w, openMain } = createResourceViewerFixture();
   await openMain("x");
-  w.movePanel(w.layout.getActivePanel("main")!.instanceId, "side");
+  w.movePanel(w.pages.getContent()!.widgetId, "side");
   await openMain("y");
   await w.navigation.openPage({ page: viewerPage("reader"), resource: viewerResource("x"), section });
-  expect(w.pages.getContent()?.section ?? w.layout.getActivePanel("main")?.section).toEqual(section);
+  expect(w.pages.getContent()?.section ?? w.pages.getContent()?.section).toEqual(section);
   expect(w.layout.listPanelInstances("side")).toHaveLength(0);
 });
 
@@ -79,27 +79,6 @@ test("a denied duplicate draft replacement preserves its caller and target", asy
   expect(w.pages.store.getState().location).toBe(location);
   expect(w.pages.getContent()?.resource?.id).toBe("draft");
   expect(side()?.section).toBeUndefined();
-});
-
-test("selecting a retained Main document restores that viewer's source coordinates", async () => {
-  const { w } = createResourceViewerFixture({ tabs: true, document: true });
-  w.pageLocations.navigate({
-    kind: "page",
-    page: viewerPage("reader"),
-    resource: document("a"),
-    position: { line: 3 },
-    open: "pin",
-  });
-  const first = w.layout.getActivePanel("main")!;
-  await w.navigation.openPage({
-    page: viewerPage("reader"),
-    resource: document("b"),
-    position: { line: 7 },
-    open: "pin",
-  });
-  w.layout.activatePanel(first.instanceId);
-  expect(w.pages.store.getState().location?.position).toEqual({ line: 3 });
-  expect(w.layout.getActivePanel("main")?.position).toEqual({ line: 3 });
 });
 
 test("compound navigation transfers resources and selects its final page", async () => {

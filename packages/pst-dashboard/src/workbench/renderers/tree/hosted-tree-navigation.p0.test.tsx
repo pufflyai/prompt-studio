@@ -8,7 +8,7 @@ import {
   type TreeViewSection,
   type WorkbenchPanelInstance,
 } from "../../model";
-import { viewerHostKey } from "../../model/controllers/resource-viewers/viewer-host-continuity";
+import { openDroppedPage } from "../../model/controllers/composition/panel-page-drop";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
 import { resolvePanelMenuRegionState } from "../../shell/panel-menu/panel-menu-placements";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -16,7 +16,7 @@ import { TestEnvironment } from "../environment.fixture";
 import { ViewContent } from "../view-content";
 import { installViewPanelPage } from "../view-panel-page.fixture";
 import { useTreePresentationState, useTreeViewState } from "./tree-presentation-state";
-import { openTreeTab } from "./tree-tab-drop";
+import { treePageTarget } from "./tree-tab-drop";
 import { createTreeNavigator } from "./tree-view";
 import { useTreeData } from "./use-tree-data";
 import { resolveTreeHostRegion, useTreeNavigationState } from "./use-tree-navigation-state";
@@ -32,7 +32,7 @@ const file = (path: string) => ({
 });
 
 // A Files page like pstdio.workspaces: its file view owns a Files tree menu whose rows target documents.
-const filesWorkbench = (resourceMenu = false, tabs = false, content?: RegisteredWorkbenchView["content"]) => {
+const filesWorkbench = (resourceMenu = false, content?: RegisteredWorkbenchView["content"]) => {
   const w = createWorkbench({ initialSidePanelMode: "attached" });
   w.modes.registerMode({ id: "project", activate() {} });
   w.views.registerView({ id: "file", title: "file", content, body: { kind: "react", render: () => null } });
@@ -78,10 +78,7 @@ const filesWorkbench = (resourceMenu = false, tabs = false, content?: Registered
     ref: page("home"),
     path: "",
     modeId: "project",
-    main: tabs
-      ? { kind: "panels" }
-      : { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "home" },
   });
   w.pages.registerPage({
     id: "files",
@@ -92,8 +89,7 @@ const filesWorkbench = (resourceMenu = false, tabs = false, content?: Registered
     resource: { kinds: [kind] },
     document: { metadataKey: "path" },
     params: { focus: { type: "string" } },
-    main: { kind: "view", view: { kind: "view", id: "file" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "file" },
   });
   w.pageLocations.setProject("project");
   w.pageLocations.navigate({ kind: "page", page: page("home") });
@@ -217,7 +213,7 @@ for (const region of ["side", "secondary"] as const)
       extensionId: "example",
       children: [{ kind: "panel", id, side: "left", defaultOpen: true, view: { kind: "view", id } }, { kind: "body" }],
     });
-    const w = filesWorkbench(false, false, panel("navigator"));
+    const w = filesWorkbench(false, panel("navigator"));
     let tree: Parameters<Parameters<typeof MenuTree>[0]["capture"]>[0] | undefined;
     w.views.registerView({
       id: "example.view.navigator",
@@ -287,14 +283,7 @@ const openFolder = async (w: ReturnType<typeof filesWorkbench>, open: PageOpenIn
       "workspace-view": { type: "string", default: "folder", values: ["folder"] },
       focus: { type: "string" },
     },
-    main: { kind: "panels", landing: "files" },
-    slots: [
-      {
-        id: "files",
-        region: "main",
-        item: { kind: "view", view: { kind: "view", id: "file" }, presence: "open" },
-      },
-    ],
+    view: { kind: "view", id: "file" },
   });
   await w.navigation.openTarget({
     kind: "page",
@@ -317,95 +306,16 @@ const openFolder = async (w: ReturnType<typeof filesWorkbench>, open: PageOpenIn
   return { owner, openFile };
 };
 
-for (const source of ["home", "folder", "side"] as const)
-  test(`dropping a folder document into Main preserves its tray and viewer (${source})`, async () => {
-    const w = filesWorkbench(false, true);
-    try {
-      const { openFile } = await openFolder(w);
-      if (source === "folder")
-        await w.navigation.openTarget({
-          kind: "page",
-          page: page("folder"),
-          resource: { type: "workspace", id: "project-folder", extensionId: "example" },
-        });
-      else await openTreeTab(w, { kind: "page", page: page("files"), resource: file("existing.ts") }, "main");
-      if (source === "side") await openFile();
-      const before = w.layout.getLayout();
-      const location = w.pages.store.getState().location;
-      const side = before.regions.side.widgets[0]!;
-      const host = source === "side" ? viewerHostKey(w, side.widgetId) : undefined;
-      await openTreeTab(
-        w,
-        {
-          kind: "page",
-          page: page("folder"),
-          resource: file("src/app.ts"),
-          position: { line: 3 },
-          params: { focus: "retained" },
-        },
-        "main",
-      );
-      const main = w.layout.getLayout().regions.main.widgets;
-      expect(w.pages.store.getState().location).toEqual(location);
-      expect(main).toHaveLength(before.regions.main.widgets.length + 1);
-      for (const previous of before.regions.main.widgets)
-        expect(main.find((item) => item.widgetId === previous.widgetId)).toEqual(previous);
-      const document = main.find((item) => item.resource?.metadata?.path === "src/app.ts")!;
-      expect(document).toMatchObject({
-        resource: file("src/app.ts"),
-        tabRetention: "persistent",
-        position: { line: 3 },
-        pageContext: { page: page("folder"), params: { focus: "retained" } },
-      });
-      if (source === "side") {
-        if (!host) throw new Error("Expected the Side document's live viewer host");
-        expect(w.layout.getLayout().regions.side.widgets).toHaveLength(0);
-        expect(viewerHostKey(w, document.widgetId)).toBe(host);
-      }
-      const opened = Promise.withResolvers<void>();
-      const subscription = w.navigation.onDidOpenTarget(() => opened.resolve());
-      try {
-        createTreeNavigator({
-          workbench: w,
-          treeViewId: "tree",
-          hostRegion: "main",
-          owner: document,
-          onOpenResourceError: opened.reject,
-        })({
-          nodeId: "src/other.ts",
-          intent: { id: "target", payload: { kind: "page", page: page("folder"), resource: file("src/other.ts") } },
-        });
-        await opened.promise;
-      } finally {
-        subscription.dispose();
-      }
-      expect(w.pages.store.getState().location).toEqual(location);
-      expect(w.layout.getLayout().regions.main.widgets).toHaveLength(main.length);
-      expect(
-        w.layout.getLayout().regions.main.widgets.find((item) => item.widgetId === document.widgetId),
-      ).toMatchObject({
-        resource: file("src/other.ts"),
-        tabRetention: "persistent",
-        pageContext: document.pageContext,
-      });
-    } finally {
-      await w.dispose();
-    }
-  });
-
 test("dropping a whole folder into Main keeps full-page navigation", async () => {
-  const w = filesWorkbench(false, true);
+  const w = filesWorkbench();
   try {
     await openFolder(w);
-    await openTreeTab(
-      w,
-      {
-        kind: "page",
-        page: page("folder"),
-        resource: { type: "workspace", id: "project-folder", extensionId: "example" },
-      },
-      "main",
-    );
+    const target = treePageTarget(w, {
+      kind: "page",
+      page: page("folder"),
+      resource: { type: "workspace", id: "project-folder", extensionId: "example" },
+    });
+    await openDroppedPage(w, target!);
     expect(w.pages.store.getState().activePageId).toBe("folder");
     expect(w.pages.store.getState().location?.resource?.metadata?.path).toBeUndefined();
   } finally {

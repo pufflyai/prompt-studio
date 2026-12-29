@@ -4,7 +4,7 @@ import type { WorkbenchLayout } from "../../registries/layout/layout-types";
 import { createWorkbench } from "../../workbench-core";
 import { createMemoryWorkbenchPageLocationBrowser } from "../page-location/page-location-memory";
 
-const createPanelWorkbench = (region: "secondary" | "side", owner: "shell" | "mode" | "page") => {
+const createPanelWorkbench = (region: "secondary" | "side", owner: "shell" | "mode") => {
   const saved = new Map<string | undefined, WorkbenchLayout>();
   const browser = createMemoryWorkbenchPageLocationBrowser();
   const workbench = createWorkbench({
@@ -23,7 +23,6 @@ const createPanelWorkbench = (region: "secondary" | "side", owner: "shell" | "mo
   const panelRefs = {
     shell: { kind: "shell-placement", id: "tool" },
     mode: { kind: "placement", extensionId: "test", id: "tool" },
-    page: { kind: "page-slot", page: page("workspace"), id: "tool" },
   } as const;
   const item: PageSlotItem = {
     kind: "binding",
@@ -44,8 +43,7 @@ const createPanelWorkbench = (region: "secondary" | "side", owner: "shell" | "mo
       ref: page(id),
       modeId: id === "sessions" ? "sessions" : "project",
       path: id,
-      main: { kind: "view", view: { kind: "view", id }, cardinality: "one" },
-      slots: owner === "page" && id === "workspace" ? [placement] : [],
+      view: { kind: "view", id },
     });
   if (owner === "shell") workbench.shellPlacements.registerPlacement(placement);
   if (owner === "mode")
@@ -59,7 +57,7 @@ const createPanelWorkbench = (region: "secondary" | "side", owner: "shell" | "mo
 };
 
 describe.each(["secondary", "side"] as const)("%s panel history", (region) => {
-  describe.each(["shell", "mode", "page"] as const)("%s-owned tabs", (owner) => {
+  describe.each(["shell", "mode"] as const)("%s-owned tabs", (owner) => {
     test.each([true, false])("Back and Forward preserve workspace subpanels with open=%s", async (open) => {
       const { browser, workbench, page, openPanel } = createPanelWorkbench(region, owner);
       workbench.pageLocations.setProject("project");

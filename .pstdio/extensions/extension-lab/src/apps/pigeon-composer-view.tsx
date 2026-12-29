@@ -1,6 +1,6 @@
 import type { ControlValueMap, ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
-import { l10n } from "@pstdio/sdk/extensions";
-import { composeView, defineComponentView } from "@pstdio/sdk/extensions/components";
+import { defineView, l10n } from "@pstdio/sdk/extensions";
+import { Controls } from "@pstdio/sdk/extensions/components";
 import { writeExampleState } from "../example-state";
 import { examplesChanged } from "../state-events";
 import { pigeonMessages } from "./pigeon-messages";
@@ -28,60 +28,65 @@ const sendDraft = async (ctx: ExtensionContextBase, values: ControlValueMap, com
 };
 
 /** Edits the saved draft, so closing the tab keeps it. The buttons get the current values with the click. */
-export const pigeonComposerView = defineComponentView({
+export const pigeonComposerView = defineView({
   id: "pigeon-composer",
   title: l10n("views.pigeonComposer", "New message"),
   icon: "pen-line",
-  presentation: composeView("controls", ({ notice, actions, fields, footer }) => (
-    <>
-      {notice}
-      {actions}
-      {fields}
-      {footer}
-    </>
-  )),
-  source: {
-    refreshEvents: [examplesChanged],
-    query: async (ctx) => {
-      const { draft } = await readPigeon(ctx);
-      return {
-        params: [
-          {
-            id: "to",
-            name: "To",
-            type: "tokens",
-            format: "email",
-            placeholder: "To",
-            hideLabel: true,
-            defaultValue: [],
-          },
-          { id: "subject", name: "Subject", type: "text", singleLine: true, hideLabel: true, defaultValue: "" },
-          { id: "body", name: "Message", type: "text", singleLine: false, hideLabel: true, rows: 16, defaultValue: "" },
-          {
-            id: "finish",
-            name: "Finish",
-            type: "actions",
-            hideLabel: true,
-            options: [
-              { id: "send", name: "Send", primary: true },
-              { id: "discard", name: "Discard draft" },
+  body: {
+    kind: "composed",
+    render: () => (
+      <Controls
+        refreshEvents={[examplesChanged]}
+        query={async (ctx) => {
+          const { draft } = await readPigeon(ctx);
+          return {
+            params: [
+              {
+                id: "to",
+                name: "To",
+                type: "tokens",
+                format: "email",
+                placeholder: "To",
+                hideLabel: true,
+                defaultValue: [],
+              },
+              { id: "subject", name: "Subject", type: "text", singleLine: true, hideLabel: true, defaultValue: "" },
+              {
+                id: "body",
+                name: "Message",
+                type: "text",
+                singleLine: false,
+                hideLabel: true,
+                rows: 16,
+                defaultValue: "",
+              },
+              {
+                id: "finish",
+                name: "Finish",
+                type: "actions",
+                hideLabel: true,
+                options: [
+                  { id: "send", name: "Send", primary: true },
+                  { id: "discard", name: "Discard draft" },
+                ],
+              },
             ],
-          },
-        ],
-        values: { ...draft, to: splitAddresses(draft.to) },
-      };
-    },
-    async onValueChange(ctx, { renderer, controlId, value, values }) {
-      if (controlId === "finish" && value === "send") return sendDraft(ctx, values, renderer.resource);
-      if (controlId === "finish") {
-        await savePigeon(ctx, { draft: emptyDraft });
-        if (renderer.resource) await ctx.resources.removed(renderer.resource);
-        return;
-      }
-      if (!(controlId in emptyDraft)) throw new Error("Unknown message field");
-      const text = Array.isArray(value) ? joinAddresses(value.map(String)) : String(value ?? "");
-      await writeExampleState(ctx.storage, "pigeon", [{ path: ["draft", controlId], value: text }]);
-      await ctx.events.emit(examplesChanged, { name: "pigeon" });
-    },
+            values: { ...draft, to: splitAddresses(draft.to) },
+          };
+        }}
+        onValueChange={async (ctx, { renderer, controlId, value, values }) => {
+          if (controlId === "finish" && value === "send") return sendDraft(ctx, values, renderer.resource);
+          if (controlId === "finish") {
+            await savePigeon(ctx, { draft: emptyDraft });
+            if (renderer.resource) await ctx.resources.removed(renderer.resource);
+            return;
+          }
+          if (!(controlId in emptyDraft)) throw new Error("Unknown message field");
+          const text = Array.isArray(value) ? joinAddresses(value.map(String)) : String(value ?? "");
+          await writeExampleState(ctx.storage, "pigeon", [{ path: ["draft", controlId], value: text }]);
+          await ctx.events.emit(examplesChanged, { name: "pigeon" });
+        }}
+      />
+    ),
   },
 });

@@ -29,8 +29,7 @@ export const library = definePage({
   path: libraryPageRef.id,
   icon: "file-code",
   mode: workbenchModes.project,
-  main: { kind: "view", presentation: "page", view: view.ref, cardinality: "one" },
-  slots: [],
+  view: view.ref,
 });
 export const detail = definePage({
   id: artifactPage.id,
@@ -39,12 +38,6 @@ export const detail = definePage({
   mode: workbenchModes.project,
   parent: library.ref,
   resource: { kinds: [artifact.ref] },
-  main: {
-    kind: "view",
-    presentation: "page",
-    view: view.ref,
-    cardinality: "one",
-    tab: { query: queryArtifactTitle, refreshEvents: [changedEvent] },
-  },
-  slots: [],
+  view: view.ref,
+  tab: { query: queryArtifactTitle, refreshEvents: [changedEvent] },
 });
