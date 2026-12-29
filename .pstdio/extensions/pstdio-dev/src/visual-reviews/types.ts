@@ -18,6 +18,5 @@ export interface Review extends Evidence {
 export interface ScreenshotProps {
   hash: string;
   label: string;
-  zoom: boolean;
   onReady: (hash: string) => void;
 }

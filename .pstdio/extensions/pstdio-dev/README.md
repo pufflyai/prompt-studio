@@ -4,11 +4,11 @@ This repository-local extension prepares Prompt Studio worktrees, controls isola
 
 ## Visual reviews
 
-Open **Visual reviews** in project navigation. Pick a pull request and use the screenshot labels, Back and Next, or the left and right arrow keys. Select **Actual size** to inspect details. Check the source revision before deciding.
+Open **Visual reviews** in project navigation. Pick a pull request and use the screenshot labels, Back and Next, or the left and right arrow keys. Choose **Maximize** to inspect the screenshot in a modal. Use the arrow keys to browse while it stays open. Press Escape or choose **Close** to return to the review. Check the source revision before deciding.
 
 **Approve** records approval for the entire displayed set. **Reject** requires a comment. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
 
-From the project root, import a standalone review gallery and select **Refresh** in Visual reviews.
+From the project root, import a standalone review gallery and reopen Visual reviews.
 
 ```sh
 bun .pstdio/extensions/pstdio-dev/src/visual-reviews/import-gallery.ts /path/to/gallery.html

@@ -28,7 +28,7 @@ export const DecisionForm = (props: Props) => {
       await onSave(choice);
       setDraft(null);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not save your decision. Refresh and retry.");
+      setError(reason instanceof Error ? reason.message : "Could not save your decision. Try again.");
     }
   };
 
@@ -92,10 +92,7 @@ export const DecisionForm = (props: Props) => {
               {prior}
             </Text>
           )}
-          <HStack wrap="wrap" gap="sm">
-            <Text flex="1" textStyle="label/S/regular" color="fg.muted">
-              Saved in this project only. GitHub stays unchanged.
-            </Text>
+          <HStack justify="end" gap="sm">
             <Button
               size="sm"
               variant="outline"

@@ -47,7 +47,7 @@ export const decisionFor = (
   comment?: string,
 ): Decision => {
   if (!rows.some((row) => row.fingerprint === fingerprint))
-    throw new Error("The evidence changed. Refresh before reviewing.");
+    throw new Error("The evidence changed. Check the latest screenshots before reviewing.");
   if (status === "approved") return { status };
   if (status !== "rejected") throw new Error("Choose approve or reject.");
   const reason = comment?.trim();

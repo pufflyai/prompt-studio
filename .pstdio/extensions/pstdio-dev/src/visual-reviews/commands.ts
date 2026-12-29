@@ -40,7 +40,7 @@ export const reviewCommands = {
       const path = imagePath(hash);
       const rows = await gallery(ctx);
       if (!ctx.extensionFiles || !rows.some((row) => row.images.some((image) => image.hash === hash)))
-        throw new Error("Refresh to load the latest gallery.");
+        throw new Error("Reopen Visual reviews to load the latest gallery.");
       return screenshot(await ctx.extensionFiles.readText(path), hash);
     },
   }),
@@ -60,8 +60,7 @@ export const reviewCommands = {
         operationId: ids.create(),
         edits: [{ recordId: records.id(key(fingerprint)), expectedRevision: revision, replace: choice }],
       });
-      if (committed.state === "refused")
-        throw new Error("Another review was saved. Refresh and check it before deciding again.");
+      if (committed.state === "refused") throw new Error("Another review was saved. Check it before deciding again.");
       await ctx.events.emit(reviewsChanged, {});
       return choice;
     },

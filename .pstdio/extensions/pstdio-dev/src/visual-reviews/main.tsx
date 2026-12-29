@@ -21,7 +21,7 @@ const Failure = ({ error, retry }: { error: string; retry: () => void }) => (
 );
 
 const Screenshot = (props: ScreenshotProps) => {
-  const { hash, label, zoom, onReady } = props;
+  const { hash, label, onReady } = props;
   const [broken, setBroken] = useState(false);
   const { client } = useBenchmarks();
   const image = useCommandQuery({
@@ -51,9 +51,9 @@ const Screenshot = (props: ScreenshotProps) => {
         setBroken(true);
       }}
       alt={label}
-      maxW={zoom ? "none" : "full"}
-      h={zoom ? "auto" : "full"}
-      w={zoom ? "auto" : "full"}
+      maxW="full"
+      h="full"
+      w="full"
       objectFit="contain"
     />
   );
@@ -77,7 +77,7 @@ const VisualReviews = () => {
         status: choice.status,
         comment: choice.status === "rejected" ? choice.comment : undefined,
       }),
-    onSuccess: () => cache.invalidateQueries({ queryKey }),
+    onSettled: () => cache.invalidateQueries({ queryKey }),
   });
   const refresh = () => void list.refetch();
   if (list.error && !list.data) return <Failure error={list.error.message} retry={refresh} />;

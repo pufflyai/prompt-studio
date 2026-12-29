@@ -30,15 +30,15 @@ const screenshot = (hash: string) => {
 };
 
 const ExampleImage = (props: ScreenshotProps) => {
-  const { hash, label, zoom, onReady } = props;
+  const { hash, label, onReady } = props;
   return (
     <Image
       src={screenshot(hash)}
       alt={label}
       onLoad={() => onReady(hash)}
-      maxW={zoom ? "none" : "full"}
-      h={zoom ? "auto" : "full"}
-      w={zoom ? "auto" : "full"}
+      maxW="full"
+      h="full"
+      w="full"
       objectFit="contain"
     />
   );

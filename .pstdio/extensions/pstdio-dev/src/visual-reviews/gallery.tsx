@@ -1,6 +1,6 @@
 import { Box, Button, createListCollection, Flex, HStack, Select, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, ScrollArea } from "@pstdio/ui";
-import { type ComponentType, useEffect, useState } from "react";
+import { ScopedDialog as Dialog, EmptyState, Portal, ScrollArea } from "@pstdio/ui";
+import { type ComponentType, useEffect, useRef, useState } from "react";
 import { DecisionForm, statusLabel } from "./decision-form";
 import type { Decision, Review, ScreenshotProps } from "./types";
 
@@ -28,7 +28,8 @@ export const Gallery = (props: Props) => {
     })),
   });
   const [selected, setSelected] = useState({ fingerprint: "", index: 0 });
-  const [zoom, setZoom] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const position = Math.max(
     0,
     reviews.findIndex((r) => r.fingerprint === selected.fingerprint),
@@ -38,7 +39,6 @@ export const Gallery = (props: Props) => {
   const image = review?.images[index];
   const select = (row: Review, offset = 0) => {
     setSelected({ fingerprint: row.fingerprint, index: offset });
-    setZoom(false);
   };
   const move = (delta: number) => {
     if (!review || saving) return;
@@ -56,51 +56,21 @@ export const Gallery = (props: Props) => {
         (event.target instanceof Element && Boolean(event.target.closest("[data-scope=select]")))
       )
         return;
-      if (event.key === "Escape") setZoom(false);
-      if (zoom || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
       move(event.key === "ArrowRight" ? 1 : -1);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  const pending = reviews.filter((row) => !row.decision).length;
+  const atStart = saving || (!position && !index);
+  const atEnd = saving || (position === reviews.length - 1 && index === (review?.images.length ?? 0) - 1);
   return (
     <Stack gap="0" h="full">
-      <HStack p="sm" borderBottomWidth="1px" borderColor="border.subtle">
-        <Text textStyle="label/M/medium">Visual reviews</Text>
-        {props.refreshError && !dismissed ? (
-          <Text role="alert" flex="1" color="fg.error" textStyle="label/S/regular" title={props.refreshError}>
-            Refresh failed
-          </Text>
-        ) : (
-          <Text flex="1" color="fg.muted" textStyle="label/S/regular">
-            {pending} of {reviews.length} pending
-          </Text>
-        )}
-        {onRefresh && (
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled={saving}
-            onClick={() => {
-              setDismissed(false);
-              onRefresh();
-            }}
-          >
-            {props.refreshError && !dismissed ? "Retry" : "Refresh"}
-          </Button>
-        )}
-        {props.refreshError && !dismissed && (
-          <Button variant="ghost" size="xs" aria-label="Dismiss refresh error" onClick={() => setDismissed(true)}>
-            ×
-          </Button>
-        )}
-      </HStack>
       {!review || !image ? (
         <EmptyState
           title="No screenshots to review"
-          description="Import a gallery using the instructions in the Prompt Studio Dev README, then refresh."
+          description="Import a gallery using the instructions in the Prompt Studio Dev README, then reopen this page."
         />
       ) : (
         <Flex flex="1" minH="0">
@@ -172,6 +142,19 @@ export const Gallery = (props: Props) => {
                 <Text role="status" textStyle="label/M/medium">
                   {statusLabel(review.decision)}
                 </Text>
+                {props.refreshError && !dismissed && (
+                  <HStack gap="xs">
+                    <Text role="alert" color="fg.error" textStyle="label/S/regular" title={props.refreshError}>
+                      Could not update
+                    </Text>
+                    <Button variant="ghost" size="xs" onClick={onRefresh}>
+                      Retry
+                    </Button>
+                    <Button variant="ghost" size="xs" aria-label="Dismiss error" onClick={() => setDismissed(true)}>
+                      ×
+                    </Button>
+                  </HStack>
+                )}
                 {onOpen && (
                   <Button
                     size="xs"
@@ -206,26 +189,25 @@ export const Gallery = (props: Props) => {
                 borderRadius="md"
                 overflow="hidden"
               >
-                <ScrollArea key={image.hash + zoom} h="full" showHorizontalScrollbar contentProps={{ h: "full" }}>
-                  <Screenshot hash={image.hash} label={image.label} zoom={zoom} onReady={setLoaded} />
-                </ScrollArea>
+                <Screenshot key={image.hash} hash={image.hash} label={image.label} onReady={setLoaded} />
               </Box>
               <HStack wrap="wrap" gap="xs">
-                <Button size="xs" variant="ghost" onClick={() => setZoom(!zoom)}>
-                  {zoom ? "Fit image" : "Actual size"}
+                <Button
+                  ref={trigger}
+                  size="xs"
+                  variant="outline"
+                  aria-haspopup="dialog"
+                  onClick={() => setExpanded(true)}
+                >
+                  Maximize
                 </Button>
                 <Text flex="1" textAlign="end" color="fg.muted" textStyle="label/S/regular">
                   {index + 1} / {review.images.length}
                 </Text>
-                <Button size="xs" variant="outline" disabled={saving || (!position && !index)} onClick={() => move(-1)}>
+                <Button size="xs" variant="outline" disabled={atStart} onClick={() => move(-1)}>
                   Back
                 </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={saving || (position === reviews.length - 1 && index === review.images.length - 1)}
-                  onClick={() => move(1)}
-                >
+                <Button size="xs" variant="outline" disabled={atEnd} onClick={() => move(1)}>
                   Next
                 </Button>
               </HStack>
@@ -238,6 +220,41 @@ export const Gallery = (props: Props) => {
               />
             </Stack>
           </ScrollArea>
+          <Dialog.Root
+            open={expanded}
+            onOpenChange={({ open }) => setExpanded(open)}
+            placement="center"
+            lazyMount
+            unmountOnExit
+            finalFocusEl={() => trigger.current}
+          >
+            <Portal>
+              <Dialog.Backdrop />
+              <Dialog.Positioner p="sm">
+                <Dialog.Content maxW="full" w="full" h="full" maxH="full" m="0" p="sm" gap="xs">
+                  <Box minH="0" flex="1">
+                    <Screenshot key={image.hash} hash={image.hash} label={image.label} onReady={setLoaded} />
+                  </Box>
+                  <HStack gap="xs">
+                    <Dialog.Title flex="1" minW="0" truncate textStyle="label/M/medium">
+                      #{review.pr} · {image.label}
+                    </Dialog.Title>
+                    <Button size="xs" variant="outline" disabled={atStart} onClick={() => move(-1)}>
+                      Back
+                    </Button>
+                    <Button size="xs" variant="outline" disabled={atEnd} onClick={() => move(1)}>
+                      Next
+                    </Button>
+                    <Dialog.CloseTrigger asChild>
+                      <Button size="xs" variant="ghost" position="static" aria-label="Close preview">
+                        Close
+                      </Button>
+                    </Dialog.CloseTrigger>
+                  </HStack>
+                </Dialog.Content>
+              </Dialog.Positioner>
+            </Portal>
+          </Dialog.Root>
         </Flex>
       )}
     </Stack>
