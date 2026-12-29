@@ -73,3 +73,32 @@ test("panels are carried into any horizontal order with their live content", asy
   await expect(draft).toHaveValue("Keep this draft");
   await expect(embedded).toHaveAttribute("data-kept", "");
 });
+
+// Critical: a press inside a panel's content must not move the panel.
+test("Navigation moves by its top and passes Main after a short drag", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-workbench/src/react/region/whole-panel-placement.canvas.tsx#Interactive",
+  );
+  const navigation = preview.locator('[data-workbench-panel-drag="sidenav"]');
+  const main = preview.locator('[data-workbench-panel="main"]');
+  const start = await bounds(navigation);
+  const scale = start.width / (await navigation.evaluate((element) => element.getBoundingClientRect().width));
+  const drag = async (top: number) => {
+    const x = start.x + start.width / 2;
+    const y = start.y + top * scale;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 100 * scale, y, { steps: 8 });
+  };
+
+  await drag(200);
+  await expect(navigation).not.toHaveAttribute("data-panel-dragging");
+  await page.mouse.up();
+  expect((await bounds(navigation)).x).toBeCloseTo(start.x, 0);
+
+  await drag(12);
+  await expect(navigation).toHaveAttribute("data-panel-dragging", "true");
+  await page.mouse.up();
+  await expect.poll(async () => (await bounds(navigation)).x > (await bounds(main)).x).toBe(true);
+});

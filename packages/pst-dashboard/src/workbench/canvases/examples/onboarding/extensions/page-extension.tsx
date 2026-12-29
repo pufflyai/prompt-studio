@@ -37,8 +37,7 @@ const pages = views.map((view) =>
     title: view.title,
     path: view.id,
     mode: workbenchModes.project,
-    main: { kind: "view", view: view.ref, cardinality: "one" },
-    slots: [],
+    view: view.ref,
   }),
 );
 export const guidePage = pages[0]!;

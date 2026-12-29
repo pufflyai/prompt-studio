@@ -82,8 +82,7 @@ const shared = definePage({
   title: "Shared document",
   path: "shared",
   mode: workbenchModes.project,
-  main: { kind: "view", view: selected.ref, cardinality: "one" },
-  slots: [],
+  view: selected.ref,
 });
 
 const nativePage = definePage({
@@ -91,8 +90,7 @@ const nativePage = definePage({
   title: "Native shared document",
   path: "native",
   mode: workbenchModes.project,
-  main: { kind: "view", view: native.ref, cardinality: "one" },
-  slots: [],
+  view: native.ref,
 });
 
 export default defineExtension({

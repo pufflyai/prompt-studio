@@ -1,8 +1,8 @@
 import {
   defineCommand,
   defineExtension,
-  definePage,
   defineView,
+  type PageContribution,
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
@@ -27,12 +27,16 @@ const view = defineView({
   title: "Host page",
   body: { kind: "webview", entry: packageAsset("./view.ts", import.meta.url), capabilities: ["commands.execute"] },
 });
-const page = definePage({
+// Browser tests load this fixture with its pinned SDK and packaged tests with the current one.
+// A plain declaration works with both.
+const page = {
   id: "host",
+  ref: { kind: "page", id: "host" },
   path: "host",
   title: "Host page",
   mode: workbenchModes.project,
   main: { kind: "view", view: view.ref, cardinality: "one" },
   slots: [],
-});
+  panels: {},
+} satisfies PageContribution;
 export default defineExtension({ commands: [read, bump], views: [view], pages: [page] });

@@ -247,7 +247,6 @@ test("ambiguous local kind names reuse only the explicitly declared panel owner"
       binding: {
         kinds: [{ kind: "resource-kind", extensionId: "another.owner", id: "record" }],
         view: { kind: "view", id: "reader" },
-        cardinality: "many",
       },
     },
   });

@@ -1,9 +1,9 @@
 import {
   defineCommand,
   defineNavigationItem,
-  definePage,
   definePlacement,
   defineResourceKind,
+  type PageContribution,
   packageAsset,
   params,
   type ViewContribution,
@@ -11,10 +11,15 @@ import {
 } from "@pstdio/sdk/extensions";
 import { letterPage, letterResource, mailboxPage } from "./panel-view-contracts";
 
-// This fixture keeps the format of extensions that were built before composed views. Prompt Studio still runs them.
+// This fixture keeps the format of extensions that were built before composed views and `<Tabs>`. Prompt Studio still runs them.
 const defineView = <const View extends Omit<ViewContribution, "ref">>(view: View) => ({
   ...view,
   ref: { kind: "view" as const, id: view.id },
+});
+const definePage = (page: Omit<PageContribution, "ref" | "panels">) => ({
+  ...page,
+  ref: { kind: "page" as const, id: page.id },
+  panels: {},
 });
 
 export const addLetterViewer = defineCommand({
@@ -114,7 +119,6 @@ export const createPanelViewFixture = (baseUrl: string) => {
       kind: "binding",
       binding: {
         kinds: [kind.ref],
-        cardinality: "many",
         view: reader.ref,
         add: { kind: "command", target: { command: addLetterViewer.ref } },
       },

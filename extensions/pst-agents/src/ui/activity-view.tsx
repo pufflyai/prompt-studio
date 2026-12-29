@@ -12,6 +12,8 @@ import { type UpcomingAction, UpcomingActions } from "./upcoming-actions";
 export interface ActivityTurn {
   id: string;
   threadId: string;
+  /** When the thread started, even if its first message is not loaded. */
+  threadCreatedAt: string;
   actor: { name: string };
   isAutomated?: boolean;
   isScheduled?: boolean;
@@ -66,6 +68,17 @@ function remaining(node: HTMLDivElement) {
   return node.scrollHeight - node.clientHeight - node.scrollTop;
 }
 
+/** Scrolls to a sent message unless the reader already sees all of it. */
+function revealSent(node: HTMLDivElement, id: string, footerHeight: number) {
+  const message = node.querySelector(`[data-activity-item="${CSS.escape(id)}"][data-activity-part="prompt"]`);
+  if (!message) return false;
+  const view = node.getBoundingClientRect();
+  const { top, bottom } = message.getBoundingClientRect();
+  if (top >= view.top && bottom <= view.bottom - footerHeight) return false;
+  node.scrollTop += top - view.top - 16;
+  return true;
+}
+
 export function ActivityView(props: ActivityViewProps) {
   const { t, enabled, busy, loading, error, items, queryThread, end, onThread, onToggle, onRetry, upcoming } = props;
   const viewport = useRef<HTMLDivElement>(null);
@@ -77,19 +90,24 @@ export function ActivityView(props: ActivityViewProps) {
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
   const focus = useRef(props.focus);
+  const feed = activityFeed(items, props.sessionActions, !!queryThread);
   const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
+  const last = feed.at(-1);
+  // A reply can go to an earlier thread, and Planner changes can follow the last one.
+  const endsFeed = !!last && "turns" in last && last.turns.some((item) => item.id === accepted);
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
       lastThread.current = queryThread;
       followsTail.current = true;
     }
-    if (accepted && accepted !== lastSeen.current) {
-      lastSeen.current = accepted;
-      followsTail.current = true;
-    }
     const node = viewport.current;
     const body = content.current;
     if (loading || !node || !body) return;
+    if (accepted && accepted !== lastSeen.current) {
+      lastSeen.current = accepted;
+      if (endsFeed) followsTail.current = true;
+      else if (revealSent(node, accepted, footer.current?.offsetHeight ?? 0)) followsTail.current = false;
+    }
     const follow = () => {
       if (!node.clientHeight) return;
       setFooterHeight(footer.current?.offsetHeight ?? 0);
@@ -114,8 +132,7 @@ export function ActivityView(props: ActivityViewProps) {
     if (footer.current) observer.observe(footer.current);
     observer.observe(body);
     return () => observer.disconnect();
-  }, [queryThread, loading, accepted]);
-  const feed = activityFeed(items, props.sessionActions);
+  }, [queryThread, loading, accepted, endsFeed]);
   const jump = t("agents.jumpLatest", "Scroll to latest");
   return (
     <Activity.Root h="100dvh" minH="0" gap="0" position="relative">

@@ -120,8 +120,7 @@ const home = definePage({
   title: "Boards",
   path: "boards",
   mode: workbenchModes.project,
-  main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: view.ref,
 });
 const page = definePage({
   parent: home.ref,
@@ -131,8 +130,7 @@ const page = definePage({
   path: "boards/shared",
   mode: workbenchModes.project,
   resource: { kinds: [board.ref] },
-  main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: view.ref,
 });
 export default defineExtension({
   commands: Object.values(commands),

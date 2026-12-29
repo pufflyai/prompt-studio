@@ -49,7 +49,7 @@ A view holds one main component. Its `id`, saved views and links belong to the v
 | `Table` | Rows and columns. See [Tables and boards](0037-tables-and-boards.md). |
 | `Kanban` | A board with columns and cards |
 | `List` | Resources in rows, with optional groups and child rows |
-| `Tree` | Nested rows |
+| `Tree` | Nested rows. `loadChildren` reads the rows under a row when it opens |
 | `Controls` | A form |
 | `File` | A document or code editor |
 | `Chat` | A conversation. See [Native chat](0028-native-chat.md). |
@@ -64,6 +64,7 @@ These go around the main component, or inside its toolbar.
 | `Action` | A button that runs a command |
 | `Panel` | Content beside the view, with a button that opens and closes it |
 | `Live` | Buttons that follow your data. Holds `Action`, and `Section` to group them. |
+| `Tabs` | Sections of the view, one at a time. Holds [`Tab`](#tabs). |
 | `Activity` | Comments and changes of the open resource |
 | `Spacer` | Empty room in a toolbar. The controls after it move to the end. |
 
@@ -101,7 +102,7 @@ const ticket = defineView({
 | `"rows"` | Above a `Table`, while rows are selected | `rowIds` |
 | `"selection"` | In the toolbar over selected text in an editor | `ctx.slot`. See [Editor selection actions](0029-editor-selection-actions.md). |
 
-The label is the command's title. Set `label` for another one. An action with an icon shows only the icon, unless it has `variant="primary"`. A command with parameters opens a form with the action's label as its title. `destructive` marks an action for rows that removes data.
+The label is the command's title. Set `label` for another one. An action with an icon shows only the icon, unless it has `variant="primary"`. The menu beside the page's name, or on the view's tab, lists every `"view"` action by its label. Use `placement="menu"` for an action that people rarely need, or that no icon explains: it is then only in that menu. Where that menu is not shown, the action keeps its button: in a `Tab`, a `Panel`, a dialog, a status bar popover, a separate window, a fullscreen page, a panel without a header, and a mode that sets `chrome.nav`. A command with parameters opens a form with the action's label as its title. `destructive` marks an action for rows that removes data.
 
 `when` and `disabledWhen` compare the metadata of the view's resource, such as `disabledWhen={{ metadata: { writable: false } }}`. Give a `disabledReason` to explain why. Hiding a button is not a permission check: people and agents can still run the command, so check permissions in the command.
 
@@ -122,6 +123,42 @@ The buttons sit with the page's buttons at the top, wherever you write them besi
 ![Chart that fills the view, with an open Sites panel on the left and a floating add button at the top right.](../../images/compose-a-view-floating.png)
 
 The Sites panel is open, so its button is hidden. The add button floats at the top right.
+
+## Tabs
+
+Use `Tabs` when a view has a few fixed sections, such as the files and the changes of a workspace. Each `Tab` holds what a view can hold: a main component, actions and panels.
+
+```tsx
+const workspace = defineView({
+  id: "workspace",
+  title: "Workspace",
+  body: {
+    kind: "composed",
+    render: () => (
+      <>
+        <Tabs default="changes">
+          <Tab id="files" title="Files" icon="folder">
+            <Tree body={queryFiles} />
+          </Tab>
+          <Tab id="changes" title="Changes" icon="git-compare">
+            <Include view={changes} />
+            <Action subject="view" command={discard.ref} icon="undo-2" />
+          </Tab>
+        </Tabs>
+        <Action subject="view" command={rename.ref} icon="pencil" />
+      </>
+    ),
+  },
+});
+```
+
+`default` names the section that opens first. Without it, the first one opens. Every section needs an `id` and a `title`. A section loads when someone opens it.
+
+Buttons share one row with the tabs. The row ends with the saved views, search and filters of the open section, then its `Live` buttons and actions. An action inside a `Tab` shows only while that section is selected. An action beside `Tabs` always shows. In the example, **Rename** is there in both sections.
+
+`Tabs` is the whole main content of a view, so nothing else goes above or below it. Actions and panels can stand beside it. `Activity` and further `Tabs` cannot go with it, and a `Tab` or a `Panel` cannot hold `Tabs`.
+
+The page's URL keeps the selected section as `tab`. To link to a section, name it in the target: `{ kind: "page", page: workspacePage.ref, resource, tab: "changes" }`. If the section no longer exists, the page opens with its `default` section.
 
 ## Actions on a resource
 
@@ -153,6 +190,16 @@ export default defineExtension({
 `extendResourceKind` accepts `workbenchResourceKinds.session` and `workbenchResourceKinds.workspace`. Projects and resources of other extensions cannot be extended. The command receives the resource as `ctx.resource`, and a parameter with `resolvedFrom: "resource"` is filled in from it.
 
 When an entry breaks a rule, Prompt Studio leaves out that entry and `pst extensions check` reports `invalid_resource_action`.
+
+## Keep to one row of controls
+
+Space above the content is scarce. A view has one row for its tabs, saved views, search, filters, `Live` buttons and actions. The workbench puts them there, so you write no header or toolbar for it:
+
+- Declare actions beside the component, or in the `Tab` they belong to. Do not add a bar that holds one button.
+- Do not repeat the page's title in its content. The header already shows it.
+- Show the details of an item in a panel beside the list when people compare items or go through several of them.
+
+Write the parts of a toolbar yourself only to change their order.
 
 ## Arrange the parts of a component
 
@@ -288,7 +335,7 @@ The second component is as tall as its content. Use a `Tree`, `Controls` or `Fil
 
 ![Read next link with the title of the first unread article in the row above a table.](../../images/compose-a-view-live.png)
 
-An action inside `Live` has no `subject`. It has either a `command` with optional `params`, or `open` with a [navigation target](0010-navigation-and-layout-state.md). It can also be `selected` or `disabled`. Return the action only when it applies, because `when` works outside `Live` only. Give each action an `id` when several run the same command. A view can have one `Live`, and its buttons sit in the row above the component.
+An action inside `Live` has no `subject`. It has either a `command` with optional `params`, or `open` with a [navigation target](0010-navigation-and-layout-state.md). It can also be `selected` or `disabled`. Return the action only when it applies, because `when` works outside `Live` only. Give each action an `id` when several run the same command. A view can have one `Live`. Its buttons sit in the same row as the view's other buttons.
 
 ## Popovers
 
@@ -412,4 +459,4 @@ Compose these with other components such as `TreeList` or `SettingsGroup` from `
 
 Webview popovers and dialogs cannot leave their frame. To show something larger, open a page in a dialog with `navigation.open({ kind: "dialog", page })`. The page can close it with `placement.close`.
 
-*Updated at: 2026-12-28*
+*Updated at: 2026-12-29*

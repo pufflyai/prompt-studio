@@ -203,6 +203,11 @@ const collectViewReferenceDiagnostics = (runtime: ExtensionRuntime) => {
   for (const record of runtime.navigationTrees)
     if (!hasAbsentOptionalNavigationView(record, runtime.extensions))
       sites.push({ record, reference: referencedContributionId(record.contribution.view), kind: "navigationTree" });
+  for (const record of runtime.views) {
+    if (record.contribution.body.kind !== "tabs") continue;
+    for (const { id, view } of record.contribution.body.tabs)
+      sites.push({ record, reference: referencedContributionId(view), kind: `Tab "${id}" of view` });
+  }
   for (const site of sites) {
     if (!site.reference || known.has(site.reference)) continue;
     diagnostics.push(

@@ -1,9 +1,9 @@
-import type { PageOpenIntent, PlacementItem, ViewLocation } from "@pstdio/sdk/extensions";
+import type { PageOpenIntent, PlacementItem } from "@pstdio/sdk/extensions";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
+import type { PageSlotItem } from "pst-api-contracts/extension-kernel";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
-import { type WorkbenchRegion, workbenchPanelRegions } from "../layout/layout-types";
+import { type PanelLocation, type WorkbenchRegion, workbenchPanelRegions } from "../layout/layout-types";
 import type { ResourceRef } from "../resources/resource-registry";
-import { SINGLE_RESOURCE_INSTANCE_KEY } from "./placement-instance-key";
 export type WorkbenchOwnedPlacementItem = PlacementItem;
 export const placementItemForRegion = (item: PlacementItem, region: WorkbenchRegion) => {
   if (item.kind === "view" && item.presence === "fixed" && workbenchPanelRegions.some((panel) => panel === region)) {
@@ -12,11 +12,14 @@ export const placementItemForRegion = (item: PlacementItem, region: WorkbenchReg
   return { ...item };
 };
 export const staticPlacementClosable = (item: PlacementItem) => item.kind !== "view" || item.presence !== "fixed";
+/** Panels open each resource in its own tab. A panel of a page in the old form can keep to a single one. */
+export const opensTabPerResource = (item: PlacementItem | PageSlotItem | undefined) =>
+  item?.kind === "binding" && !("cardinality" in item.binding && item.binding.cardinality === "one");
 export const placementItemViewId = (item: PlacementItem) =>
   contributionRefId(item.kind === "view" ? item.view : item.binding.view);
 /** A user's explicit open or close of an optional static placement. */
 export type StaticPlacementOverride = "open" | "closed";
-export interface OwnedResourceInstance extends ViewLocation {
+export interface OwnedResourceInstance extends PanelLocation {
   instanceKey: string;
   resource: ResourceRef;
   open?: PageOpenIntent;
@@ -25,7 +28,7 @@ export interface OwnedResourceInstance extends ViewLocation {
 }
 export interface OwnedPlacementState {
   staticOverrides: Map<string, StaticPlacementOverride>;
-  staticLocations?: Map<string, ViewLocation>;
+  staticLocations?: Map<string, PanelLocation>;
   resourceInstances: Map<string, readonly OwnedResourceInstance[]>;
 }
 export const createOwnedPlacementState = (): OwnedPlacementState => ({
@@ -49,7 +52,7 @@ export const openStaticPlacement = (input: {
   state: OwnedPlacementState;
   resource?: ResourceRef;
   open?: PageOpenIntent;
-  location?: ViewLocation;
+  location?: PanelLocation;
 }) => {
   const { id, item, label, state } = input;
   if (item.kind !== "view") throw new Error(`${label} "${id}" is not a static placement`);
@@ -74,20 +77,13 @@ export const closeStaticPlacement = (input: {
   state.staticLocations?.delete(id);
 };
 const retainResourceInstances = (
-  item: Extract<
-    WorkbenchOwnedPlacementItem,
-    {
-      kind: "binding";
-    }
-  >,
   current: readonly OwnedResourceInstance[],
   next: OwnedResourceInstance,
 ): readonly OwnedResourceInstance[] => {
-  if (item.binding.cardinality === "one") return [next];
   const existing = current.find((candidate) => candidate.instanceKey === next.instanceKey);
   const open: PageOpenIntent = existing?.open === "pin" || next.open === "pin" ? "pin" : "preview";
   const retained = current.filter((candidate) => candidate.instanceKey !== next.instanceKey);
-  return [...retained, { ...next, open }];
+  return [...retained, { viewTab: existing?.viewTab, ...next, open }];
 };
 // An instance keeps the key it opened with while updates change its resource, so an open
 // resource is found by what the instance shows now. A new instance never reuses a taken key.
@@ -113,7 +109,7 @@ export const openResourcePlacement = (input: {
   open?: PageOpenIntent;
   title?: string;
   relatedSource?: string;
-  location?: ViewLocation;
+  location?: PanelLocation;
   keyOfResource?(resource: ResourceRef): string;
 }) => {
   const { id, item, label, state } = input;
@@ -122,22 +118,16 @@ export const openResourcePlacement = (input: {
   if (!resourceMatchesConstraint(item.binding, input.resource)) {
     throw new Error(`${label} "${id}" does not accept resource kind "${input.resource.type}"`);
   }
-  if (input.open && item.binding.cardinality !== "many") {
-    throw new Error(`${label} "${id}" accepts open intent only with many cardinality`);
-  }
   const current = state.resourceInstances.get(id) ?? [];
   const instance: OwnedResourceInstance = {
-    instanceKey:
-      item.binding.cardinality === "one"
-        ? SINGLE_RESOURCE_INSTANCE_KEY
-        : resourceInstanceKey(current, input.resource, input.keyOfResource),
+    instanceKey: resourceInstanceKey(current, input.resource, input.keyOfResource),
     resource: input.resource,
     ...input.location,
-    ...(item.binding.cardinality === "many" ? { open: input.open ?? ("preview" as const) } : {}),
+    open: input.open ?? ("preview" as const),
     ...(input.title ? { title: input.title } : {}),
     ...(input.relatedSource && input.open !== "pin" ? { relatedSource: input.relatedSource } : {}),
   };
-  state.resourceInstances.set(id, retainResourceInstances(item, current, instance));
+  state.resourceInstances.set(id, retainResourceInstances(current, instance));
   return instance.instanceKey;
 };
 export const closeOwnedPlacementInstance = (input: {
@@ -166,7 +156,8 @@ export const updateResourcePlacementInstance = (input: {
   resource?: ResourceRef;
   title?: string;
   open?: PageOpenIntent;
-  location?: ViewLocation;
+  location?: PanelLocation;
+  viewTab?: string;
   keyOfResource?(resource: ResourceRef): string;
 }) => {
   const { id, item, label, state } = input;
@@ -174,6 +165,10 @@ export const updateResourcePlacementInstance = (input: {
     if (input.location) {
       state.staticLocations ??= new Map();
       state.staticLocations.set(id, { ...state.staticLocations.get(id), ...input.location });
+    }
+    if ("viewTab" in input) {
+      state.staticLocations ??= new Map();
+      state.staticLocations.set(id, { ...state.staticLocations.get(id), viewTab: input.viewTab });
     }
     return;
   }
@@ -183,6 +178,7 @@ export const updateResourcePlacementInstance = (input: {
   }
   const instances = state.resourceInstances.get(id) ?? [];
   const keyOfResource = input.keyOfResource ?? resourceKey;
+  const namesSection = input.location !== undefined && "viewTab" in input.location;
   state.resourceInstances.set(
     id,
     instances.map((instance) => {
@@ -190,14 +186,12 @@ export const updateResourcePlacementInstance = (input: {
       const changedResource = Boolean(
         input.resource && keyOfResource(input.resource) !== keyOfResource(instance.resource),
       );
-      const location =
-        input.location || changedResource
-          ? {
-              section: input.location?.section,
-              position: input.location?.position,
-              pageContext: input.location?.pageContext ?? instance.pageContext,
-            }
-          : undefined;
+      const location = (input.location || changedResource) && {
+        section: input.location?.section,
+        position: input.location?.position,
+        pageContext: input.location?.pageContext ?? instance.pageContext,
+        ...(changedResource || namesSection ? { viewTab: input.location?.viewTab } : {}),
+      };
       return {
         ...instance,
         ...location,
@@ -205,6 +199,7 @@ export const updateResourcePlacementInstance = (input: {
         ...(input.open || changedResource ? { relatedSource: undefined } : {}),
         ...(input.resource ? { resource: input.resource } : {}),
         ...(input.title === undefined ? {} : { title: input.title }),
+        ...("viewTab" in input ? { viewTab: input.viewTab } : {}),
       };
     }),
   );

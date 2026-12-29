@@ -1,6 +1,7 @@
 import type { NavigationTargetViewer, PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import type { NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
+import { opensTabPerResource } from "../../registries/placements/owned-placement-lifecycle";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { prepareWorkbenchNavigation } from "../navigation/compound-navigation";
 import { portablePagePanel, portablePageSlotPanel } from "../page-runtime/portable-page-panel";
@@ -51,7 +52,7 @@ export const navigatePanelViewer = (
     kind: "panel" as const,
     resource: request.resource,
     region: viewer.region,
-    ...(binding?.kind === "binding" && binding.binding.cardinality === "many" ? { open } : {}),
+    ...(opensTabPerResource(binding) ? { open } : {}),
   } satisfies Omit<NavigationTargetPanel, "panel">;
   const target: NavigationTargetPanel = panel.kind === "shell-placement" ? { ...common, panel } : { ...common, panel };
   prepareWorkbenchNavigation(core, [target], {

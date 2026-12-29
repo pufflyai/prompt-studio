@@ -28,7 +28,6 @@ test("a related-resource shell tab returns to its owning page with document cont
       binding: {
         kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "record" }],
         view: { kind: "view", id: "reader" },
-        cardinality: "many",
       },
     },
   });

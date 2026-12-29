@@ -5,7 +5,6 @@ import {
   defineMode,
   defineNavigationItem,
   defineNavigationTree,
-  definePage,
   definePlacement,
   defineResourceKind,
   defineStatusBarItem,
@@ -21,6 +20,7 @@ import {
   defineExtension,
   defineMenuCommand,
   defineMenuResourceKind,
+  definePage,
   defineView,
   menuSlotRef,
 } from "../../test-utils/host-format";
@@ -316,7 +316,6 @@ describe("createWorkbenchExtensionMetadata navigation", () => {
                 binding: {
                   kinds: [runKind.ref],
                   view: view.ref,
-                  cardinality: "many",
                   add: { kind: "command", target: { command: open.ref, params: { source: "placement" } } },
                 },
               },
@@ -368,7 +367,6 @@ describe("createWorkbenchExtensionMetadata navigation", () => {
       item: {
         kind: "binding",
         binding: {
-          cardinality: "many",
           add: {
             kind: "command",
             target: {

@@ -16,7 +16,6 @@ const create = (region: "side" | "secondary") => {
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "session" }],
-        cardinality: "many",
       },
     },
   });
@@ -112,7 +111,6 @@ for (const region of ["side", "secondary"] as const) {
         binding: {
           view: { kind: "view", id: "document" },
           kinds: [{ kind: "resource-kind", id: "document" }],
-          cardinality: "many",
         },
       },
     });

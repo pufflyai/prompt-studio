@@ -94,7 +94,7 @@ for (const region of ["main", "side"] as const) {
           ref: { kind: "placement", extensionId: "example.readers", id: "chat" },
           modeId: "project",
           region: "side",
-          item: { kind: "binding", binding: { kinds, view: { kind: "view", id: "chat" }, cardinality: "one" } },
+          item: { kind: "binding", binding: { kinds, view: { kind: "view", id: "chat" } } },
         });
         w.pages.registerPage({
           id: "chat",

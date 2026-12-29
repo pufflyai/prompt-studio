@@ -18,6 +18,7 @@ export type {
 import type { AgentModel } from "../../agents";
 import type {
   AgentCapability,
+  HarnessGenerateTextInput,
   HarnessMessagesInput,
   HarnessReattachInput,
   HarnessRecoveryInput,
@@ -51,6 +52,7 @@ export type {
   HarnessEventSink,
   HarnessExit,
   HarnessExitStatus,
+  HarnessGenerateTextInput,
   HarnessMessagesInput,
   HarnessParams,
   HarnessParamValue,
@@ -188,6 +190,11 @@ export interface HarnessProvider extends ContributionDefinition<"harness"> {
   listModels?(ctx: HarnessContext): MaybePromise<AgentModel[]>;
   start(ctx: HarnessContext, input: HarnessStartInput): MaybePromise<HarnessSession>;
   resume(ctx: HarnessContext, input: HarnessResumeInput): MaybePromise<HarnessSession>;
+  /**
+   * Answer one prompt outside any session. Give the model no tools, project files or project
+   * instructions, and leave no native history. Omit when the agent cannot guarantee that.
+   */
+  generateText?(ctx: HarnessContext, input: HarnessGenerateTextInput): MaybePromise<{ text: string }>;
   /** Copy native history without starting a turn. Include history through `messageId` when provided. Never reuse the source ID. */
   fork?(
     ctx: HarnessContext,
