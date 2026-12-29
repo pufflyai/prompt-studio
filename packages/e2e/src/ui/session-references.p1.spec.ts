@@ -123,12 +123,17 @@ test("the project compose page links a picked session to the new conversation", 
   const editor = page
     .locator('[data-workbench-region="main"] [data-testid="content-editable"][contenteditable="true"]')
     .first();
-  await editor.pressSequentially("Compare #Previous");
-  const option = page
-    .locator("[data-reference-menu]")
-    .getByRole("option", { name: "Previous discussion", exact: true });
-  await expect(option).toBeVisible();
-  await editor.press("Enter");
+  // Press Enter in the same moment the row appears, before the browser paints it.
+  await editor.evaluate((field) => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('[data-reference-menu][aria-busy="false"] [aria-label="Previous discussion"]'))
+        return;
+      observer.disconnect();
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+  });
+  await editor.fill("Compare #Previous");
   await expect(editor).toHaveText(/Compare #Previous-discussion/);
   const added = page.waitForRequest((req) => req.url().endsWith("/resource-anchors/add"));
   await editor.press("Enter");
@@ -136,4 +141,23 @@ test("the project compose page links a picked session to the new conversation", 
   expect(resource.type).toBe("session");
   expect(resource.id).not.toBe(previous.id);
   expect(anchors.map((target: { id: string }) => target.id)).toEqual([previous.id]);
+});
+
+test("Enter sends the draft again after the # menu is scrolled out of view", async ({ page, request }) => {
+  const { sessions } = await openSessionsInOneSidePanelTab(page, request, "Scrolled references");
+  expect(sessions.length).toBeGreaterThan(0);
+  const editor = page
+    .locator('[data-workbench-region="side"] .ps-chat-composer__input:visible')
+    .getByTestId("content-editable");
+  const menu = page.locator("[data-reference-menu]");
+  await editor.fill("A long draft ".repeat(170));
+  await editor.press("ControlOrMeta+End");
+  await editor.pressSequentially(" #Session");
+  await expect(menu.getByRole("option", { name: "Session A", exact: true })).toBeVisible();
+  await editor.hover();
+  await page.mouse.wheel(0, -5000);
+  await expect(menu).toBeHidden();
+  await page.mouse.wheel(0, 5000);
+  await editor.press("Enter");
+  await expect(editor).toHaveText("");
 });

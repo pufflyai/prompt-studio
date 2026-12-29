@@ -10,4 +10,4 @@
 "workspaces": minor
 ---
 
-Pages use less vertical space. The tabs of a page, its search, filters and buttons share one row. New session and Switch session are buttons of the session instead of entries in its tab menu.
+Pages use less vertical space. The tabs of a page, its search, filters and buttons share one row.
