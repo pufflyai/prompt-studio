@@ -8,6 +8,7 @@ import { WorkbenchNavChrome } from "../header/workbench-nav-chrome";
 import { WorkbenchMenuHeaderProvider } from "../panel-menu/floating-menu-context";
 import { WorkbenchPanelMenuLayout } from "../panel-menu/panel-menu";
 import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";
+import { usePanelDragSurface } from "../region/panel-position-controls";
 import { WorkbenchRegion } from "../region/region";
 import { WorkbenchMainTabTray } from "../region/region-tabs";
 import { WorkbenchTabDropTarget } from "../region/tab-drag-context";
@@ -52,6 +53,8 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
   const pageId = useWorkbenchStore(workbench.pages.store, (state) => state.activePageId);
   const modeSettings = useWorkbenchModeRegionSettings(workbench, "secondary");
   const panels = useWorkbenchMainPanels(workbench);
+  // When navigation moves to the app header, Main still has its own draggable top edge.
+  const drag = usePanelDragSurface(workbench, "main", true);
   const { hasMainHeader, secondaryPanel } = panels;
   const secondaryVisible = !fullscreen && secondaryPanel.has && !secondaryPanel.collapsed;
   const persistedSecondarySize = useWorkbenchStore(
@@ -108,7 +111,21 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
           fullscreenControlsInTitleBar={fullscreenControlsInTitleBar}
         />
         <WorkbenchTabDropTarget region="main" />
-        <Flex gridRow="2" direction="column" h="full" minH="0" minW="0" overflow="hidden">
+        <Flex
+          ref={drag.ref}
+          data-panel-draggable={drag["data-panel-draggable"]}
+          data-panel-dragging={drag["data-panel-dragging"]}
+          layerStyle={drag.layerStyle}
+          onMouseMove={drag.onMouseMove}
+          onMouseDown={drag.onMouseDown}
+          onTouchStart={drag.onTouchStart}
+          gridRow="2"
+          direction="column"
+          h="full"
+          minH="0"
+          minW="0"
+          overflow="hidden"
+        >
           {!fullscreen ? <WorkbenchMainTabTray workbench={workbench} /> : null}
           <Box flex="1" minH="0" minW="0" overflow="hidden">
             {mainPanelWithMenus}

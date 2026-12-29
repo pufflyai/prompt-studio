@@ -1,7 +1,7 @@
 import { mergeRefs } from "@chakra-ui/react";
 import { useDraggable } from "@dnd-kit/core";
 import { Header } from "@pstdio/ui";
-import { type ComponentProps, createContext, type MouseEvent, type TouchEvent, useState } from "react";
+import { type ComponentProps, createContext, type MouseEvent, type ReactNode, type TouchEvent, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
@@ -60,10 +60,7 @@ const interactive =
 /** The top of a panel without a header of its own. As tall as the header of the other panels. */
 const PANEL_TOP_PX = 40;
 
-/**
- * Main starts only on its breadcrumb. Other panels start on unused space at the top.
- * A surface that includes the panel's content sets `includesContent`, so a press lower down leaves the panel alone.
- */
+/** Only unused space at the top moves a panel. */
 export const usePanelDragSurface = (
   workbench: WorkbenchCore,
   region: WorkbenchPositionedRegion,
@@ -71,15 +68,6 @@ export const usePanelDragSurface = (
 ) => {
   const { t: translate } = useWorkbenchTranslation();
   const positions = usePanelMovePositions(workbench, region);
-  const page = useWorkbenchStore(workbench.pages.store, (state) =>
-    region === "main" ? resolvePageContent(state) : undefined,
-  );
-  const canTransfer = useWorkbenchStore(workbench.layout.store, () =>
-    page ? tabDragDestinations(workbench, page.widgetId).length > 0 : false,
-  );
-  // A page that another panel accepts moves there on its own. Otherwise the whole panel moves.
-  const content = canTransfer ? page : undefined;
-  const canMove = canTransfer || positions.length > 0;
   const floatingSide = useWorkbenchStore(
     workbench.layout.store,
     () => region === "side" && workbench.sidePanel.getMode() === "floating",
@@ -88,10 +76,10 @@ export const usePanelDragSurface = (
     workbench.fullscreen.store,
     (state) => (region === "side" || region === "main") && state.active,
   );
-  const disabled = !canMove || floatingSide || fullscreenPanel;
+  const disabled = !positions.length || floatingSide || fullscreenPanel;
   const drag = useDraggable({
-    id: content?.widgetId ?? `panel:${region}`,
-    data: content ? { pageContent: true } : { panelRegion: region },
+    id: `panel:${region}${includesContent ? ":body" : ""}`,
+    data: { panelRegion: region },
     disabled,
   });
   const [overContent, setOverContent] = useState(false);
@@ -103,10 +91,7 @@ export const usePanelDragSurface = (
     if (inContent(event)) return false;
     const target = event.target as Element;
     if (!event.currentTarget.contains(target)) return false;
-    const control = target.closest(interactive);
-    if (region !== "main") return !control;
-    const handle = target.closest("[data-workbench-page-drag-handle]");
-    return Boolean(handle && (!control || !handle.contains(control)));
+    return !target.closest(interactive) && !target.closest("[data-workbench-breadcrumb]");
   };
   return {
     ref: drag.setNodeRef,
@@ -121,11 +106,10 @@ export const usePanelDragSurface = (
       }[region],
     ),
     "data-workbench-panel-drag": region,
-    "data-workbench-page-drag": content?.widgetId,
     "data-panel-draggable": !disabled || undefined,
     "data-panel-dragging": drag.isDragging || undefined,
     // The grab cursor shows only where a press would move the panel.
-    layerStyle: region === "main" || (overContent && !drag.isDragging) ? undefined : "panelDragSurface",
+    layerStyle: overContent && !drag.isDragging ? undefined : "panelDragSurface",
     onMouseMove: includesContent ? (event: MouseEvent<HTMLElement>) => setOverContent(inContent(event)) : undefined,
     onMouseDown: (event: MouseEvent<HTMLElement>) => {
       if (canStart(event)) drag.listeners?.onMouseDown?.(event);
@@ -136,8 +120,23 @@ export const usePanelDragSurface = (
   };
 };
 
-// Measure Main by its breadcrumb so the drag image follows the grabbed label.
-export const MainDragRef = createContext<((node: HTMLElement | null) => void) | undefined>(undefined);
+// A page has a separate drag source, even when the panel itself cannot move.
+export const PageDrag = createContext<ReturnType<typeof useDraggable> | undefined>(undefined);
+
+const MainPageDrag = ({ workbench, children }: { workbench: WorkbenchCore; children: ReactNode }) => {
+  const page = useWorkbenchStore(workbench.pages.store, resolvePageContent);
+  const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
+  const enabled = useWorkbenchStore(
+    workbench.layout.store,
+    () => !!page && tabDragDestinations(workbench, page.widgetId).length > 0,
+  );
+  const drag = useDraggable({
+    id: page?.widgetId ?? "main:no-page",
+    data: { pageContent: true },
+    disabled: fullscreen || !enabled,
+  });
+  return <PageDrag value={drag}>{children}</PageDrag>;
+};
 
 interface PanelDragHeaderProps extends ComponentProps<typeof Header> {
   workbench: WorkbenchCore;
@@ -147,8 +146,8 @@ export const PanelDragHeader = (props: PanelDragHeaderProps) => {
   const { workbench, region, children, ref, ...rest } = props;
   const drag = usePanelDragSurface(workbench, region);
   return (
-    <Header {...drag} {...rest} ref={region === "main" ? ref : mergeRefs(drag.ref, ref)}>
-      {region === "main" ? <MainDragRef value={drag.ref}>{children}</MainDragRef> : children}
+    <Header {...drag} {...rest} ref={mergeRefs(drag.ref, ref)}>
+      {region === "main" ? <MainPageDrag workbench={workbench}>{children}</MainPageDrag> : children}
     </Header>
   );
 };

@@ -25,16 +25,19 @@ test("selecting another rule replaces the current viewer instead of mounting ano
   expect(ruleSelectionTarget(book.rules[1], book.chapters[0], "project").kind).toBe("page");
 });
 
-test("the book has five fixed host tabs and shares one action bar across all tabs", async () => {
-  const { page, header, tabs } = await import("./navigation");
-  expect(page.main).toMatchObject({ kind: "panels", fixedTabs: true, landing: "decisions" });
-  expect(page.slots.map((slot) => slot.id)).toEqual(["decisions", "ideas", "conflicts", "pending", "glossary"]);
-  expect(
-    page.slots.every((slot) => slot.region === "main" && slot.item.kind === "view" && slot.item.presence === "open"),
-  ).toBe(true);
-  expect(tabs.map((tab) => tab.header?.view)).toEqual(tabs.map(() => header.ref));
-  expect(header.body).toMatchObject({ kind: "actionBar", orientation: "horizontal" });
-  if (header.body.kind !== "actionBar") throw new Error("Missing actions");
+test("the book moves as one page with five sections and shared actions", async () => {
+  const { page, sections } = await import("./navigation");
+  const { default: extension } = await import("../extension");
+  expect(page.main).toMatchObject({ kind: "view", presentation: "page", view: sections.ref });
+  expect(page.slots).toEqual([]);
+  const book = extension.views.find((entry) => entry.id === sections.id);
+  expect(book?.body).toMatchObject({
+    kind: "tabs",
+    default: "decisions",
+    tabs: ["decisions", "ideas", "conflicts", "pending", "glossary"].map((id) => ({ id, view: { kind: "view", id } })),
+  });
+  const actions = book?.content?.find((item) => item.kind === "live");
+  if (!actions?.query) throw new Error("Missing actions");
   const ctx = {
     settings: { get: async () => "book-workspace" },
     workspaces: {
@@ -47,6 +50,6 @@ test("the book has five fixed host tabs and shares one action bar across all tab
       }),
     },
   };
-  const { items } = await header.body.query(ctx as never);
-  expect(JSON.stringify(items.find((item) => item.id === "suggest"))).toContain("--workspace-id book-workspace");
+  const items = await actions.query(ctx as never, {} as never);
+  expect(JSON.stringify(items)).toContain("--workspace-id book-workspace");
 });

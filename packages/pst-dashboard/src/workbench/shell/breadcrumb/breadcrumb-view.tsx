@@ -6,7 +6,7 @@ import { resolveResourcePreview } from "../../model/registries/resources/resourc
 import { useWorkbenchReadNotice } from "../../renderers/use-workbench-read-notice";
 import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
 import { createWorkbenchResourceMenu } from "../menus/resource-menu";
-import { MainDragRef } from "../region/panel-position-controls";
+import { PageDrag } from "../region/panel-position-controls";
 import { WorkbenchIcon } from "../shared/icon";
 import { placementMenuActions } from "../shared/placement-menu-actions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -34,7 +34,9 @@ const WorkbenchBreadcrumbIcon = (props: { item: WorkbenchBreadcrumbItem }) => {
 };
 const WorkbenchBreadcrumbTitle = (props: { item: WorkbenchBreadcrumbItem; draggable?: boolean }) => {
   const { item, draggable } = props;
-  const dragRef = useContext(MainDragRef);
+  const page = useContext(PageDrag);
+  const drag = draggable ? page : undefined;
+  const cursor = drag?.listeners ? "grab" : "auto";
   const title = item.title as ReactNode;
   const labelRef = useRef<HTMLSpanElement>(null);
   const [clippedByTrail, setClippedByTrail] = useState(false);
@@ -64,20 +66,13 @@ const WorkbenchBreadcrumbTitle = (props: { item: WorkbenchBreadcrumbItem; dragga
         alignItems="center"
         gap="2xs"
         minW="0"
-        ref={draggable ? dragRef : undefined}
+        ref={drag?.setNodeRef}
         data-workbench-page-drag-handle={draggable || undefined}
-        css={
-          draggable
-            ? {
-                "[data-workbench-panel-drag=main][data-panel-draggable] &": {
-                  cursor: "grab",
-                  userSelect: "none",
-                  WebkitAppRegion: "no-drag",
-                },
-                "[data-workbench-panel-drag=main][data-panel-dragging] &": { cursor: "grabbing" },
-              }
-            : undefined
-        }
+        onMouseDown={(event) => drag?.listeners?.onMouseDown?.(event)}
+        onTouchStart={(event) => drag?.listeners?.onTouchStart?.(event)}
+        css={{ WebkitAppRegion: "no-drag" }}
+        userSelect={drag?.listeners ? "none" : undefined}
+        cursor={drag?.isDragging ? "grabbing" : cursor}
       >
         <WorkbenchBreadcrumbIcon item={item} />
         <Text asChild layerStyle="navigationLabel" minW="0" maxW="15rem" lineHeight="1.25rem" truncate>
@@ -158,6 +153,7 @@ export const WorkbenchBreadcrumbView = (props: WorkbenchBreadcrumbViewProps) => 
   }
   return (
     <Breadcrumb
+      data-workbench-breadcrumb=""
       onDragStartCapture={(event) => {
         const target = event.target as Element;
         const handle = "[data-workbench-page-drag-handle]";

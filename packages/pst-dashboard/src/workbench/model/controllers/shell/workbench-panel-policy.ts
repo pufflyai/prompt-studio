@@ -29,16 +29,20 @@ export const workbenchPanelPolicy = (
     state: getWorkbenchPanelLayout(core, modeId, proposed).regions[region],
     legacyFloatable: core.sidePanel.canFloat(),
   });
+  // Moving away the last page leaves Main available for page navigation only.
+  const vacant = region === "main" && !page && !!modeId && state.activeModeId === modeId;
   const acceptsTabs =
+    !vacant &&
     policy.acceptsTabs &&
     !(region === "main" && page?.modeId === modeId && (isSingleViewPage(page) || hasFixedMainTabs(page)));
   return {
     ...policy,
     acceptsTabs,
     showHeader:
-      region === "main" && page?.modeId === modeId
+      !vacant &&
+      (region === "main" && page?.modeId === modeId
         ? policy.provided && !isSingleViewPage(page) && !legacyHiddenTabs
-        : policy.showHeader,
+        : policy.showHeader),
   };
 };
 

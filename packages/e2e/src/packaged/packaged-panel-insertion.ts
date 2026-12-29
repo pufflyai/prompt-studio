@@ -47,10 +47,11 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
   // The header that names the page is above it, in the App header.
   const mainDragHeader = page.locator('[data-workbench-panel-drag="main"]:visible');
   await expect(mainDragHeader).toBeVisible();
-  const handle = mainDragHeader.locator("[data-workbench-page-drag-handle]");
+  // Grab the unused edge of Main's own tray below the application header.
+  const handle = mainHeader;
   const source = (await handle.boundingBox())!;
-  await expect(handle).toHaveCSS("cursor", "grab");
   await page.mouse.move(source.x + 3, source.y + source.height / 2);
+  await expect(handle).toHaveCSS("cursor", "grab");
   await page.mouse.down();
   await page.mouse.move(source.x + 23, source.y + source.height / 2, { steps: 4 });
   await expect(page.locator("[data-workbench-panel-drag-shield]")).toHaveCSS("cursor", "grabbing");

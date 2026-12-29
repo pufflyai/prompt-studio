@@ -39,17 +39,20 @@ test("the navigation header moves Main and preserves its live content", async ({
   });
   const start = (await nav.boundingBox())!;
   const scale = start.height / (await nav.evaluate((node) => node.getBoundingClientRect().height));
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 28 * scale, { steps: 3 });
-  await expect(nav).not.toHaveAttribute("data-panel-dragging", "true");
-  await page.mouse.up();
+  // A page without a transferable view cannot start a whole-panel drag.
   const crumb = nav.locator("[data-workbench-page-drag-handle]");
   const handle = (await crumb.boundingBox())!;
-  const x = handle.x + handle.width / 2;
+  const label = handle.x + handle.width / 2;
+  await page.mouse.move(label, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(label, handle.y + handle.height / 2 + 28 * scale, { steps: 3 });
+  await expect(nav).not.toHaveAttribute("data-panel-dragging", "true");
+  await page.mouse.up();
+  const x = start.x + start.width / 2;
   await page.mouse.move(x, start.y + start.height / 2);
   await page.mouse.down();
   await page.mouse.move(x, start.y + start.height / 2 + 28 * scale, { steps: 3 });
+  await expect(nav).toHaveAttribute("data-panel-dragging", "true");
   // Main stays under the pointer.
   expect((await nav.boundingBox())!.y).toBeCloseTo(start.y + 28 * scale, 0);
   const travel = (await secondary.boundingBox())!.height;

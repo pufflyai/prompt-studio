@@ -76,7 +76,9 @@ const resolveTabs = (
   const modeId = workbench.modes.getActiveModeId();
   const panelRegion = isWorkbenchPanelRegion(region) ? region : undefined;
   const regionState = layoutState.layout.regions[region];
-  const pageContent = region === "main" && isSingleViewPage(pageState.pages[pageState.activePageId ?? ""]);
+  const pageContent =
+    region === "main" &&
+    (pageState.activePageId ? isSingleViewPage(pageState.pages[pageState.activePageId]) : !!pageState.activeModeId);
   const subPanelPlacements = regionState.widgets.filter(
     (placement) =>
       placement.role === "sub-panel" &&

@@ -167,6 +167,9 @@ test("moving Home clears its selection and New record opens the standalone recor
   await page.mouse.up();
   await expect(side.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
   await expect(home).toHaveAttribute("aria-selected", "false");
+  await expect(main.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
+  await expect(main.getByRole("group", { name: "Available tabs" })).toHaveCount(0);
+  await expect(main.getByText("No tabs available")).toHaveCount(0);
   await header.focus();
   await page.keyboard.press("Alt+Shift+N");
   const tray = main.locator('[data-workbench-tab-tray="main"]');
@@ -198,6 +201,7 @@ test("Main dragging cannot create a closed auxiliary panel", async ({ page }) =>
   await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
   await page.mouse.down();
   await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2 + 10, { steps: 3 });
+  await expect(header).not.toHaveAttribute("data-panel-dragging", "true");
   await expect(preview.locator('[data-workbench-edge-hit="secondary"]')).toHaveCount(0);
   await expect(preview.locator('[data-workbench-edge-hit="side"]')).toHaveCount(0);
   await page.mouse.move(target.x + target.width - 2, target.y + target.height / 2, { steps: 12 });
