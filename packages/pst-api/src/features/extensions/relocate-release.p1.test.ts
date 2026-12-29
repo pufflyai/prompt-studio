@@ -8,7 +8,7 @@ import { createLegacyDb } from "pst-db-migration/tools";
 import { hashExtensionSource } from "pst-extensions/authoring";
 import { revisionDigest } from "pst-extensions/prepared-cache";
 import { migrateBackup } from "../../database-backup";
-import { relocateRelease } from "./relocate-release";
+import { createReleaseRelocator } from "./relocate-release";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -67,6 +67,7 @@ async function fixture(warmed = true) {
   await Bun.write(join(bundle, "package", "package.json"), JSON.stringify(manifest));
   await Bun.write(join(bundle, "package", entry), runtime(packagePath));
   await Bun.write(join(bundle, "webviews", "0", "module.js"), "export default 1");
+  const relocateRelease = createReleaseRelocator();
   const relocate = () => relocateRelease(stage, ready, source, destination);
   return { old, stage, ready, destination, accepted, original, bundle, relocate, source, editable, root };
 }
@@ -140,4 +141,61 @@ test("a registry install can recover only its accepted editable source from the 
   await Bun.write(join(f.editable, "changed.ts"), "changed");
   await rejects(migrateBackup("upgrade", f.stage, join(f.root, "damaged")), /differ from the installed revision/);
   expect(existsSync(join(f.root, "damaged", "ready"))).toBe(false);
+});
+
+test("two registry installs share one warmed revision through upgrade and rollback", async () => {
+  const f = await fixture();
+  const names = ["notes", "notes-second"];
+  const legacy = await createLegacyDb({ path: join(f.stage, "pstdio.db") });
+  try {
+    for (const name of names) {
+      const sourcePath = join(f.old, "extensions", name);
+      await Bun.write(
+        join(f.stage, pointer(sourcePath)),
+        JSON.stringify({
+          ...f.accepted,
+          verifiedInstall: { ...f.accepted.verifiedInstall, sourcePath },
+        }),
+      );
+      await legacy.pglite.query(
+        "INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,source_hash,source_ref,version,created_at,updated_at) VALUES ($1,$1,'example.notes','Notes','registry',$2,$3,$4,$5,now(),now())",
+        [name, sourcePath, f.source.source_hash, f.source.source_ref, f.source.version],
+      );
+    }
+  } finally {
+    await legacy.close();
+  }
+  let home = f.stage;
+  for (const direction of ["upgrade", "rollback"] as const) {
+    home = await migrateBackup(direction, home, join(f.root, direction));
+    const { revision } = await Bun.file(join(home, folder, "warmed-release.json")).json();
+    expect(revision.packagePath).toBe(join(home, folder, "package"));
+    expect(await Bun.file(revision.entryPath).text()).toBe(runtime(revision.packagePath));
+    for (const name of names) {
+      const sourcePath = join(home, "extensions", name);
+      expect(hashExtensionSource(sourcePath)).toBe(f.source.source_hash);
+      expect(await Bun.file(join(home, pointer(sourcePath))).json()).toEqual({
+        ...revision,
+        verifiedInstall: { ...f.accepted.verifiedInstall, sourcePath },
+      });
+    }
+  }
+});
+
+test("a second install cannot change the contents of a shared revision", async () => {
+  const f = await fixture();
+  const relocate = createReleaseRelocator();
+  await relocate(f.stage, f.ready, f.source, f.destination);
+  const source = { ...f.source, source_path: join(f.old, "extensions", "second") };
+  const destination = join(f.ready, "extensions", "second");
+  await Bun.write(
+    join(f.stage, pointer(source.source_path)),
+    JSON.stringify({
+      ...f.accepted,
+      loadKey: "different",
+      verifiedInstall: { ...f.accepted.verifiedInstall, sourcePath: source.source_path },
+    }),
+  );
+  await rejects(relocate(f.stage, f.ready, source, destination), /conflicting receipts/i);
+  expect(existsSync(join(f.stage, pointer(destination)))).toBe(false);
 });
