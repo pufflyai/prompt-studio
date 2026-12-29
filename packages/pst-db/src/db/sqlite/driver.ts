@@ -9,9 +9,10 @@ import {
   type SelectedFieldsOrdered,
 } from "drizzle-orm/pg-core";
 import { PgRemoteSession } from "drizzle-orm/pg-proxy";
-import type { PgliteQueryResultHKT } from "drizzle-orm/pglite";
+import type { QueryResult } from "../client";
 import type * as schema from "../schemas.pg";
 import { SqliteDialect } from "./dialect";
+import type { Connection, Request, Response } from "./requests";
 
 type Schema = typeof schema;
 type Tables = ExtractTablesWithRelations<Schema>;
@@ -20,7 +21,14 @@ const handles = new WeakMap<object, Session>();
 export function sqliteRead<T>(connection: object, read: (sqlite: Database) => T) {
   const session = handles.get(connection);
   if (!session) throw Error("Expected SQLite session");
-  return session.queue.run(() => read(session.database));
+  const local = session.connection.local;
+  if (!local) throw Error("Direct SQLite access requires an offline connection");
+  return session.queue.run(() => read(local));
+}
+export function sqliteRequest<T extends Request>(connection: object, request: T): Promise<Response<T>> {
+  const session = handles.get(connection);
+  if (!session) throw Error("Expected SQLite session");
+  return session.queue.run(() => session.connection.send(request));
 }
 export const isSqlite = (db: object) => handles.has(db);
 
@@ -60,7 +68,7 @@ class Queue {
   }
 }
 
-class Transaction extends PgTransaction<PgliteQueryResultHKT, Schema, Tables> {
+class Transaction extends PgTransaction<QueryResult, Schema, Tables> {
   constructor(private owner: Session) {
     super(dialect, owner, undefined);
     handles.set(this, owner);
@@ -70,10 +78,10 @@ class Transaction extends PgTransaction<PgliteQueryResultHKT, Schema, Tables> {
   }
 }
 
-class Session extends PgSession<PgliteQueryResultHKT, Schema, Tables> {
+class Session extends PgSession<QueryResult, Schema, Tables> {
   readonly queue = new Queue();
   constructor(
-    readonly database: Database,
+    readonly connection: Connection,
     private depth = 0,
   ) {
     super(dialect);
@@ -86,17 +94,16 @@ class Session extends PgSession<PgliteQueryResultHKT, Schema, Tables> {
     arrayMode: boolean,
     mapper?: (rows: unknown[][]) => T["execute"],
   ) {
-    const { database, queue } = this;
+    const { connection, queue } = this;
     if (!fields && !mapper) {
       return new (class extends PgPreparedQuery<T> {
         override execute(variables = {}) {
           return queue.run(() => {
-            const statement = database.query(query.sql);
-            const params = fillPlaceholders(query.params, variables).map(binding);
-            if (!statement.columnNames.length)
-              return { rows: [], fields: [], affectedRows: statement.run(...params).changes };
-            const rows = statement.all(...params);
-            return { rows, fields: [], affectedRows: rows.length };
+            return connection.send({
+              type: "execute",
+              sql: query.sql,
+              params: fillPlaceholders(query.params, variables).map(binding),
+            });
           });
         }
       })(query, undefined, undefined);
@@ -108,8 +115,8 @@ class Session extends PgSession<PgliteQueryResultHKT, Schema, Tables> {
       fields?.flatMap(({ field }, i) => ("dataType" in field && field.dataType === "boolean" ? [i] : [])) ?? [];
     const session = new PgRemoteSession(
       (sql, params) =>
-        queue.run(() => {
-          const rows: unknown[][] = database.query(sql).values(...params.map(binding));
+        queue.run(async () => {
+          const rows = await connection.send({ type: "values", sql, params: params.map(binding) });
           decodeColumns(rows, arrays, (value) => JSON.parse(String(value)));
           decodeColumns(rows, booleans, Boolean);
           return { rows };
@@ -122,27 +129,28 @@ class Session extends PgSession<PgliteQueryResultHKT, Schema, Tables> {
 
   override transaction<T>(job: (tx: Transaction) => Promise<T>): Promise<T> {
     return this.queue.run(async () => {
+      const control = (sql: string) => this.connection.send({ type: "control", sql });
       const nested = this.depth > 0;
       const name = `nested_${this.depth}`;
-      const child = new Session(this.database, this.depth + 1);
-      this.database.exec(nested ? `SAVEPOINT ${name}` : "BEGIN IMMEDIATE");
+      const child = new Session(this.connection, this.depth + 1);
+      await control(nested ? `SAVEPOINT ${name}` : "BEGIN IMMEDIATE");
       try {
         const result = await job(new Transaction(child));
         await child.queue.finish();
-        this.database.exec(nested ? `RELEASE ${name}` : "COMMIT");
+        await control(nested ? `RELEASE ${name}` : "COMMIT");
         return result;
       } catch (error) {
         await child.queue.finish();
-        this.database.exec(nested ? `ROLLBACK TO ${name}; RELEASE ${name}` : "ROLLBACK");
+        await control(nested ? `ROLLBACK TO ${name}; RELEASE ${name}` : "ROLLBACK");
         throw error;
       }
     });
   }
 }
 
-export function client(database: Database) {
-  const session = new Session(database);
-  const db = new PgDatabase<PgliteQueryResultHKT, Schema>(dialect, session, undefined);
+export function client(connection: Connection) {
+  const session = new Session(connection);
+  const db = new PgDatabase<QueryResult, Schema>(dialect, session, undefined);
   handles.set(db, session);
   return { db, drain: () => session.queue.finish() };
 }

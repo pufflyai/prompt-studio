@@ -12,7 +12,7 @@ export type ExtensionRelease =
 export interface AppConfig {
   /** Private file with this device's cloud login. Defaults to `native-account.json` beside the database. */
   accountFile?: string;
-  database: { path: string; engine?: "pglite" | "sqlite" };
+  database: { path: string; engine?: "sqlite" };
   storage: { root: string };
   sync: { eventBufferSize: number };
   automation: { runsPerMinute: number };
@@ -65,7 +65,7 @@ const resolveRelease = (input: ResolveAppConfigInput): ExtensionRelease | null =
 
 export const resolveAppConfig = (input: ResolveAppConfigInput): AppConfig => {
   const engine = input.env.PSTDIO_DB_ENGINE?.trim();
-  if (engine && engine !== "pglite" && engine !== "sqlite") throw Error("Unknown PSTDIO_DB_ENGINE");
+  if (engine && engine !== "sqlite") throw Error("Unknown PSTDIO_DB_ENGINE");
   if (engine === "sqlite") {
     const env = input.env;
     if (!env.PSTDIO_HOME?.trim() || resolvePstHome({ env }) === resolvePstHome({ env: { HOME: env.HOME } }))

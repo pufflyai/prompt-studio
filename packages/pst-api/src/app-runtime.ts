@@ -128,7 +128,7 @@ export const createAppCloser = (input: {
   let closePromise: Promise<void> | null = null;
   return async () => {
     closePromise ??= (async () => {
-      // A vacuum holds PGlite's only thread, so database cleanup stops before any other part waits on it.
+      // Stop cleanup before draining services that share the database worker.
       const deadRowCleanupStopped = traceShutdownPhase("dead_row_cleanup", () => input.stopDeadRowCleanup());
       deadRowCleanupStopped.catch(() => {});
       const setupsStopped = traceShutdownPhase("project_setup", input.drainProjectSetups);
@@ -197,7 +197,7 @@ export const createAppCloser = (input: {
       } catch (error) {
         recordFailure(error);
       } finally {
-        // A part that fails to stop must not leave PGlite open (lessons 0002 and 0014).
+        // A part that fails to stop must not leave the database open (lessons 0002 and 0014).
         await installationsStopped.catch(recordFailure);
         await nativeDocumentsStopped.catch(recordFailure);
         await deadRowCleanupStopped.catch(recordFailure);

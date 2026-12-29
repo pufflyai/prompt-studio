@@ -25,7 +25,7 @@ import type {
   StorageRecordIndex,
   StorageRecordQuery,
 } from "pst-sync-contracts";
-import { sqliteRead } from "../../db/sqlite/driver";
+import { sqliteRequest } from "../../db/sqlite/driver";
 import { decodeProjectionValue } from "./record-projection-codec";
 import { joinField, scalarField, scalarSelection, scope } from "./sqlite-selection";
 import type { StorageDiagnostics } from "./storage-diagnostics";
@@ -41,9 +41,21 @@ async function metadata(query: Input, read: Resolve, getRevision: Revision) {
     requestedRecordIndex(await read(name), query.related?.[name] ?? {}),
   );
   const revision = await getRevision(dependencies.hasIdentity);
-  return { ...dependencies, index, revision };
+  return { definitions: dependencies.definitions, hasIdentity: dependencies.hasIdentity, index, revision };
 }
-type Metadata = Awaited<ReturnType<typeof metadata>>;
+type Plan = Awaited<ReturnType<typeof metadata>>;
+function resolvePlan(plan: Plan) {
+  const indexes = new Map(plan.definitions.map((index) => [index.name, index]));
+  return {
+    ...plan,
+    resolve(name: string) {
+      const index = indexes.get(name);
+      if (!index) throw Error(`Storage index not installed: ${name}`);
+      return index;
+    },
+  };
+}
+type Metadata = ReturnType<typeof resolvePlan>;
 function identities(db: Database, owner: StorageOwner) {
   // Sorting inside the aggregate needs a newer SQLite than macOS 15 ships.
   // An ordered subquery can scan the whole project for every resource.
@@ -223,31 +235,37 @@ export async function sqlitePage(
   getRevision: Revision,
   diagnostics?: StorageDiagnostics,
 ) {
-  const meta = await metadata(query, read, getRevision);
+  const plan = await metadata(query, read, getRevision);
+  const { materialized, ...result } = await sqliteRequest(tx, { type: "page", owner, query, plan });
+  diagnostics?.({ phase: "records-queried", owner, records: result.records.length, materialized });
+  return result;
+}
+export type PageRequest = { type: "page"; owner: StorageOwner; query: StorageRecordQuery; plan: Plan };
+export async function executePage(db: Database, { owner, query, plan }: PageRequest) {
+  const meta = resolvePlan(plan);
   const { index, revision } = meta;
   const page = await prepareRecordQuery(owner, index, query, revision, meta.resolve);
   if (!page.limit) {
-    diagnostics?.({ phase: "records-queried", owner, records: 0, materialized: 0 });
-    return { revision, records: [], cursor: null };
+    return { materialized: 0, revision, records: [], cursor: null };
   }
-  return sqliteRead(tx, (db) => {
-    const { source, visible, hasMore } = readPage(db, owner, query, meta, page);
-    const last = visible.at(-1);
-    const records = visible.map(({ record }) => ({
-      recordId: record.recordId,
-      revision: record.revision,
-      fields: Object.fromEntries(page.fields.map((field) => [field, source.read(index, record, field) ?? null])),
-    }));
-    diagnostics?.({ phase: "records-queried", owner, records: visible.length, materialized: source.materialized() });
-    return {
-      revision,
-      records,
-      cursor:
-        last && hasMore
-          ? encodeQueryCursor({ identity: page.identity, revision, recordId: last.recordId, values: last.values })
-          : null,
-    };
-  });
+
+  const { source, visible, hasMore } = readPage(db, owner, query, meta, page);
+  const last = visible.at(-1);
+  const records = visible.map(({ record }) => ({
+    recordId: record.recordId,
+    revision: record.revision,
+    fields: Object.fromEntries(page.fields.map((field) => [field, source.read(index, record, field) ?? null])),
+  }));
+
+  return {
+    materialized: source.materialized(),
+    revision,
+    records,
+    cursor:
+      last && hasMore
+        ? encodeQueryCursor({ identity: page.identity, revision, recordId: last.recordId, values: last.values })
+        : null,
+  };
 }
 
 // Group the projected values in SQLite. Moving every matching body into JS
@@ -291,25 +309,29 @@ export async function sqliteAggregate(
   read: Resolve,
   getRevision: Revision,
 ) {
-  const meta = await metadata(query, read, getRevision);
+  const plan = await metadata(query, read, getRevision);
+  return sqliteRequest(tx, { type: "aggregate", owner, query, plan });
+}
+export type AggregateRequest = { type: "aggregate"; owner: StorageOwner; query: StorageAggregateQuery; plan: Plan };
+export async function executeAggregate(db: Database, { owner, query, plan }: AggregateRequest) {
+  const meta = resolvePlan(plan);
   const { index, revision } = meta;
   const options = aggregateOptions(index, query);
   validatePredicate(index, query.where, 0, meta.resolve);
   validateComputedConditions(index, meta.resolve);
-  return sqliteRead(tx, async (db) => {
-    const native = scalarSelection(owner, index, query.where);
-    if (native && !query.metrics && !query.statistics && !query.fingerprint && !query.groupBy) {
-      const { clause: where, params } = native;
-      const row = db
-        .query<{ n: number }, SQLQueryBindings[]>(`SELECT count(*) AS n FROM records WHERE ${where}`)
-        .get(...params)!;
-      return { revision, count: row.n, groups: [] };
-    }
-    if (native && query.groupBy && !query.metrics && !query.statistics && !query.fingerprint) {
-      const result = groupedCounts(db, index, query, native, options);
-      if (result) return { revision, ...result };
-    }
-    const source = selection(db, owner, query, meta);
-    return aggregateSelection(index, query, source.rows, revision, undefined, [], meta.resolve, source.read);
-  });
+
+  const native = scalarSelection(owner, index, query.where);
+  if (native && !query.metrics && !query.statistics && !query.fingerprint && !query.groupBy) {
+    const { clause: where, params } = native;
+    const row = db
+      .query<{ n: number }, SQLQueryBindings[]>(`SELECT count(*) AS n FROM records WHERE ${where}`)
+      .get(...params)!;
+    return { revision, count: row.n, groups: [] };
+  }
+  if (native && query.groupBy && !query.metrics && !query.statistics && !query.fingerprint) {
+    const result = groupedCounts(db, index, query, native, options);
+    if (result) return { revision, ...result };
+  }
+  const source = selection(db, owner, query, meta);
+  return aggregateSelection(index, query, source.rows, revision, undefined, [], meta.resolve, source.read);
 }

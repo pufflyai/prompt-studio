@@ -13,7 +13,7 @@ test("projecting native file bytes does not author redundant ordered metadata sa
     const source = await f.storage.records.bindText({ recordId, documentKey: "e".repeat(64), content: "original" });
     const text = f.deps.extensionStorageService.openNativeTextDocument({ owner: f.owner, fileId: source.documentKey });
     const authored = async () =>
-      (await f.db.select({ count: sql<number>`count(*)::integer` }).from(storage_ordered_operations))[0]!.count;
+      (await f.db.select({ count: sql<number>`count(*)` }).from(storage_ordered_operations))[0]!.count;
     const before = await authored();
     const observed = await withStorageObservation({}, () => mount.readText("note.md"));
     await withStorageObservation(observed.versions, async () => {

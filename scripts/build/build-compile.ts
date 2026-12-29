@@ -13,22 +13,18 @@ import { assertCoreBinarySize } from "./core-binary-size";
 process.chdir(join(import.meta.dirname, "..", ".."));
 
 const CLI_ENTRY = "./packages/pstdio/src/index.ts";
-const DATABASE_WORKER = join(process.cwd(), "packages/pst-db/src/db/database-worker/worker.ts");
+const DATABASE_WORKER = join(process.cwd(), "packages/pst-db/src/db/sqlite/worker.ts");
 const { workers, compilers } = preparationEntries(process.cwd());
 const PREPARATION_ENTRIES = [...workers, DATABASE_WORKER];
 // --root . retains repository-relative worker paths in the compiled virtual filesystem.
 const workerDefines = (target: string) => [
   "--define",
   `PSTDIO_BUILD_DATABASE_WORKER=${JSON.stringify(
-    `${target.includes("windows") ? "B:/~BUN/root/" : "/$bunfs/root/"}packages/pst-db/src/db/database-worker/worker.js`,
+    `${target.includes("windows") ? "B:/~BUN/root/" : "/$bunfs/root/"}packages/pst-db/src/db/sqlite/worker.js`,
   )}`,
 ];
 const EMBED_MANIFEST = "./packages/pstdio/src/_embed-manifest.generated.ts";
 
-// 0. Vendor PGlite runtime assets locally so the embedded imports do not reach
-//    into node_modules. Idempotent: skipped when files are already up to date.
-console.log("Vendoring PGlite runtime assets into packages/pst-db/vendor...");
-await $`bun run --cwd packages/pst-db vendor:pglite`;
 
 // 1. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
@@ -37,7 +33,6 @@ const allFiles = resolveEmbedFiles(config);
 console.log(
   `  Resolved ${allFiles.length} files to embed (${config.files.length} explicit + ${allFiles.length - config.files.length} from globs)`,
 );
-console.log("  PGlite assets (pglite.wasm, pglite.data) are embedded via direct file imports in connection.pglite.ts");
 
 // 2. Generate embed manifest — imports each file with { type: "file" } so Bun embeds them
 const manifestDir = join("packages", "pstdio", "src");

@@ -5,7 +5,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { createDb } from "pst-db";
+import { createDb } from "pst-db/legacy";
+
 import { createTextLogOwnerFixture, readDocumentHistory, seedDocumentHistory } from "pst-db/test-fixtures";
 import { editResourceDocument } from "pst-sync/records";
 import { encodeRecordFrame } from "pst-sync/relay";

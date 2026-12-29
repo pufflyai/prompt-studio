@@ -24,7 +24,7 @@ const withTempRoot = async (run: (root: string) => Promise<void>) => {
   }
 };
 
-// A second open of the same PGlite folder fails while this process still holds its lock.
+// A second open of the same database fails while this process still holds its lock.
 const reopen = async (root: string) => {
   const reopened = await createTestApp({ databasePath: join(root, "pstdio.db"), storageRoot: join(root, "storage") });
   await reopened.close();

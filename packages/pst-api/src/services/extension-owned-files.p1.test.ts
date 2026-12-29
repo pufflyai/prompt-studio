@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  createDb,
   createExtensionFilesDBService,
   createExtensionInstancesDBService,
   createExtensionUserDataDBService,
@@ -11,6 +10,7 @@ import {
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
 } from "pst-db";
+import { createDb } from "pst-db/legacy";
 import { createFilesStorageService } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
 import { uninstallProjectExtension } from "./extension-uninstall";

@@ -11,6 +11,7 @@ import { acquirePgliteLock as acquireHomeLock } from "../pglite-lock";
 import { retainCurrentStorage } from "../retired-storage-cleanup";
 import { timestampSortKey } from "../schemas/iso-timestamp";
 import { client } from "./driver";
+import { type Connection, execute } from "./requests";
 import { applicationId, initialize, verifySchema, version } from "./schema";
 
 function regularFile(path: string) {
@@ -42,7 +43,7 @@ function verifyFile(path: string) {
   return true;
 }
 
-export function createSqliteDb(options: { path: string; onLocked?: () => void }) {
+export function openFile(options: { path: string; onLocked?: () => void }) {
   const memory = options.path === ":memory:";
   const path = memory ? options.path : resolve(options.path);
   if (!memory) {
@@ -103,37 +104,48 @@ export function createSqliteDb(options: { path: string; onLocked?: () => void })
     sqlite.function("starts_with", (value, prefix) =>
       value === null || prefix === null ? null : Number(String(value).startsWith(String(prefix))),
     );
-    const { db, drain } = client(sqlite);
-    const { indexNodes, startCollector } = attachFiles(db, path);
-    startCollector();
-    let closing: Promise<void> | undefined;
-    let stop: (() => Promise<void>) | undefined;
-    function startCleanup(isQuiet: () => boolean, onError: (error: unknown) => void) {
-      if (closing) throw Error("Database closing");
-      if (stop) return stop;
-      if (memory) return async () => {};
-      const sweep = createDeferredDocumentSweep(db);
-      const files = idleCollection(db, indexNodes);
-      const cancel = scheduleCleanup(isQuiet, onError, async (interrupted) => {
-        await sweep.run(interrupted);
-        await files.run(interrupted);
-        if (!interrupted()) await retainCurrentStorage(db, interrupted);
-      });
-      let stopped: Promise<void> | undefined;
-      stop = () =>
-        (stopped ??= cancel().then(async () => {
-          await sweep.close().finally(files.close);
-        }));
-      return stop;
-    }
-    return {
-      db,
-      path,
-      startCleanup,
-      close: () => (closing ??= (stop?.() ?? Promise.resolve()).finally(drain).finally(dispose)),
-    };
+    return { sqlite, dispose, path };
   } catch (error) {
     dispose();
     throw error;
   }
+}
+
+// Offline tooling needs direct access to the staged file. The application uses the worker.
+export function createSqliteDb(options: { path: string; onLocked?: () => void }) {
+  const { sqlite, dispose, path } = openFile(options);
+  return attachConnection(path, { local: sqlite, send: (request) => execute(sqlite, request) }, dispose);
+}
+
+export function attachConnection(path: string, connection: Connection, dispose: () => void | Promise<void>) {
+  const memory = path === ":memory:";
+  const { db, drain } = client(connection);
+  const { indexNodes, startCollector } = attachFiles(db, path);
+  startCollector();
+  let closing: Promise<void> | undefined;
+  let stop: (() => Promise<void>) | undefined;
+  function startCleanup(isQuiet: () => boolean, onError: (error: unknown) => void) {
+    if (closing) throw Error("Database closing");
+    if (stop) return stop;
+    if (memory) return async () => {};
+    const sweep = createDeferredDocumentSweep(db);
+    const files = idleCollection(db, indexNodes);
+    const cancel = scheduleCleanup(isQuiet, onError, async (interrupted) => {
+      await sweep.run(interrupted);
+      await files.run(interrupted);
+      if (!interrupted()) await retainCurrentStorage(db, interrupted);
+    });
+    let stopped: Promise<void> | undefined;
+    stop = () =>
+      (stopped ??= cancel().then(async () => {
+        await sweep.close().finally(files.close);
+      }));
+    return stop;
+  }
+  return {
+    db,
+    path,
+    startCleanup,
+    close: () => (closing ??= (stop?.() ?? Promise.resolve()).finally(drain).finally(dispose)),
+  };
 }
