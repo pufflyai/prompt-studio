@@ -1,0 +1,47 @@
+import { expect, test } from "bun:test";
+import type { AccountStatus } from "@pstdio/sdk/client";
+import { canChangePlace, ownedTeams, projectPlace } from "./project-place";
+
+const team = (accountId: string, role: "owner" | "member", relay = true) => ({
+  accountId,
+  name: accountId,
+  role,
+  features: { relay },
+});
+const account = {
+  login: { accountId: "person" },
+  features: { relay: true },
+  cloudProjectsLoaded: true,
+  cloudProjects: ["journal"],
+  teamProjects: { website: "studio", brief: "client" },
+  teamProjectOwners: { website: "studio", brief: "client", paused: "client" },
+  teamAccounts: [team("studio", "owner"), team("client", "member")],
+} as unknown as AccountStatus;
+
+test("a project is in the team or on the devices where Cloud lists it, and otherwise only here", () => {
+  expect(["website", "journal", "paused", "scratchpad"].map((id) => projectPlace(account, id))).toEqual([
+    "studio",
+    "you",
+    "device",
+    "device",
+  ]);
+  expect(projectPlace(undefined, "journal")).toBe("device");
+});
+
+test("only the owner of a project's team can change its place", () => {
+  expect(ownedTeams(account).map(({ accountId }) => accountId)).toEqual(["studio"]);
+  const allowed = ["website", "journal", "scratchpad", "brief", "paused"].filter((id) => canChangePlace(account, id));
+  expect(allowed).toEqual(["website", "journal", "scratchpad"]);
+});
+
+test("the place cannot change before Cloud has answered, after sign-out or without Cloud access", () => {
+  for (const change of [
+    { login: null },
+    { signInRequired: true },
+    { cloudProjectsLoaded: false },
+    { features: { relay: false }, teamAccounts: [] },
+  ])
+    expect(canChangePlace({ ...account, ...change } as AccountStatus, "scratchpad")).toBe(false);
+  // Access through an owned team is enough.
+  expect(canChangePlace({ ...account, features: { relay: false } } as AccountStatus, "scratchpad")).toBe(true);
+});

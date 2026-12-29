@@ -58,11 +58,29 @@ In a Cloud project's Danger zone, **Delete local version** removes this device's
 
 **Make local** stops syncing and preserves the option to merge with Cloud later. A permanently retired project identity cannot reconnect to Cloud.
 
+## Share a project from the status bar
+
+The [Teams flag](../features/0017-settings.md#feature-flags) adds these controls. It starts off.
+
+Open **Prompt Studio Cloud** in the status bar. After you sign in, choose where the open project syncs:
+
+| Place | Who has the project |
+| --- | --- |
+| Only this device | Nobody else. The project does not sync. |
+| All your devices | You, on every computer where you sign in. |
+| A team you own | Every member of the team who can open it. |
+
+Choose **New team…** to create a team and share the project with it in one step. Members of a team created here can open all its projects. The project keeps its history, files and sessions when it changes place, and your other devices follow. Your own sessions stay private to you.
+
+If you take a project out of a team, its members stop getting changes. Everyone keeps the copy they have. Only the team owner can do this.
+
+The project picker groups projects by place. **Create project** asks where the new project belongs, then for its folder.
+
 ## Create a team project
 
-The [Teams flag](../features/0017-settings.md#feature-flags) controls the team account picker and the Cloud extension’s Teams panel. It starts off. CLI commands and existing team projects remain available.
+The Teams flag also controls the Cloud extension’s Teams panel. CLI commands and existing team projects remain available without the flag.
 
-After signing in, open **Settings → Cloud → Teams** and choose **… → Create team…**, or use `pst teams create "Studio Team"`. When Cloud early access is enabled for the team, select it in the project picker and create a project in a folder of your choice. If the folder already holds a project of yours, that project joins the team. A folder whose project belongs to another team is refused. Your second signed-in device can select the team and open the same Cloud project. Personal projects remain available under Personal.
+After signing in, open **Settings → Cloud → Teams** and choose **… → Create team…**, or use `pst teams create "Studio Team"`. When Cloud early access is enabled for the team, choose it under **Create project** in the project picker and select a folder. If the folder already holds a project of yours, that project joins the team. A folder whose project belongs to another team is refused. Your other signed-in devices list the same project under the team.
 
 ## Team invitations
 

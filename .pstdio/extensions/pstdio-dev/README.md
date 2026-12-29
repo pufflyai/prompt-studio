@@ -14,7 +14,7 @@ When a preview combines several changes, **Dev tools → Review tours** lists a 
 
 Use a dashboard with extension API 0.7. Open **Dev tools** in the status bar. The switches under **Feature flags** apply to every project on this installation.
 
-- **Teams** shows team accounts in the project picker and the Teams panel when Prompt Studio Cloud is enabled.
+- **Teams** adds sign-in, sharing and teams to the Cloud item in the status bar, groups the project picker by team, and shows the Teams panel when Prompt Studio Cloud is enabled.
 - **Managed Extensions** adds the policy tab to Teams. Enable both flags to see it. Hiding the tab leaves existing requirements in force.
 
 Changes persist after closing the widget. Turning off a flag leaves team memberships and project access intact.

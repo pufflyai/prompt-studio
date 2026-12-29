@@ -52,8 +52,8 @@ test("a new project starts in the place that the person chose", async ({ page, r
     { accountId: "guests", name: "Guests", role: "member" },
   ];
   await cloud.openProject("Before the new one");
+  const picker = await openPicker(page);
   const create = async (place: string) => {
-    const picker = await openPicker(page);
     await picker.getByRole("button", { name: "Create project", exact: true }).click();
     await expect(page.getByRole("menuitem")).toHaveText(["Studio", "All your devices", "Only this device"]);
     await page.getByRole("menuitem", { name: place, exact: true }).click();
@@ -72,7 +72,7 @@ test("a new project starts in the place that the person chose", async ({ page, r
   expect((await saving).postDataJSON()).toMatchObject({ teamAccountId: "studio" });
   const dialog = page.getByRole("dialog", { name: "Create project", exact: true });
   await expect(dialog.getByText("Test project was not saved", { exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await dialog.getByRole("button", { name: /^Close/ }).click();
   await expect(dialog).toHaveCount(0);
 
   await create("All your devices");
