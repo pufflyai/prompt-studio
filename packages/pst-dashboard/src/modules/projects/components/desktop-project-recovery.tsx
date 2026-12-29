@@ -2,9 +2,9 @@ import { Button, Center, Flex } from "@chakra-ui/react";
 import { EmptyState, WindowTitleBar } from "@pstdio/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
-import { findDashboardProjectRow } from "../data/project-data";
 import type { DesktopProjectTabsController, DesktopProjectWorkbench } from "../desktop-project-tabs-controller";
 
 interface DesktopProjectRecoveryProps {
@@ -39,8 +39,10 @@ export const ProjectRecoveryMessage = (props: { canSwitch: boolean; retry: () =>
 export const DesktopProjectRecovery = (props: DesktopProjectRecoveryProps) => {
   const { children, controller, entry, platform, storage, visible } = props;
   const { t: translate } = useTranslation("workbench");
+  const projects = !visible || entry.projectId ? [] : controller.getProjectIds();
+  const rows = useCollectionSelection({ tables: ["projects"], rowIds: projects, fields: ["name"] });
   if (!visible) return null;
-  const projects = entry.projectId ? [] : controller.getProjectIds();
+  const names = new Map(rows.map((row) => [row.id, row.name]));
   return (
     <WorkbenchThemeProvider themeStorage={storage}>
       <Flex direction="column" h="100dvh" minW="0" bg="bg" color="fg">
@@ -65,9 +67,9 @@ export const DesktopProjectRecovery = (props: DesktopProjectRecoveryProps) => {
               aria-label={translate("switchProject")}
             >
               {projects.map((id) => {
-                const name = findDashboardProjectRow(id)?.name;
+                const name = names.get(id);
                 return (
-                  <Button key={id} variant="ghost" onClick={() => controller.select(id)}>
+                  <Button key={id} variant="ghost" disabled={!names.has(id)} onClick={() => controller.select(id)}>
                     {typeof name === "string" && name ? name : translate("project")}
                   </Button>
                 );
