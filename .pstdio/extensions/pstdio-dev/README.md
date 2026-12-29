@@ -2,6 +2,24 @@
 
 This repository-local extension prepares Prompt Studio worktrees, controls isolated development stacks, discovers high-impact issues, and tracks benchmark performance.
 
+## Visual reviews
+
+Open **Visual reviews** in project navigation. Pick a pull request and use the screenshot labels, Back and Next, or the left and right arrow keys. Choose **Maximize** to inspect the screenshot in a modal. Use the arrow keys to browse while it stays open. Press Escape or choose **Close** to return to the review. Check the source revision before deciding.
+
+**Approve** records approval for the entire displayed set. **Reject** requires a comment. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
+
+From the project root, import a standalone review gallery and reopen Visual reviews.
+
+```sh
+bun .pstdio/extensions/pstdio-dev/src/visual-reviews/import-gallery.ts /path/to/gallery.html
+```
+
+The importer reads the embedded JSON on the line `const data=[...],images={...};` without executing the HTML. Each row has the form `[title, prNumber, description, source, ["imageKey|caption"]]`. Each key maps to a PNG or JPEG data URL. The import replaces the displayed list with up to 100 PRs and stores screenshots under `.pstdio/extension-storage/pstdio.dev/visual-reviews/`. Changes to the text, source, or images create a fresh pending review. Identical sets retain their previous decisions. Run `pst pstdio.dev visual-reviews list` to see the current list and feedback.
+
+Each successful import removes obsolete screenshot files. For recovery after an interrupted import, check the process ID in `visual-reviews/gallery.json.import/pid` under that storage directory. Only after confirming that no importer is running, move the leftover `gallery.json.import` directory aside and rerun the import. The existing gallery stays available until its replacement is complete.
+
+For an interactive example using sample data, open **Dev tools → Visual reviews** in UI Canvas.
+
 ## Welcome tours
 
 The tour highlights each control in the running app. Click it to perform the action and advance. **Next** appears when the next control is already visible. Choose **Skip tour** to dismiss the guide or **Dev tools → Restart tour** to start again with your changes intact.
