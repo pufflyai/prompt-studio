@@ -52,6 +52,7 @@ test("a project keeps syncing in its old place until the relay has moved it, and
     const device = await connectDevice(owner, accountId, "plans");
     const before = (await manager.devices.keys(device.token, "plans"))!;
     const team = await createTeam(device.token);
+    const otherTeam = await createTeam(device.token);
     const member = await join(device.token, team);
 
     expect(await ask(device.token, "plans", team)).toEqual({ status: 202, body: { state: "moving" } });
@@ -66,6 +67,9 @@ test("a project keeps syncing in its old place until the relay has moved it, and
     expect((await send(moves, device.token)).status).toBe(401);
     expect(await step(requested.operationId, "finish")).toBe(false);
     expect(await step(requested.operationId, "start")).toBe(true);
+    // Another choice must wait for this move. An answer that it moves there would not be true.
+    for (const place of [undefined, otherTeam]) expect((await ask(device.token, "plans", place)).status).toBe(409);
+    expect((await ask(device.token, "plans", team)).status).toBe(202);
     await manager.renew(device.token, "plans");
     expect(await manager.devices.workbenches(device.token, team)).toEqual([]);
     // The relay can have moved the data by now, so nothing may remove the project here.

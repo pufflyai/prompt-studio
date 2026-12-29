@@ -98,7 +98,9 @@ export const moveProject = async (
         ne(projectMoves.state, "finished"),
       ),
     );
-  if (active?.state === "started" || active?.toAccountId === accountId) return { state: "moving" };
+  if (active?.toAccountId === accountId) return { state: "moving" };
+  // The relay can have moved the data already. Saying "moving" here would lose the new choice without a word.
+  if (active?.state === "started") throw new ProjectRefused("This project is still moving to another place", 409);
   if (active) await cancelProjectMove(transaction, { accountId: active.fromAccountId, workbenchId });
 
   const { synced, keys } = await findProject(transaction, owned, workbenchId);
