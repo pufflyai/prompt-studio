@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { constants, createReadStream } from "node:fs";
-import { copyFile, lstat, mkdir, open, readdir, realpath } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, open, readdir, realpath } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { flushDirectory } from "../pglite-home-recovery";
 
@@ -56,6 +56,16 @@ export async function digest(file: string) {
 // The source stays read-only. Recheck its complete inventory before publication.
 export async function inventory(root: string, copy?: string) {
   const entries = new Map<string, string>();
+  const linked = new Map<string, number>();
+  async function visitFile(id: string, file: string, stat: import("node:fs").Stats) {
+    if (!stat.isFile()) throw Error("Backup contains links or special files");
+    const original = attachmentSource(id);
+    if (stat.nlink !== 1) trackAttachmentLink(linked, id, original, stat);
+    const hash = await digest(file);
+    entries.set(id, hash);
+    if (original && entries.get(original) !== hash) throw Error("Readable attachment does not match stored bytes");
+    if (copy) await copyEntry(copy, id, file, hash, original);
+  }
   async function visit(relative: string) {
     const folder = join(root, relative);
     const names = (await readdir(folder)).sort();
@@ -71,14 +81,12 @@ export async function inventory(root: string, copy?: string) {
         await visit(id);
         continue;
       }
-      requireRegularFile(stat);
-      const hash = await digest(file);
-      entries.set(id, hash);
-      if (copy) await copyVerified(file, join(copy, id), hash);
+      await visitFile(id, file, stat);
     }
     if (copy) await flushDirectory(join(copy, relative));
   }
   await visit("");
+  if ([...linked.values()].some((count) => count !== 0)) throw Error("Attachment has links outside its backup");
   return entries;
 }
 
@@ -101,7 +109,7 @@ export async function lockBackup(root: string) {
 
 async function copyVerified(file: string, target: string, hash: string) {
   await copyFile(file, target, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
-  const out = await open(target, "r");
+  const out = await open(target, process.platform === "win32" ? "r+" : "r");
   try {
     if (hash !== (await digest(target))) throw Error("Backup copy mismatch");
     await out.sync();
@@ -110,6 +118,40 @@ async function copyVerified(file: string, target: string, hash: string) {
   }
 }
 
-function requireRegularFile(stat: { isFile: () => boolean; nlink: number }) {
-  if (!stat.isFile() || stat.nlink !== 1) throw Error("Backup contains links or special files");
+// Session attachments have a human-readable hard link next to the
+// canonical upload. Recreate it inside the copy, even on flattened backups.
+function attachmentSource(id: string) {
+  const [storage, files, project, dir, name, ...extra] = id.split(sep);
+  if (
+    storage !== "storage" ||
+    files !== "files" ||
+    !project ||
+    !dir ||
+    !name ||
+    extra.length ||
+    !dir.endsWith(".readable")
+  )
+    return;
+  const canonical = dir.slice(0, -".readable".length);
+  if (!/^[a-zA-Z0-9_-]+$/.test(canonical)) throw Error("Invalid readable attachment");
+  return join(storage, files, project, canonical);
+}
+
+function trackAttachmentLink(
+  linked: Map<string, number>,
+  id: string,
+  original: string | undefined,
+  stat: { dev: number; ino: number; nlink: number },
+) {
+  const canonical = original ?? id;
+  const parts = canonical.split(sep);
+  if (parts.length !== 4 || parts[0] !== "storage" || parts[1] !== "files")
+    throw Error("Backup contains unsupported hard links");
+  const key = JSON.stringify([canonical, stat.dev, stat.ino]);
+  linked.set(key, (linked.get(key) ?? stat.nlink) - 1);
+}
+
+async function copyEntry(copy: string, id: string, file: string, hash: string, original?: string) {
+  if (original) await link(join(copy, original), join(copy, id));
+  else await copyVerified(file, join(copy, id), hash);
 }

@@ -1,7 +1,8 @@
 import type { Database } from "bun:sqlite";
 import { lstat } from "node:fs/promises";
-import { isAbsolute, join, sep } from "node:path";
-import { resolveFileStoragePath } from "pst-storage";
+import { dirname, isAbsolute, join, sep } from "node:path";
+import type { PGlite } from "@electric-sql/pglite";
+import { assetBytePaths, resolveFileStoragePath } from "pst-storage";
 import { createDocumentFiles } from "../../services/extension-storage/document-files";
 import { createRecoveryFiles } from "../../services/extension-storage/recovery-files";
 import { digest } from "./backup";
@@ -19,6 +20,7 @@ type RecoveryRow = { project_id: string; hours: number; sha256: string; bytes: n
 // The database records the live set. Comparing directory inventories alone
 // cannot detect a file already missing when the backup was taken.
 export async function verifyReferences(db: Database, path: string) {
+  await verifyAssets(db, path);
   const files = createDocumentFiles(`${path}-documents`);
   for (const row of db
     .query<DocumentRow, []>(`SELECT project_id,d.id,state_sha256,d.state_bytes,d.revision,folded_revision
@@ -47,14 +49,69 @@ export async function relocateUploads(db: Database, stage: string, ready: string
   const update = db.query("UPDATE files SET storage_path=? WHERE id=?");
   const uploads = db.query<Upload, []>("SELECT id,project_id,storage_path,size_bytes,hash FROM files");
   for (const row of uploads.iterate()) {
-    if (!row.project_id || !row.id) throw Error("Invalid upload identity");
-    const relative = resolveFileStoragePath("storage", row.project_id, row.id);
-    if (!isAbsolute(row.storage_path) || !row.storage_path.endsWith(sep + relative))
-      throw Error("Unsupported upload location");
-    const staged = join(stage, relative);
-    const stat = await lstat(staged);
-    if (!stat.isFile() || stat.size !== row.size_bytes || (row.hash !== null && (await digest(staged)) !== row.hash))
-      throw Error("Upload content mismatch");
+    const relative = await verifiedUpload(row, stage);
     update.run(join(ready, relative), row.id);
+  }
+}
+
+async function verifiedUpload(row: Upload, stage: string) {
+  if (!row.project_id || !row.id || !isAbsolute(row.storage_path)) throw Error("Invalid upload identity");
+  const owned = join("pstdio.db-owned-files", row.id);
+  const relative =
+    /^[a-f0-9-]{36}$/i.test(row.id) && row.storage_path.endsWith(sep + owned)
+      ? owned
+      : resolveFileStoragePath("storage", row.project_id, row.id);
+  if (!row.storage_path.endsWith(sep + relative)) throw Error("Unsupported upload location");
+  const staged = join(stage, relative);
+  const stat = await lstat(staged);
+  if (
+    !stat.isFile() ||
+    stat.size !== Number(row.size_bytes) ||
+    (row.hash !== null && (await digest(staged)) !== row.hash)
+  )
+    throw Error("Upload content mismatch");
+  return relative;
+}
+
+// Released file-owner admission can copy uploads. Point it at the private
+// clone before any legacy code is permitted to read those bytes.
+export async function prepareUploadPaths(legacy: PGlite, stage: string) {
+  await legacy.transaction(async (tx) => {
+    await tx.exec("DECLARE uploads CURSOR FOR SELECT id,project_id,storage_path,size_bytes,hash FROM files");
+    for (;;) {
+      const { rows } = await tx.query<Upload>("FETCH 64 FROM uploads");
+      if (!rows.length) break;
+      for (const row of rows) {
+        const relative = await verifiedUpload(row, stage);
+        await tx.query("UPDATE files SET storage_path=$1 WHERE id=$2", [join(stage, relative), row.id]);
+      }
+    }
+    await tx.exec("CLOSE uploads");
+  });
+}
+
+type Asset = { project_id: string; extension_id: string; asset: string; required: number };
+async function verifyAssets(db: Database, path: string) {
+  // A joined owner can have undownloaded remote bytes. A pending local
+  // operation cannot rely on the relay to restore a missing version.
+  const versions = db.query<Asset, []>(`SELECT o.project_id,o.extension_id,r.asset,
+ (NOT o.joined OR EXISTS(SELECT 1 FROM operations p,json_each(p.touches) t
+ WHERE p.owner_id=r.owner_id AND p.envelope IS NOT NULL AND p.settled_epoch IS NULL AND t.value=r.record_id)) AS required
+ FROM records r JOIN owners o ON o.id=r.owner_id
+ WHERE NOT r.deleted AND r.asset IS NOT NULL AND json_type(r.asset)='object'
+ AND NOT EXISTS(SELECT 1 FROM json_each(r.native_sources) s WHERE json_type(s.value,'$.asset') IS NOT NULL)`);
+  for (const row of versions.iterate()) {
+    const { sha256, byteLength } = JSON.parse(row.asset);
+    if (!/^[a-f0-9]{64}$/.test(sha256) || !Number.isSafeInteger(byteLength) || byteLength < 0)
+      throw Error("Invalid asset reference");
+    const bytes = assetBytePaths(join(dirname(path), "storage"), {
+      workbenchId: row.project_id,
+      extensionId: row.extension_id,
+    }).version(sha256);
+    const stat = await lstat(bytes).catch((error) => {
+      if (error.code !== "ENOENT" || row.required) throw error;
+    });
+    if (stat && (!stat.isFile() || stat.size !== byteLength || (await digest(bytes)) !== sha256))
+      throw Error("Asset content mismatch");
   }
 }

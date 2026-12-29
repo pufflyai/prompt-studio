@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { lstat, mkdir, open, readFile, realpath, rename } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { createDb as openLegacy } from "../open-database";
 import { openPglite } from "../open-pglite";
@@ -12,7 +12,7 @@ import { openFile } from "./open";
 import { restoreLegacy } from "./restore-legacy";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
-import { relocateUploads, verifyReferences } from "./verify-references";
+import { prepareUploadPaths, relocateUploads, verifyReferences } from "./verify-references";
 
 async function upgrade(source: string, destination: string, ready: string) {
   const legacy = await openPglite(source, pgliteIdentity);
@@ -57,11 +57,16 @@ async function rollback(source: string, destination: string, ready: string) {
 // The output directory is exclusively reserved. A killed attempt leaves only
 // private staging data. Only a verified, closed home is published as "ready".
 export async function migrateBackup(direction: "upgrade" | "rollback", input: string, output: string) {
-  const backup = await realpath(input);
-  if (backup !== resolve(input)) throw Error("Backup must be a physical directory");
-  const destination = resolve(output);
-  const parent = await realpath(dirname(destination));
-  if (parent !== dirname(destination) || destination === backup || destination.startsWith(backup + sep))
+  // System temporary directories may be aliases (e.g. /var on macOS).
+  // Canonicalize ancestors but reject a linked backup itself.
+  const source = resolve(input);
+  if (!(await lstat(source)).isDirectory()) throw Error("Backup must be a physical directory");
+  const backup = await realpath(source);
+  const requested = resolve(output);
+  const parent = await realpath(dirname(requested));
+  const destination = join(parent, basename(requested));
+  const rel = relative(backup, destination);
+  if (!isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`))
     throw Error("Use a separate physical output directory");
   await assertClosed(backup, direction);
   const release = await lockBackup(backup);
@@ -86,7 +91,7 @@ export async function migrateBackup(direction: "upgrade" | "rollback", input: st
     await checkExternalFiles(stage, original);
     await assertClosed(stage, direction === "upgrade" ? "rollback" : "upgrade");
     if ((await lstat(file)).isFile()) {
-      const handle = await open(file, "r");
+      const handle = await open(file, process.platform === "win32" ? "r+" : "r");
       try {
         await handle.sync();
       } finally {
@@ -112,6 +117,13 @@ async function prepareLegacy(file: string, stage: string) {
     if (!isDeepStrictEqual(identity, { ...engineIdentity, baseline: "0.46" }))
       throw Error("Unsupported PGlite release");
     // Use the previous release's schema and sync admission on the clone only.
+    const previous = await openPglite(file, pgliteIdentity);
+    try {
+      await previous.waitReady;
+      await prepareUploadPaths(previous, stage);
+    } finally {
+      await previous.close();
+    }
     const released = await openLegacy({
       path: file,
       deferCleanup: true,

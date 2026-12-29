@@ -5,7 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
-import { createFilesStorageService, resolveFileStoragePath } from "pst-storage";
+import { createFilesStorageService, readableFilePath, resolveFileStoragePath } from "pst-storage";
 import { createDocumentStorageDBService } from "../../services/extension-storage/document-storage";
 import { createDb, type DbClient } from "../connection.pglite";
 import { openPglite } from "../open-pglite";
@@ -196,6 +196,7 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     const uploads = createFilesStorageService(join(source, "storage"));
     const data = Buffer.from("source");
     const original = uploads.writeFile("p", "upload", data);
+    const readable = await readableFilePath(original, "saved.txt");
     const before = await createDb({ path: file(source) });
     try {
       await before.pglite.query(
@@ -220,6 +221,8 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
       uploads.writeFileAtPath(upload.storage_path, updated);
       await connection.db.execute(sql`UPDATE files SET hash=${uploads.computeHash(updated)} WHERE id='upload'`);
       expect(await readFile(original, "utf8")).toBe("source");
+      expect(await readFile(readable, "utf8")).toBe("source");
+      expect(await readFile(await readableFilePath(upload.storage_path, "saved.txt"), "utf8")).toBe("edited");
       await connection.db.execute(sql`UPDATE projects SET name='After'`);
       await connection.db.execute(sql`INSERT INTO owners(project_id,extension_id) VALUES('p','example.new')`);
       await rejects(migrateBackup("rollback", next, join(root, "active")), /Close/);
@@ -277,6 +280,21 @@ test("neither missing external data nor uncheckpointed WAL can publish a rollbac
     const output = join(root, "missing");
     await rejects(migrateBackup("rollback", source, output), /missing|document|ENOENT/i);
     await rejects(stat(join(output, "ready")), /ENOENT/);
+    const assets = createSqliteDb({ path });
+    try {
+      await sqliteRead(assets.db, (sqlite) => {
+        sqlite.run("DELETE FROM documents");
+        sqlite.run(
+          "INSERT INTO records(owner_id,record_id,deleted,revision,asset) SELECT id,'example',false,'r',? FROM owners",
+          [JSON.stringify({ sha256: "b".repeat(64), byteLength: 4, mediaType: "text/plain" })],
+        );
+      });
+    } finally {
+      await assets.close();
+    }
+    const incomplete = join(root, "no-asset");
+    await rejects(migrateBackup("rollback", source, incomplete), /ENOENT/);
+    await rejects(stat(join(incomplete, "ready")), /ENOENT/);
     await writeFile(`${path}-wal`, "truncated");
     await rejects(migrateBackup("rollback", source, join(root, "bad-wal")), /checkpointed backup/);
   } finally {
