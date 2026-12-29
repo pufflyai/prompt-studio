@@ -42,10 +42,16 @@ async function relatedRefs(ctx: ExtensionContextBase, session: ResourceRef) {
   return refs;
 }
 
+type Session = Awaited<ReturnType<ExtensionContextBase["sessions"]["query"]>>["items"][number];
+
 /** Links saved on the session, then the tickets it changed. Supervisor's own records stay out. */
-async function linkedRefs(ctx: ExtensionContextBase, sessionId: string) {
-  const session = { type: "session", id: sessionId, extensionId: "pstdio", projectId: ctx.projectId };
-  const [links, tickets] = await Promise.all([relatedRefs(ctx, session), readSessionTickets(ctx, sessionId)]);
+async function linkedRefs(ctx: ExtensionContextBase, { id, device }: Session) {
+  const session = { type: "session", id, extensionId: "pstdio", projectId: ctx.projectId };
+  const [links, tickets] = await Promise.all([
+    relatedRefs(ctx, session),
+    // This device has no activity for a session on another one.
+    device ? [] : readSessionTickets(ctx, id),
+  ]);
   const refs = new Map<string, ResourceRef>();
   for (const ref of [...links, ...tickets]) {
     if (ref.extensionId !== ctx.extensionId && !refs.has(resourceKey(ref))) refs.set(resourceKey(ref), ref);
@@ -90,7 +96,7 @@ export const activityResources = defineCommand({
     });
     // One unreadable session must not hide the links of the others.
     const linked = await Promise.all(
-      items.map(async ({ id }) => ({ sessionId: id, refs: await linkedRefs(ctx, id).catch(() => null) })),
+      items.map(async (item) => ({ sessionId: item.id, refs: await linkedRefs(ctx, item).catch(() => null) })),
     );
     const unique = new Map(linked.flatMap(({ refs }) => (refs ?? []).map((ref) => [resourceKey(ref), ref] as const)));
     const resolved = await resolveLinked(ctx, [...unique.values()]);

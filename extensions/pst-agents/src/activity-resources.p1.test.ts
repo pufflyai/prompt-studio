@@ -101,6 +101,21 @@ test("a session whose activity cannot be read reports that, and others keep thei
   ]);
 });
 
+test("a session on another device still shows its saved links", async () => {
+  const { ctx, agentId } = await fixture();
+  const saved = (await ctx.sessions.get("s1"))!;
+  ctx.sessions.query = async () => ({
+    items: [{ ...saved, id: "s1", device: { id: "laptop", name: "Laptop", ownerId: "owner" } }],
+    nextCursor: null,
+  });
+  ctx.sessions.listActivity = async () => {
+    throw new Error("Session not found");
+  };
+  await ctx.resources.addAnchors(session, [ticket]);
+  const [row] = await activityResources.run(ctx, { agentId, sessionIds: ["s1"] });
+  expect(row.resources?.map(({ label }) => label)).toEqual(["PS-7 Open ticket-id"]);
+});
+
 test("sessions of another profile return no links", async () => {
   const { ctx, agentId } = await fixture();
   expect(await activityResources.run(ctx, { agentId, sessionIds: ["other"] })).toEqual([]);
