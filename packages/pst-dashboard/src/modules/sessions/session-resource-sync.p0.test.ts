@@ -36,7 +36,6 @@ test.each(
       binding: {
         view: { kind: "view", id: "session" },
         kinds: [{ kind: "resource-kind", id: "session" }],
-        cardinality: "many",
       },
     },
   });

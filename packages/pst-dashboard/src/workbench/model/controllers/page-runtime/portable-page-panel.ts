@@ -19,7 +19,6 @@ export const portablePagePanel = (page: WorkbenchPageContribution, registry: Wor
     contributionRefId(item.kind === "view" ? item.view : item.binding.view) === contributionRefId(page.main.view) &&
     (page.resource
       ? item.kind === "binding" &&
-        item.binding.cardinality === "many" &&
         page.resource.kinds.every((kind) =>
           item.binding.kinds.some((candidate) => contributionRefId(kind) === contributionRefId(candidate)),
         )
@@ -47,7 +46,7 @@ const registerMainPagePanel = (page: WorkbenchPageContribution, registry: Workbe
     region: "side",
     addableIn: [],
     item: page.resource
-      ? { kind: "binding", binding: { ...page.resource, view, cardinality: "many" } }
+      ? { kind: "binding", binding: { ...page.resource, view } }
       : { kind: "view", view, presence: "closed" },
   });
 };
@@ -76,12 +75,13 @@ export const registerPortablePagePanel = (
             ref: portablePageSlotPanel(page, slot.id),
             modeId: page.modeId,
             addableIn: [],
-            item: { kind: "binding", binding: { ...page.resource, view: slot.item.view, cardinality: "many" } },
+            item: { kind: "binding", binding: { ...page.resource, view: slot.item.view } },
           }),
         );
         continue;
       }
       if (slot.item.kind !== "binding" || slot.openOn === "page-resource") continue;
+      const { cardinality: _cardinality, ...binding } = slot.item.binding;
       registrations.push(
         registry.registerPlacement({
           ...slot,
@@ -89,7 +89,7 @@ export const registerPortablePagePanel = (
           ref: portablePageSlotPanel(page, slot.id),
           modeId: page.modeId,
           addableIn: [],
-          item: { kind: "binding", binding: { ...slot.item.binding, cardinality: "many" } },
+          item: { kind: "binding", binding },
         }),
       );
     }

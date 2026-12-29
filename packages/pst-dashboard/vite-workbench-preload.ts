@@ -36,8 +36,9 @@ export const createWorkbenchPreload = (): Plugin => {
     },
     transformIndexHtml: {
       order: "post",
-      handler(html, { bundle, chunk }) {
-        if (!bundle || !chunk) return;
+      handler(html, { bundle, chunk, path }) {
+        // Canvas fixtures also use this Vite config. Only the dashboard starts the workbench.
+        if (path !== "/index.html" || !bundle || !chunk) return;
         const entry = chunk.dynamicImports.find((file) => {
           const output = bundle[file];
           return output?.type === "chunk" && output.facadeModuleId === main;

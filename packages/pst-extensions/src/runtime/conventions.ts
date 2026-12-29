@@ -37,12 +37,18 @@ interface ContributionSite {
 }
 
 const iconSites = (runtime: ExtensionRuntime) => {
-  const sites: { record: ContributionSite; icon: unknown; kind: string }[] = [];
+  const sites: { record: Pick<ContributionSite, "id" | "extensionId" | "sourcePath">; icon: unknown; kind: string }[] =
+    [];
   for (const record of runtime.modes) sites.push({ record, icon: record.contribution.icon, kind: "mode" });
   for (const record of runtime.views) {
     sites.push({ record, icon: record.contribution.icon, kind: "view" });
     for (const child of record.contribution.content ?? [])
       if (child.kind === "action") sites.push({ record, icon: child.icon, kind: "action in view" });
+  }
+  for (const { resource, extensionId, icon } of runtime.resourceActions ?? []) {
+    const sourcePath = runtime.extensions.find((extension) => extension.id === extensionId)?.sourcePath ?? "";
+    const record = { id: contributionRefId(resource), extensionId, sourcePath };
+    sites.push({ record, icon, kind: "action of resource kind" });
   }
   for (const record of runtime.navigationItems) {
     sites.push({ record, icon: record.contribution.icon, kind: "navigationItem" });
@@ -197,6 +203,11 @@ const collectViewReferenceDiagnostics = (runtime: ExtensionRuntime) => {
   for (const record of runtime.navigationTrees)
     if (!hasAbsentOptionalNavigationView(record, runtime.extensions))
       sites.push({ record, reference: referencedContributionId(record.contribution.view), kind: "navigationTree" });
+  for (const record of runtime.views) {
+    if (record.contribution.body.kind !== "tabs") continue;
+    for (const { id, view } of record.contribution.body.tabs)
+      sites.push({ record, reference: referencedContributionId(view), kind: `Tab "${id}" of view` });
+  }
   for (const site of sites) {
     if (!site.reference || known.has(site.reference)) continue;
     diagnostics.push(

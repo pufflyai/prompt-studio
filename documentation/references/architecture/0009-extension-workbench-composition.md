@@ -6,7 +6,7 @@ The SDK and workbench share page, view, mode, placement, and resource contracts.
 
 A view supplies renderer content. A page owns the route, optional routed resource constraint, Main presentation, and page panels. A mode owns shared panels, region policy, and chrome. The shell provides host defaults.
 
-A page's `resource: { kinds }` is independent of `main`. Main either presents a view with explicit cardinality or a collection of peer Main panels with an empty view. Additional slots use the same static-view or resource-binding item as mode placements. A binding has `kinds`, `view`, `cardinality`, and optional `add` navigation. Page slots expose generated panel refs.
+A page's `resource: { kinds }` is independent of `main`. Main either presents a view with explicit cardinality or a collection of peer Main panels with an empty view. Additional slots use a static view or a resource binding, like mode placements. A binding has `kinds`, `view`, and optional `add` navigation. Mode placements open each resource in its own tab; the binding of a page slot also says whether it keeps to a single one with `cardinality`. Page slots expose generated panel refs.
 
 There are three panel regions: Main, Side, and Secondary. Presence, mounting, and tab presentation keep the same meanings across owners. Shared mode panels retain their identity across pages and dispose when their owner is removed.
 

@@ -1,5 +1,5 @@
 import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
-import { agentsChanged } from "../events";
+import { agentsChanged, plannerTicketsChanged } from "../events";
 import { withFreshCursor } from "../query-cursor";
 import type { ActivityTurn } from "./activity-view";
 
@@ -229,6 +229,7 @@ export function subscribeAgentData(
     if (matches.length) refresh(matches.map((item) => item.id));
   };
   if (activity) {
+    stops.push(events.subscribe(plannerTicketsChanged, () => refresh()));
     const watch = (event: typeof viewDataEvents.sessionsChanged, field: keyof typeof pending) =>
       events.subscribe(event, (change) => {
         const ids = change?.type === "changed" && change.resourceIds;
@@ -252,16 +253,17 @@ export function acknowledgeDraft<T extends object>(current: T | undefined, submi
   return current === submitted ? undefined : current && { ...current, ...saved };
 }
 
-// Input is oldest first. Move a conversation to the end when it gets a new turn.
-export function groupThreads<T extends { threadId: string }>(items: readonly T[]) {
+// Threads keep the order they started in. Their first message may be on an older page, so each turn carries that time.
+export function groupThreads<T extends { threadId: string; threadCreatedAt: string }>(items: readonly T[]) {
   const threads = new Map<string, T[]>();
   for (const item of items) {
     const turns = threads.get(item.threadId) ?? [];
     turns.push(item);
-    threads.delete(item.threadId);
     threads.set(item.threadId, turns);
   }
-  return [...threads.values()];
+  return [...threads.values()].sort(
+    ([a], [b]) => Date.parse(a.threadCreatedAt) - Date.parse(b.threadCreatedAt) || a.threadId.localeCompare(b.threadId),
+  );
 }
 
 // A scoped refresh or pagination retains unchanged row objects. Keep their

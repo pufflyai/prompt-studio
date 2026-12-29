@@ -1,20 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import {
   defineCommand,
-  defineExtension,
   defineMode,
   defineNavigationItem,
   defineNavigationTree,
-  definePage,
   definePlacement,
   defineStatusBarItem,
-  defineView,
   type NavigationOwnerRef,
   packageAsset,
   type ViewRef,
   workbenchModes,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
+import { defineExtension, definePage, defineView } from "../test-utils/host-format";
 import { collectConventionDiagnostics } from "./conventions";
 import type { LoadedExtensionSource } from "./loader";
 import { normalizeExtensionSources } from "./normalize";

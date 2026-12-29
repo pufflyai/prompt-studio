@@ -1,14 +1,20 @@
 import {
   defineCommand,
-  defineExtension,
   definePage,
   defineSettingsPanel,
   defineSettingsSection,
-  defineView,
+  type ExtensionDefinition,
   params,
+  type ViewContribution,
   workbenchModes,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
+
+// This fixture keeps the format of extensions that were built before composed views. Prompt Studio still runs them.
+const defineView = <const View extends Omit<ViewContribution, "ref">>(view: View) => ({
+  ...view,
+  ref: { kind: "view" as const, id: view.id },
+});
 
 const regions = defineCommand({
   id: "regions",
@@ -103,8 +109,7 @@ const pages = [table, board].map((view) =>
     title: view.title,
     path: view.id,
     mode: workbenchModes.project,
-    main: { kind: "view", view: view.ref, cardinality: "one" },
-    slots: [],
+    view: view.ref,
   }),
 );
 const settingsActions = [
@@ -149,7 +154,7 @@ const settings = defineView({
     onApply: async () => undefined,
   },
 });
-export default defineExtension({
+const definition: ExtensionDefinition = {
   commands: [regions, locales, run, copy],
   views: [table, board, settings],
   pages,
@@ -162,4 +167,5 @@ export default defineExtension({
       slot: workbenchSlots.projectSettings,
     }),
   ],
-});
+};
+export default definition;

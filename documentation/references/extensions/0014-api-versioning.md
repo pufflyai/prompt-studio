@@ -62,15 +62,31 @@ API 0.6.8 adds optional `HarnessStartInput.bindCli` and `HarnessSession.ownsCliS
 for [native shell verification](0030-invocation-authority.md#native-shell-verification).
 Check for the host callback before using this transport.
 
-API 0.7.0 adds optional [React layout metadata](0036-composed-views.md#compose-native-views)
-for all nine native view kinds. Existing declarations retain the default layout.
-Require `^0.7.0` or later and pin a supporting SDK for custom layouts. Isolated React entries keep
-the existing webview asset and capability contract.
+API 0.7.0 has two kinds of view: `composed`, built from Prompt Studio's components, and `webview`. See
+[Composed views](0036-composed-views.md). Installed extensions keep working. When you update an extension to
+the 0.7.0 SDK, change these declarations:
 
-API 0.7.0 also adds [React actions and panels](0036-composed-views.md#compose-actions-and-panels).
-Move `viewMenus` inside `renderView`, along with command `menus` and resource `menuSlots` for sessions, workspaces
-and resource kinds your extension owns. Keep `menus` for commands on projects or on public slots of other extensions,
-and keep a public slot while other extensions use it. The older declarations remain supported during deprecation. These helpers need API 0.7.0 on the host and in the SDK.
+| Before | With the 0.7.0 SDK |
+| --- | --- |
+| `kind: "kanban"`, `"resourceList"`, `"dataTable"`, `"tree"`, `"controls"`, `"file"`, `"chat"`, `"terminal"`, `"actionBar"` | `kind: "composed"` with `Kanban`, `List`, `Table`, `Tree`, `Controls`, `File`, `Chat`, `Terminal`, `ActionBar` |
+| `children` of a `"tree"` body | `loadChildren` on `<Tree>` |
+| `toolbarActions`, `rowActions`, `selectionActions` | `Action` with `subject="view"`, `"row"` or `"rows"`. `Controls` keeps them as `actions`. |
+| `viewMenus` | `Panel` |
+| A view's `header`, and the `menu` of a tab | `Action` or `Live` |
+| `menus` on commands, `menuSlots`, `defineSlot` | `Action`, or [`actions` on the resource kind](0036-composed-views.md#actions-on-a-resource) |
+| A page's `main`, with its `presentation`, `cardinality`, `landing`, `fixedTabs` and `empty` | [`view`](0009-modes-and-layout.md) |
+| A page's `slots` in Main | [`Tabs`](0036-composed-views.md#tabs) in the page's view |
+| A page's `slots` in Side or Secondary | `Panel` in the page's view, or `definePlacement` for content that stays across pages |
+| The `cardinality` of a placement's `binding` | Nothing. Each resource opens in its own tab. For one panel that follows the selection, use `Panel`. |
+| A target that names `page.panels.changes` | `{ kind: "page", page, tab: "changes" }` |
+| A page param named `tab` | Another name, because the URL keeps the selected section there |
+
+Commands cannot add entries to the menus of projects or of other extensions' resources.
+
+API 0.7.0 adds `ctx.sessions.generateText`, which asks a model for a short text without creating a session. Harnesses
+support it with the optional `generateText` method, and a `harness` control with `requires: "text-generation"` lists only
+those that do. It also adds `suggestedReply` to [native chat snapshots](0028-native-chat.md#suggested-replies). The watch
+command receives `renderer.supportsSuggestedReply` on hosts that accept this field.
 
 API 0.7.0 deprecates navigation trees owned by a page in the `content` slot, which replace the project navigation while
 that page is open. Existing trees keep working. See [Sidenav levels](0038-navigation-and-bars.md#sidenav-levels) for what to
@@ -246,8 +262,6 @@ access. See
 The optional `files.save` capability and `client.files.save` also join API 0.5.1.
 They preserve existing `files.download` semantics and add explicit
 desktop saved/cancelled outcomes, with browser initiation reported separately.
-Native action-bar menus can add `includeResourceActions` to reuse the primary
-reader's leased actions.
 
 The optional `resources.actions.register` capability and `registerWebviewResourceAction`
 also share API 0.5.0. They attach live reader actions to native resource menus,
@@ -555,7 +569,7 @@ Every board column allows cards to be dragged in and out. This includes groups f
 
 ## Paged collection views in API 0.2.2
 
-`dataTable` and `kanban` view bodies can opt into `queryMode: "paged"`. Their
+Tables and boards can opt into `queryMode: "paged"`. Their
 query input adds an optional `page` request, and their result adds optional page
 revision, cursor, count, group, and statistics metadata. Both additions are
 required only for opted-in providers. Existing providers keep their full-result
@@ -618,9 +632,8 @@ Optional resource Activity declarations, `ctx.activity` discussion/outcome metho
 ## Native action bars (API 0.5.0)
 
 `ActionBarViewBody`, `ActionBarSnapshot`, `ActionBarAction` and `ActionBarMenu`
-add native tool rails and command menus through `body.kind: "actionBar"`.
-Hosts advertise `view.actionBar.v1`. Existing view bodies and activity items remain supported.
-See [native action bars](0038-navigation-and-bars.md#native-action-bars).
+add native tool rails. Hosts advertise `view.actionBar.v1`. Activity items remain supported.
+See [action bars](0038-navigation-and-bars.md#action-bars).
 
 ## Project composition adoption in API 0.4.2
 
@@ -636,7 +649,7 @@ their removal belongs to a separate coordinated breaking release.
 
 ## View-owned header controls (API 0.5.1)
 
-The optional `ViewContribution.header.view` adds a companion view for menu header controls in API 0.5.1. Existing declarations remain supported. For the first stable release with this field, set `engines.pstdio: "^0.6.0"`. See [view-owned page and tab headers](0036-composed-views.md#view-owned-menu-headers).
+The optional `ViewContribution.header.view` adds a companion view for menu header controls in API 0.5.1. For the first stable release with this field, set `engines.pstdio: "^0.6.0"`. From API 0.7.0, use [`Action` and `Live`](0036-composed-views.md#compose-actions-and-panels).
 
 API 0.5.1 also permits `viewMenus.side: "bottom"`. Menu sides define an initial layout preset; they do not restrict simultaneous menus on different edges. First-party tools group menus on the right, while extensions can choose other starting arrangements. User placement and open-state preferences override those defaults.
 
@@ -734,7 +747,7 @@ status. Use the default list to discover available extensions and published upgr
 
 ## Commands in controls views (API 0.6.7)
 
-A native `controls` view can declare `toolbarActions` with the same command references and input schemas as a data table. Settings places actions and host-managed credentials inside the section when the form consists of one collapsible group. Secondary actions appear in the overflow menu. Save or reset pending edits before opening a command. The command receives its declared arguments and uses the normal authorization flow. Credential drafts stay in the host.
+A form can declare buttons with command references and input schemas: `toolbarActions` in API 0.6.7, and the `actions` of [`Controls`](0036-composed-views.md#components) from API 0.7.0. Settings places actions and host-managed credentials inside the section when the form consists of one collapsible group. Secondary actions appear in the overflow menu. Save or reset pending edits before opening a command. The command receives its declared arguments and uses the normal authorization flow. Credential drafts stay in the host.
 
 A settings section can set `submenuIcon` to a Lucide icon name to group its panels in a submenu. Project panels appear under Project and global panels under Workbench. The submenu starts collapsed like Templates. Omit the field for a fixed heading.
 
@@ -789,4 +802,4 @@ Existing commands keep their request and response shapes. Remote playback requir
 a supporting device runtime. The workspace media endpoint
 handles byte ranges for the built-in player.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

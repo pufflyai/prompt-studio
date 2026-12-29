@@ -6,7 +6,13 @@ import {
   submittedPrompt,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { activityConversation, conversationTurns, finalAnswer, readTurnReceipt } from "./activity-details";
+import {
+  activityConversation,
+  conversationTurns,
+  finalAnswer,
+  readSessionActions,
+  readTurnReceipt,
+} from "./activity-details";
 import { readPosts } from "./activity-post";
 import { ownedAgent } from "./commands";
 import { runIndex } from "./indexes";
@@ -149,6 +155,7 @@ async function linkedTurns(ctx: CommandContext, agentId: string, session: Sessio
   if (runs.some((run) => run.triggerKind === "learning")) return [];
   const match = matchSubmission(runs);
   const threadId = String(runs[0]?.threadId ?? runs[0]?.id ?? `session:${session.id}`);
+  const threadCreatedAt = runs[0]?.createdAt ?? session.createdAt;
   const turns = conversationTurns(conversation.messages, { id: session.id, status: conversation.session.status });
   const result = [];
   let createdAt = session.createdAt;
@@ -166,6 +173,7 @@ async function linkedTurns(ctx: CommandContext, agentId: string, session: Sessio
     result.push({
       id: startsSession ? threadId : JSON.stringify([session.id, user.id]),
       threadId,
+      threadCreatedAt,
       ...message,
       posts: await readPosts(ctx, agentId, session.id, user.sender?.requestId ?? user.harnessRequestId),
       createdAt,
@@ -210,11 +218,15 @@ export const activitySessions = defineCommand({
     });
     const items = await Promise.all(
       page.items.map(async (session) => {
-        const turns = await linkedTurns(ctx, agent.id, session);
+        const [turns, actions] = await Promise.all([
+          linkedTurns(ctx, agent.id, session),
+          readSessionActions(ctx, session.id),
+        ]);
         return {
           id: session.id,
           sessionId: session.id,
           turns: turns ?? [],
+          actions,
           unavailable: !turns,
           target: activitySessionTarget(ctx, session),
         };

@@ -1,4 +1,5 @@
-import type { PageContribution, PageMain, PagePlaceholder, PageSlot } from "@pstdio/sdk/extensions";
+import type { PageContribution, PageMain, PageSlot } from "@pstdio/sdk/extensions";
+import type { LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
 import type { NormalizedExtension, RuntimePageMain, RuntimePageSlot } from "../../types/runtime";
 import type { LoadedExtensionSource } from "../loader";
 import type { Accumulator, RegistryIndex } from "./accumulator";
@@ -8,7 +9,7 @@ import { validateDeclaration } from "./declaration-diagnostic";
 import { normalizeNavigationAction } from "./navigation-action";
 import { normalizePlacementTab } from "./placement-tab";
 import { normalizeContributionRef } from "./references";
-import { normalizePlacementItem } from "./resource-binding";
+import { normalizePageSlotItem } from "./resource-binding";
 
 interface NormalizePageInput {
   ext: NormalizedExtension;
@@ -17,7 +18,7 @@ interface NormalizePageInput {
   index: RegistryIndex;
   pageId: string;
 }
-const normalizeEmpty = (input: NormalizePageInput, empty: PagePlaceholder | undefined) => {
+const normalizeEmpty = (input: NormalizePageInput, empty: LegacyPagePlaceholder | undefined) => {
   if (!empty) return undefined;
   if (!("view" in empty)) return normalizeContributionRef(input.ext, empty);
   return {
@@ -59,7 +60,7 @@ const normalizeSlot = (input: NormalizePageInput, slot: PageSlot): RuntimePageSl
   const { tab, ...presentation } = slot;
   return {
     ...presentation,
-    item: normalizePlacementItem(input.ext, slot.item),
+    item: normalizePageSlotItem(input.ext, slot.item),
     tab: normalizePlacementTab({ ...input, id: `${input.pageId}.${slot.id}`, tab }),
   };
 };

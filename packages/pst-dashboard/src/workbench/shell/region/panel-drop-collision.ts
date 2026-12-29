@@ -2,6 +2,8 @@ import type { CollisionDetection, UniqueIdentifier } from "@dnd-kit/core";
 import type { WorkbenchPanelPosition } from "../../model/registries/layout/panel-positions";
 
 const PANEL_LIFT_DISTANCE = 16;
+/** A panel can land in a new place after this much travel, however far away that place is. */
+export const PANEL_DROP_DISTANCE = 80;
 /** An edge this close takes the panel, whichever way it came. */
 const EDGE_REACH = 48;
 
@@ -16,8 +18,9 @@ interface PanelDropTarget {
 
 export const resolvePanelDropTarget = (pointer: Point, origin: Point, targets: PanelDropTarget[]) => {
   let closest: UniqueIdentifier | undefined;
-  // The grab point competes with destinations, leaving a generous way to keep the current placement.
-  let distance = Math.hypot(pointer.x - origin.x, pointer.y - origin.y);
+  // Close to the grab point, only a nearer destination takes the panel. That leaves room to keep the current placement.
+  const travel = Math.hypot(pointer.x - origin.x, pointer.y - origin.y);
+  let distance = travel < PANEL_DROP_DISTANCE ? travel : Number.POSITIVE_INFINITY;
   for (const { id, rect } of targets) {
     const candidate = Math.hypot(
       Math.max(rect.left - pointer.x, 0, pointer.x - rect.right),

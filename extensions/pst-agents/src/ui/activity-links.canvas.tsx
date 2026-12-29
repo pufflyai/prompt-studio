@@ -14,21 +14,23 @@ const ticketPath = `/projects/planner-project/extensions/pstdio.planner/ticket?r
 const turn = (id: string, markdown: string, answer: string): ActivityTurn => ({
   id,
   threadId: "planning",
+  threadCreatedAt: new Date(Date.now() - 60 * 60000).toISOString(),
   actor: { name: "You" },
   createdAt: new Date(Date.now() - 60 * 60000).toISOString(),
   markdown,
   answer: { text: answer, createdAt: Date.now() - 59 * 60000, truncated: false },
   actions: [],
   status: "completed",
-  startsSession: id === "linked",
+  startsSession: id === "start",
   canReply: true,
   canOpen: false,
   needsResolution: false,
 });
 
-// The linked reply is first; later replies push it out of view and off the newest page, as in a long thread.
+// The linked answer is in the collapsed middle and outside the newest page.
 const pageSize = 12;
 const items: ActivityTurn[] = [
+  turn("start", "Check the layout.", "The title wraps."),
   turn(
     "linked",
     // A long prompt: Back must reach the answer below it, not stop at the prompt.
@@ -185,6 +187,11 @@ function LinkedActivity({
       files={{}}
       upcoming={[]}
       items={shown}
+      sessionActions={
+        arrived
+          ? [{ id: "tags", href: ticket, summary: "Updated PS-7 · Tags", createdAt: new Date().toISOString() }]
+          : []
+      }
       onFiles={() => {}}
       onDraft={() => {}}
       onSubmit={() => {}}

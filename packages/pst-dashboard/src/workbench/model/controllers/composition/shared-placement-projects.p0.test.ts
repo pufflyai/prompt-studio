@@ -25,7 +25,6 @@ test("shared resources remain isolated across projects and modes after restart",
         binding: {
           kinds: [{ kind: "resource-kind", id: "file" }],
           view: { kind: "view", id: "editor" },
-          cardinality: "many",
         },
       },
     });

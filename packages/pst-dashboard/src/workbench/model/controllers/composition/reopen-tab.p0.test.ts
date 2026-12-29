@@ -160,15 +160,6 @@ test("a restored detached file reopens in its original workspace", async () => {
   expect(w.pages.store.getState().location?.resource?.id).toBe("workspace-one");
 });
 
-test("single-instance mode tabs reopen without a multi-tab intent", async () => {
-  const { viewerPanel, viewerResource } = await import("../resource-viewers/resource-viewer-test-fixture");
-  const { w, side } = createResourceViewerFixture({ viewerCardinality: "one" });
-  await w.navigation.openPanel({ panel: viewerPanel, resource: viewerResource("one"), region: "side" });
-  await w.closePlacement(side().placementIdentity!);
-  await w.commands.executeCommand("workbench.reopenClosedTab");
-  expect(side().resource?.id).toBe("one");
-});
-
 test("quick repeated reopening reserves distinct history entries", async () => {
   const { w, openSide, side } = createResourceViewerFixture();
   for (const id of ["one", "two"]) {

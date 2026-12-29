@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { SQL } from "bun";
 import { parseManagerAuthConfig } from "./auth-config";
@@ -238,16 +238,82 @@ test("open preview cookies follow device removal and account disable across work
     const another = await login.cookie(accountId);
     const otherId = await provisionAccount(owner, false);
     const unauthorized = await login.cookie(otherId);
-    expect((await manager(new Request(secondLink))).status).toBe(200);
+    const signedOut = await manager(new Request(secondLink));
+    expect(signedOut.status).toBe(200);
+    expect(await signedOut.text()).toContain('value="google"');
     expect((await visit(auth, gateway, secondLink, browser, "prefetch")).status).toBe(204);
-    expect((await visit(auth, gateway, secondLink, unauthorized)).status).toBe(403);
+    async function checkError(response: Response, status: number, reason: RegExp, subject: string) {
+      expect(response.status).toBe(status);
+      expect(response.headers.get("content-type")).toContain("text/html");
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      const html = await response.text();
+      const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+      const policy = response.headers.get("content-security-policy");
+      expect(policy).toContain(`script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`);
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(html).toMatch(reason);
+      expect(html).toContain(`${subject}@fixture.test`);
+      expect(html).toContain("Google");
+      expect(html).toMatch(/<button[^>]*>Sign out/i);
+      expect(html).not.toContain(workspaceId);
+      expect(html).not.toContain("private upstream body");
+      expect(html).not.toContain(secondLink.split("/").at(-1)!);
+      expect(html).not.toContain(subject === accountId ? otherId : accountId);
+    }
+    await checkError(await visit(auth, gateway, secondLink, unauthorized), 403, /access/i, otherId);
     expect((await visit(auth, gateway, secondLink.replace(workspaceId, crypto.randomUUID()), browser)).status).toBe(
       403,
     );
-    expect((await visit(auth, gateway, secondLink.replace(/\d{13}/, "1000000000000"), browser)).status).toBe(410);
+    const expired = secondLink.replace(/\d{13}/, "1000000000000");
+    await checkError(await visit(auth, gateway, expired, browser), 410, /expired/i, accountId);
+    const anonymous = await visit(auth, gateway, expired, "");
+    expect(anonymous.status).toBe(410);
+    expect(await anonymous.text()).toContain('value="google"');
+    const ended = await previewWeb(
+      auth,
+      new Request(secondLink, { headers: { cookie: browser } }),
+      async () => new Response("private upstream body", { status: 410 }),
+    );
+    await checkError(ended, 410, /ended/i, accountId);
+    const signOut = await manager(
+      new Request(`${config.origin}/api/auth/sign-out`, {
+        method: "POST",
+        headers: { cookie: another, origin: config.origin, "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+    expect(signOut.status).toBe(200);
+    expect(await (await visit(auth, gateway, secondLink, another)).text()).toContain('value="google"');
+    const clock = spyOn(Date, "now");
+    const afterDeadline = Number(secondLink.split("/").at(-2)) + 1;
+    try {
+      const delayed = {
+        ...auth,
+        previewAccount: async (headers: Headers) => {
+          const session = await auth.previewAccount(headers);
+          clock.mockReturnValue(afterDeadline);
+          return session;
+        },
+      };
+      await checkError(await visit(delayed, gateway, secondLink, browser), 410, /expired/i, accountId);
+    } finally {
+      clock.mockRestore();
+    }
+    const upstreamClock = spyOn(Date, "now");
+    try {
+      const late = await previewWeb(auth, new Request(secondLink, { headers: { cookie: browser } }), async () => {
+        upstreamClock.mockReturnValue(afterDeadline);
+        return new Response(null, { status: 409 });
+      });
+      await checkError(late, 409, /expired/i, accountId);
+    } finally {
+      upstreamClock.mockRestore();
+    }
     const a = await open(firstLink, browser);
     const b = await open(secondLink, browser);
-    const c = await open(secondLink, another);
+    const c = await open(secondLink, await login.cookie(accountId));
     const d = await open(
       await link(await owner.registerDevice({ accountId: otherId, ...deviceProfile() })),
       unauthorized,
@@ -257,7 +323,7 @@ test("open preview cookies follow device removal and account disable across work
     beforeRegistration = async () => {
       await owner.removeDevice({ accountId, deviceId: first.deviceId });
     };
-    expect((await visit(auth, gateway, firstLink, browser)).status).toBe(401);
+    await checkError(await visit(auth, gateway, firstLink, browser), 401, /service/i, accountId);
     expect(upstream.lastKeyRevoked()).toBe(true);
     beforeRegistration = undefined;
     // Simulate a deployment with a mismatched service token while the user grant is valid.
@@ -270,12 +336,12 @@ test("open preview cookies follow device removal and account disable across work
       },
       transport,
     );
-    expect((await visit(auth, unavailable, secondLink, browser)).status).toBe(503);
+    await checkError(await visit(auth, unavailable, secondLink, browser), 503, /service/i, accountId);
     expect(upstream.lastKeyRevoked()).toBe(true);
     await owner.registerDevice({ accountId, ...deviceProfile(first.deviceId) });
     expect((await visit(auth, gateway, firstLink, browser)).status).toBe(403);
     upstream.stop();
-    expect((await visit(auth, gateway, secondLink, browser)).status).toBe(409);
+    await checkError(await visit(auth, gateway, secondLink, browser), 409, /starting.*ended/i, accountId);
     upstream.setUnavailable(true);
     expect(await revokePendingPreviews(service, transport)).toBe(1);
     expect(status()).toEqual([200, 200, 200, 200]);

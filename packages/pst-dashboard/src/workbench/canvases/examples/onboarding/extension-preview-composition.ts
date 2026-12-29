@@ -3,10 +3,9 @@ import type {
   NavigationTarget,
   NavigationTargetPage,
   PageContribution,
-  PagePlaceholder,
-  PlacementItem,
   PlacementPresentation,
 } from "@pstdio/sdk/extensions";
+import type { LegacyPagePlaceholder, PageSlotItem } from "pst-api-contracts/extension-kernel";
 
 const extensionId = "preview.guide";
 export const previewRef = <Kind extends string>(ref: { extensionId?: string; kind: Kind; id: string }) => ({
@@ -51,7 +50,7 @@ export const previewNavigationTarget = (target: NavigationTarget): MetadataTarge
     ),
   };
 };
-const previewItem = (item: PlacementItem): MetadataPage["slots"][number]["item"] =>
+const previewItem = (item: PageSlotItem): MetadataPage["slots"][number]["item"] =>
   item.kind === "view"
     ? { ...item, view: previewRef(item.view) }
     : {
@@ -63,7 +62,7 @@ const previewItem = (item: PlacementItem): MetadataPage["slots"][number]["item"]
           add: item.binding.add ? previewNavigationTarget(item.binding.add) : undefined,
         },
       };
-const previewEmpty = (empty: PagePlaceholder | undefined) => {
+const previewEmpty = (empty: LegacyPagePlaceholder | undefined) => {
   if (!empty) return undefined;
   if (!("view" in empty)) return previewRef(empty);
   return {

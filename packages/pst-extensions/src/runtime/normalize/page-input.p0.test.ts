@@ -1,15 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import {
-  defineExtension,
-  defineMode,
-  definePage,
-  definePlacement,
-  defineResourceKind,
-  defineView,
-  packageAsset,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { defineMode, definePlacement, defineResourceKind, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { defineExtension, definePage, defineView } from "../../test-utils/host-format";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
 
@@ -35,13 +27,13 @@ const pageView = defineView({
 const diagnosticsFor = (definition: LoadedExtensionSource["definition"]) =>
   normalizeExtensionSources([source(definition)]).diagnostics;
 
-test.each(["many", "one"] as const)("resource collection landing validates %s viewer cardinality", (cardinality) => {
+test("a page can land on a Main viewer for its resources", () => {
   const kind = defineResourceKind({ id: "record" });
   const viewer = definePlacement({
     id: "record-viewer",
     mode: workbenchModes.project,
     region: "main",
-    item: { kind: "binding", binding: { kinds: [kind.ref], view: pageView.ref, cardinality } },
+    item: { kind: "binding", binding: { kinds: [kind.ref], view: pageView.ref } },
   });
   const page = definePage({
     id: "record",
@@ -55,9 +47,7 @@ test.each(["many", "one"] as const)("resource collection landing validates %s vi
   const diagnostics = diagnosticsFor(
     defineExtension({ resourceKinds: [kind], views: [pageView], placements: [viewer], pages: [page] }),
   );
-  expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_panel_invalid")).toHaveLength(
-    cardinality === "many" ? 0 : 1,
-  );
+  expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_panel_invalid")).toEqual([]);
 });
 
 test("extension pages preserve explicit page presentation through normalization", () => {

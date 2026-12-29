@@ -172,6 +172,7 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
         page: page.ref,
         resource: destination.resource,
         section: destination.section,
+        tab: destination.tab,
         position: destination.position,
       };
       return {

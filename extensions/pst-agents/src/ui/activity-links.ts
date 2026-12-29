@@ -73,13 +73,13 @@ const modified = (event: MouseEvent) =>
 export const watchActivityLinks = (
   target: Pick<Window, "addEventListener" | "removeEventListener">,
   handler: Pick<ChatLinkHandler, "open">,
-  onSource: (source: ActivitySource) => void,
+  onSource: (source: ActivitySource | undefined) => void,
 ) => {
   const item = (event: Event) =>
     (event.target instanceof Element ? event.target : null)?.closest<HTMLElement>("[data-activity-item]");
   const record = (event: Event) => {
     const { activityItem: id, activityPart: part } = item(event)?.dataset ?? {};
-    if (id) onSource({ id, part: part ?? "answer" });
+    onSource(id ? { id, part: part ?? "answer" } : undefined);
   };
   const click = (event: Event) => {
     if (!(event instanceof MouseEvent) || !modified(event) || !item(event)) return;

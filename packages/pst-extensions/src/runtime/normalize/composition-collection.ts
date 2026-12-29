@@ -1,4 +1,9 @@
-import { contributionRefId, type ResourceHierarchyProvider, type ResourceKindDefinition } from "@pstdio/sdk/extensions";
+import {
+  contributionRefId,
+  type LegacyResourceMenus,
+  type ResourceHierarchyProvider,
+  type ResourceKindDefinition,
+} from "@pstdio/sdk/extensions";
 import type { NormalizedExtension } from "../../types/runtime";
 import type { LoadedExtensionSource } from "../loader";
 import { type Accumulator, isRecord } from "./accumulator";
@@ -51,7 +56,7 @@ export const collectCompositionContributions = (
     source,
     runtime,
     kind: "resource-kind",
-    contributions: contributionArray<ResourceKindDefinition>(source.definition.resourceKinds),
+    contributions: contributionArray<ResourceKindDefinition & LegacyResourceMenus>(source.definition.resourceKinds),
   });
   for (const contribution of resourceKinds) {
     const localId = contribution.id;

@@ -18,7 +18,6 @@ test("one tray replaces previews across shell and mode owners without restoring 
       binding: {
         view: { kind: "view", id: "editor" },
         kinds: [{ kind: "resource-kind", id: "file" }],
-        cardinality: "many",
       },
     },
   });
@@ -30,7 +29,7 @@ test("one tray replaces previews across shell and mode owners without restoring 
   expect(ids(w, "side")).toEqual(["new", "kept"]);
   await w.navigation.openTarget(navigate("beta"));
   await w.navigation.openTarget(navigate("alpha"));
-  expect(ids(w, "side")).toEqual(["kept"]);
+  expect(ids(w, "side")).toEqual(["new", "kept"]);
 });
 
 test("preview is leftmost when opened, unpinned, or reordered beside pinned tabs", async () => {

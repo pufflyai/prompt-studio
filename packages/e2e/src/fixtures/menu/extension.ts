@@ -1,13 +1,24 @@
 import {
-  defineExtension,
   defineMode,
   defineNavigationItem,
-  definePage,
   definePlacement,
-  defineView,
-  defineViewMenu,
+  type ExtensionDefinition,
+  type LegacyViewMenus,
+  type PageContribution,
+  type ViewContribution,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+
+// This fixture keeps the format of extensions that were built before composed views and `<Tabs>`. Prompt Studio still runs them.
+const defineView = <const View extends Omit<ViewContribution, "ref">>(view: View) => ({
+  ...view,
+  ref: { kind: "view" as const, id: view.id },
+});
+const definePage = (page: Omit<PageContribution, "ref" | "panels">) => ({
+  ...page,
+  ref: { kind: "page" as const, id: page.id },
+  panels: {},
+});
 
 const content = defineView({
   id: "content",
@@ -51,7 +62,7 @@ const chat = defineView({
   title: "New session",
   body: { kind: "chat", draftKey: "test", query: () => ({ messages: [] }), onAction: () => {} },
 });
-export default defineExtension({
+const definition: ExtensionDefinition & LegacyViewMenus = {
   modes: [mode],
   placements: [terminal, chat].map((view) =>
     definePlacement({
@@ -79,5 +90,8 @@ export default defineExtension({
       action: { kind: "page", page: page.ref },
     }),
   ],
-  viewMenus: [defineViewMenu({ id: "attached", owner: content.ref, view: menu.ref, side: "left" })],
-});
+  viewMenus: [
+    { id: "attached", ref: { kind: "view-menu", id: "attached" }, owner: content.ref, view: menu.ref, side: "left" },
+  ],
+};
+export default definition;

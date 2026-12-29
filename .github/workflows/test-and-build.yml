@@ -811,7 +811,8 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.database_tests == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Allow a slow checkout alongside the full database shard and report upload.
+    timeout-minutes: 22
     strategy:
       fail-fast: false
       matrix:
@@ -1198,7 +1199,8 @@ jobs:
     if: needs.scope.outputs.packaged_matrix != '[]'
     runs-on: ${{ matrix.suite == 'cli' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     # Every browser and Vite profile needs time for a cold Playwright pull before functional tests.
-    timeout-minutes: ${{ matrix.suite != 'cli' && 60 || 18 }}
+    # A slow checkout consumed 18 minutes before the roughly nine-minute CLI workload started.
+    timeout-minutes: ${{ matrix.suite != 'cli' && 60 || 30 }}
     strategy:
       fail-fast: false
       matrix:

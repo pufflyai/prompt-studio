@@ -141,6 +141,7 @@ export const createWorkbenchExtensionMetadata = (
   input: CreateWorkbenchExtensionMetadataInput,
 ): WorkbenchExtensionMetadata => ({
   extensions: input.runtime.extensions.map(toExtensionRecord),
+  resourceActions: input.runtime.resourceActions,
   boardLanes: input.runtime.boardLanes,
   resourcePresentations: input.runtime.resourcePresentations ?? [],
   projectSetups: input.runtime.extensions.flatMap((extension) => {

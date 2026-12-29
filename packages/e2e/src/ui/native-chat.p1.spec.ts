@@ -81,7 +81,7 @@ test("independent native chat paints and accepts input before history, then reta
   const sourcePath = mkdtempSync(join(parent, "native-chat-"));
   execFileSync("bun", [
     "build",
-    join(import.meta.dirname, "../fixtures/native-chat/extension.ts"),
+    join(import.meta.dirname, "../fixtures/native-chat/extension.tsx"),
     "--target=bun",
     "--outfile",
     join(sourcePath, "extension.ts"),

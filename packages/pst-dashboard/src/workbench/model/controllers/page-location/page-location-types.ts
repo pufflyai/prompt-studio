@@ -110,6 +110,8 @@ export interface WorkbenchPageLocationController {
   onDidNavigate(listener: (location: PageLocation) => void): { dispose(): void };
   navigate(target: NavigationTargetPage, history?: "push" | "replace" | "none"): WorkbenchPageNavigationResult;
   updateParams(patch: Readonly<Record<string, PageParamValue | null>>): PageLocation;
+  /** Select a section of the active page. Omit the section for the page's default one. */
+  selectTab(tab: string | undefined): void;
   replay(location: PageLocation): WorkbenchPageNavigationResult;
   /** Update Main's route after selecting a view already in its current tray. */
   select(location: PageLocation): WorkbenchPageNavigationResult;

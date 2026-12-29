@@ -38,6 +38,7 @@ export const toPanelInstance = (placement: WorkbenchWidgetPlacement): WorkbenchP
   section: placement.section,
   position: placement.position,
   pageContext: placement.pageContext,
+  viewTab: placement.viewTab,
   resourceKey: placement.resourceKey,
   ownerResourceKey: placement.ownerResourceKey,
   menuOwnerWidgetId: placement.menuOwnerWidgetId,

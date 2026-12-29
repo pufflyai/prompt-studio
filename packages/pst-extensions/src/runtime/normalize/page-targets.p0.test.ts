@@ -1,16 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
-  defineExtension,
   defineNavigationItem,
-  definePage,
   definePlacement,
   defineResourceKind,
-  defineView,
   packageAsset,
   workbenchModes,
   workbenchPages,
 } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { defineExtension, definePage, defineView } from "../../test-utils/host-format";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
 import { isRuntimeNavigationTargetAvailable } from "./page-target-validation";
@@ -59,7 +57,7 @@ test("returned resource targets require available pages, panels, parents, and ev
     id: "viewer",
     mode: workbenchModes.project,
     region: "side",
-    item: { kind: "binding", binding: { kinds: [ticketKind.ref], view: resourceView.ref, cardinality: "many" } },
+    item: { kind: "binding", binding: { kinds: [ticketKind.ref], view: resourceView.ref } },
   });
   const page = definePage({
     id: "resource",
@@ -99,7 +97,7 @@ test.each(["pin", "preview"] as const)("collection resource viewers accept %s pa
     id: "viewer",
     mode: workbenchModes.project,
     region: "main",
-    item: { kind: "binding", binding: { kinds: [ticketKind.ref], view: resourceView.ref, cardinality: "many" } },
+    item: { kind: "binding", binding: { kinds: [ticketKind.ref], view: resourceView.ref } },
   });
   const page = definePage({
     id: "resource",

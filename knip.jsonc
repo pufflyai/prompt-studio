@@ -162,9 +162,9 @@
         // UI Canvas discovers public-build regression fixtures by path.
         "src/**/*.canvas.tsx",
         // Packaged smoke tests bundle these extension entries by path.
-        "src/packaged/fixtures/*-extension.ts",
+        "src/packaged/fixtures/*-extension.{ts,tsx}",
         // Specs install fixture extensions by path.
-        "src/fixtures/**/extension.ts",
+        "src/fixtures/**/extension.{ts,tsx}",
         // Extension manifests load this webview entry by packageAsset path.
         "src/fixtures/{editing-session,document,mode,settings,file-download,render-highlights,background-webview}/view.ts",
         "src/fixtures/file-download/export-view.ts",
@@ -280,6 +280,7 @@
         "src/runtime/preparation-worker.ts",
         "package.json",
         "scripts/**/*.ts",
+        "src/**/*.test.tsx",
         "src/index.ts",
         "src/bridge/guest/bootstrap.ts",
         "src/**/*.test.ts",
@@ -293,7 +294,7 @@
       "entry": [
         "package.json",
         "rolldown.*.config.ts",
-        "src/{api,client,extensions,extensions/keyboard,extensions/react,prompts,hooks,resources,testing,data}/index.ts",
+        "src/{api,client,extensions,extensions/components,extensions/keyboard,extensions/react,prompts,hooks,resources,testing,data}/index.ts",
         "src/**/*.test.{ts,tsx}",
         "src/**/*.typecheck.{ts,tsx}"
       ],

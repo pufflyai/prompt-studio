@@ -252,6 +252,7 @@ export interface ExtensionRuntime {
   pages: RuntimePageRecord[];
   statusBarItems: RuntimeStatusBarItemRecord[];
   resourceKinds: RuntimeResourceKindRecord[];
+  resourceActions?: NonNullable<import("@pstdio/sdk/api").WorkbenchExtensionMetadata["resourceActions"]>;
   boardLanes?: NonNullable<import("@pstdio/sdk/api").WorkbenchExtensionMetadata["boardLanes"]>;
   boardLaneCommands?: Set<string>;
   resourcePresentations?: Array<{

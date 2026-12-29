@@ -12,11 +12,11 @@ export const writeResourceChoicesExtension = (root: string) => {
       name: "resource-choices",
       publisher: "e2e",
       version: "0.1.0",
-      main: "extension.ts",
+      main: "extension.tsx",
       type: "module",
       engines: { pstdio: `^${EXTENSION_API_VERSION}` },
     }),
   );
-  cpSync(join(import.meta.dirname, "../fixtures/resource-choices/extension.ts"), join(source, "extension.ts"));
+  cpSync(join(import.meta.dirname, "../fixtures/resource-choices/extension.tsx"), join(source, "extension.tsx"));
   installBuiltSdk(source);
 };

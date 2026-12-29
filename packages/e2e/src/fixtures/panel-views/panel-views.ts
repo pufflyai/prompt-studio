@@ -1,16 +1,26 @@
 import {
   defineCommand,
   defineNavigationItem,
-  definePage,
   definePlacement,
   defineResourceKind,
-  defineView,
-  defineViewMenu,
+  type PageContribution,
   packageAsset,
   params,
+  type ViewContribution,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { letterPage, letterResource, mailboxPage } from "./panel-view-contracts";
+
+// This fixture keeps the format of extensions that were built before composed views and `<Tabs>`. Prompt Studio still runs them.
+const defineView = <const View extends Omit<ViewContribution, "ref">>(view: View) => ({
+  ...view,
+  ref: { kind: "view" as const, id: view.id },
+});
+const definePage = (page: Omit<PageContribution, "ref" | "panels">) => ({
+  ...page,
+  ref: { kind: "page" as const, id: page.id },
+  panels: {},
+});
 
 export const addLetterViewer = defineCommand({
   id: "add-letter-viewer",
@@ -109,7 +119,6 @@ export const createPanelViewFixture = (baseUrl: string) => {
       kind: "binding",
       binding: {
         kinds: [kind.ref],
-        cardinality: "many",
         view: reader.ref,
         add: { kind: "command", target: { command: addLetterViewer.ref } },
       },
@@ -178,9 +187,27 @@ export const createPanelViewFixture = (baseUrl: string) => {
     resourceKinds: [kind],
     views: [reader, browser, toolbar, activity, emptyMenu],
     viewMenus: [
-      defineViewMenu({ id: "letter-tools", owner: reader.ref, view: browser.ref, side: "right" }),
-      defineViewMenu({ id: "letter-activity", owner: reader.ref, view: activity.ref, side: "bottom" }),
-      defineViewMenu({ id: "empty-tools", owner: browser.ref, view: emptyMenu.ref, side: "right" }),
+      {
+        id: "letter-tools",
+        ref: { kind: "view-menu", id: "letter-tools" },
+        owner: reader.ref,
+        view: browser.ref,
+        side: "right",
+      },
+      {
+        id: "letter-activity",
+        ref: { kind: "view-menu", id: "letter-activity" },
+        owner: reader.ref,
+        view: activity.ref,
+        side: "bottom",
+      },
+      {
+        id: "empty-tools",
+        ref: { kind: "view-menu", id: "empty-tools" },
+        owner: browser.ref,
+        view: emptyMenu.ref,
+        side: "right",
+      },
     ],
     placements: [viewer, browserPanel],
     pages: [mailbox, letter, collection],

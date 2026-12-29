@@ -1,23 +1,27 @@
 # Native chat views
 
-The native `chat` view body renders the shared conversation and composer in the
-workbench document. It loads no extension React code, webview or guest runtime.
-It needs API 0.4.0 or later.
+The `Chat` component renders the shared conversation and composer in the
+workbench document. Use it in a [composed view](0036-composed-views.md).
 
-```ts
+```tsx
 import { defineView } from "@pstdio/sdk/extensions";
+import { Chat } from "@pstdio/sdk/extensions/components";
 
 const conversation = defineView({
   id: "conversation",
   title: "Conversation",
   body: {
-    kind: "chat",
-    draftKey: "compose",
-    initial: { messages: [], values: {} },
-    query: async () => ({ messages: [] }),
-    onAction: async () => {
-      throw new Error("Connect conversation actions to your tool before use.");
-    },
+    kind: "composed",
+    render: () => (
+      <Chat
+        draftKey="compose"
+        initial={{ messages: [], values: {} }}
+        query={async () => ({ messages: [] })}
+        onAction={async () => {
+          throw new Error("Connect conversation actions to your tool before use.");
+        }}
+      />
+    ),
   },
 });
 ```
@@ -98,6 +102,14 @@ follow-ups remain available. On hosts that pass `renderer.supportsTurnIdle` to
 the watch command, send `snapshot.turnIdle: true` to hide the activity indicator
 and `false` when the next turn begins. Restore the current state on reconnect.
 Omit this field on older hosts, which reject unknown snapshot fields.
+
+### Suggested replies
+
+Send `snapshot.suggestedReply: { messageId, text }` to offer a likely reply in the empty composer. The host shows it as
+dimmed text, and Space fills it in as an ordinary draft. It is never sent by itself. The host shows it only while
+`messageId` is the latest message other than `system` messages such as token usage, and the conversation is idle and
+writable, so a late suggestion cannot answer an older message. Send `null` to remove it. Send this field only when the watch command receives `renderer.supportsSuggestedReply`;
+older hosts reject unknown snapshot fields.
 
 `stream` references an ordinary command with `stream: { kind: "stream" }`. Write
 `ChatRendererEvent` chunks through `ctx.stream.write`. Each connection has increasing
@@ -376,4 +388,4 @@ ordinary callers continue to recall from `messages` by default.
 Edits made while provider storage loads already belong to the live draft; they are
 not replayed as saved control overrides over a newer query result.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

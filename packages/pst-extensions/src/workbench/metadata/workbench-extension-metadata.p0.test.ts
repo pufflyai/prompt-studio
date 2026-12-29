@@ -2,25 +2,28 @@ import { describe, expect, test } from "bun:test";
 import {
   defineCommand,
   defineConnection,
-  defineExtension,
   defineMode,
   defineNavigationItem,
   defineNavigationTree,
-  definePage,
   definePlacement,
   defineResourceKind,
   defineStatusBarItem,
-  defineView,
   defineWorkspaceType,
   packageAsset,
-  resourceMenuSlotRef,
   workbenchModes,
   workbenchSlots,
-  workspaceSlots,
 } from "@pstdio/sdk/extensions";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import type { LoadedExtensionSource } from "../../runtime/loader";
 import { normalizeExtensionSources } from "../../runtime/normalize";
+import {
+  defineExtension,
+  defineMenuCommand,
+  defineMenuResourceKind,
+  definePage,
+  defineView,
+  menuSlotRef,
+} from "../../test-utils/host-format";
 import { createWorkbenchExtensionMetadata } from "./workbench-extension-metadata";
 
 const source = (definition: LoadedExtensionSource["definition"]): LoadedExtensionSource => ({
@@ -131,18 +134,19 @@ test("publishes explicit page slot replacements as qualified placement reference
     { kind: "page-slot", page: { extensionId: "pstdio.lab", kind: "page", id: "library" }, id: "list" },
   ]);
 });
+const overflowSlot = menuSlotRef({ id: "workspace" }, "headerOverflow");
 describe("createWorkbenchExtensionMetadata", () => {
   test("preserves resource action availability through normalized metadata", () => {
-    const note = defineResourceKind({
+    const note = defineMenuResourceKind({
       id: "note",
       menuSlots: [{ id: "actions", placement: "context-menu", access: "owner" }],
     });
-    const rename = defineCommand({
+    const rename = defineMenuCommand({
       id: "rename",
       title: "Rename",
       menus: [
         {
-          slot: resourceMenuSlotRef(note.ref, "actions"),
+          slot: menuSlotRef(note.ref, "actions"),
           disabledWhen: { resourceType: [note.ref], metadata: { writable: false } },
           disabledReason: "Notes are read-only.",
         },
@@ -181,7 +185,7 @@ describe("createWorkbenchExtensionMetadata", () => {
   });
 
   test("publishes resource menu slot declarations", () => {
-    const resourceKind = defineResourceKind({
+    const resourceKind = defineMenuResourceKind({
       id: "note",
       menuSlots: [
         { id: "headerPrimary", placement: "header-primary", access: "owner", order: 20 },
@@ -312,7 +316,6 @@ describe("createWorkbenchExtensionMetadata navigation", () => {
                 binding: {
                   kinds: [runKind.ref],
                   view: view.ref,
-                  cardinality: "many",
                   add: { kind: "command", target: { command: open.ref, params: { source: "placement" } } },
                 },
               },
@@ -364,7 +367,6 @@ describe("createWorkbenchExtensionMetadata navigation", () => {
       item: {
         kind: "binding",
         binding: {
-          cardinality: "many",
           add: {
             kind: "command",
             target: {
@@ -612,8 +614,8 @@ test("rich children stay on their view and contribute no workbench menus", () =>
   expect(Object.keys(runtime.actionBindings)).toEqual([]);
 });
 test("old declarations do not opt into a layout via unrelated fields", () => {
-  const legacy = { slot: workspaceSlots.headerOverflow, layout: "dense" };
-  const action = defineCommand({ id: "action", title: "Action", menus: [legacy], async run() {} });
+  const legacy = { slot: overflowSlot, layout: "dense" };
+  const action = defineMenuCommand({ id: "action", title: "Action", menus: [legacy], async run() {} });
   const runtime = normalizeExtensionSources([source(defineExtension({ commands: [action] }))]);
   const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
   expect(metadata.menuContributions[0]).not.toHaveProperty("layout");
@@ -622,17 +624,17 @@ test("old declarations do not opt into a layout via unrelated fields", () => {
 test("older definitions retain inherited placement and disabled conditions", () => {
   class LegacyAction {
     get slot() {
-      return workspaceSlots.headerOverflow;
+      return overflowSlot;
     }
     get disabledWhen() {
       return { metadata: { locked: true } };
     }
   }
-  const action = defineCommand({ id: "lock", title: "Lock", menus: [new LegacyAction()], async run() {} });
+  const action = defineMenuCommand({ id: "lock", title: "Lock", menus: [new LegacyAction()], async run() {} });
   const runtime = normalizeExtensionSources([source(defineExtension({ commands: [action] }))]);
   const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
   expect(metadata.menuContributions[0]).toMatchObject({
-    slotId: workspaceSlots.headerOverflow.id,
+    slotId: overflowSlot.id,
     disabledWhen: { metadata: { locked: true } },
   });
 });

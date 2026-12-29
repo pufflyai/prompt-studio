@@ -42,5 +42,8 @@
   "quotas.read": "讀取代理程式配額",
   "quotas.history": "讀取工作階段中已儲存的配額記錄",
   "quota.restart.title": "配額重設後重新啟動",
-  "quota.availability.title": "讀取代理程式執行環境的可用配額"
+  "quota.availability.title": "讀取代理程式執行環境的可用配額",
+  "suggestions.title": "聊天輸入建議",
+  "suggestions.enabled": "建議回覆",
+  "suggestions.model": "建議模型"
 }

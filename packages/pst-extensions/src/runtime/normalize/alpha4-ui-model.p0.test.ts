@@ -1,19 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import {
   defineCommand,
-  defineExtension,
   defineMode,
   defineNavigationItem,
-  definePage,
   definePlacement,
   defineResourceKind,
   defineTemplateType,
-  defineView,
   packageAsset,
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { defineExtension, definePage, defineView } from "../../test-utils/host-format";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
 
@@ -83,7 +81,6 @@ const alpha4Definition = () => {
           binding: {
             kinds: [resourceKind.ref],
             view: view.ref,
-            cardinality: "one",
           },
         },
         region: "main",

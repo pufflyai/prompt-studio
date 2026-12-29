@@ -137,7 +137,6 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
         binding: {
           kinds: [{ kind: "resource-kind", extensionId: "preview", id: "session" }],
           view: { kind: "view", id: "session" },
-          cardinality: "many",
         },
       },
     });

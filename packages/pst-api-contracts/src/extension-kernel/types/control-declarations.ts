@@ -11,6 +11,8 @@ export interface HarnessControl extends BaseControl {
   preserveSettings?: boolean;
   /** Emit resolved defaults on edits for services that merge persisted settings. Defaults to overrides only. */
   settingsMode?: "overrides" | "resolved";
+  /** List only harnesses that support `ctx.sessions.generateText`. */
+  requires?: "text-generation";
   defaultValue: HarnessControlValue;
 }
 

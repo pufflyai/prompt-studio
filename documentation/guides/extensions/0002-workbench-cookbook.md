@@ -27,11 +27,11 @@ Set `engines.pstdio` to a caret range of the extension API version your Prompt S
 
 ## Who owns what
 
-A view supplies content. A page owns an address in the dashboard and the panels on it. A mode owns the panels shared across its pages, the rules for its regions, and its chrome: the bars around the content, such as the sidebar and the status bar. A resource is one item of your data, such as a document or a ticket. `ResourceRef` identifies it with `type`, `id`, and an optional `label`. Pass the reference on unchanged between callbacks. Its extension and project fields keep items with the same type and ID apart.
+A view supplies content. A page owns an address in the dashboard and names the view it shows. A mode owns the panels shared across its pages, the rules for its regions, and its chrome: the bars around the content, such as the sidebar and the status bar. A resource is one item of your data, such as a document or a ticket. `ResourceRef` identifies it with `type`, `id`, and an optional `label`. Pass the reference on unchanged between callbacks. Its extension and project fields keep items with the same type and ID apart.
 
-A page declares its routed resource separately with `resource: { kinds }`. Its `main` chooses either a view with `cardinality: "one" | "many"`, or peer panels with `kind: "panels"` and an `empty` view. Multiple routed view instances require a resource-bound page. That page declares a parent for closing its last resource tab.
+A page declares the resource it can show with `resource: { kinds }`, and its content with `view`. A page with a resource declares a `parent`. Sections and panels that belong to the page go in that view, as [`Tabs`](../../references/extensions/0036-composed-views.md#tabs) and [`Panel`](../../references/extensions/0036-composed-views.md#panels).
 
-Page `slots` and mode placements both use `item`. A static item declares `kind: "view"`, `view`, and `presence`. A resource item declares `kind: "binding"` with `binding: { kinds, view, cardinality, add? }`. Both use Main, Side, or Secondary. `page.panels.inspector` is the generated reference for a slot named `inspector`.
+Mode placements stay while people move between pages. A static item declares `kind: "view"`, `view`, and `presence`. A resource item declares `kind: "binding"` with `binding: { kinds, view, add? }`.
 
 Choose extension-specific page IDs. Host page IDs such as `workspace`, `session`, `sessions`, and `start` are reserved; use the exported `workbenchPages` refs to target them.
 
@@ -39,15 +39,19 @@ Use a page target to change location. Use a panel target to open a panel and pre
 
 ## Editable resource pages
 
-[Scribble's declaration](../../../.pstdio/extensions/extension-lab/src/examples/scribble.ts) selects the document view and a custom mode. [Its shared page definitions](../../../.pstdio/extensions/extension-lab/src/definition.ts) show `resource`, `main`, and the parent page. [Its document view](../../../.pstdio/extensions/extension-lab/src/scribble-document-view.tsx) edits Markdown in the native text editor.
+[Scribble's declaration](../../../.pstdio/extensions/extension-lab/src/examples/scribble.ts) selects the document view and a custom mode. [Its shared page definitions](../../../.pstdio/extensions/extension-lab/src/definition.ts) show the resource and the parent page. [Its document view](../../../.pstdio/extensions/extension-lab/src/scribble-document-view.tsx) edits Markdown in the native text editor.
 
-For a native editor, choose a view body with `kind: "file"`. Its `load` callback returns `fileName` and `content`; `save` receives the same renderer resource and the edited content. For a form, choose `kind: "controls"`. Return typed `params` or `groups` and values from `query`; use `onValueChange` to save. Control values are serializable. React nodes and browser files belong in UI components, outside declarations.
+For a document or code editor, use the [`File`](../../references/extensions/0036-composed-views.md#components) component. Its `load` callback returns `fileName` and `content`; `save` receives the same renderer resource and the edited content. For a form, use `Controls`. Return typed `params` or `groups` and values from `query`; use `onValueChange` to save. Control values are serializable. React nodes and browser files belong in UI components, outside declarations.
 
 The [compiled controls example](../../../extensions/pstdio-skills/skills/create-pstdio-extension/references/examples/controls.tsx) shows every required text and read-only field. Use `params.text(...)` for command parameters; renderer controls use their serializable control types.
 
 Use `ctx.storage` for extension-owned data. The [Lab state commands](../../../.pstdio/extensions/extension-lab/src/state-commands.ts) save changes, emit the declared `examplesChanged` event, and return the saved result. The [Scribble notebook tree](../../../.pstdio/extensions/extension-lab/src/scribble-tree.tsx) declares `refreshEvents` and queries that same saved data. Native views refresh after saves and matching events, so you do not keep a second copy of the data for the view.
 
-Open resource pages with `open: "preview"` for replaceable tabs or `open: "pin"` for retained tabs. Reopening the same resource reuses its instance. The default tab title is the resource label, falling back to the view title. A tab query can supply an explicit label, icon, or indicator.
+A page opens in place of the current one. Its title is the resource label, or the page title when there is no resource. The page's `tab` can supply a label and icon that follow your data.
+
+To keep the current page in view, open the item in a panel instead. Give a mode placement a resource binding, and name it in a panel target: `{ kind: "panel", panel: details.ref, resource }`. Each item opens in its own tab. With `open: "preview"`, the default, the next item replaces the tab. With `open: "pin"`, it stays.
+
+To let people drag that tab onto Main, declare a page for the same kind of resource. Prompt Studio finds the page by itself.
 
 For a callback that refers to a page defined later, give the callback its public handler type. The [compiled table navigation example](../../../extensions/pstdio-skills/skills/create-pstdio-extension/references/examples/table-navigation.tsx) uses `DataTableRendererRowActivationHandler` to avoid a TypeScript inference cycle.
 
@@ -55,9 +59,9 @@ For a callback that refers to a page defined later, give the callback its public
 
 ## Inspectors
 
-[Zipline](../../../.pstdio/extensions/extension-lab/src/examples/zipline.ts) declares a Side inspector. Its slot uses the same resource binding as a mode placement. `cardinality: "one"` rebinds one instance; `"many"` retains independent resource instances.
+[Zipline](../../../.pstdio/extensions/extension-lab/src/examples/zipline.ts) declares a Side inspector with a resource binding.
 
-Set `openOn: "page-resource"` when the inspector should open on matching page navigation. To inspect a row while keeping the route, call `ctx.navigation.open()` with a panel target naming the page's generated panel reference and the row's resource. A panel target is valid while its page or mode owns the active location. To enter that owner and open its inspector together, use a compound page-and-panel target.
+For an inspector that follows the selection on one page, put a `Panel` in the page's view. To inspect a row in a tab that stays across pages, call `ctx.navigation.open()` with a panel target that names the inspector and the row's resource. A panel target is valid while its page or mode owns the active location. To enter that owner and open its inspector together, use a compound page-and-panel target.
 
 Explicit tab presentation wins over the resource label. Accessible close actions use that same label. Closing one inspector leaves other instances intact.
 
@@ -71,13 +75,13 @@ Omitted mode chrome keeps host navigation, including navigation items owned by y
 
 ## Editor collections
 
-Use `main: { kind: "panels", empty: emptyView.ref }` for a workspace-style editor. Put resource-bound editor slots in Main and tools in Side or Secondary. The empty view appears only while no Main panels are open.
+For a workspace-style editor, give the page a file as its `resource` and show it with a `File` component. Put the file tree in a `Panel` beside it, or in a mode placement when it should stay across pages. Each row of the tree opens the page with its file.
 
-The page may still declare a routed resource such as a workspace. Its location and breadcrumbs continue to refer to that workspace while files open, close, or change selection. A panel target opens a file without changing the route. Page state uses the existing location key, so different workspaces keep separate editor collections. This requires no hidden content panel.
+Main shows one file at a time. People can move a file to Side or Secondary to keep it beside the next one.
 
 ## Cross-extension navigation
 
-[Lab's public contracts](../../../.pstdio/extensions/extension-lab/src/contracts.ts) export refs using `qualifyRef(owner, ref)`. The helper qualifies contribution refs and nested page-panel refs while preserving command parameter and result types. Register local definitions inside the provider. Export qualified refs from its contract module.
+[Lab's public contracts](../../../.pstdio/extensions/extension-lab/src/contracts.ts) export refs using `qualifyRef(owner, ref)`. The helper qualifies contribution refs while preserving command parameter and result types. Register local definitions inside the provider. Export qualified refs from its contract module.
 
 A consumer imports `scribblePage` or `pigeonReader` from `extension-lab/contracts` and puts it in a page or panel target. Install the provider and consumer in the same project. Importing a provider's contract package does not enable its extension contributions. Let missing providers produce a navigation error; do not rewrite their ownership to the consumer.
 
@@ -87,14 +91,14 @@ Use a type-only import of your own extension's commands record when creating a t
 
 [View mounting](../../../.pstdio/extensions/extension-lab/src/create-view.tsx) uses `defineExtensionView`, the supplied mount, and a cleanup function. Subscribe to the supplied props store when a mounted view needs updated resource or page context. Dispose subscriptions and the React root on unmount.
 
-Declare the `placement.close` capability on the webview, then call `host.call("placement.close", {})` from it. The host supplies the calling placement's identity. A webview cannot name a different tab. Fixed panels remain protected; closing the last routed resource returns to the page's declared parent.
+Declare the `placement.close` capability on the webview, then call `host.call("placement.close", {})` from it. The host supplies the calling placement's identity. A webview cannot name a different tab. Fixed panels remain protected.
 
 Declare every capability before calling it. `GuestHost.call` checks names, parameters, and results through its capability maps. Runtime validation checks the same boundary for JavaScript callers. Use `createWebviewClient<typeof commands>(host)` for command-specific results rather than casting bridge responses.
 
 ## Add resource actions to a tree row
 
 Declare the resource represented by a row separately from the page it opens. The host resolves that resource's
-actions from the owning view. A tree can reuse the same ticket or workspace actions.
+actions from its [resource kind](../../references/extensions/0036-composed-views.md#actions-on-a-resource). A tree can reuse the same ticket or workspace actions.
 
 ```ts
 const resource = { type: "ticket", id: ticket.id, label: ticket.title };
@@ -112,17 +116,19 @@ Include the page's declared parent in the target when it requires one.
 For a file displayed inside a ticket page, the destination and action subject differ. Keep the ticket page
 target and supply commands that receive the specific file IDs:
 
-```tsx
-import { renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
-
+```ts
 const node: TreeNode = {
   id: file.id,
   label: file.name,
   target: ticketDocumentTarget,
-  ...renderTreeRow(
-    <TreeAction id="delete" label="Delete" command={deleteTicketFileCommand.ref}
-      params={{ ticketId: ticket.id, fileId: file.id }} />
-  ),
+  contextMenuActions: [
+    {
+      id: "delete",
+      label: "Delete",
+      command: deleteTicketFileCommand.ref,
+      params: { ticketId: ticket.id, fileId: file.id },
+    },
+  ],
 };
 ```
 
@@ -144,7 +150,7 @@ const node = {
 } satisfies TreeNode;
 ```
 
-Import `TreeNode` and `workbenchPanels` from `@pstdio/sdk/extensions`. Render `<Action subject={workbenchResourceKinds.session} command={rename.ref} />` inside the view with `renderView`. The host supplies the row resource as command context and preserves it when collecting parameters.
+Import `TreeNode` and `workbenchPanels` from `@pstdio/sdk/extensions`. To add your own command to the menu of every session, use [`extendResourceKind`](../../references/extensions/0036-composed-views.md#actions-on-a-resource). The command receives the session of the row as `ctx.resource`, also after a form.
 
 ## Share a filtered page
 
@@ -156,8 +162,7 @@ const board = definePage({
   title: "Board",
   path: "board",
   mode: workbenchModes.project,
-  main: { kind: "view", view: boardView.ref, cardinality: "one" },
-  slots: [],
+  view: boardView.ref,
   params: {
     range: { type: "string", default: "now-1h" },
     refresh: { type: "number", default: 30 },
@@ -228,4 +233,4 @@ cancel pending work on disposal. Run saves one at a time. If a write
 fails or someone edits during the write, the dot stays visible. When restoring
 a draft in a new editor, report its current state again.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

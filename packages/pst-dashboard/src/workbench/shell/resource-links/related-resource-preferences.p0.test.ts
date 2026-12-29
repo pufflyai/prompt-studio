@@ -50,7 +50,6 @@ const setupPage = (region: "side" | "secondary") => {
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "session" }],
-        cardinality: "many",
       },
     },
   });
@@ -135,7 +134,6 @@ test.each([
         binding: {
           view: { kind: "view", id: "target" },
           kinds: [{ kind: "resource-kind", id: "document" }],
-          cardinality: "many",
         },
       },
     });

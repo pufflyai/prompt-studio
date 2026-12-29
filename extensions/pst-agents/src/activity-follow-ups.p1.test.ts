@@ -3,7 +3,7 @@ import { activityAnswers } from "./activity-answers";
 import { activitySessions } from "./activity-sessions";
 import { activityList, activitySubmit } from "./agent-ui";
 import { runIndex } from "./indexes";
-import { routineFixture } from "./routine.test-fixture";
+import { plannerActivity, routineFixture } from "./routine.test-fixture";
 import { previousPlanOpening } from "./supervisor-defaults";
 import { mergeActivity } from "./ui/model";
 
@@ -65,7 +65,9 @@ test("Activity includes Sessions follow-ups and their own answers between Superv
     expect(input?.anchor?.id).toBe(agentId);
     return { items: [{ ...session, id: first.sessionId, createdAt: root.createdAt }], nextCursor: null };
   };
+  ctx.sessions.listActivity = async (id) => plannerActivity(id);
   const page = await activitySessions.run(ctx, { agentId });
+  expect(page.items[0].actions).toMatchObject([{ id: "change", href: expect.stringContaining("ticket/ticket-id") }]);
   const { items } = await activityList.run(ctx, { agentId, threadId: root.id });
   const turns = mergeActivity(items, page.items);
   expect(turns.map((row) => [row.markdown, row.answer?.text])).toEqual([
@@ -75,6 +77,8 @@ test("Activity includes Sessions follow-ups and their own answers between Superv
     ["Check", "Still ready"],
   ]);
   expect(turns.every((turn) => turn.threadId === root.id)).toBe(true);
+  // Every source reports when the thread started, so a reply on its own page keeps the thread in place.
+  expect(new Set(turns.map((turn) => turn.threadCreatedAt))).toEqual(new Set([root.createdAt]));
 });
 
 test("Activity shows channel messages without Slack instructions and keeps unanswered messages visible", async () => {

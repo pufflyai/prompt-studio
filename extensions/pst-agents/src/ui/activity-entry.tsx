@@ -185,6 +185,7 @@ export function AgentActivity(props: ScreenProps) {
       queryThread={queryThread}
       loading={(!query.data && query.loading) || (!items.length && !linked.data && linked.loading)}
       items={items}
+      sessionActions={sessions.flatMap((session) => session.actions)}
       focus={restored.reply ? { id: restored.reply, part: restored.part } : undefined}
       upcoming={query.data?.upcoming ?? []}
       end={

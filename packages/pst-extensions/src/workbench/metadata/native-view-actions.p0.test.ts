@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { defineCommand, defineExtension, defineResourceKind, defineView } from "@pstdio/sdk/extensions";
-import { defineComponentView } from "@pstdio/sdk/extensions/components";
+import { defineCommand, defineResourceKind } from "@pstdio/sdk/extensions";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import type { LoadedExtensionSource } from "../../runtime/loader";
 import { normalizeExtensionSources } from "../../runtime/normalize";
+import { defineExtension, defineView } from "../../test-utils/host-format";
 import { createWorkbenchExtensionMetadata } from "./workbench-extension-metadata";
 
 const source = (definition: LoadedExtensionSource["definition"]): LoadedExtensionSource => ({
@@ -29,14 +29,12 @@ test("native board composition survives registration without changing the source
     card: ["title", "properties", "heading"],
   };
   const query = async () => ({ rows: [] });
-  const view = defineComponentView({
+  const view = defineView({
     id: "items",
     title: "Items",
-    source: { query, queryMode: "paged", initialPageSize: 50 },
+    body: { kind: "kanban", query, queryMode: "paged", initialPageSize: 50 },
     presentation,
   });
-  expect(view.ref).toEqual({ kind: "view", id: "items" });
-  expect(view.body.query).toBe(query);
   const runtime = normalizeExtensionSources([source(defineExtension({ views: [view] }))]);
   const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
   expect(metadata.views[0]?.body).toMatchObject({ kind: "kanban", initialPageSize: 50 });

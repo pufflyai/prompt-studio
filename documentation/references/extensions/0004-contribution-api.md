@@ -7,7 +7,7 @@ These topics have their own pages:
 | Page | Topics |
 | --- | --- |
 | [Agent sessions](0035-sessions.md) | Creating, following, queueing and searching sessions |
-| [Composed views](0036-composed-views.md) | `renderView`, `composeView`, `defineReactView`, headers |
+| [Composed views](0036-composed-views.md) | Built-in components, buttons, panels, live content, webviews |
 | [Tables and boards](0037-tables-and-boards.md) | Filters, row actions, charts, saved views, paging |
 | [Sidenav, status bar, and action bars](0038-navigation-and-bars.md) | Sidebar, status bar widgets, tool rails |
 | [Project setup and dashboard commands](0039-project-setup.md) | Default pages, setup screens, dashboard commands |
@@ -21,11 +21,11 @@ These topics have their own pages:
 | `middlewares`                                     | Pre-command checks that may continue, patch params, replace invocation data, or reject.           |
 | `hooks`                                           | Event observers that run after a product event is emitted.                                        |
 | `schedules`                                       | Cron-driven command invocation.                                                                   |
-| `views`                                           | Reusable webview, tree, file, controls, chat, terminal, table, and Kanban bodies.                                  |
+| `views`                                           | Composed views from built-in components, and webviews.                                  |
 | `pages`                                           | Routed screens with resource constraints, Main presentation, and extra panel slots.                                 |
 | `placements`                                      | Mode-wide static views or resource bindings.                                                        |
 | `navigationItems`, `navigationTrees`              | Explicit actions and Sidenav trees owned by a mode or page.                                        |
-| `resourceKinds`                                   | Domain resource identity, labels, icons and hierarchy.                                     |
+| `resourceKinds`                                   | Domain resource identity, labels, icons, hierarchy and [actions](0036-composed-views.md#actions-on-a-resource).                                     |
 | `resourceHierarchyProviders`                      | Domain parent lookup for resources. Page targets supply breadcrumb destinations.                                   |
 | `statusBarItems`                                  | Views in the host status bar with device-local user order and alignment.                 |
 | `statuses`                                        | Deprecated workflow providers; use query-owned enums and an extension settings panel.                     |
@@ -58,13 +58,13 @@ Controls with `onApply` keep edited values during background refreshes. Apply sa
 
 Dashboard UI contributions have one ownership model:
 
-- a view owns its body and may use `webview`, `tree`, `file`, `controls`, `dataTable`, `kanban`, or `resourceList`
-- a page owns a route, mode, optional resource constraint, Main presentation, and extra slots
-- a non-rendering parent uses `main: { kind: "group", default: child.ref }`; the default child opens without a resource in the same mode, while the group remains a breadcrumb label and navigation-tree owner
+- a view owns its body, which is `composed` from built-in components or a `webview`
+- a page owns a route, mode, optional resource constraint, and the view that Main shows
+- `Tabs` inside a composed view holds the fixed sections of a page
 - a placement owns a shared mode panel with a static-view or resource-binding item
 - a navigation item uses a typed action instead of encoded route or command fields
 - a navigation tree adds a tree view to a mode or page in the shared Sidenav
-- a `Panel` inside a rendered view references its child view
+- a `Panel` inside a composed view holds more components, or includes another view
 - status-bar and settings contributions reference views; they do not duplicate view bodies
 
 Local ids are explicit. The runtime normalizes them as
@@ -72,16 +72,21 @@ Local ids are explicit. The runtime normalizes them as
 helper instead of rebuilding that id. Resources still identify domain objects such as
 tickets, workspaces, and sessions. Paths belong to pages, never views.
 
-```ts
+```tsx
 import { defineExtension, defineNavigationTree, defineView, workbenchModes } from "@pstdio/sdk/extensions";
+import { Tree } from "@pstdio/sdk/extensions/components";
 
 const files = defineView({
   id: "files",
   title: "Files",
   body: {
-    kind: "tree",
-    structure: [{ id: "files", label: "Files" }],
-    body: async () => [{ id: "files", label: "Files", nodes: [] }],
+    kind: "composed",
+    render: () => (
+      <Tree
+        structure={[{ id: "files", label: "Files" }]}
+        body={async () => [{ id: "files", label: "Files", nodes: [] }]}
+      />
+    ),
   },
 });
 
@@ -99,7 +104,7 @@ export default defineExtension({
 });
 ```
 
-`body` and optional `footer` return `TreeViewSection[]`. Optional `children` returns `TreeNode[]` for lazy child
+`body` and optional `footer` return `TreeViewSection[]`. Optional `loadChildren` returns `TreeNode[]` for lazy child
 content. Renderer callbacks receive the active project, resource, renderer id, tree state, filter text, and selected
 node context.
 
@@ -192,7 +197,7 @@ Add `density: "compact"` to the source for a tool's properties beside a canvas: 
 
 ## Settings
 
-Use the shared settings components for extension preferences (RB 5.A.3). The host renders declared fields and settings views with a `controls` body automatically. In custom webviews, use `SettingsList` from `@pstdio/ui` for groups of fields or compose `SettingsGroup` and `SettingsRow` for custom controls. Spread the row’s control props onto the focusable input so its label and description remain accessible.
+Use the shared settings components for extension preferences (RB 5.A.3). The host renders declared fields and settings views that show `Controls` automatically. In custom webviews, use `SettingsList` from `@pstdio/ui` for groups of fields or compose `SettingsGroup` and `SettingsRow` for custom controls. Spread the row’s control props onto the focusable input so its label and description remain accessible.
 
 `settings.properties` declares values that the host stores for one project or for all projects, as set by `scope`. **Settings → Extensions** shows a field for each `boolean`, `number`, and `string` setting. Array and object settings need the extension's own view, placed with `settingsPanels`.
 
@@ -349,4 +354,4 @@ Semantic token rules are not imported. Validate text contrast, interactive state
 transparent and identical surfaces, portals, terminal colors, and theme changes
 while project contributions load or are removed.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

@@ -9,7 +9,6 @@ import {
   defineResourceKind,
   defineView,
   packageAsset,
-  resourceMenuSlotRef,
   workbenchModes,
   workbenchPages,
 } from "./index";
@@ -32,22 +31,7 @@ describe("extension contribution definitions", () => {
       title: "Tickets",
       path: "tickets",
       mode: workbenchModes.project,
-      main: {
-        kind: "view",
-        view: view.ref,
-        cardinality: "one",
-      },
-      slots: [
-        {
-          id: "details",
-          region: "side",
-          item: {
-            kind: "view",
-            view: view.ref,
-            presence: "open",
-          },
-        },
-      ],
+      view: view.ref,
     });
     const navigationItem = defineNavigationItem({
       id: "tickets",
@@ -64,27 +48,15 @@ describe("extension contribution definitions", () => {
     });
     const mode = defineMode({ id: "review", label: "Review", regions: ["main"] });
     const command = defineCommand({ id: "tickets.open", title: "Open ticket", run: async () => undefined });
-    const resourceKind = defineResourceKind({
-      id: "ticket",
-      menuSlots: [{ id: "headerOverflow", placement: "header-overflow", access: "public" }],
-    });
+    const resourceKind = defineResourceKind({ id: "ticket" });
     expect(view.ref).toEqual({ kind: "view", id: "tickets" });
     expect(placement.ref).toEqual({ kind: "placement", id: "tickets.main" });
     expect(page.ref).toEqual({ kind: "page", id: "tickets" });
-    expect(page.panels.details).toEqual({
-      kind: "page-slot",
-      page: { kind: "page", id: "tickets" },
-      id: "details",
-    });
     expect(navigationItem.ref).toEqual({ kind: "navigation-item", id: "tickets" });
     expect(navigationTree.ref).toEqual({ kind: "navigation-tree", id: "ticket-files" });
     expect(mode.ref).toEqual({ kind: "mode", id: "review" });
     expect(command.ref).toEqual({ kind: "command", id: "tickets.open" });
     expect(resourceKind.ref).toEqual({ kind: "resource-kind", id: "ticket" });
-    expect(resourceMenuSlotRef(resourceKind.ref, "headerOverflow")).toEqual({
-      id: "ticket.headerOverflow",
-      kind: "menu",
-    });
     expect(workbenchPages.start).toEqual({ extensionId: "pstdio", kind: "page", id: "start" });
   });
 });

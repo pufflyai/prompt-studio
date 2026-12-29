@@ -39,7 +39,6 @@ export {
   applyEditingChanges,
   DEFAULT_COLLECTION_PAGE_SIZE,
   DEFAULT_DATA_TABLE_SETTINGS,
-  defineSlot,
   diffEditingState,
   dockedWorkbenchRegions,
   EXTENSION_API_VERSION,
@@ -62,13 +61,11 @@ export {
   packageAsset,
   pagePlaceholderView,
   projectEvents,
-  projectSlots,
   rebaseEditingChanges,
   resourceEvents,
   sessionBrowser,
   sessionBrowserId,
   sessionEvents,
-  sessionSlots,
   sessionStatusPresentation,
   storageLimits,
   VIEW_FILTER_CONDITIONS,
@@ -84,7 +81,6 @@ export {
   workbenchResourceKinds,
   workbenchSlots,
   workspaceEvents,
-  workspaceSlots,
   worktreeEvents,
 } from "pst-api-contracts/extension-kernel";
 export { deriveMarkdownTitle, resolveSelectedValues } from "pst-sync-contracts";
@@ -104,9 +100,7 @@ export {
   defineMode,
   defineNavigationItem,
   defineNavigationTree,
-  definePage,
   definePlacement,
-  defineReactView,
   defineResourceHierarchyProvider,
   defineResourceKind,
   defineSchedule,
@@ -117,10 +111,7 @@ export {
   defineTemplate,
   defineTemplateType,
   defineTheme,
-  defineView,
-  defineViewMenu,
   defineWorkspaceType,
-  resourceMenuSlotRef,
 } from "./define-contribution";
 export { defineExtension } from "./define-extension";
 export {
@@ -132,7 +123,15 @@ export {
   type PropsStore,
   type WebviewFilesClient,
 } from "./define-extension-view";
+export { definePage, type PageDefinition } from "./define-page";
 export { defineTextSource } from "./define-text-source";
+export {
+  type ComposedViewBody,
+  type DefinedView,
+  defineView,
+  type ViewDefinition,
+  type ViewLayout,
+} from "./define-view";
 export { resolveEventReferenceId } from "./event-reference";
 export { chooseHarnessAuthentication } from "./harness-authentication";
 export {
@@ -154,6 +153,7 @@ export { params } from "./params";
 export { type QualifiedRef, qualifyRef } from "./qualify-ref";
 export { artifactChanged, commandEvent, commandRef, contractRef, contractRefId, eventRef } from "./refs";
 export { requireResourceAccess } from "./resource-access";
+export { extendResourceKind, type ResourceKindExtension } from "./resource-actions";
 export { resourceKey } from "./resource-key";
 export { applySessionMessagePatch, type SessionMessagePatch } from "./session-message-patch";
 export type { WebviewAccountClient } from "./webview-account-client";

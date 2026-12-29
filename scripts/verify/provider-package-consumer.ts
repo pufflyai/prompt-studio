@@ -29,11 +29,12 @@ export const verifyProviderPackageConsumer = (root: string, sdkArchive: string, 
   );
   writeFileSync(
     join(provider, "extension.ts"),
-    `import { defineCommand, defineExtension, definePage, defineView, defineWorkspaceType, params, workbenchModes, type WorkspaceProviderDirectory, type WorkspaceProviderResult } from "@pstdio/sdk/extensions";
+    `import { defineCommand, defineExtension, definePage, definePlacement, defineView, defineWorkspaceType, packageAsset, params, workbenchModes, type WorkspaceProviderDirectory, type WorkspaceProviderResult } from "@pstdio/sdk/extensions";
 export const save = defineCommand({ id: "save", title: "Save", params: { text: params.text({ required: true }) }, run: async (_ctx, input) => ({ text: input.text }) });
-const view = defineView({ id: "content", title: "Content", body: { kind: "controls", query: async () => ({ params: [] }) } });
-export const page = definePage({ id: "notes", title: "Notes", path: "notes", mode: workbenchModes.project, main: { kind: "view", view: view.ref, cardinality: "one" }, slots: [{ id: "inspector", region: "side", item: { kind: "view", view: view.ref, presence: "closed" } }] });
-export const form = definePage({ id: "edit", title: "Edit note", path: "edit", mode: workbenchModes.project, main: { kind: "view", view: view.ref, cardinality: "one" }, slots: [] });
+const view = defineView({ id: "content", title: "Content", body: { kind: "webview", entry: packageAsset("./view.ts", import.meta.url) } });
+export const page = definePage({ id: "notes", title: "Notes", path: "notes", mode: workbenchModes.project, view: view.ref });
+export const inspectorPanel = definePlacement({ id: "inspector", mode: workbenchModes.project, region: "side", item: { kind: "view", view: view.ref, presence: "closed" } });
+export const form = definePage({ id: "edit", title: "Edit note", path: "edit", mode: workbenchModes.project, view: view.ref });
 const localResult = (directory: WorkspaceProviderDirectory): WorkspaceProviderResult => ({
   state: "ready", executionKind: "local", executionTarget: { kind: "local", rootPath: directory.path },
   providerRef: { version: 1, data: { directory: directory.path } },
@@ -57,15 +58,15 @@ export const local = defineWorkspaceType({
   async resolve(ctx) { return localResult(await ctx.localDirectory!()); },
   async delete(ctx) { await (await ctx.localDirectory!()).remove(); },
 });
-export default defineExtension({ commands: [save], views: [view], pages: [page, form], workspaceTypes: [local] });\n`,
+export default defineExtension({ commands: [save], views: [view], pages: [page, form], placements: [inspectorPanel], workspaceTypes: [local] });\n`,
   );
   writeFileSync(
     join(provider, "contracts.ts"),
     `import { qualifyRef } from "@pstdio/sdk/extensions";
-import { form, page, save } from "./extension";
+import { form, inspectorPanel, page, save } from "./extension";
 export const notes = qualifyRef("verify.review-provider", page.ref);
 export const editNote = qualifyRef("verify.review-provider", form.ref);
-export const inspector = qualifyRef("verify.review-provider", page.panels.inspector);
+export const inspector = qualifyRef("verify.review-provider", inspectorPanel.ref);
 export const saveNote = qualifyRef("verify.review-provider", save.ref);\n`,
   );
   run(provider, freshInstallArgs(repoRoot, provider, "provider"));
@@ -82,15 +83,15 @@ export const saveNote = qualifyRef("verify.review-provider", save.ref);\n`,
   writeFileSync(
     join(consumer, "consumer.ts"),
     `import { notes, editNote, inspector, saveNote } from "review-provider/contracts";
-import { defineExtension, defineNavigationItem, defineView, workbenchModes, type CommandRef, type NavigationTarget } from "@pstdio/sdk/extensions";
-const terminal = defineView({ id: "shell", title: "Shell", body: { kind: "terminal", session: async (ctx) => ({ workspaceId: ctx.workspaceId, env: { TOOL: "provider" } }) } });
+import { defineExtension, defineNavigationItem, defineView, packageAsset, workbenchModes, type CommandRef, type NavigationTarget } from "@pstdio/sdk/extensions";
+const terminal = defineView({ id: "shell", title: "Shell", body: { kind: "webview", entry: packageAsset("./view.ts", import.meta.url) } });
 const modal: NavigationTarget = { kind: "dialog", page: editNote };
 if (modal.page.extensionId !== "verify.review-provider") throw new Error("Dialog lost provider ownership");
 export const saved: CommandRef<{ text: string }, { text: string }> = saveNote;
 // @ts-expect-error Qualification must preserve command result types.
 export const wrong: CommandRef<{ text: string }, { revision: number }> = saveNote;
 export default defineExtension({ views: [terminal], navigationItems: [defineNavigationItem({ id: "open", label: "Open provider", owner: workbenchModes.project, action: { kind: "compound", targets: [{ kind: "page", page: notes }, { kind: "panel", panel: inspector }] } })] });
-if (notes.extensionId !== "verify.review-provider" || inspector.page.extensionId !== notes.extensionId || saveNote.extensionId !== notes.extensionId) throw new Error("Consumer lost provider ownership");\n`,
+if (notes.extensionId !== "verify.review-provider" || inspector.extensionId !== notes.extensionId || saveNote.extensionId !== notes.extensionId) throw new Error("Consumer lost provider ownership");\n`,
   );
   writeFileSync(
     join(consumer, "tsconfig.json"),

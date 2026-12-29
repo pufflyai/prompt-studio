@@ -2,8 +2,15 @@ import { Flex, type FlexProps } from "@chakra-ui/react";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import type { WorkbenchPanelRegion } from "../../model";
 
-/** A panel's companion controls, the main page's panel switches, or Main's history and location inside the app header. */
-type ControlSlotName = `companions:${WorkbenchPanelRegion}` | "page-controls" | "app-header-history" | "app-header";
+/** A panel's companion controls, the main page's actions and panel switches, a popover's own controls, the actions beside
+ * the tabs of a view, or Main's history and location inside the app header. */
+type ControlSlotName =
+  | `companions:${WorkbenchPanelRegion}`
+  | `view-actions:${string}`
+  | "page-controls"
+  | "popover-controls"
+  | "app-header-history"
+  | "app-header";
 type Slots = Partial<Record<ControlSlotName, HTMLElement>>;
 
 const ControlSlotContext = createContext<{

@@ -28,7 +28,7 @@ test("ticking rows in a table that is not paged offers and runs its selection ac
   cleanup = { sourcePath };
   execFileSync("bun", [
     "build",
-    join(import.meta.dirname, "../fixtures/table-selection/extension.ts"),
+    join(import.meta.dirname, "../fixtures/table-selection/extension.tsx"),
     "--target=bun",
     "--outfile",
     join(sourcePath, "extension.ts"),

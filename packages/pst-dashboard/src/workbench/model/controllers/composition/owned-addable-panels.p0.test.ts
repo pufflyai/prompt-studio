@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PlacementItem } from "@pstdio/sdk/extensions";
+import type { PageSlotItem } from "pst-api-contracts/extension-kernel";
 import { createWorkbench } from "../../workbench-core";
 
 describe("placement add command availability", () => {
@@ -19,7 +19,7 @@ describe("placement add command availability", () => {
     workbench.context.set("guidesAvailable", true);
     workbench.views.registerView({ id: "guide", title: "Guide", body: { kind: "react", render: () => null } });
     workbench.modes.registerMode({ id: "project", activate: () => undefined });
-    const item: PlacementItem = {
+    const item: PageSlotItem = {
       kind: "binding",
       binding: {
         kinds: [{ kind: "resource-kind", id: "guide" }],

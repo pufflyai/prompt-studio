@@ -43,6 +43,8 @@ export const publicContributionRowsSchema = z.object({
 
 export const marketplaceExtensionMetadataSchema = workbenchExtensionMetadataSchema.extend({
   preview: publicContributionRowsSchema.optional(),
+  /** When the offered release was published, if the registry reports it. */
+  publishedAt: z.iso.datetime({ offset: true }).optional(),
 });
 
 export type PublicContributionRows = z.infer<typeof publicContributionRowsSchema>;
