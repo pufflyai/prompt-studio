@@ -211,8 +211,10 @@ export const RichView = (props: Props) => {
   const { besideTabs, pageHeader } = usePageHeader(input, primary);
   const popoverControls = useControlSlot("popover-controls");
   const popoverHeader = input.statusBar && !nested && !placesCollectionBar(content) ? popoverControls : undefined;
+  const ownMenu = primary && needsOwnMenu(input);
   const actions = useViewActions(input, viewId, resource, {
     ownerOnly: !primary,
+    hasMenu: primary && !ownMenu,
   });
   const row = sharedCollectionRow(view, {
     besideTabs: Boolean(besideTabs),
@@ -244,7 +246,6 @@ export const RichView = (props: Props) => {
   strips[actionsRow].unshift(...bar.shared);
   const endsWithToggles = toggles.header.some(({ child }) => child.side === "right");
   const companions = content && primary && <Companions input={input} trailing={!endsWithToggles} />;
-  const ownMenu = primary && needsOwnMenu(input);
   // The wrappers always render, so a view that gains controls keeps its body. Without controls they take no space.
   const plain = !content && !(primary && (instance.tab || instance.resource));
   const contentSized = sizesToContentHeight(input.sizing);

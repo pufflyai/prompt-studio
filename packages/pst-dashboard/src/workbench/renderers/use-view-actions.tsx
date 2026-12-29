@@ -20,7 +20,7 @@ export const useViewActions = (
   input: WorkbenchPanelRenderInput,
   viewId: string,
   resource: ResourceRef | undefined,
-  options: { ownerOnly: boolean },
+  options: { ownerOnly: boolean; hasMenu: boolean },
 ) => {
   // Command state is read from registries that change without a new reference.
   "use no memo";
@@ -30,7 +30,7 @@ export const useViewActions = (
   const items = createMenuItems({
     workbench,
     menuPath: [],
-    items: viewActions(workbench, { viewId, resource, ownerOnly: options.ownerOnly, buttons: true }),
+    items: viewActions(workbench, { viewId, resource, buttons: true, ...options }),
     context: { resource, placement: instance.placementIdentity, projectId: workbench.pages.store.getState().projectId },
     onRequestParams: ({ request }) => workbench.commandPalette.requestParams(request),
   });

@@ -102,7 +102,7 @@ const ticket = defineView({
 | `"rows"` | Above a `Table`, while rows are selected | `rowIds` |
 | `"selection"` | In the toolbar over selected text in an editor | `ctx.slot`. See [Editor selection actions](0029-editor-selection-actions.md). |
 
-The label is the command's title. Set `label` for another one. An action with an icon shows only the icon, unless it has `variant="primary"`. A command with parameters opens a form with the action's label as its title. `destructive` marks an action for rows that removes data.
+The label is the command's title. Set `label` for another one. An action with an icon shows only the icon, unless it has `variant="primary"`. The menu beside the page's name, or on the view's tab, lists every `"view"` action by its label. Use `placement="menu"` for an action that people rarely need, or that no icon explains: it is then only in that menu. A `Tab`, a `Panel` and a status bar popover have no such menu, so the action keeps its button there. A command with parameters opens a form with the action's label as its title. `destructive` marks an action for rows that removes data.
 
 `when` and `disabledWhen` compare the metadata of the view's resource, such as `disabledWhen={{ metadata: { writable: false } }}`. Give a `disabledReason` to explain why. Hiding a button is not a permission check: people and agents can still run the command, so check permissions in the command.
 
@@ -459,4 +459,4 @@ Compose these with other components such as `TreeList` or `SettingsGroup` from `
 
 Webview popovers and dialogs cannot leave their frame. To show something larger, open a page in a dialog with `navigation.open({ kind: "dialog", page })`. The page can close it with `placement.close`.
 
-*Updated at: 2026-12-28*
+*Updated at: 2026-12-29*

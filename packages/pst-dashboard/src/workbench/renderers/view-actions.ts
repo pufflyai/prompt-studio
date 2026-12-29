@@ -10,6 +10,8 @@ interface Subject {
   ownerOnly?: boolean;
   /** Only what a view shows as buttons. A resource's other actions are in that resource's menus. */
   buttons?: boolean;
+  /** The view's page or tab lists its actions in a menu, so an action placed there needs no button. */
+  hasMenu?: boolean;
 }
 
 type Target = "selection" | "view" | { id: string; extensionId?: string };
@@ -27,12 +29,14 @@ const applies = (target: Target, ownerId: string, extensionId: string, subject: 
 // or an editor selection. Never install an alias command or a workbench menu.
 export const viewActions = (
   workbench: WorkbenchCoreContributionContext,
-  { viewId, resource, selection, ownerOnly, buttons }: Subject,
+  { viewId, resource, selection, ownerOnly, buttons, hasMenu }: Subject,
 ): ActionItem[] => {
   const matches = (condition: { metadata: object }) =>
     Object.entries(condition.metadata).every(([key, value]) => resource?.metadata?.[key] === value);
-  const showsHere = (action: { subject: Target; variant?: string; when?: { metadata: object } }) =>
-    (!buttons || action.subject === "view" || action.variant === "primary") && (!action.when || matches(action.when));
+  const showsHere = (action: { subject: Target; variant?: string; placement?: string; when?: { metadata: object } }) =>
+    !(hasMenu && action.placement === "menu") &&
+    (!buttons || action.subject === "view" || action.variant === "primary") &&
+    (!action.when || matches(action.when));
   const actions = workbench.views.listViews().flatMap((view) => {
     const content = view.content;
     if (!content || (ownerOnly && view.id !== viewId)) return [];
