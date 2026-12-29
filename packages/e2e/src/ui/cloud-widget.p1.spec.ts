@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { homePage } from "../helpers/home-loading";
 import { cloudItem, openCloudWidget, pretendCloud } from "./helpers/cloud-account";
 import { test } from "./helpers/team-feature";
 
@@ -268,6 +269,8 @@ test("the Cloud item follows the open project and asks before all devices stop s
   await cloud.changed(synced);
   await expect(cloudItem(page)).toHaveText("Synced");
   const open = async (name: string) => {
+    // The first page closes open dialogs when it opens.
+    await expect(homePage(page)).toBeVisible();
     await page.getByRole("button", { name: "Switch project", exact: true }).click();
     await page.getByRole("option", { name }).click();
   };
