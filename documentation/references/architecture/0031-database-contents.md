@@ -105,7 +105,7 @@ Use a separate, complete, private backup taken after clean shutdown on the same 
 
 Include the extension revision cache. Published extensions can share files within one release. The converter verifies those links and copies the files independently. It updates the copied release receipts, runtime paths and webviews for the new home. Missing receipts or files can block conversion.
 
-Some project folders contain installed extensions under `.pstdio/extensions/`. Include those sources from the same closed snapshot in the private backup under `extensions/<folder-name>` before converting. If two sources need the same folder, stop. The converter cannot combine them. Keep the original home and project folders inaccessible throughout the trial. A reachable project folder can register the same extension again and prevent reversal.
+Some project folders contain installed extensions under `.pstdio/extensions/`. For a registry install missing from the backup, the converter can restore the editable source from its verified release cache. The manifest and installed source hash must match before publication. For local installs or missing cached sources, include the project sources from the same closed snapshot in the private backup under `extensions/<folder-name>` before converting. If two sources need the same folder, stop. The converter cannot combine them. Keep the original home and project folders inaccessible throughout the trial. A reachable project folder can register the same extension again and prevent reversal.
 
 From the repository root with development dependencies installed, give the converter absolute paths. Each output must be new and its parent must exist.
 

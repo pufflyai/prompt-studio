@@ -31,7 +31,7 @@ import { applyOrderedStreamFrame, decodeOrderedStreamFrame } from "./ordered-str
 import { readOrderedPending } from "./ordered-stream-pending";
 import { orderedCursor, orderedOwnerJoinedCloud, readOrderedOwner, saveOrderedCursor } from "./ordered-stream-state";
 import { createRecordStreamReferences, type RecordStreamDependencies } from "./record-stream-references";
-import type { NumberChange } from "./resource-number-repair";
+import type { NumberChange } from "./resource-number-records";
 import { hasRetainedRecords } from "./retained-records";
 
 const hasCanonicalRecords = async (tx: OrderedTransaction, owner: StorageOwner) =>

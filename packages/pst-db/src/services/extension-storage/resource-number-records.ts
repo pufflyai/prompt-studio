@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { ResourceRenumberedEvent } from "pst-api-contracts/extension-kernel";
 import type { StorageOwner } from "pst-sync";
 import { coreOwnerId, type NumberedResource, retainedResourceValue } from "pst-sync/records";
 import type { StorageRecord } from "pst-sync-contracts";
@@ -14,6 +15,7 @@ import { numberOwner } from "./number-owner";
 import { loadResourceDocuments, resourceDocumentId } from "./resource-document-persistence";
 import { storageOwnerKey } from "./storage-owner-key";
 
+export type NumberChange = ResourceRenumberedEvent & { projectId: string };
 export type NumberRecord = NumberedResource & { aliases: string[] };
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 

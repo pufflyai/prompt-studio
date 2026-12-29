@@ -7,7 +7,7 @@ import { rebaseOrderedProjection } from "./ordered-rebase";
 import { canAppendOrderedProjection } from "./ordered-return";
 import { publishOrderedSharedProjection } from "./ordered-shared-projection";
 import type { OrderedTransaction } from "./ordered-sql";
-import type { NumberChange } from "./resource-number-repair";
+import type { NumberChange } from "./resource-number-records";
 
 /** The owner transaction already validated the whole pending prefix before compilation.
  * Its new independent save can extend that prefix without replaying it a second time. */

@@ -1,5 +1,5 @@
 import type { AssetStore, StorageObserver } from "pst-sync";
-import type { NumberChange } from "./resource-number-repair";
+import type { NumberChange } from "./resource-number-records";
 import type { StorageDiagnostics } from "./storage-diagnostics";
 
 export interface RecordDependencies {

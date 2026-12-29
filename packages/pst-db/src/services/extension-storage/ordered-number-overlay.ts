@@ -8,7 +8,7 @@ import { OrderedNumberRangeError } from "./ordered-number-repair";
 import { pendingOrderedOperations } from "./ordered-pending";
 import { withOrderedRecordSavepoint } from "./ordered-record-publication";
 import type { OrderedTransaction } from "./ordered-sql";
-import type { NumberChange } from "./resource-number-repair";
+import type { NumberChange } from "./resource-number-records";
 
 const blockNumberContributors = async (
   journal: OrderedJournal,

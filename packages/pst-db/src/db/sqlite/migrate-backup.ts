@@ -19,6 +19,7 @@ import {
   type InstalledRelease,
   prepareUploadPaths,
   relocateHomeFiles,
+  verifyExtensionSource,
   verifyReferences,
 } from "./verify-references";
 
@@ -113,14 +114,17 @@ export async function migrateBackup(
     if (!isDeepStrictEqual(original, check)) throw Error("Backup changed during migration");
     // Verify the exact copy before rebinding path-dependent release metadata on the clone.
     await checkExternalFiles(stage, original);
-    for (const { source, destination } of releases) await storage.relocateRelease(stage, ready, source, destination);
+    for (const { source, destination, directory } of releases) {
+      await storage.relocateRelease(stage, ready, source, destination);
+      await verifyExtensionSource(storage, source, directory);
+    }
     // The returned PGlite home may be upgraded again. Preserve the previous
     // switch receipt and database outside the next switch's reserved slot.
     if (direction === "rollback" && original.has(`pstdio.db.before-sqlite${sep}`)) {
       const backups = join(stage, "backups");
       await mkdir(backups, { recursive: true, mode: 0o700 });
       const saved = await mkdtemp(join(backups, "pre-rollback-"));
-      await rename(file + ".before-sqlite", join(saved, "pstdio.db.before-sqlite"));
+      await rename(`${file}.before-sqlite`, join(saved, "pstdio.db.before-sqlite"));
       await flushDirectory(saved);
       await flushDirectory(backups);
     }
@@ -151,27 +155,20 @@ async function openBackupSource(file: string, stage: string, storage: HomeStorag
   const released = isDeepStrictEqual(identity, { ...engineIdentity, baseline: "0.46" });
   if (!released && !isDeepStrictEqual(identity, engineIdentity)) throw Error("Unsupported PGlite release");
 
-  // A baseline marker spans multiple migrations. Only a complete, verified
-  // journal can bypass admission. An interrupted baseline switch can still
-  // have the released journal after its marker was replaced.
+  // The journal verifies schema history only. Even a current schema can have
+  // legacy documents whose values and allocation floors still need admission.
+  // Rebind uploads to the private copy before any upgrade can open them.
   const previous = await openPglite(file, pgliteIdentity);
-  let keepOpen = false;
   try {
     await previous.waitReady;
     const releasedJournal = await hasReleasedJournal(previous);
     if (released && !releasedJournal) throw Error("Unexpected PGlite migration history");
-    let complete = false;
     await withMigrationsFolder(async (folder) => {
-      const { applied, journal } = await verifyReleasedJournal(previous, folder);
-      complete = applied === journal.length;
+      await verifyReleasedJournal(previous, folder);
     }, releasedJournal);
-    if (!releasedJournal && complete) {
-      keepOpen = true;
-      return { pglite: previous, close: () => previous.close() };
-    }
     await prepareUploadPaths(previous, stage, storage);
   } finally {
-    if (!keepOpen) await previous.close();
+    await previous.close();
   }
   return openLegacy({
     path: file,

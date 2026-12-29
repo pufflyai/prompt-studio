@@ -1,15 +1,12 @@
-import { and, eq, like, sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
 import { type OrderedIndexReference, readOrderedIndexReference } from "pst-sync/relay";
 import type { DbClient } from "../../db/client";
 import { owners } from "../../db/sqlite/tables";
-import { documents } from "../../db/sqlite/tables/documents";
 import { type IndexNodeFiles, sortIndexChildren } from "./index-node-files";
 import { readOrderedMarkers } from "./ordered-native-metadata";
 import { orderedIndexBlobDocumentId } from "./ordered-receipts-blobs";
 import { receiptRoots } from "./ordered-receipts-state";
 import { orderedOwnerWhere } from "./ordered-sql";
-import { storageOwnerKey } from "./storage-owner-key";
 
 interface StoredNode {
   version: 1;
@@ -18,15 +15,8 @@ interface StoredNode {
 }
 
 export const legacyNodePrefix = '["ordered-index-blob",';
-export const legacyNodeRows = `${legacyNodePrefix}%`;
 // Rows hold up to a few hundred KiB of base64; reading a few at a time bounds memory by bytes, not count.
 const READ_BATCH = 16;
-
-export interface IndexNodeUpgradeProgress {
-  owner: StorageOwner;
-  kept: number;
-  removed: number;
-}
 
 const readRows = async (db: DbClient, owner: StorageOwner, ids: string[]) => {
   const rows = await readOrderedMarkers<StoredNode | null>(db, owner, ids.map(orderedIndexBlobDocumentId));
@@ -74,50 +64,4 @@ export const copyOwnerReceipts = async (db: DbClient, files: IndexNodeFiles, own
       pending.push(...(await copyRows(db, files, owner, page)));
     }
   }
-};
-
-const deleteOwnerNodes = async (db: DbClient, owner: StorageOwner) => {
-  const removed = await db
-    .delete(documents)
-    .where(and(eq(documents.owner_id, storageOwnerKey(owner)), like(documents.key, legacyNodeRows)))
-    .returning({ id: documents.key });
-  return removed.length;
-};
-
-/**
- * One-time move of index nodes from database rows to files (rule 0006.2.16). Returns whether rows
- * were removed, so startup compacts the database. An owner with unreadable rows keeps them and
- * is retried on the next start; it never stops the app from opening.
- */
-export const upgradeIndexNodesToFiles = async (
-  db: DbClient,
-  files: IndexNodeFiles,
-  report: (progress: IndexNodeUpgradeProgress) => void = () => {},
-  /** Runs once before the first row is deleted, so space reclamation is recorded as owed first. */
-  beforeChange: () => Promise<void> = async () => {},
-  /** Only owners whose reachable receipts have been copied are eligible for deferred deletion. */
-  deferDeletion?: (owner: StorageOwner) => boolean,
-  onIncomplete?: () => void,
-) => {
-  const result = await db.all<{ workbench_id: string; extension_id: string }>(
-    sql`SELECT DISTINCT o.project_id AS workbench_id, o.extension_id FROM ${documents} d JOIN owners o ON d.owner_id=o.id WHERE d.key LIKE ${legacyNodeRows}
-      ORDER BY o.project_id, o.extension_id`,
-  );
-  let removed = false;
-  if (result.length) await beforeChange();
-  for (const row of result) {
-    const owner = { workbenchId: String(row.workbench_id), extensionId: String(row.extension_id) };
-    try {
-      await copyOwnerReceipts(db, files, owner);
-      if (deferDeletion?.(owner)) continue;
-      const kept = (await files.list(owner, "receipts")).length;
-      const deleted = await deleteOwnerNodes(db, owner);
-      removed ||= deleted > 0;
-      report({ owner, kept, removed: deleted });
-    } catch (error) {
-      onIncomplete?.();
-      console.warn("Index nodes of one storage owner stay in the database until the next start.", owner, error);
-    }
-  }
-  return removed;
 };

@@ -1,11 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { StorageOwner } from "pst-sync";
-import { assertStorageLimits } from "pst-sync-contracts";
 import type { DbClient } from "../../db/client";
 import { jsonRows } from "../../db/json-rows";
 
 import { jsonBatches } from "./json-batches";
-import { type NativeProjectedRecord, projectNativeRecordText } from "./native-record-projection";
+import type { NativeProjectedRecord } from "./native-record-projection";
 import type { orderedProjectionFacets } from "./ordered-record-publication";
 import { derivedQueryValues, readDerivedQueryIndexes } from "./record-derived-fields";
 import { encodeProjectionValue } from "./record-projection-codec";
@@ -16,13 +15,6 @@ type OrderedFacets = Awaited<ReturnType<typeof orderedProjectionFacets>>;
 
 const jsonInput = (value: unknown) =>
   value === null || value === undefined ? sql`NULL` : sql`${JSON.stringify(value)}`;
-
-/** Writes the query rows of saved records in their commit's transaction. Unchanged rows stay as they are. */
-export const publishProjectedRecords = async (tx: Transaction, owner: StorageOwner, input: NativeProjectedRecord[]) => {
-  const records = await Promise.all(input.map((record) => projectNativeRecordText(tx, owner, record)));
-  assertStorageLimits(records);
-  return writeProjectedRecords(tx, owner, records);
-};
 
 /** Already materialized records. Snapshot callers validate each record rather than one author group. */
 export const writeProjectedRecords = async (

@@ -25,8 +25,8 @@ import {
 } from "./ordered-number-values";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import { readProjectedRecords } from "./record-queries";
+import type { NumberChange } from "./resource-number-records";
 import { indexedNumberCandidate, numberCollisions, projectNumberRecords } from "./resource-number-records";
-import type { NumberChange } from "./resource-number-repair";
 
 const projectedViews = async (tx: OrderedTransaction, owner: StorageOwner, ids: string[]) => {
   const records = new Map<string, OrderedRecord>();

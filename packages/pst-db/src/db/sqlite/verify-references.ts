@@ -294,20 +294,24 @@ async function relocateExtensions(db: Database, stage: string, ready: string, st
       !row.source_path.endsWith(sep + relative)
     )
       throw Error("Backup requires an external extension installation");
-    const manifest = JSON.parse(await readFile(join(stage, relative, "package.json"), "utf8"));
-    if (
-      !manifest.publisher ||
-      !manifest.name ||
-      canonicalExtensionId(`${manifest.publisher}.${manifest.name}`) !== canonicalExtensionId(row.extension_id)
-    )
-      throw Error("Extension package does not match the backup");
-    // A relocated home cannot use the old absolute-path revision cache. Do not
-    // adopt an edited working tree in place of its last accepted source.
-    if (!row.source_hash || storage.extensionHash(join(stage, relative)) !== row.source_hash)
-      throw Error("Extension contents differ from the installed revision");
     const destination = join(ready, relative);
-    if (row.source_kind === "registry") releases.push({ source: row, destination });
+    if (row.source_kind === "registry") releases.push({ source: row, destination, directory: join(stage, relative) });
+    else await verifyExtensionSource(storage, row, join(stage, relative));
     update.run(destination, row.id);
   }
   return releases;
+}
+
+export async function verifyExtensionSource(storage: HomeStorage, row: InstalledRelease, directory: string) {
+  const manifest = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));
+  if (
+    !manifest.publisher ||
+    !manifest.name ||
+    canonicalExtensionId(`${manifest.publisher}.${manifest.name}`) !== canonicalExtensionId(row.extension_id)
+  )
+    throw Error("Extension package does not match the backup");
+  // A relocated home cannot use the old absolute-path revision cache. Do not
+  // adopt an edited working tree in place of its last accepted source.
+  if (!row.source_hash || storage.extensionHash(directory) !== row.source_hash)
+    throw Error("Extension contents differ from the installed revision");
 }

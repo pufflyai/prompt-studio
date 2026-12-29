@@ -1,5 +1,5 @@
-import { access, open, readFile, unlink } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { access, cp, lstat, open, readFile, unlink } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
@@ -22,7 +22,7 @@ async function writeStaged(path: string, contents: string, exclusive = false) {
   }
 }
 
-// The converter has already verified the source hash and the complete copy.
+// The converter verifies the final editable source before publishing the home.
 // Read only staged files. Paths in the old receipt are data, never read targets.
 export async function relocateRelease(stage: string, ready: string, source: InstalledRelease, destination: string) {
   const old = pointer(stage, source.source_path);
@@ -75,6 +75,15 @@ export async function relocateRelease(stage: string, ready: string, source: Inst
     const saved = await Bun.file(warmed).json();
     if (saved.sourceSha256 !== bundle.sourceSha256 || !isDeepStrictEqual(saved.revision, revision))
       throw Error("Unexpected warmed release");
+    // A project-scoped install can have its only backed-up source inside
+    // this verified revision. Never replace a supplied checkout or consult
+    // an absolute path from the previous home.
+    const installation = join(stage, "extensions", basename(destination));
+    const existing = await lstat(installation).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    if (!existing)
+      await cp(join(root, "editable-source"), installation, { recursive: true, force: false, errorOnExist: true });
     await writeStaged(warmed, JSON.stringify({ ...saved, revision: updated }));
   }
   await access(join(root, "package", "package.json"));

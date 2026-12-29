@@ -1,6 +1,6 @@
 import type { DocumentStore, StorageOwner } from "pst-sync";
 import { type AssetReference, assetReferenceSchema } from "pst-sync-contracts";
-import type { NumberChange } from "./resource-number-repair";
+import type { NumberChange } from "./resource-number-records";
 
 export interface RecordStreamDependencies {
   /** Notifies owner watchers after downloaded records change. */

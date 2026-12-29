@@ -166,6 +166,8 @@ function projectedField(index: StorageRecordIndex, name: string, bind: (v: SQLQu
   if (f.derive) source = "records.query_values";
   else if (index.legacyRecordPrefix)
     source = `(CASE WHEN instr(records.record_id,${bind(index.legacyRecordPrefix)})=1 THEN records.value->'value' ELSE records.value END)`;
+  // A live record always has a root. Only nested lookups can miss a field.
+  if (!keys.length) source = `coalesce(${source},'null')`;
   const base = `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}`;
   const path = bind(base);
   return { source, base, path, f };

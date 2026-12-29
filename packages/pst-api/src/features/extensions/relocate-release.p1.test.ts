@@ -4,7 +4,10 @@ import { existsSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createLegacyDb } from "pst-db/tools";
+import { hashExtensionSource } from "pst-extensions/authoring";
 import { revisionDigest } from "pst-extensions/prepared-cache";
+import { migrateBackup } from "../../database-backup";
 import { relocateRelease } from "./relocate-release";
 
 const roots: string[] = [];
@@ -30,10 +33,12 @@ async function fixture(warmed = true) {
   const destination = join(ready, extension);
   const manifest = { id: "example.notes", version: "1.0.0", publisher: "example", name: "notes" };
   const ref = 'psx:{"registry":"https://example.test","id":"example.notes","version":"1.0.0"}';
+  const editable = join(stage, folder, "editable-source");
+  if (warmed) await Bun.write(join(editable, "package.json"), JSON.stringify(manifest));
   const source = {
     source_path: join(old, extension),
     source_ref: ref,
-    source_hash: "a".repeat(64),
+    source_hash: warmed ? hashExtensionSource(editable) : "a".repeat(64),
     extension_id: manifest.id,
     version: manifest.version,
   };
@@ -63,7 +68,7 @@ async function fixture(warmed = true) {
   await Bun.write(join(bundle, "package", entry), runtime(packagePath));
   await Bun.write(join(bundle, "webviews", "0", "module.js"), "export default 1");
   const relocate = () => relocateRelease(stage, ready, source, destination);
-  return { old, stage, ready, destination, accepted, original, bundle, relocate };
+  return { old, stage, ready, destination, accepted, original, bundle, relocate, source, editable, root };
 }
 
 test.each(["warm", "cold"])("%s release runs without the old home", async (mode) => {
@@ -115,4 +120,24 @@ test("a missing release receipt cannot silently leave the extension without its 
   rmSync(f.original);
   await rejects(f.relocate(), /missing accepted release/i);
   expect(existsSync(join(f.stage, pointer(f.destination)))).toBe(false);
+});
+
+test("a registry install can recover only its accepted editable source from the closed backup", async () => {
+  const f = await fixture();
+  const legacy = await createLegacyDb({ path: join(f.stage, "pstdio.db") });
+  try {
+    await legacy.pglite.query(
+      "INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,source_hash,source_ref,version,created_at,updated_at) VALUES ('s','notes','example.notes','Notes','registry',$1,$2,$3,$4,now(),now())",
+      [f.source.source_path, f.source.source_hash, f.source.source_ref, f.source.version],
+    );
+  } finally {
+    await legacy.close();
+  }
+  const converted = await migrateBackup("upgrade", f.stage, join(f.root, "converted"));
+  expect(hashExtensionSource(join(converted, "extensions", "notes"))).toBe(f.source.source_hash);
+  expect(existsSync(join(f.stage, "extensions"))).toBe(false);
+  expect(existsSync(f.old)).toBe(false);
+  await Bun.write(join(f.editable, "changed.ts"), "changed");
+  await rejects(migrateBackup("upgrade", f.stage, join(f.root, "damaged")), /differ from the installed revision/);
+  expect(existsSync(join(f.root, "damaged", "ready"))).toBe(false);
 });

@@ -20,7 +20,7 @@ import { createOrderedLogs } from "./ordered-logs";
 import { createOrderedResourceRecords } from "./ordered-resource-records";
 import { createOrderedStreamStore } from "./ordered-stream-store";
 import { resourceDocumentId } from "./resource-document-persistence";
-import type { NumberChange } from "./resource-number-repair";
+import type { NumberChange } from "./resource-number-records";
 import { retainedPageKey } from "./retained-page-format";
 import type { StorageDiagnostics } from "./storage-diagnostics";
 import { storageOwnerKey } from "./storage-owner-key";

@@ -419,3 +419,31 @@ test("relationship tuples preserve scope, missing keys and exact string membersh
     await f.close();
   }
 });
+
+test("the root exists even for a null record, while an absent property stays missing", async () => {
+  const f = await populateExtensionStorageFixture(createSqliteDb({ path: ":memory:" }));
+  try {
+    const records = createDocumentStorageDBService(f.db).open({
+      owner: { workbenchId: f.projectAId, extensionId: "example.catalog" },
+    }).records;
+    await records.commit({
+      operationId: "roots",
+      edits: [
+        { recordId: "a", replace: null },
+        { recordId: "b", replace: "String" },
+      ],
+    });
+    await records.defineIndexes([
+      { name: "roots", fields: { root: { type: "string", path: [] }, child: { type: "string", path: ["child"] } } },
+    ]);
+    for (const field of ["root", "child"])
+      for (const op of ["exists", "missing"] as const) {
+        const where = { field, op };
+        const expected = (field === "root") === (op === "exists") ? ["a", "b"] : [];
+        expect((await records.query({ index: "roots", where })).records.map((row) => row.recordId)).toEqual(expected);
+        expect((await records.aggregate({ index: "roots", where })).count).toBe(expected.length);
+      }
+  } finally {
+    await f.close();
+  }
+});

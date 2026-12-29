@@ -65,15 +65,6 @@ export const materializeNativeRecord = async (record: NativeProjectedRecord, tex
   };
 };
 
-export const projectNativeRecordText = async (tx: Transaction, owner: StorageOwner, record: NativeProjectedRecord) => {
-  const texts = new Map<string, string>();
-  for (const key of Object.keys(record.nativeSources ?? {})) {
-    const text = await readNativeTextIn(tx, owner, key);
-    if (text !== undefined) texts.set(key, text);
-  }
-  return materializeNativeRecord(record, texts);
-};
-
 /** Only indexed bindings for this standalone text are refreshed; no record documents are loaded. */
 export const refreshNativeRecordText = async (tx: Transaction, owner: StorageOwner, key: string, content: string) => {
   const rows = await tx

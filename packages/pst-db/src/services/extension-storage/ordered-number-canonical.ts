@@ -164,25 +164,6 @@ export const resetCanonicalNumberIndex = async (
   await pruneUnusedNumbers(tx, owner);
 };
 
-/** Initial conversion is paged; each batch imports only its genuine retained values. */
-export const indexInitialCanonicalNumbers = async (
-  tx: OrderedTransaction,
-  owner: StorageOwner,
-  records: OrderedRecord[],
-) => {
-  if (owner.extensionId === coreOwnerId) await saveNumbers(tx, owner, records);
-};
-
-/** Legacy pending creations belong to the queue, not the imported canonical claim set. */
-export const removeInitialCanonicalNumbers = async (tx: OrderedTransaction, owner: StorageOwner, ids: string[]) => {
-  if (owner.extensionId !== coreOwnerId || !ids.length) return;
-  await tx
-    .update(numbers)
-    .set({ canonical: false, canonical_current: false })
-    .where(and(eq(numbers.project_id, owner.workbenchId), inArray(numbers.resource_id, ids)));
-  await pruneUnusedNumbers(tx, owner, ids);
-};
-
 /** An impossible pending repair cannot block receiving its earlier canonical competitor. */
 export const canProjectOrderedNumbers = async (
   tx: OrderedTransaction,
