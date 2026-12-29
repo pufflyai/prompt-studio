@@ -78,6 +78,14 @@ Choose **Invite** below the team's members to create a link for up to 10 people.
 
 A team created in **Settings → Cloud → Teams** shares each project separately. Give a new member access there before they open the link's project.
 
+### Pay for Cloud
+
+Some Cloud services sell Cloud per person. Self-hosted services have no payments. If your account has no Cloud access yet, the item offers **Sync on all your devices** and **Share with a team**. Choose one, check the price and pay in the browser. Prompt Studio then finishes what you chose.
+
+One subscription covers you, every team you own and everyone in those teams. Each person counts once. The people you invite pay nothing. To see what you pay, change the payment method, read invoices or cancel, open **Settings → Cloud → Cloud settings**.
+
+If a payment fails, syncing goes on until the date that Prompt Studio shows. If the subscription ends, syncing pauses and every device keeps its projects. Subscribe again to continue.
+
 The project picker groups projects by place. **Create project** asks where the new project belongs, then for its folder.
 
 ## Create a team project

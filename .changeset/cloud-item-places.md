@@ -1,4 +1,5 @@
 ---
+"pst-api-contracts": patch
 "pstdio": patch
 ---
 

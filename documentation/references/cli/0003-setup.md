@@ -127,6 +127,19 @@ pst logout
 
 It prints `Logged out. Local projects stay on this device.` If the account service cannot be reached, the device still logs out here but stays on the account's list. Remove it from another device with `pst devices remove`.
 
+## `pst account billing`
+
+```sh
+pst account billing [show|subscribe|manage|cancel|keep]
+```
+
+Manages your own Cloud subscription and prints JSON. The amounts, the currency and the tax rule come from the payment provider.
+
+- `show` is the default. It prints the state, the lines with their amounts and the next payment. Without a subscription, it prints what a new one costs. It prints `null` if the Cloud service has no payments, such as a self-hosted one.
+- `subscribe` prints the address of the payment page. Open it in a browser to pay. After a failed payment, the page repairs that payment.
+- `manage` prints the address of the page with the payment method and the invoices.
+- `cancel` ends the subscription after the time that is already paid. `keep` takes that back.
+
 ## `pst cloud-deployment`
 
 ```sh
