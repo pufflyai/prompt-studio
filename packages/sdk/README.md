@@ -29,9 +29,9 @@ Keep package identity in `package.json`. Export `defineExtension(...)` from the 
 
 A view supplies content. A page owns its route and routed resource, and names one view. A mode supplies the tabs in Side and Secondary, and the chrome. Use `ResourceRef` with `type`, `id`, and optional `label` across these contracts. Main, Side, and Secondary are the panel regions.
 
-Main always shows one full page. Put the sections, side panels, and buttons of a page in its view, with `Tabs`, `Panel`, and `Action` from `@pstdio/sdk/extensions/components`. Use `definePlacement` for a tab in Side or Secondary that stays open while people move between pages. A placement shows a static view or binds a resource kind to a view. See [Composed views](https://github.com/pufflyai/prompt-studio/blob/main/documentation/references/extensions/0036-composed-views.md).
+Main always shows one full page. Put the sections, side panels, and buttons of a page in its view, with `Tabs`, `Panel`, and `Action` from `@pstdio/sdk/extensions/components`. Use `definePlacement` for a tab in Side or Secondary that stays open while people move between pages of its mode. A placement shows a static view or binds a resource kind to a view. See [Composed views](https://github.com/pufflyai/prompt-studio/blob/main/documentation/references/extensions/0036-composed-views.md).
 
-Page targets change location and can name a section with `tab`. Panel targets preserve it. Compound targets contain only page and panel steps, prepared before one commit. Commands and external links remain standalone actions. Omitted mode chrome retains host navigation for custom modes too.
+Page targets change location and can name a section with `tab`. Panel targets preserve the location. Compound targets contain only page and panel steps, prepared before one commit. Commands and external links remain standalone actions. Omitted mode chrome retains host navigation for custom modes too.
 
 Use `qualifyRef(owner, ref)` in provider contract modules. Keep definitions local and pass qualified refs between extensions. For webviews, declare capabilities and call the typed `GuestHost`; `placement.close` closes the calling placement through the normal tab controller.
 
