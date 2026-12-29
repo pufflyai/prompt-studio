@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Box, Stack, Text } from "@chakra-ui/react";
 import { Activity, LazyRichMessage } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import type { ReviewEvent } from "./types";
@@ -25,15 +25,26 @@ export const Stamp = (props: { at?: string }) => {
   );
 };
 
-/** Markdown from an agent. The host opens its web links because this view is sandboxed. */
+// Shows web links with a globe. Opening them is left to Markdown below.
+const linkHandler: ChatLinkHandler = { resolveHref: () => null, resolveIcon: async () => null, open: () => {} };
+
+/** Markdown from an agent. This view is sandboxed, so the host opens its web links. */
 export const Markdown = (props: { text: string; onOpen?: (url: string) => void }) => {
   const { text, onOpen } = props;
-  const linkHandler: ChatLinkHandler = {
-    resolveHref: ({ source }) => (/^https?:\/\//.test(source) ? source : null),
-    open: ({ source }) => onOpen?.(source),
-  };
-  // The message only reads its first text.
-  return <LazyRichMessage key={text} defaultState={text} linkHandler={linkHandler} fullWidth />;
+  return (
+    <Box
+      onClickCapture={(event) => {
+        const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href^=http]");
+        if (!link) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onOpen?.(link.href);
+      }}
+    >
+      {/* The message only reads its first text. */}
+      <LazyRichMessage key={text} defaultState={text} linkHandler={linkHandler} fullWidth />
+    </Box>
+  );
 };
 
 const plain = {
