@@ -41,7 +41,6 @@ test("applies a shell Sub Panel opened after a scoped page becomes active", asyn
           kind: "view",
           id: "terminal",
         },
-        cardinality: "many",
       },
     },
     region: "secondary",

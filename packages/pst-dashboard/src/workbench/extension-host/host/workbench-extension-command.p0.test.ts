@@ -435,7 +435,6 @@ describe("executeWorkbenchExtensionCommand", () => {
         binding: {
           view: { kind: "view", id: "ticket-detail" },
           kinds: [{ kind: "resource-kind", id: "tool" }],
-          cardinality: "many",
         },
       },
     });

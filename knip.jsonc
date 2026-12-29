@@ -280,6 +280,7 @@
         "src/runtime/preparation-worker.ts",
         "package.json",
         "scripts/**/*.ts",
+        "src/**/*.test.tsx",
         "src/index.ts",
         "src/bridge/guest/bootstrap.ts",
         "src/**/*.test.ts",

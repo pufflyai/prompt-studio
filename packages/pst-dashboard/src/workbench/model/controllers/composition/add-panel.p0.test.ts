@@ -29,7 +29,6 @@ for (const source of ["side", "secondary"] as const) {
         binding: {
           view: { kind: "view", id: "tool" },
           kinds: [{ kind: "resource-kind", id: "tool" }],
-          cardinality: "many",
           add: { kind: "command", target: { command: { kind: "command", id: "create-tool" } } },
         },
       },

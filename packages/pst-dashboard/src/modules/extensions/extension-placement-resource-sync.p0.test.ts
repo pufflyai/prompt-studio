@@ -26,7 +26,6 @@ test("a closed viewer's pending refresh cannot overwrite the newer page resource
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "note" },
-          cardinality: "many",
         },
       },
     });
@@ -66,7 +65,6 @@ test("unchanged background resource resolutions leave panels and pages stable", 
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "note" },
-          cardinality: "many",
         },
       },
     });
@@ -106,7 +104,6 @@ test("an unchanged primary reference still repairs a stale duplicate panel", asy
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "note" },
-          cardinality: "many",
         },
       },
     });

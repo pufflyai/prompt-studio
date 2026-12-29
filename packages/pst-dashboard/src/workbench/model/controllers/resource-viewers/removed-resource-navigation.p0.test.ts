@@ -49,9 +49,7 @@ test.each([
   "page",
   "viewer",
 ])("reopening through %s gives a recreated resource a fresh read lease", async (path) => {
-  const { w, side, openMain } = createResourceViewerFixture(
-    path === "page" ? { tabs: true } : { viewerCardinality: "one" },
-  );
+  const { w, side, openMain } = createResourceViewerFixture({ tabs: path === "page" });
   const resource = viewerResource("recreated");
   const open = () => {
     if (path === "page") return w.navigation.openPage({ page: viewerPage("reader"), resource, open: "pin" });

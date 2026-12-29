@@ -259,7 +259,6 @@ test("runs a resource binding's add action with the selected location", () => {
           kind: "view",
           id: "session",
         },
-        cardinality: "many",
         add: {
           kind: "command",
           target: { command: { kind: "command", id: "create-session" }, params: { origin: "panel-add" } },

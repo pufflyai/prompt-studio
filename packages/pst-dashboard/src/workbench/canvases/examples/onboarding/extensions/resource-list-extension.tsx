@@ -49,8 +49,7 @@ export default defineExtension({
       title: "Resources",
       path: "resources",
       mode: workbenchModes.project,
-      main: { kind: "view", view: resources.ref, cardinality: "one" },
-      slots: [],
+      view: resources.ref,
     }),
   ],
 });

@@ -8,6 +8,7 @@ import {
 } from "lexical";
 import { useEffect } from "react";
 import {
+  shouldAcceptSuggestion,
   shouldRecallNext,
   shouldRecallPrevious,
   shouldSubmitDirectly,
@@ -19,6 +20,8 @@ export interface KeyboardShortcutPluginProps {
   onSubmitNow?: () => void;
   onRecallPrevious?: () => boolean;
   onRecallNext?: () => boolean;
+  /** Fill in the suggested text. Return false to type a space. */
+  onAcceptSuggestion?: () => boolean;
 }
 
 const insertModifiedEnter = (editor: LexicalEditor, event: KeyboardEvent) => {
@@ -40,7 +43,7 @@ const submitOnce = (event: KeyboardEvent, send?: () => void) => {
 };
 
 export function KeyboardShortcutPlugin(props: KeyboardShortcutPluginProps) {
-  const { onSubmit, onSubmitNow, onRecallPrevious, onRecallNext } = props;
+  const { onSubmit, onSubmitNow, onRecallPrevious, onRecallNext, onAcceptSuggestion } = props;
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
@@ -52,7 +55,11 @@ export function KeyboardShortcutPlugin(props: KeyboardShortcutPluginProps) {
         if (shouldSubmitOnEnter(event)) return submitOnce(event, onSubmit);
         if (onSubmitNow && shouldSubmitDirectly(event)) return submitOnce(event, onSubmitNow);
 
-        if ((shouldRecallPrevious(event) && onRecallPrevious?.()) || (shouldRecallNext(event) && onRecallNext?.())) {
+        if (
+          (shouldRecallPrevious(event) && onRecallPrevious?.()) ||
+          (shouldRecallNext(event) && onRecallNext?.()) ||
+          (shouldAcceptSuggestion(event) && onAcceptSuggestion?.())
+        ) {
           event.preventDefault();
           return true;
         }
@@ -60,7 +67,7 @@ export function KeyboardShortcutPlugin(props: KeyboardShortcutPluginProps) {
       },
       COMMAND_PRIORITY_HIGH,
     );
-  }, [editor, onSubmit, onSubmitNow, onRecallPrevious, onRecallNext]);
+  }, [editor, onSubmit, onSubmitNow, onRecallPrevious, onRecallNext, onAcceptSuggestion]);
 
   return null;
 }

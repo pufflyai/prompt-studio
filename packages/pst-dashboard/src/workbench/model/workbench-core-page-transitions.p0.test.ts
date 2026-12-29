@@ -118,7 +118,6 @@ describe("workbench core page-owned panel transitions", () => {
             kind: "view",
             id: "session",
           },
-          cardinality: "many",
         },
       },
       region: "side",

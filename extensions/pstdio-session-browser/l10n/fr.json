@@ -42,5 +42,8 @@
   "quotas.read": "Lire les quotas des agents",
   "quotas.history": "Lire l’historique des quotas des sessions",
   "quota.restart.title": "Redémarrer après la réinitialisation du quota",
-  "quota.availability.title": "Consulter le quota disponible des environnements d’agents"
+  "quota.availability.title": "Consulter le quota disponible des environnements d’agents",
+  "suggestions.title": "Suggestions dans le chat",
+  "suggestions.enabled": "Suggérer des réponses",
+  "suggestions.model": "Modèle de suggestion"
 }

@@ -9,7 +9,10 @@ import type {
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import type { NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
 import { pageSlots, type ResolvedPageSlot } from "../../registries/pages/page-main";
-import type { WorkbenchOwnedPlacementItem } from "../../registries/placements/owned-placement-lifecycle";
+import {
+  opensTabPerResource,
+  type WorkbenchOwnedPlacementItem,
+} from "../../registries/placements/owned-placement-lifecycle";
 import { shellPlacementContributionId } from "../../registries/placements/shell-placement-registry";
 import type { ResourceRef } from "../../registries/resources/resource-registry";
 import { modePlacementContributionId, pagePlacementContributionId } from "../../registries/views/view-placement";
@@ -107,7 +110,7 @@ const canAddItem = (core: WorkbenchCore, item: WorkbenchOwnedPlacementItem) => {
 const addShellPanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPanel) => {
   for (const placement of core.shellPlacements.listPlacements()) {
     if (!panelDestinations(core, shellPlacementContributionId(placement.id)).includes(input.region)) continue;
-    const multiple = placement.item.kind === "binding" && placement.item.binding.cardinality === "many";
+    const multiple = placement.item.kind === "binding";
     const isOpen = ownsPlacement(
       input.layout,
       (identity) => identity.kind === "shell" && identity.placementId === placement.id,
@@ -143,7 +146,7 @@ const addModePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPa
     const addableIn = placement.addableIn ?? placement.movableTo;
     if (addableIn && !addableIn.includes(input.region)) continue;
     if (!panelDestinations(core, modePlacementContributionId(placement.id)).includes(input.region)) continue;
-    const multiple = placement.item.kind === "binding" && placement.item.binding.cardinality === "many";
+    const multiple = placement.item.kind === "binding";
     const isOpen = ownsPlacement(
       input.layout,
       (identity) => identity.kind === "mode" && identity.placementId === placement.id,
@@ -179,8 +182,7 @@ const addPagePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPa
   if (!page) return;
   for (const slot of pageSlots(page)) {
     if (!pageSlotAvailable(core, page.id, slot, input)) continue;
-    const many = slot.item.kind === "binding" && slot.item.binding.cardinality === "many";
-    const multiple = slot.role !== "primary" && many;
+    const multiple = slot.role !== "primary" && opensTabPerResource(slot.item);
     const defaultResource = slot.role === "primary" ? pageState.location?.resource : input.resource;
     const isOpen = ownsPlacement(
       input.layout,
@@ -232,13 +234,12 @@ export const ownedPanelChoices = (core: WorkbenchCore, input: AddablePanelInput)
       addTarget?.kind === "command"
         ? core.commands.getCommand(contributionRefId(addTarget.target.command))?.command
         : undefined;
-    const openResource =
-      item.kind === "binding" && item.binding.cardinality === "many"
-        ? (resource: ResourceRef) =>
-            runUserAction(core, workbenchText("openResource"), () =>
-              core.navigation.openTarget({ ...target, region: input.region, resource, open: "pin" }),
-            )
-        : undefined;
+    const openResource = opensTabPerResource(item)
+      ? (resource: ResourceRef) =>
+          runUserAction(core, workbenchText("openResource"), () =>
+            core.navigation.openTarget({ ...target, region: input.region, resource, open: "pin" }),
+          )
+      : undefined;
     if (contribution)
       addable.push({
         panelId,

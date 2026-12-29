@@ -46,7 +46,7 @@ test("Main tabs belong to the declared document while section changes keep them"
   expect(s.ids("side")).toEqual(["a-preview"]);
   s.navigateDocument("b");
   expect(s.ids("main")).not.toContain("a-local");
-  expect(s.ids("side")).toEqual([]);
+  expect(s.ids("side")).toEqual(["a-preview"]);
   s.navigateDocument("a");
   expect(s.ids("main")).toContain("a-local");
 });

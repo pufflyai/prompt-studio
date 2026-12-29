@@ -1,4 +1,4 @@
-import type { PlacementIdentity, ResourceBinding } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchPageContribution, WorkbenchPageSlot } from "./page-registry-types";
 
 export const PAGE_MAIN_SLOT_ID = "$main";
@@ -33,7 +33,7 @@ export interface ResolvedPageSlot extends WorkbenchPageSlot {
 export const primarySlot = (page: WorkbenchPageContribution): ResolvedPageSlot | undefined => {
   if (page.main.kind !== "view") return undefined;
   const { kind: _kind, view, cardinality, empty: _empty, presentation: _presentation, ...presentation } = page.main;
-  const binding: ResourceBinding | undefined = page.resource ? { ...page.resource, view, cardinality } : undefined;
+  const binding = page.resource && { ...page.resource, view, cardinality };
   return {
     ...presentation,
     id: PAGE_MAIN_SLOT_ID,

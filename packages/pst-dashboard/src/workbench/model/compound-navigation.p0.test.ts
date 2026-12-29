@@ -83,7 +83,6 @@ const createHarness = () => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "content" },
-          cardinality: "many",
         },
       },
     });

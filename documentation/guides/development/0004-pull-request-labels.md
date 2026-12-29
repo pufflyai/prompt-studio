@@ -18,10 +18,10 @@ The `PR area labels` workflow marks changes that need focused review. Nine amber
 
 ## Human review before merge
 
-Under [004.1.14](../../guidance/0004-ci.md#1-finishing-a-pull-request), either automatic label requires human review before merge. A PR can have both. Other PRs need green CI and the independent review for agent changes. The separate [benchmark rule](#benchmark-review-and-merge) reserves new benchmarks and budget changes for human review and merge.
+Under [004.1.14](../../guidance/0004-ci.md#1-finishing-a-pull-request), either automatic label requires human review before merge. A PR can have both. Other PRs need green CI and the independent review for agent changes. The separate [benchmark rule](#benchmark-review-and-merge) reserves new benchmarks and budget changes for human review and merge. Only tickets whose PR needs a person’s review move to In Review; see [004.2.7](../../guidance/0004-ci.md#2-ci-completion).
 
 - **`large-change`** (purple `6F42C1`). The [trusted script](../../../scripts/ci/pr-risk-labels.ts) adds it when GitHub reports at least 8,000 PR additions and removes it below that threshold. Count every added line without subtracting deletions. Work can start without size approval.
-- **`visual-change`** (teal `006B75`). Provide a runnable demo in the PR or a screenshot for a small static fix. A screenshot cannot replace a required integration demo under 004.1.12.
+- **`visual-change`** (teal `006B75`). It is for new features and major visual changes. The workflow adds it from file paths and leaves it out when the PR is labeled `bug`. Provide a runnable demo in the PR or a screenshot for a small static fix. A screenshot cannot replace a required integration demo under 004.1.12.
 
 The [visual-change globs](../../../.github/labeler.yml) match the core paths described above and the following paths under each of `{extensions,.pstdio/extensions}/*/`:
 
@@ -45,7 +45,11 @@ Each matching file must also pass these exclusions, including core files. A test
 
 The final `any-glob-to-any-file` list in [the mapping](../../../.github/labeler.yml#L102) names extension entry points with UI contributions, other declarative view modules and Canvas rendering code by path. Shared JSX components under `utils` count as UI. Update that list when moving a view or adding one outside these naming conventions. Find candidates with `git grep -lE 'define(View|Page)\(' -- 'extensions/*/src/*.ts' '.pstdio/extensions/*/src/*.ts'`.
 
-Check the actual diff for visual effects outside these paths. The workflow classifies filenames and size. It cannot verify human review or demo evidence.
+Check the actual diff for visual effects outside these paths. The workflow classifies filenames and size, and reads the `bug` label. It cannot verify human review or demo evidence.
+
+## Bug fixes
+
+Apply `bug` (red `D73A4A`) manually to a PR that only fixes behavior that was wrong. Such a PR needs no visual review, even when it changes UI files: the workflow removes `visual-change` as soon as the label is set, and adds it again if you remove `bug`. Do not use it for a PR that also adds a feature or changes the design. Green CI, the independent review and the `large-change` rule still apply.
 
 ## Breaking changes
 

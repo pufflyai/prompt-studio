@@ -179,8 +179,8 @@ describe("static placement presence", () => {
     expect(sideWidgets()).toHaveLength(1);
   });
 });
-describe("resource placement cardinality", () => {
-  const registerSessionPlacement = (workbench: ReturnType<typeof setup>["workbench"], cardinality: "one" | "many") => {
+describe("resource placement tabs", () => {
+  const registerSessionPlacement = (workbench: ReturnType<typeof setup>["workbench"]) => {
     workbench.modePlacements.registerPlacement({
       id: "project.session",
       ref: { extensionId: "pstdio", kind: "placement", id: "session" },
@@ -198,15 +198,14 @@ describe("resource placement cardinality", () => {
             kind: "view",
             id: "session",
           },
-          cardinality,
         },
       },
       region: "side",
     });
   };
-  test("cardinality one rebinds the single instance to the next resource", () => {
+  test("the next preview replaces the unpinned one", () => {
     const { workbench, open, sideWidgets } = setup();
-    registerSessionPlacement(workbench, "one");
+    registerSessionPlacement(workbench);
     open("start");
     workbench.modePlacements.openPlacement({
       panel: { extensionId: "pstdio", kind: "placement", id: "session" },
@@ -227,9 +226,9 @@ describe("resource placement cardinality", () => {
     expect(sideWidgets()).toHaveLength(1);
     expect(sideWidgets()[0]?.resource?.id).toBe("pstdio://session/b");
   });
-  test("cardinality many keeps one instance per resource and reselects existing ones", () => {
+  test("pinned tabs keep one instance per resource and are reselected", () => {
     const { workbench, open, sideWidgets } = setup();
-    registerSessionPlacement(workbench, "many");
+    registerSessionPlacement(workbench);
     open("start");
     workbench.modePlacements.openPlacement({
       panel: { extensionId: "pstdio", kind: "placement", id: "session" },

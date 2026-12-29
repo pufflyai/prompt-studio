@@ -58,7 +58,23 @@ export type ViewBody =
   | ControlsViewBody
   | KanbanViewBody
   | ResourceListViewBody
-  | DataTableViewBody;
+  | DataTableViewBody
+  | TabsViewBody;
+
+/** One section of a view. The host shows its view while the section is selected. */
+export interface ViewTab {
+  readonly id: string;
+  readonly title: Localizable<string>;
+  readonly icon?: string;
+  readonly view: ViewRef;
+}
+/** Fixed sections, of which one shows at a time. */
+export interface TabsViewBody {
+  readonly kind: "tabs";
+  readonly tabs: readonly ViewTab[];
+  /** The section that opens first. Defaults to the first one. */
+  readonly default?: string;
+}
 
 export type ViewChild =
   | { kind: "body" }

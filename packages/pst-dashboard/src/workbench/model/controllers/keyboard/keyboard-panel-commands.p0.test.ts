@@ -55,7 +55,6 @@ test("typed New Session finds owned binding panels and runs their normal add act
       binding: {
         kinds: [{ kind: "resource-kind", id: "session-draft" }],
         view: { kind: "view", id: "session" },
-        cardinality: "many",
         add: { kind: "command", target: { command: { kind: "command", id: "new-session" } } },
       },
     },
