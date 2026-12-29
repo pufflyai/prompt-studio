@@ -182,8 +182,10 @@ test("asking for new projects brings those of a new team and of a team that was 
   expect((await host.account.status()).teamProjects).toEqual({ shared: "guests" });
   expect(await listed()).toEqual({ shared: "guests", second: "guests" });
 
-  unreadable = ["studio"];
-  await expect(host.account.listTeams(undefined, true)).rejects.toThrow("Could not get the newest projects");
+  for (const failing of ["studio", "/v1/workbenches"]) {
+    unreadable = [failing];
+    await expect(host.account.listTeams(undefined, true)).rejects.toThrow("Could not get the newest projects");
+  }
   unreadable = [];
   expect(await host.account.listTeams(undefined, true)).toHaveLength(2);
 });
