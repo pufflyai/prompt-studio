@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PlacementItem } from "@pstdio/sdk/extensions";
+import type { PageSlotItem } from "pst-api-contracts/extension-kernel";
 import type { WorkbenchLayout } from "../../registries/layout/layout-types";
 import { createWorkbench } from "../../workbench-core";
 import { createMemoryWorkbenchPageLocationBrowser } from "../page-location/page-location-memory";
@@ -25,7 +25,7 @@ const createPanelWorkbench = (region: "secondary" | "side", owner: "shell" | "mo
     mode: { kind: "placement", extensionId: "test", id: "tool" },
     page: { kind: "page-slot", page: page("workspace"), id: "tool" },
   } as const;
-  const item: PlacementItem = {
+  const item: PageSlotItem = {
     kind: "binding",
     binding: {
       kinds: [{ kind: "resource-kind", id: "tool" }],

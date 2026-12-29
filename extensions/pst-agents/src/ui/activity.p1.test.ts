@@ -2,12 +2,13 @@ import { expect, test } from "bun:test";
 import { createTaskSender, groupThreads } from "./model";
 import { activityStatus } from "./status";
 
-test("interleaved turns stay together in reading order, with the most recent conversation last", () => {
-  const root = { id: "a", threadId: "a" },
-    other = { id: "b", threadId: "b" },
-    reply = { id: "c", threadId: "a" };
-  expect(groupThreads([root, other, reply])).toEqual([[other], [root, reply]]);
-  expect(groupThreads([reply])).toEqual([[reply]]);
+test("threads stay in the order they started when an earlier one gets a reply", () => {
+  const root = { id: "a", threadId: "a", threadCreatedAt: "2026-01-01T00:00:00.000Z" },
+    other = { id: "b", threadId: "b", threadCreatedAt: "2026-01-02T00:00:00.000Z" },
+    reply = { ...root, id: "c" };
+  expect(groupThreads([root, other, reply])).toEqual([[root, reply], [other]]);
+  // The thread's first message can be on an older page that has not loaded yet.
+  expect(groupThreads([other, reply])).toEqual([[reply], [other]]);
 });
 test("active requests identify the agent that is typing", () => {
   const t = (_: string, fallback?: string, args?: Record<string, unknown>) =>

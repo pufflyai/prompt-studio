@@ -22,7 +22,7 @@ export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, contextActions } = props;
   const panel = useRef<HTMLDivElement>(null);
-  const drag = usePanelDragSurface(workbench, "sidenav");
+  const drag = usePanelDragSurface(workbench, "sidenav", true);
   const positionActions = usePanelPositionActions(workbench, "sidenav");
 
   return (

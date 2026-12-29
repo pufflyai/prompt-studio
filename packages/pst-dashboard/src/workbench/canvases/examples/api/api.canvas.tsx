@@ -1,6 +1,5 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { PageReplacementExample } from "../page-composition/module";
-import { ResourceRebindExample } from "./resource-rebind-example";
 import { ResourceTabsExample } from "./resource-tabs-example";
 import { StaticPlacementExample } from "./static-placement-example";
 import { TabPresentationExample } from "./tab-presentation-example";
@@ -18,14 +17,9 @@ export const StaticPlacement: Story = {
 };
 export const ResourceTabs: Story = {
   id: "pstdio-workbench-guides-panels-and-pages--resource-tabs",
-  name: "Resource placement (many)",
+  name: "Resource placement",
   description: "Right-click a resource tab for its actions. Clicking the tab again closes that menu.",
   render: () => <ResourceTabsExample />,
-};
-export const ResourceRebind: Story = {
-  id: "pstdio-workbench-guides-panels-and-pages--resource-rebind",
-  name: "Resource placement (one)",
-  render: () => <ResourceRebindExample />,
 };
 export const TabPresentation: Story = {
   id: "pstdio-workbench-guides-panels-and-pages--tab-presentation",

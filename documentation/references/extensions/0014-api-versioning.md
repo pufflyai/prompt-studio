@@ -69,12 +69,24 @@ the 0.7.0 SDK, change these declarations:
 | Before | With the 0.7.0 SDK |
 | --- | --- |
 | `kind: "kanban"`, `"resourceList"`, `"dataTable"`, `"tree"`, `"controls"`, `"file"`, `"chat"`, `"terminal"`, `"actionBar"` | `kind: "composed"` with `Kanban`, `List`, `Table`, `Tree`, `Controls`, `File`, `Chat`, `Terminal`, `ActionBar` |
+| `children` of a `"tree"` body | `loadChildren` on `<Tree>` |
 | `toolbarActions`, `rowActions`, `selectionActions` | `Action` with `subject="view"`, `"row"` or `"rows"`. `Controls` keeps them as `actions`. |
 | `viewMenus` | `Panel` |
 | A view's `header`, and the `menu` of a tab | `Action` or `Live` |
 | `menus` on commands, `menuSlots`, `defineSlot` | `Action`, or [`actions` on the resource kind](0036-composed-views.md#actions-on-a-resource) |
+| A page's `main`, with its `presentation`, `cardinality`, `landing`, `fixedTabs` and `empty` | [`view`](0009-modes-and-layout.md) |
+| A page's `slots` in Main | [`Tabs`](0036-composed-views.md#tabs) in the page's view |
+| A page's `slots` in Side or Secondary | `Panel` in the page's view, or `definePlacement` for content that stays across pages |
+| The `cardinality` of a placement's `binding` | Nothing. Each resource opens in its own tab. For one panel that follows the selection, use `Panel`. |
+| A target that names `page.panels.changes` | `{ kind: "page", page, tab: "changes" }` |
+| A page param named `tab` | Another name, because the URL keeps the selected section there |
 
 Commands cannot add entries to the menus of projects or of other extensions' resources.
+
+API 0.7.0 adds `ctx.sessions.generateText`, which asks a model for a short text without creating a session. Harnesses
+support it with the optional `generateText` method, and a `harness` control with `requires: "text-generation"` lists only
+those that do. It also adds `suggestedReply` to [native chat snapshots](0028-native-chat.md#suggested-replies). The watch
+command receives `renderer.supportsSuggestedReply` on hosts that accept this field.
 
 API 0.7.0 deprecates navigation trees owned by a page in the `content` slot, which replace the project navigation while
 that page is open. Existing trees keep working. See [Sidenav levels](0038-navigation-and-bars.md#sidenav-levels) for what to

@@ -12,6 +12,7 @@ import { normalizePageParams, pageResourceStorageKey } from "pst-api-contracts";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "../../registries/pages/page-registry";
 import { preserveResourceReopenAuthority } from "../../registries/resources/resource-reopen";
+import { canonicalPosition, canonicalSection } from "./canonical-view-position";
 import { resolvePageGroupDefault } from "./page-group-default";
 
 export const workbenchPageRefKey = (ref: PageRef) => `${canonicalExtensionId(ref.extensionId ?? "")}:page:${ref.id}`;
@@ -21,18 +22,6 @@ const pageForRef = (pages: readonly WorkbenchPageContribution[], ref: PageRef) =
 
 const pageForId = (pages: readonly WorkbenchPageContribution[], pageId: string) =>
   pages.find((page) => page.id === pageId);
-
-const canonicalSection = (section: FileRendererSectionTarget | undefined) => {
-  if (!section) return undefined;
-  const anchors = section.anchors.map((anchor) =>
-    Object.freeze({
-      id: anchor.id,
-      heading: anchor.heading,
-      ...(anchor.occurrence !== undefined ? { occurrence: anchor.occurrence } : {}),
-    }),
-  );
-  return Object.freeze({ anchors: Object.freeze(anchors) }) as FileRendererSectionTarget;
-};
 
 const cloneMetadata = (metadata: ResourceRef["metadata"]) => {
   if (!metadata) return undefined;
@@ -126,6 +115,7 @@ export const workbenchPageLocationsEqual = (
   while (a && b) {
     if (
       workbenchPageLocationRouteKey(a, resources, pages) !== workbenchPageLocationRouteKey(b, resources, pages) ||
+      a.tab !== b.tab ||
       JSON.stringify(a.params ?? {}) !== JSON.stringify(b.params ?? {})
     )
       return false;
@@ -135,22 +125,13 @@ export const workbenchPageLocationsEqual = (
   return a === b;
 };
 
-const canonicalPosition = (position: FileSourcePosition) =>
-  Object.isFrozen(position)
-    ? position
-    : Object.freeze({
-        line: position.line,
-        ...(position.column !== undefined ? { column: position.column } : {}),
-        ...(position.endLine !== undefined ? { endLine: position.endLine } : {}),
-        ...(position.endColumn !== undefined ? { endColumn: position.endColumn } : {}),
-      });
-
 const createLocation = (input: {
   page: WorkbenchPageContribution;
   resource?: ResourceRef;
   section?: FileRendererSectionTarget;
   position?: FileSourcePosition;
   params?: PageParams;
+  tab?: string;
   parent?: PageLocation;
   resources: WorkbenchPageResourceCodec;
 }) => {
@@ -163,6 +144,7 @@ const createLocation = (input: {
   return Object.freeze({
     page: canonicalPageRef(input.page),
     ...(input.params ? { params: input.params } : {}),
+    ...(input.tab ? { tab: input.tab } : {}),
     ...(input.resource ? { resource: canonicalResource(input.resource, input.resources) } : {}),
     ...(input.section ? { section: canonicalSection(input.section) } : {}),
     ...(input.position
@@ -191,11 +173,12 @@ const declaredParent = (input: {
   });
 };
 
-const locationFields = (location: Pick<PageLocation, "resource" | "section" | "position" | "params">) => ({
+const locationFields = (location: Pick<PageLocation, "resource" | "section" | "position" | "params" | "tab">) => ({
   resource: location.resource,
   section: location.section,
   position: location.position,
   params: location.params,
+  tab: location.tab,
 });
 
 const normalizeResolvedLocation = (input: {
@@ -207,6 +190,7 @@ const normalizeResolvedLocation = (input: {
   section?: FileRendererSectionTarget;
   position?: FileSourcePosition;
   params?: PageParams;
+  tab?: string;
   parent?: PageLocation;
 }): PageLocation => {
   const candidate = createLocation({
@@ -216,6 +200,7 @@ const normalizeResolvedLocation = (input: {
     ...(input.section ? { section: input.section } : {}),
     ...(input.position ? { position: input.position } : {}),
     ...(input.params ? { params: input.params } : {}),
+    ...(input.tab ? { tab: input.tab } : {}),
   });
   const routeKey = workbenchPageLocationRouteKey(candidate, input.resources, input.pages);
   if (input.seen.has(routeKey)) throw new Error(`Page location parent cycle reaches ${input.page.id}`);
@@ -229,6 +214,7 @@ const normalizeResolvedLocation = (input: {
     ...(candidate.section ? { section: candidate.section } : {}),
     ...(candidate.position ? { position: candidate.position } : {}),
     ...(candidate.params ? { params: candidate.params } : {}),
+    ...(candidate.tab ? { tab: candidate.tab } : {}),
     ...(parent ? { parent } : {}),
   });
 };
@@ -257,6 +243,7 @@ const normalizePageTarget = (input: {
     ...(input.target.section ? { section: input.target.section } : {}),
     ...(input.target.position ? { position: { ...input.target.position } } : {}),
     params: normalizePageParams(page.params, input.target.params),
+    ...(input.target.tab ? { tab: input.target.tab } : {}),
   });
   const routeKey = workbenchPageLocationRouteKey(candidate, input.resources, input.pages);
   if (input.seen.has(routeKey)) throw new Error(`Page location parent cycle reaches ${page.id}`);
@@ -274,6 +261,7 @@ const normalizePageTarget = (input: {
     ...(candidate.section ? { section: candidate.section } : {}),
     ...(candidate.position ? { position: candidate.position } : {}),
     ...(candidate.params ? { params: candidate.params } : {}),
+    ...(candidate.tab ? { tab: candidate.tab } : {}),
     ...(contextualParent ? { parent: contextualParent } : {}),
   });
   return { pageId: page.id, location, ...(input.target.open ? { open: input.target.open } : {}) };
@@ -304,6 +292,7 @@ export const normalizeWorkbenchPageLocation = (input: {
       ...(location.section ? { section: location.section } : {}),
       ...(location.position ? { position: location.position } : {}),
       params: normalizePageParams(page.params, location.params, false),
+      ...(location.tab ? { tab: location.tab } : {}),
     });
     const routeKey = workbenchPageLocationRouteKey(candidate, input.resources, input.pages);
     if (seen.has(routeKey)) throw new Error(`Page location parent cycle reaches ${page.id}`);
@@ -334,6 +323,7 @@ export const normalizeDirectWorkbenchPageLocation = (input: {
   section?: FileRendererSectionTarget;
   position?: FileSourcePosition;
   params?: PageParams;
+  tab?: string;
 }) => {
   const page = pageForId(input.pages, input.pageId);
   if (!page) throw new Error(`Unknown page: ${input.pageId}`);
@@ -349,6 +339,7 @@ export const normalizeDirectWorkbenchPageLocation = (input: {
         ...(input.section ? { section: input.section } : {}),
         ...(input.position ? { position: input.position } : {}),
         ...(input.params ? { params: input.params } : {}),
+        ...(input.tab ? { tab: input.tab } : {}),
       }),
     },
     input.pages,

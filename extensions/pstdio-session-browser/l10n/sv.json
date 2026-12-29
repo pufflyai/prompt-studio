@@ -42,5 +42,8 @@
   "quotas.read": "Läs agenternas kvoter",
   "quotas.history": "Läs sparad kvothistorik för Sessioner",
   "quota.restart.title": "Starta om när kvoten har återställts",
-  "quota.availability.title": "Läs tillgänglig kvot för agenternas körmiljöer"
+  "quota.availability.title": "Läs tillgänglig kvot för agenternas körmiljöer",
+  "suggestions.title": "Förslag i chattfältet",
+  "suggestions.enabled": "Föreslå svar",
+  "suggestions.model": "Modell för förslag"
 }

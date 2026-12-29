@@ -1,13 +1,17 @@
 import type { PageLocation, PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { PAGE_MAIN_SLOT_ID, pageSlots } from "../../registries/pages/page-main";
+import { opensTabPerResource } from "../../registries/placements/owned-placement-lifecycle";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { pageLocationTarget } from "../page-location/page-location-target";
 
 export interface WorkbenchTabTarget {
   projectId?: string;
   location?: PageLocation;
-  placement: Pick<WorkbenchWidgetPlacement, "closable" | "contributionId" | "placementIdentity" | "resource" | "title">;
+  placement: Pick<
+    WorkbenchWidgetPlacement,
+    "closable" | "contributionId" | "placementIdentity" | "resource" | "title" | "viewTab"
+  >;
   region: WorkbenchPanelRegion;
 }
 
@@ -17,20 +21,20 @@ export const createWorkbenchTabTarget = (
   region: WorkbenchPanelRegion,
 ): WorkbenchTabTarget => {
   const { projectId, location } = core.pages.store.getState();
-  const { closable, contributionId, placementIdentity, resource, title, pageOwnerLocation, position, section } =
-    placement;
+  const { closable, contributionId, placementIdentity, resource, title, viewTab } = placement;
+  const { pageOwnerLocation, position, section } = placement;
   const ownerLocation = pageOwnerLocation ?? location;
   const primary = placementIdentity?.kind === "page" && placementIdentity.slotId === PAGE_MAIN_SLOT_ID;
   return {
     projectId,
     location: primary && ownerLocation ? { ...ownerLocation, resource, position, section } : ownerLocation,
-    placement: { closable, contributionId, placementIdentity, resource, title },
+    placement: { closable, contributionId, placementIdentity, resource, title, viewTab },
     region,
   };
 };
 
-const pinIntent = (item: { kind: string; binding?: { cardinality: string } } | undefined) =>
-  item?.kind === "binding" && item.binding?.cardinality === "many" ? { open: "pin" as const } : {};
+const pinIntent = (item: Parameters<typeof opensTabPerResource>[0]) =>
+  opensTabPerResource(item) ? { open: "pin" as const } : {};
 
 const assertProject = (core: WorkbenchCore, target: WorkbenchTabTarget) => {
   if (core.pages.store.getState().projectId !== target.projectId)
@@ -84,5 +88,11 @@ export const openWorkbenchTab = async (core: WorkbenchCore, target: WorkbenchTab
   } else core.layout.openWidget(placement.contributionId, { ...placement, region });
   assertProject(core, target);
   if (region !== "main") core.shell.setRegionOpen(region, true);
-  return core.layout.getActivePanel(region)?.instanceId;
+  const opened = core.layout.getActivePanel(region);
+  const { viewTab } = placement;
+  if (opened?.placementIdentity?.kind === "mode")
+    core.modePlacements.updatePlacement(opened.placementIdentity, { viewTab });
+  if (opened?.placementIdentity?.kind === "shell")
+    core.shellPlacements.updatePlacement(opened.placementIdentity, { viewTab });
+  return opened?.instanceId;
 };

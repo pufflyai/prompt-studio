@@ -6,19 +6,26 @@ Switch between your tools and keep useful views open.
 
 Every tool in a project shares one workbench. The sidebar lists your tools and their items, and the panels around the main view hold tabs you want to keep in sight, such as a chat next to a ticket.
 
-The workbench has three panel regions. **Main** shows the page you are on. **Side** and **Secondary** (the bottom panel) hold extra tabs. Tabs in Side and Secondary stay open while you move between pages in the same mode. Tabs in Main belong to the page where you opened them, and come back when you return to it.
+The workbench has three panel regions. **Main** shows the page you are on. **Side** and **Secondary** (the bottom panel) hold extra tabs. Tabs in Side and Secondary stay open while you move between pages in the same mode. Main shows one page at a time.
 
 Prompt Studio remembers your layout per project. Back and Forward work like in a browser, and each page has its own address, so a link opens the same page and item again.
 
 ## Use navigation in Prompt Studio
 
 - **Sidebar.** Choose a tool or item to open it in Main. Sidebar entries can be grouped; use **New group** in the sidebar menu to add your own group.
-- **Tabs.** Drag a tab to another panel or position. A link to another item opens as a preview tab, and the next preview in that panel replaces it. Drag the tab, or choose **Pin tab** in its menu, to keep it. **Reset layout** in the same menu restores the default layout.
+- **Tabs in Side and Secondary.** Drag a tab to another position or to the other panel. Drag it onto Main to open its page there, if it has one. A link to another item opens as a preview tab, and the next preview in that panel replaces it. Drag the tab, or choose **Pin tab** in its menu, to keep it. **Reset layout** in the same menu restores the default layout.
 - **Related items.** When you open a ticket or a workspace, its latest session opens in Side.
-- **Panels.** Drag empty header space to move a whole panel to another edge. The fullscreen control expands Main over the workbench.
+- **Panels.** Drag the empty space at the top of a panel to move the whole panel. A short drag is enough: its neighbors slide aside to show where it will land. When Side or Secondary is open, dragging Main's header moves the page on screen into that panel. **Move to Side** and **Move to Bottom** in the page menu do the same. The fullscreen control expands Main over the workbench.
 - **Panel dividers.** Drag a divider to resize the sidebar, Side, or Bottom panel. Drag it toward the edge to close the panel. A closed panel leaves the content flush with the edge; drag inward from the narrow strip at that edge to reopen and size it.
 
-Keyboard shortcuts:
+### Pages and their sections
+
+Main shows one page. Its header shows Back, Forward and the path to the page. Opening another page replaces the one on screen. To keep a page in view, move it to Side or Secondary.
+
+Some pages have sections, shown as tabs above their content. Search, filters and the page's actions are at the end of that row. You cannot close or move a section. The page's address includes the open section, so a link opens the same one.
+
+### Keyboard shortcuts
+
 
 | Action | Shortcut |
 | --- | --- |
@@ -50,4 +57,4 @@ To open another tool's page, import its qualified refs, made with `qualifyRef`, 
 - [Related resource openings](../../references/extensions/0019-related-resource-openings.md) covers `relatedOpenings`.
 - [Workbench navigation](../../references/workbench/0004-navigation.md) lists target kinds and panel commands.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-28*

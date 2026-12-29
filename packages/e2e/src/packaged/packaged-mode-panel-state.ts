@@ -53,9 +53,12 @@ export const verifyModePanelState = async (page: Page, terminal: Locator) => {
     window.history.pushState(null, "", url);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, destination.href);
-  await expect(header.getByRole("tab")).toHaveCount(initialTabs);
+  // An unpinned tab that a person opened stays beside the next page.
+  await expect(header.getByRole("tab")).toHaveCount(initialTabs + 1);
   await expect(terminal).toBeVisible();
   await page.goBack();
+  await expect(header.getByRole("tab")).toHaveCount(initialTabs + 1);
+  await tabAction(page, header.getByRole("tab").first(), "Close tab");
   await expect(header.getByRole("tab")).toHaveCount(initialTabs);
 };
 

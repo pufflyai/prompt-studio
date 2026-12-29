@@ -2,12 +2,13 @@ import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import type { WorkbenchWidgetPlacement } from "../layout/layout-types";
 import type { OwnedPlacementState, WorkbenchOwnedPlacementItem } from "./owned-placement-lifecycle";
-import { SINGLE_RESOURCE_INSTANCE_KEY } from "./placement-instance-key";
 
 export const restoreOwnedPlacementState = (input: {
   state: OwnedPlacementState;
   declarations: readonly { id: string; item: WorkbenchOwnedPlacementItem }[];
   saved: readonly WorkbenchWidgetPlacement[];
+  /** Placements the saved layout knew. Others keep their declared presence. Omit when it knew them all. */
+  known?: readonly string[];
   owns(identity: PlacementIdentity): boolean;
 }) => {
   const state = {
@@ -21,6 +22,7 @@ export const restoreOwnedPlacementState = (input: {
       return identity && input.owns(identity) && identity.kind !== "page" && identity.placementId === placement.id;
     });
     if (placement.item.kind === "view") {
+      if (!saved.length && input.known && !input.known.includes(placement.id)) continue;
       state.staticOverrides.set(placement.id, saved.length ? "open" : "closed");
       const current = saved[0];
       if (current)
@@ -28,6 +30,7 @@ export const restoreOwnedPlacementState = (input: {
           section: current.section,
           position: current.position,
           pageContext: current.pageContext,
+          viewTab: current.viewTab,
         });
       else state.staticLocations.delete(placement.id);
       continue;
@@ -42,23 +45,21 @@ export const restoreOwnedPlacementState = (input: {
         return [];
       return [
         {
-          instanceKey:
-            binding.cardinality === "one" ? SINGLE_RESOURCE_INSTANCE_KEY : candidate.placementIdentity.instanceKey,
+          instanceKey: candidate.placementIdentity.instanceKey,
           resource: candidate.resource,
           section: candidate.section,
           position: candidate.position,
           pageContext: candidate.pageContext,
+          viewTab: candidate.viewTab,
           title: candidate.title,
           ...(candidate.tabRetention === "preview" && candidate.relatedSource
             ? { relatedSource: candidate.relatedSource }
             : {}),
-          ...(binding.cardinality === "many"
-            ? { open: candidate.tabRetention === "preview" ? ("preview" as const) : ("pin" as const) }
-            : {}),
+          open: candidate.tabRetention === "preview" ? ("preview" as const) : ("pin" as const),
         },
       ];
     });
-    state.resourceInstances.set(placement.id, binding.cardinality === "one" ? instances.slice(-1) : instances);
+    state.resourceInstances.set(placement.id, instances);
   }
   return state;
 };

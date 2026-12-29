@@ -2,6 +2,7 @@ import {
   type NavigationTarget,
   type NavigationTargetPage,
   type NavigationTargetPanel,
+  type PlacementContribution,
   type ResourceRef,
   workbenchPageDefinitions,
   workbenchPanelDefinitions,
@@ -15,7 +16,8 @@ type NavigationOwner = Pick<RuntimeNavigationItemRecord, "id" | "localId" | "ext
 
 interface Destination {
   bindingKinds: readonly string[];
-  cardinality: "one" | "many";
+  /** Whether each resource opens in its own tab, which can be a preview or pinned. */
+  acceptsOpenIntent: boolean;
 }
 
 const validateResourceInput = (
@@ -56,20 +58,25 @@ const validateResourceInput = (
       record,
     });
   }
-  if (open && destination.cardinality !== "many") {
+  if (open && !destination.acceptsOpenIntent) {
     addPageDiagnostic(runtime, {
       code,
       fieldPath: `${fieldPath}.open`,
       failedReference: open,
-      message: `Open intent applies only to a many-cardinality ${targetKind} destination`,
+      message: `The ${targetKind} destination does not open each resource in its own tab, so it accepts no open intent`,
       record,
     });
   }
 };
 
+const placementDestination = ({ item }: Pick<PlacementContribution, "item">): Destination => ({
+  bindingKinds: item.kind === "binding" ? item.binding.kinds.map((kind) => kind.id) : [],
+  acceptsOpenIntent: item.kind === "binding",
+});
+
 const slotDestination = (slot: Pick<RuntimePageSlot, "item">): Destination => ({
   bindingKinds: slot.item.kind === "binding" ? slot.item.binding.kinds.map((kind) => kind.id) : [],
-  cardinality: slot.item.kind === "binding" ? slot.item.binding.cardinality : "one",
+  acceptsOpenIntent: slot.item.kind === "binding" && slot.item.binding.cardinality === "many",
 });
 
 const hostPages = new Map(Object.values(workbenchPageDefinitions).map((definition) => [definition.ref.id, definition]));
@@ -95,7 +102,7 @@ const resolvePageDestination = (
     }
     return {
       bindingKinds: definition.primary.resourceKinds,
-      cardinality: definition.primary.cardinality,
+      acceptsOpenIntent: definition.primary.cardinality === "many",
     } satisfies Destination;
   }
   if (owner !== record.extensionId) return undefined;
@@ -111,16 +118,15 @@ const resolvePageDestination = (
     return undefined;
   }
   const main = page.contribution.main;
-  let cardinality: Destination["cardinality"] = "one";
-  if (main.kind === "view") cardinality = main.cardinality;
-  else if (main.kind === "panels" && main.landing && typeof main.landing !== "string") {
+  let acceptsOpenIntent = main.kind === "view" && main.cardinality === "many";
+  if (main.kind === "panels" && main.landing && typeof main.landing !== "string") {
     const id = normalizedRefId(main.landing, page.extensionId);
     const item = runtime.placements.find((placement) => placement.id === id)?.contribution.item;
-    if (item?.kind === "binding") cardinality = item.binding.cardinality;
+    acceptsOpenIntent = item?.kind === "binding";
   }
   return {
     bindingKinds: page.contribution.resource?.kinds.map((kind) => kind.id) ?? [],
-    cardinality,
+    acceptsOpenIntent,
   } satisfies Destination;
 };
 
@@ -179,7 +185,7 @@ const resolvePlacementDestination = (
             normalizedRefId(previous.page, placement.extensionId) === normalizedRefId(panel.page, record.extensionId),
         ),
     );
-    if (replacement) return slotDestination(replacement.contribution);
+    if (replacement) return placementDestination(replacement.contribution);
     const page = runtime.pages.find((candidate) => candidate.id === normalizedRefId(panel.page, record.extensionId));
     const slot = page?.contribution.slots.find((candidate) => candidate.id === panel.id);
     if (!slot) {
@@ -210,7 +216,7 @@ const resolvePlacementDestination = (
     }
     return {
       bindingKinds: definition.resourceKinds,
-      cardinality: definition.cardinality,
+      acceptsOpenIntent: true,
     } satisfies Destination;
   }
   if (owner !== record.extensionId) return undefined;
@@ -227,14 +233,7 @@ const resolvePlacementDestination = (
     });
     return undefined;
   }
-  if (placement.contribution.item.kind === "view") {
-    return { bindingKinds: [], cardinality: "one" } satisfies Destination;
-  }
-  const resourceKinds = placement.contribution.item.binding.kinds;
-  return {
-    bindingKinds: resourceKinds.map((kind) => kind.id),
-    cardinality: placement.contribution.item.binding.cardinality ?? "one",
-  } satisfies Destination;
+  return placementDestination(placement.contribution);
 };
 
 const validatePanelTarget = (

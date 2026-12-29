@@ -197,7 +197,6 @@ test("Recent reopens auxiliary resources in their original page and retires its 
       binding: {
         kinds: [{ kind: "resource-kind", id: "file", extensionId: "example" }],
         view: { kind: "view", id: "view" },
-        cardinality: "many",
       },
     },
   });
@@ -249,7 +248,6 @@ test("Recent refreshes last-seen extension presentation without promoting a meta
       binding: {
         kinds: [{ kind: "resource-kind", id: "file", extensionId: "example" }],
         view: { kind: "view", id: "view" },
-        cardinality: "many",
       },
     },
   });

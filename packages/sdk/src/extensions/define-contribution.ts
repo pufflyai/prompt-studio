@@ -14,10 +14,6 @@ import type {
   ModeContribution,
   NavigationItemContribution,
   NavigationTreeContribution,
-  PageContribution,
-  PageRef,
-  PageSlot,
-  PageSlotRef,
   PlacementContribution,
   ResourceHierarchyProvider,
   RestOAuthExtensionConnection,
@@ -31,7 +27,6 @@ import type {
   ThemeContribution,
   WorkspaceTypeProvider,
 } from "pst-api-contracts/extension-kernel";
-import { validatePageParamDefinitions } from "pst-api-contracts/extension-kernel";
 import type { AuthoredResourceKind } from "./resource-actions";
 
 const defineContribution =
@@ -96,39 +91,6 @@ type ModeDefinition = Omit<ModeContribution, "ref">;
 export const defineMode = defineContribution("mode") as <const Definition extends ModeDefinition>(
   definition: NoExtraFields<Definition, ModeDefinition>,
 ) => Definition & ContributionDefinition<"mode">;
-
-type PagePanelRefs<Slots extends readonly PageSlot[]> = {
-  readonly [Id in Slots[number]["id"]]: PageSlotRef;
-};
-
-type PageDefinition = Omit<PageContribution, "ref" | "panels">;
-type RequiredPageParent<Definition extends PageDefinition> = Definition extends {
-  resource: unknown;
-  main: { kind: "view" };
-}
-  ? { readonly parent: PageRef }
-  : unknown;
-
-type RequiredPageResource<Definition extends PageDefinition> = Definition extends {
-  main: { kind: "view"; cardinality: "many" };
-}
-  ? { readonly resource: NonNullable<PageDefinition["resource"]> }
-  : unknown;
-
-const createPage = (definition: PageDefinition) => {
-  validatePageParamDefinitions(definition.params);
-  const ref = { kind: "page" as const, id: definition.id };
-  const panels = Object.fromEntries(
-    definition.slots.map((slot) => [slot.id, { kind: "page-slot" as const, page: ref, id: slot.id }]),
-  );
-  return { ...definition, ref, panels };
-};
-
-export const definePage = createPage as <const Definition extends PageDefinition>(
-  definition: NoExtraFields<Definition, PageDefinition> &
-    RequiredPageParent<Definition> &
-    RequiredPageResource<Definition>,
-) => Definition & ContributionDefinition<"page"> & { readonly panels: PagePanelRefs<Definition["slots"]> };
 
 export const defineStatusBarItem = defineContribution("status-bar-item") as <
   Definition extends Omit<StatusBarItemContribution, "ref">,

@@ -15,6 +15,7 @@ import {
   Spacer,
   Table,
   Terminal,
+  Tree,
 } from "./components";
 import {
   type DefinedView,
@@ -55,6 +56,22 @@ test("a view with one component is that component, and a webview stays as it is"
   expect(board).toEqual({ id: "board", title: "board", ref: { kind: "view", id: "board" }, body: board.body });
   expect(board.body).toEqual({ kind: "kanban", query });
   expect<unknown>(web).toEqual(website);
+});
+
+test("a tree reads the rows under a row when it opens, and can still list its parts", () => {
+  const loadChildren = async () => [{ id: "readme", label: "readme.md" }];
+  const tree = (parts?: ReactNode) =>
+    composed("files", () => (
+      <Tree body={() => []} loadChildren={loadChildren}>
+        {parts}
+      </Tree>
+    ));
+  const parts = [Tree.Header, Tree.Navigation, Tree.Search, Tree.Notice, Tree.Nodes, Tree.Footer, Tree.Dialogs];
+  for (const view of [tree(), tree(parts.map((Part, index) => <Part key={index} />))]) {
+    const [{ body }] = defineExtension({ views: [view] }).views;
+    expect(body).toMatchObject({ kind: "tree", children: loadChildren });
+    expect(body).not.toHaveProperty("loadChildren");
+  }
 });
 
 test("a toolbar keeps its order, and controls beside the component join the page's buttons", () => {
