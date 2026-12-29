@@ -15,11 +15,13 @@ export const resolvePreviews = defineCommand({
   title: l10n("remote-testing.resolve-previews", "Resolve previews"),
   params: { resources: params.json<ResourceRef[]>() },
   async run(_ctx, input) {
-    return (input.resources ?? []).flatMap((ref) =>
-      ref.type === kindId && previewDeadline(ref.id)
-        ? [{ resource: { ...ref, label: ref.label ?? "Cloud preview", icon }, target: targetFor(ref) }]
-        : [],
-    );
+    return (input.resources ?? []).flatMap((ref) => {
+      if (ref.type !== kindId || !previewDeadline(ref.id)) return [];
+      const target = targetFor(ref);
+      // Open lists refresh live links, so a link stops opening soon after its deadline.
+      const metadata = { ...ref.metadata, liveStatus: Boolean(target) };
+      return [{ resource: { ...ref, label: ref.label ?? "Cloud preview", icon, metadata }, target }];
+    });
   },
 });
 

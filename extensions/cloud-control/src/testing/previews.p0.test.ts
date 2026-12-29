@@ -25,9 +25,9 @@ const context = (resource?: ReturnType<typeof preview>) =>
 
 test("a linked preview opens its web address until it ends", async () => {
   const resolved = await resolvePreviews.run(context(), { resources: [live, ended, helperUrl].map(preview) });
-  expect(resolved.map(({ resource, target }) => [resource.id, resource.label, target])).toEqual([
-    [live, "Sign-in demo", { kind: "href", href: live }],
-    [ended, "Sign-in demo", undefined],
+  expect(resolved.map(({ resource, target }) => [resource.id, resource.label, resource.metadata, target])).toEqual([
+    [live, "Sign-in demo", { liveStatus: true }, { kind: "href", href: live }],
+    [ended, "Sign-in demo", { liveStatus: false }, undefined],
   ]);
   expect(await openPreviewLink.run(context(preview(live)), {})).toEqual({ kind: "href", href: live });
   expect(await openPreviewLink.run(context(preview(ended)), {})).toBeNull();

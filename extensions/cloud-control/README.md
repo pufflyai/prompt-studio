@@ -87,7 +87,7 @@ Agents can link a running preview to a ticket, session or other resource. Pass t
 pst pstdio.cloud-control preview link --url '<preview URL>' --name 'Sign-in demo' --from '<ResourceRef JSON>'
 ```
 
-Without `--from`, the command links the calling session. The link opens the app in your browser, like a GitHub pull request link. The URL grants no access: each viewer signs in and needs access to the preview. After its deadline, the link keeps its name and no longer opens. If the preview is stopped early, the link still opens a page that says it is unavailable.
+Without `--from`, the command links the calling session. The link opens the app in your browser, like a GitHub pull request link. The URL grants no access: each viewer signs in and needs access to the preview. After its deadline, the link keeps its name and no longer opens. A list that is already open catches up within 30 seconds. If the preview is stopped early, the link still opens a page that says it is unavailable.
 
 URLs from the **Preview URL helper** can contain a login token, so they cannot be linked.
 
