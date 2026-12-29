@@ -5,6 +5,7 @@ import { ActivityView } from "./activity-view";
 import { createReplyLoader, errorMessage, mergeActivity, withPending } from "./model";
 import { ErrorMessage, entry, LoadingIndicator, type ScreenProps, usePages } from "./shared";
 import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
+import { useLinkedResources } from "./use-linked-resources";
 import { useSendMessages } from "./use-send-messages";
 
 function useLinkedSessions(client: ScreenProps["client"], agentId: string, queryThread?: string) {
@@ -114,6 +115,7 @@ export function AgentActivity(props: ScreenProps) {
   const enabled = query.data?.agent.enabled ?? false;
   const messages = useSendMessages({ client, agentId, t, enabled, saved: currentItems, refresh: query.invalidate });
   const items = withPending(mergeActivity(runs, sessions), messages.pending, queryThread);
+  const links = useLinkedResources(props, visible, sessions, (cause) => setError(errorMessage(cause)));
   const linkedError =
     linked.error ??
     (sessions.some((session) => session.unavailable)
@@ -156,6 +158,7 @@ export function AgentActivity(props: ScreenProps) {
       queryThread={queryThread}
       loading={(!query.data && query.loading) || (!items.length && !linked.data && linked.loading)}
       items={items}
+      {...links}
       sessionActions={sessions.flatMap((session) => session.actions)}
       focus={restored.reply ? { id: restored.reply, part: restored.part } : undefined}
       upcoming={query.data?.upcoming ?? []}
