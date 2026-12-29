@@ -1,5 +1,7 @@
 # Board
 
+Board is a repository-only prototype for trying the live APIs. It uses this checkout’s SDK and UI. Keep it out of PSX until it is complete and approved for release.
+
 Choose **Board** in the project sidebar or run `pst pstdio.board open`. Each project has one shared board. The starting rectangle is editable. Open **Shapes** to search and add a shape, or insert a note, text or arrow from the toolbar. Double-click an item to edit its text. Press Enter to save, Shift+Enter for another line or Escape to cancel. Drag a corner to resize. Use the selection toolbar for color, duplicate and delete. Choose **Pan** to move the viewport over shapes.
 
 ## Try a live review
@@ -9,4 +11,4 @@ Choose **Board** in the project sidebar or run `pst pstdio.board open`. Each pro
 3. Choose **Share my view**. In the other window choose **Follow**, **Stop following**, then **Return to my view**. Try hiding pointers. Leave and rejoin without reloading. The old highlight should not replay.
 4. Saved shapes use extension storage. Moving a shape changes only its position. Resizing commits the new bounds on release. Text and color are saved separately. Edits to the same field can replace each other. Live cursors, selections and cameras are temporary. Local projects can edit without live access.
 
-This extension needs the SDK from #3405 and UI from #3406. Published package installation is pending that release. The candidate runs with independently packed builds. Run `bun run typecheck` and `bun test ./src` in the installed candidate. The Canvas example is `src/board.canvas.tsx`.
+Run `bun install --frozen-lockfile` from the repository root and open this checkout with a host that supports live resources. In `.pstdio/extensions/board`, run `bun run typecheck` and `bun test ./src`. The Canvas example is `src/board.canvas.tsx`.
