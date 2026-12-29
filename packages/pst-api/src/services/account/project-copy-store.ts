@@ -141,6 +141,19 @@ export const createProjectCopyStore = (accountFile: string) => {
         });
         return true;
       }),
+    /** Undoes a binding for a team that never got the project. */
+    releaseTeamProject: (binding: TeamProject) =>
+      serializeNativeWrite(path, async () => {
+        const current = await read();
+        const teamProjects = current.teamProjects.filter(
+          (row) =>
+            row.projectId !== binding.projectId ||
+            row.accountId !== binding.accountId ||
+            row.managerOrigin !== binding.managerOrigin,
+        );
+        if (teamProjects.length !== current.teamProjects.length)
+          await writePrivateFile(path, { ...current, teamProjects });
+      }),
     /**
      * The project's Cloud account changed and its data came along. This device's choices and its admitted access
      * move with it in one write, so the copy continues instead of returning as an old one.
@@ -161,8 +174,10 @@ export const createProjectCopyStore = (accountFile: string) => {
           ...(accountId !== person && { userId: person }),
         });
         const isFrom = (row: ProjectCopy) => isCopy(row, scope(from));
-        const copy = current.copies.find(isFrom) ?? held.find(isFrom);
-        const others = current.copies.filter((row) => !isFrom(row) && !isCopy(row, scope(to)));
+        const isTo = (row: ProjectCopy) => isCopy(row, scope(to));
+        // A refresh can follow the project before the request that moved it gets its answer.
+        const copy = current.copies.find(isFrom) ?? held.find(isFrom) ?? current.copies.find(isTo);
+        const others = current.copies.filter((row) => !isFrom(row) && !isTo(row));
         const { userId: _, ...choice } = copy ?? {};
         await writePrivateFile(path, {
           ...current,

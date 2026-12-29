@@ -22,11 +22,23 @@ const connectionFor = (login: ScopedDeviceLogin, workbenchId: string, grantId?: 
   renewalGrant: login.token,
 });
 
+type Follow = Awaited<ReturnType<ReturnType<typeof createNativeTeams>["follower"]>>;
+interface LoadInput {
+  login: DeviceLogin | null;
+  current: () => Promise<DeviceLogin | null>;
+  reject: (login: DeviceLogin) => Promise<unknown>;
+  catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "readCloud">;
+  teams: Pick<ReturnType<typeof createNativeTeams>, "read" | "acceptDiscovery" | "follower">;
+  signal: AbortSignal;
+}
+
 export const createNativeCloudState = () => {
   let personal: CloudRoster | undefined;
   let teamAccounts: TeamAccount[] = [];
   let teams = new Map<string, CloudRoster>();
   let online = false;
+  /** Set while the last refresh could not read every team, with the downloads that were running before it. */
+  let unfinished: Follow | undefined;
   const scopesFor = (login: DeviceLogin | null) =>
     [personal, ...teams.values()].filter(
       (snapshot): snapshot is CloudRoster => snapshot !== undefined && matchesManagerLogin(snapshot, login),
@@ -35,6 +47,17 @@ export const createNativeCloudState = () => {
     personal = undefined;
     teamAccounts = [];
     teams.clear();
+    unfinished = undefined;
+  };
+
+  /** A project can leave the personal list for an owned team that could not be read. It stays here until it was. */
+  const keepDeparted = (before: CloudRoster | undefined) => {
+    if (!personal || !before || !teamAccounts.some(({ role }) => role === "owner")) return;
+    const known = new Set([
+      ...[personal, ...teams.values()].flatMap(({ ids }) => ids),
+      ...(personal.deletions ?? []).map(({ workbenchId }) => workbenchId),
+    ]);
+    personal = { ...personal, ids: [...personal.ids, ...before.ids.filter((id) => !known.has(id))] };
   };
 
   const readTeam = async (
@@ -42,7 +65,7 @@ export const createNativeCloudState = () => {
     team: TeamAccount,
     catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "readCloud">,
     accept: ReturnType<typeof createNativeTeams>["acceptDiscovery"],
-    follow: Awaited<ReturnType<ReturnType<typeof createNativeTeams>["follower"]>>,
+    follow: Follow,
     signal: AbortSignal,
   ) => {
     try {
@@ -53,12 +76,30 @@ export const createNativeCloudState = () => {
       for (const id of snapshot.ids) {
         if (await accept(login, connectionFor(scoped, id, snapshot.grantIds?.[id]))) ids.push(id);
       }
-      return { ...snapshot, ids };
+      return { snapshot: { ...snapshot, ids }, complete: true };
     } catch (error) {
-      if (denied(error)) return undefined;
+      if (denied(error)) return { complete: true };
       const previous = teams.get(team.accountId);
-      return matchesManagerLogin(previous, login) ? previous : undefined;
+      return { snapshot: matchesManagerLogin(previous, login) ? previous : undefined, complete: false };
     }
+  };
+
+  const loadTeams = async (input: LoadInput, login: DeviceLogin, follow: Follow, before: CloudRoster | undefined) => {
+    const { catalog, signal } = input;
+    const listed = await input.teams.read(login, signal).catch(() => undefined);
+    const reads =
+      listed &&
+      (await Promise.all(
+        listed.map((team) => readTeam(login, team, catalog, input.teams.acceptDiscovery, follow, signal)),
+      ));
+    if (!matchesManagerLogin(personal, await input.current())) return;
+    if (reads) {
+      teams = new Map(reads.flatMap(({ snapshot }) => (snapshot ? [[snapshot.accountId, snapshot]] : [])));
+      teamAccounts = listed;
+    }
+    const complete = reads?.every((read) => read.complete);
+    unfinished = complete ? undefined : follow;
+    if (!complete) keepDeparted(before);
   };
 
   const snapshotFor = (login: ScopedDeviceLogin) => {
@@ -86,14 +127,7 @@ export const createNativeCloudState = () => {
         ),
       };
     },
-    async load(input: {
-      login: DeviceLogin | null;
-      current: () => Promise<DeviceLogin | null>;
-      reject: (login: DeviceLogin) => Promise<unknown>;
-      catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "readCloud">;
-      teams: Pick<ReturnType<typeof createNativeTeams>, "read" | "acceptDiscovery" | "follower">;
-      signal: AbortSignal;
-    }) {
+    async load(input: LoadInput) {
       const { login, catalog, signal } = input;
       online = false;
       if (!login) {
@@ -101,7 +135,8 @@ export const createNativeCloudState = () => {
         return;
       }
       if (!matchesManagerLogin(personal, login)) clear();
-      const follow = await input.teams.follower(login);
+      const before = personal;
+      const follow = unfinished ?? (await input.teams.follower(login));
       try {
         personal = await catalog.readCloud(login, signal);
         await follow(login.accountId, personal);
@@ -115,14 +150,7 @@ export const createNativeCloudState = () => {
         }
         return;
       }
-      const listed = await input.teams.read(login, signal).catch(() => undefined);
-      if (!listed) return;
-      const snapshots = await Promise.all(
-        listed.map((team) => readTeam(login, team, catalog, input.teams.acceptDiscovery, follow, signal)),
-      );
-      if (!matchesManagerLogin(personal, await input.current())) return;
-      teams = new Map(snapshots.flatMap((snapshot) => (snapshot ? [[snapshot.accountId, snapshot]] : [])));
-      teamAccounts = listed;
+      await loadTeams(input, login, follow, before);
     },
     async connections(input: {
       login: DeviceLogin | null;

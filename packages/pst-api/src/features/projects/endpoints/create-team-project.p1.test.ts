@@ -34,7 +34,9 @@ test("a team project opens an existing folder or prepares a new one with access 
       const url = new URL(request.url);
       if (url.pathname === "/v1/account") return Response.json({ features: { relay: true } });
       if (url.pathname === "/v1/teams")
-        return Response.json([{ accountId: "team", name: "Team", role: "owner", features: { relay: true } }]);
+        return Response.json(
+          ["team", "other"].map((id) => ({ accountId: id, name: id, role: "owner", features: { relay: true } })),
+        );
       if (url.pathname === "/v1/workbenches")
         return Response.json(
           url.searchParams.get("accountId") === "team"
@@ -93,6 +95,11 @@ test("a team project opens an existing folder or prepares a new one with access 
     const shared = await create("existing-folder", "team");
     expect(shared.status).toBe(200);
     expect(await shared.json()).toMatchObject({ id: local.id, created: false });
+    expect((await host.deps.accountService.status()).teamProjects).toEqual({ [local.id]: "team" });
+    // The people in its team would lose the project without a word.
+    const taken = await create("existing-folder", "other");
+    expect(taken.status).toBe(400);
+    expect((await taken.json()).error).toContain("already belongs to another team");
     expect((await host.deps.accountService.status()).teamProjects).toEqual({ [local.id]: "team" });
 
     const response = await create("team-folder", "team");

@@ -44,7 +44,6 @@ export const createProjectMembership = (input: {
   refresh: () => Promise<void>;
 }) => {
   const store = createLocalProjectStore(input.file);
-  const move = createProjectMover(input);
   const environmentId = async () => (await input.environment.get()).environmentId;
   const localProjectIds = async () => {
     const deviceId = await environmentId();
@@ -64,6 +63,13 @@ export const createProjectMembership = (input: {
     }
   };
   const forgetLocalProject = async (id: string) => store.remove(await environmentId(), new Set([id]));
+  /** Neither step can be undone, so both wait until the project is about to reach Cloud. */
+  const prepareForCloud = async (id: string) => {
+    await input.sealPrivateData(id);
+    // Cloud may take the project even when its response never reaches this device.
+    await forgetLocalProject(id);
+  };
+  const move = createProjectMover({ ...input, prepare: prepareForCloud });
   const withProjectMembership = <T>(id: string, task: () => Promise<T>) =>
     serializeNativeWrite(`${input.file}:membership:${id}`, task);
   return {
@@ -87,19 +93,13 @@ export const createProjectMembership = (input: {
       withProjectMembership(id, async () => {
         if (!(await input.projects.get(id))) throw new AccountRequestError("Unknown project");
         await input.current();
-        await input.sealPrivateData(id);
-        // An enrollment may succeed even when the response never reaches this device.
-        await forgetLocalProject(id);
+        await prepareForCloud(id);
         return input.catalog.changeMembership(id);
       }),
     /** Without an account it syncs to the person's own devices. */
     moveProject: (id: string, accountId?: string) =>
       withProjectMembership(id, async () => {
         if (!(await input.projects.get(id))) throw new AccountRequestError("Unknown project");
-        await input.current();
-        await input.sealPrivateData(id);
-        // A move may start even when its response never reaches this device.
-        await forgetLocalProject(id);
         const result = await move(id, accountId);
         await input.refresh();
         return result;

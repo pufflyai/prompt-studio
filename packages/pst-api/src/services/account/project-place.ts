@@ -8,19 +8,21 @@ import type { createNativeManagerCall } from "./native-manager-call";
 import type { DeviceLogin } from "./native-store";
 import type { createProjectCopyStore } from "./project-copy-store";
 
-type Copies = Pick<ReturnType<typeof createProjectCopyStore>, "teamProjects" | "forDevice" | "changePlace">;
+type Copies = Pick<
+  ReturnType<typeof createProjectCopyStore>,
+  "teamProjects" | "forDevice" | "changePlace" | "roster" | "bindTeamProject" | "releaseTeamProject"
+>;
 
+const ownerOnly = "Only the team owner can add a project to the team";
+const noAccess = (team: boolean) => `Cloud access is not enabled for this ${team ? "team" : "account"} yet`;
+const cannotMove = "This Cloud service cannot change where a project syncs yet";
+/** Answers with which Cloud says that it did not take the project. Any other failure leaves that open. */
 const refusals: Record<number, string> = {
-  403: "Only the team owner can add a project to the team",
-  404: "This Cloud service cannot change where a project syncs yet",
-  409: "This project is being deleted from Cloud, or it now syncs somewhere else",
+  404: cannotMove,
+  405: cannotMove,
+  409: "This project is being deleted from Cloud, is still moving, or now syncs somewhere else",
   503: "This Cloud service cannot move projects that it already stores",
 };
-
-const unavailable = (error: unknown) =>
-  error instanceof ManagerRequestDenied && refusals[error.status]
-    ? new AccountRequestError(refusals[error.status])
-    : error;
 
 /**
  * Follows projects that changed place, for example from the person's own devices to a team. Cloud kept the data
@@ -46,36 +48,67 @@ export const createProjectFollower = async (copies: Copies, login: DeviceLogin) 
   };
 };
 
+interface MoverInput {
+  current: () => Promise<DeviceLogin>;
+  call: ReturnType<typeof createNativeManagerCall>;
+  teams: (login: DeviceLogin) => Promise<TeamAccount[]>;
+  copies: Copies;
+  signal: AbortSignal;
+  /** Prepares the local project, once nothing on this device speaks against the move. */
+  prepare: (projectId: string) => Promise<void>;
+  pollMs?: number;
+  waitMs?: number;
+}
+
+/** Everything that this device can check before it asks Cloud. */
+const checkMove = async (input: MoverInput, projectId: string, to?: string) => {
+  const login = await input.current();
+  const teams = await input.teams(login);
+  const owned = (id: string) => teams.find((team) => team.accountId === id && team.role === "owner");
+  if (to && !owned(to)) throw new AccountRequestError(ownerOnly);
+  if (to && !owned(to)?.features.relay) throw new AccountRequestError(noAccess(true));
+  const place = (await input.copies.teamProjects()).find((row) => row.projectId === projectId);
+  if (place && place.managerOrigin !== login.managerOrigin)
+    throw new AccountRequestError("This project belongs to a different Cloud service");
+  const accountId = to ?? login.accountId;
+  if (place && place.accountId !== accountId && !owned(place.accountId))
+    throw new AccountRequestError("Only the owner of this project's team can move it");
+  return { login, accountId, team: accountId === login.accountId ? undefined : accountId, place };
+};
+
+/**
+ * Cloud can take a project whose answer never arrives. This device then finds it in the team's list, and must know
+ * it as its own project there. A project that syncs already follows from its earlier place instead.
+ */
+const claimForTeam = async (
+  { copies }: MoverInput,
+  projectId: string,
+  { login, team, place }: Awaited<ReturnType<typeof checkMove>>,
+) => {
+  if (!team || place || (await copies.roster(login))?.ids.includes(projectId)) return async () => {};
+  const claim = { projectId, accountId: team, managerOrigin: login.managerOrigin };
+  await copies.bindTeamProject(claim, async () => true);
+  return () => copies.releaseTeamProject(claim);
+};
+
 /** Puts a project on the person's own devices or in a team they own, whether or not Cloud stores it already. */
 export const createProjectMover =
-  (input: {
-    current: () => Promise<DeviceLogin>;
-    call: ReturnType<typeof createNativeManagerCall>;
-    teams: (login: DeviceLogin) => Promise<TeamAccount[]>;
-    copies: Copies;
-    signal: AbortSignal;
-    pollMs?: number;
-    waitMs?: number;
-  }) =>
+  (input: MoverInput) =>
   async (projectId: string, to?: string): Promise<ProjectPlaceResult> => {
-    const login = await input.current();
-    const accountId = to ?? login.accountId;
-    const teams = await input.teams(login);
-    const owns = (id: string) => teams.some((team) => team.accountId === id && team.role === "owner");
-    if (to && !owns(to)) throw new AccountRequestError(refusals[403]);
-    const place = (await input.copies.teamProjects()).find((row) => row.projectId === projectId);
-    if (place && place.managerOrigin !== login.managerOrigin)
-      throw new AccountRequestError("This project belongs to a different Cloud service");
-    if (place && place.accountId !== accountId && !owns(place.accountId))
-      throw new AccountRequestError("Only the owner of this project's team can move it");
-
-    const team = accountId === login.accountId ? undefined : accountId;
+    const checked = await checkMove(input, projectId, to);
+    const { login, accountId, team, place } = checked;
+    await input.prepare(projectId);
+    const release = await claimForTeam(input, projectId, checked);
     const request = (path: string, body?: unknown) =>
       input.call(accountScopedPath(path, team), body, login.token, undefined, login, true);
     const move = async () =>
       projectMoveSchema.parse(
-        await request(`/v1/workbenches/${encodeURIComponent(projectId)}/move`, {}).catch((error) => {
-          throw unavailable(error);
+        await request(`/v1/workbenches/${encodeURIComponent(projectId)}/move`, {}).catch(async (error) => {
+          if (!(error instanceof ManagerRequestDenied)) throw error;
+          const refusal = error.status === 403 ? noAccess(Boolean(team)) : refusals[error.status];
+          if (!refusal) throw error;
+          await release();
+          throw new AccountRequestError(refusal);
         }),
       );
     const deadline = Date.now() + (input.waitMs ?? 15_000);
@@ -85,7 +118,10 @@ export const createProjectMover =
       ({ state } = await move());
     }
     // The device keeps syncing in the old place and follows when Cloud has finished.
-    if (state === "moving") return { state };
+    if (state === "moving") {
+      await release();
+      return { state };
+    }
 
     // Without this read the project still syncs; the device then settles it like a new grant.
     const grantId = await request("/v1/workbenches")

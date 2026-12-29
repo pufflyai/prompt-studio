@@ -71,6 +71,9 @@ export const createNativeTeams = (input: {
     };
     return {
       matches,
+      /** Another team has this project. Opening its folder must not take it away from the people there. */
+      inAnotherTeam: async (projectId: string) =>
+        (await input.copies.teamProjects()).some((row) => row.projectId === projectId && row.accountId !== accountId),
       async reserve(projectId: string) {
         await input.sealPrivateData(projectId);
         if (

@@ -65,10 +65,18 @@ const team = (accountId: string, role: TeamAccount["role"]): TeamAccount => ({
 });
 const mover = (answer: (path: string) => unknown) => {
   const paths: string[] = [];
+  const prepared: string[] = [];
   const move = createProjectMover({
     current: async () => login,
-    teams: async () => [team("studio", "owner"), team("client", "member")],
+    teams: async () => [
+      team("studio", "owner"),
+      team("client", "member"),
+      { ...team("waiting", "owner"), features: { relay: false } },
+    ],
     copies,
+    prepare: async (projectId) => {
+      prepared.push(projectId);
+    },
     signal: new AbortController().signal,
     pollMs: 1,
     waitMs: 200,
@@ -77,7 +85,7 @@ const mover = (answer: (path: string) => unknown) => {
       return answer(path);
     },
   });
-  return { move, paths };
+  return { move, paths, prepared };
 };
 
 test("sharing a project waits for Cloud and then syncs it in the team", async () => {
@@ -102,12 +110,45 @@ test("a move that takes longer keeps the project where it is until Cloud has fin
 
 test("only an owner can move a team's project, and a refusal says why", async () => {
   await copies.bindTeamProject({ projectId: "brief", accountId: "client", managerOrigin }, async () => true);
-  const { move, paths } = mover(() => {
-    throw new ManagerRequestDenied(503);
+  let status = 503;
+  const { move, paths, prepared } = mover(() => {
+    throw new ManagerRequestDenied(status);
   });
   await expect(move("brief")).rejects.toThrow("Only the owner of this project's team can move it");
   await expect(move("plans", "client")).rejects.toThrow("Only the team owner can add a project to the team");
-  expect(paths).toEqual([]);
+  await expect(move("plans", "waiting")).rejects.toThrow("Cloud access is not enabled for this team yet");
+  // Nothing was asked of Cloud, so the project on this device stays as it was.
+  expect([paths, prepared]).toEqual([[], []]);
   await expect(move("plans", "studio")).rejects.toThrow("cannot move projects that it already stores");
+  // An older service knows the address of a project, but not that it can move.
+  for (status of [404, 405])
+    await expect(move("plans", "studio")).rejects.toThrow("cannot change where a project syncs");
+  status = 403;
+  await expect(move("plans")).rejects.toThrow("Cloud access is not enabled for this account yet");
   expect(await copies.teamProjects()).toHaveLength(1);
+});
+
+test("a project whose answer was lost stays known as this device's own project in the team", async () => {
+  const lost = mover(() => {
+    throw new ManagerRequestDenied(504);
+  });
+  await expect(lost.move("plans", "studio")).rejects.toThrow();
+  expect(await copies.teamProjects()).toEqual([{ projectId: "plans", accountId: "studio", managerOrigin }]);
+
+  // A project that syncs already keeps doing so, and follows once Cloud has moved it.
+  await copies.rememberRoster(personal, { ids: ["journal"], deletions: [], projectDeletion: true }, true);
+  await expect(lost.move("journal", "studio")).rejects.toThrow();
+  expect(await copies.teamProjects()).toHaveLength(1);
+});
+
+test("a download keeps its chosen folder when a refresh follows the move before its request ends", async () => {
+  await copies.rememberRoster(personal, { ids: ["plans"], deletions: [], projectDeletion: true }, true);
+  await copies.write({ ...personal, ...download });
+  const { move } = mover(async (path) => {
+    if (!path.includes("/move")) return [];
+    await (await createProjectFollower(copies, login))("studio", { movedFrom: { plans: ["person"] } });
+    return { state: "moved" };
+  });
+  await move("plans", "studio");
+  expect(await copies.forDevice(deviceId)).toEqual([{ ...inTeam("studio"), ...download }]);
 });

@@ -100,6 +100,10 @@ const openExistingForTeam = async (
   team?: Awaited<ReturnType<ProjectsRouteDeps["accountService"]["prepareTeamProject"]>>,
 ) => {
   if (await team?.matches(existing.id)) await team?.sync(existing.id);
+  else if (await team?.inAnotherTeam(existing.id))
+    throw new AccountRequestError(
+      "This folder's project already belongs to another team. Choose a different folder, or move the project instead.",
+    );
   else if (team) await deps.accountService.moveProject(existing.id, teamAccountId);
   return context.json({ ...existing, created: false }, 200);
 };
