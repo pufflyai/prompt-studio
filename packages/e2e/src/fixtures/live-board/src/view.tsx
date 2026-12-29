@@ -17,7 +17,8 @@ import { createRoot } from "react-dom/client";
 import type { commands } from "../extension";
 
 const size = { width: 160, height: 80 };
-const Board = ({ host }: { host: GuestHost }) => {
+const Board = (props: { host: GuestHost }) => {
+  const { host } = props;
   const visible = useWebviewVisibility();
   const viewport = useRef<HTMLDivElement>(null);
   const [client] = useState(() => createWebviewClient<typeof commands>(host));
