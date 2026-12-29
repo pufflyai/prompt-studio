@@ -9,7 +9,12 @@ import {
   resourceKey,
 } from "@pstdio/sdk/extensions";
 import { deployedName, workspaceAccess } from "../deployed-controller";
-import { cloudMachineResourceId, deployedInstanceTarget, deployedMachinePageRef } from "../lab-navigation";
+import {
+  cloudMachineResourceId,
+  deployedInstanceTarget,
+  deployedMachinePageRef,
+  runnerMachineResourceId,
+} from "../lab-navigation";
 import { deployedMachineKind } from "../resources";
 import { type RunnerBinding, runnerKey } from "./cloud-runner";
 import { changed } from "./events";
@@ -47,7 +52,9 @@ async function previewTarget(ctx: ExtensionContextBase, record: RunRecord, paren
       type: deployedMachineKind.id,
       extensionId: ctx.extensionId,
       projectId: ctx.projectId,
-      id: binding ? cloudMachineResourceId(binding.account, record.environmentId) : record.environmentId,
+      id: binding
+        ? cloudMachineResourceId(binding.account, record.environmentId)
+        : runnerMachineResourceId(record.environmentId),
       label: record.name,
       icon: "bot",
       metadata: { projectPreview: true, canStop: true },

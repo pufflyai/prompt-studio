@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
 import { makeCommandContext } from "@pstdio/sdk/testing";
+import { workspaceAccess } from "../deployed-controller";
+import { stopDeployedWorkspace, stopDeployedWorkspaceWorker } from "../deployed-machine";
+import { readWorkspaceLogs } from "../deployed-machine-output";
+import { openDeployedPreview } from "../deployed-preview";
+import { deployedMachineId, selectedWorkspaceSignIn, workspaceMutationSignIn } from "../lab-navigation";
 import { runnerKey } from "./cloud-runner";
 import { linkPreview, openPreviewResource, previewResources, resolvePreviews } from "./previews";
 import { createRunStorage } from "./run-storage-fixture";
@@ -15,7 +20,7 @@ const preview = (id: string) => ({
 
 async function fixture() {
   const storage = createRunStorage();
-  const save = async (runId: string, changes: Partial<RunRecord> = {}) => {
+  const save = async (runId: string, changes: Partial<RunRecord> = {}, signedIn = true) => {
     await storage.set(`run:${runId}`, {
       runId,
       environmentId: `workspace-${runId}`,
@@ -29,7 +34,7 @@ async function fixture() {
       name: `Preview ${runId}`,
       ...changes,
     });
-    await storage.set(runnerKey(runId), { account: "a".repeat(43) });
+    if (signedIn) await storage.set(runnerKey(runId), { account: "a".repeat(43) });
   };
   await save("live");
   await save("stopped", {
@@ -52,7 +57,7 @@ async function fixture() {
       storage,
       overrides: { extensionId: "pstdio.cloud-control", resource },
     });
-  return { context, ctx: context() };
+  return { context, ctx: context(), save };
 }
 
 test("linked previews open their Cloud workspace while they run", async () => {
@@ -73,6 +78,63 @@ test("linked previews open their Cloud workspace while they run", async () => {
   expect(resolved[0]?.target).toMatchObject({ kind: "page", page: { id: "deployed-machine" }, resource: machine });
   expect(await openPreviewResource.run(context(preview("live")), {})).toMatchObject({ resource: machine });
   expect(await openPreviewResource.run(context(preview("stopped")), {})).toBeNull();
+});
+
+test("a preview from a manual runner opens, reads and stops through that runner's connection", async () => {
+  const { context, save } = await fixture();
+  await save("manual", {}, false);
+  const ctx = context(preview("manual"));
+  // The device is also signed in to Cloud, which does not own this workspace.
+  ctx.account.workspaceSession = async () => ({
+    managerOrigin: "https://cloud.example.test/accounts",
+    accountId: "account",
+    deviceId: "device",
+    generation: "cloud-session",
+  });
+  const target = await openPreviewResource.run(ctx, {});
+  const resource = target?.resource;
+  expect(resource).toMatchObject({ type: "deployed-machine", metadata: { projectPreview: true, canStop: true } });
+  const machineId = deployedMachineId(resource?.id)!;
+  expect(machineId).toBe("workspace-manual");
+
+  const requests: string[] = [];
+  const machine = {
+    id: machineId,
+    state: "ready",
+    change_cursor: 1,
+    metadata: { purpose: "pstdio-preview" },
+    template: { name: "prompt-studio-preview-branch" },
+  };
+  ctx.connections.request = async (connection, { method, path }) => {
+    requests.push(`${connection} ${method} ${path.split("?")[0]}`);
+    let body: unknown = machine;
+    if (path.includes("/logs")) body = { items: [{ content: "server ready" }], next_cursor: null };
+    if (path.endsWith("/cancel")) body = { ...machine, state: "canceled" };
+    return { status: 200, headers: {}, body: body as never };
+  };
+  // The page passes its own ID, with or without the prefix.
+  expect(selectedWorkspaceSignIn(resource, machineId)).toBe("runner");
+  const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(undefined, resource?.id));
+  expect(await readWorkspaceLogs(access, machineId)).toBe("server ready");
+
+  // The test has no Preview URL helper, so opening stops only after the workspace is found.
+  await expect(openDeployedPreview.run({ ...ctx, resource }, { machineId: resource?.id })).rejects.toThrow(
+    "Preview URL helper",
+  );
+
+  let queued: { machineId: string; expectedCloudSignIn?: string } | undefined;
+  ctx.automation.enqueue = async (request) => {
+    queued = request.input?.params as typeof queued;
+    return { id: "stop" } as never;
+  };
+  const expectedCloudSignIn = workspaceMutationSignIn(resource);
+  await stopDeployedWorkspace.run({ ...ctx, resource }, { machineId, expectedCloudSignIn, confirmed: true });
+  await stopDeployedWorkspaceWorker.run(ctx, queued!);
+  expect(requests).toEqual([
+    "pocketcoder GET /v1/workspaces/workspace-manual/logs",
+    "pocketcoder GET /v1/workspaces/workspace-manual",
+    "pocketcoder POST /v1/workspaces/workspace-manual/cancel",
+  ]);
 });
 
 test("the link picker finds running previews by name", async () => {
