@@ -31,22 +31,7 @@ describe("extension contribution definitions", () => {
       title: "Tickets",
       path: "tickets",
       mode: workbenchModes.project,
-      main: {
-        kind: "view",
-        view: view.ref,
-        cardinality: "one",
-      },
-      slots: [
-        {
-          id: "details",
-          region: "side",
-          item: {
-            kind: "view",
-            view: view.ref,
-            presence: "open",
-          },
-        },
-      ],
+      view: view.ref,
     });
     const navigationItem = defineNavigationItem({
       id: "tickets",
@@ -67,11 +52,6 @@ describe("extension contribution definitions", () => {
     expect(view.ref).toEqual({ kind: "view", id: "tickets" });
     expect(placement.ref).toEqual({ kind: "placement", id: "tickets.main" });
     expect(page.ref).toEqual({ kind: "page", id: "tickets" });
-    expect(page.panels.details).toEqual({
-      kind: "page-slot",
-      page: { kind: "page", id: "tickets" },
-      id: "details",
-    });
     expect(navigationItem.ref).toEqual({ kind: "navigation-item", id: "tickets" });
     expect(navigationTree.ref).toEqual({ kind: "navigation-tree", id: "ticket-files" });
     expect(mode.ref).toEqual({ kind: "mode", id: "review" });

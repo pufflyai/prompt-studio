@@ -202,7 +202,7 @@ const modeBackedLandingFixture = (ownTray = false) => {
     region: "main",
     item: {
       kind: "binding",
-      binding: { ...reader.resource!, view: { kind: "view", id: "reader" }, cardinality: "many" },
+      binding: { ...reader.resource!, view: { kind: "view", id: "reader" } },
     },
   });
   w.pages.registerPage({
@@ -286,8 +286,8 @@ test("a compound Main-body drop keeps its explicit full-page resource destinatio
 });
 
 for (const kind of ["panel", "page"] as const) {
-  test(`dropping a ${kind} entry into a single-resource side viewer replaces its resource`, async () => {
-    const { w, side } = createResourceViewerFixture({ viewerCardinality: "one" });
+  test(`dropping ${kind} entries into Side pins a tab for each resource`, async () => {
+    const { w, side } = createResourceViewerFixture();
     for (const id of ["first", "second"]) {
       const resource = viewerResource(id);
       const target =
@@ -295,7 +295,10 @@ for (const kind of ["panel", "page"] as const) {
       await openTreeTab(w, target, "side");
     }
     expect(side().resource?.id).toBe("second");
-    expect(w.layout.listPanelInstances("side")).toHaveLength(1);
+    expect(w.layout.listPanelInstances("side").map((tab) => [tab.resource?.id, tab.pinned])).toEqual([
+      ["first", true],
+      ["second", true],
+    ]);
   });
 }
 

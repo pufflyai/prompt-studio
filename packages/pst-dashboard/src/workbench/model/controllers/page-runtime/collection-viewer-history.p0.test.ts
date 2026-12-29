@@ -26,7 +26,6 @@ test("collection history selects the routed resource in its existing viewer", ()
       binding: {
         kinds: [{ kind: "resource-kind", id: "document" }],
         view: { kind: "view", id: "document" },
-        cardinality: "many",
       },
     },
   });

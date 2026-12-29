@@ -118,7 +118,6 @@ describe("workbench page runtime", () => {
             kind: "view",
             id: "terminal",
           },
-          cardinality: "many",
         },
       },
       region: "secondary",

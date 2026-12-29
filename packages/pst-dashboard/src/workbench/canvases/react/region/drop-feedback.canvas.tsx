@@ -41,7 +41,6 @@ const createDropFeedbackWorkbench = (pinned = false, floating = false) => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "document" }],
           view: { kind: "view", id: "document" },
-          cardinality: "many",
         },
       },
     });

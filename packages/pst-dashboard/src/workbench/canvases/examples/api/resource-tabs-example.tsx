@@ -1,4 +1,4 @@
-import { Box, Button, Code, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { useState } from "react";
 import {
@@ -10,7 +10,6 @@ import {
 import { Workbench, WorkbenchThemeProvider } from "../../../public/react";
 
 const documentPlacementId = "guide.document";
-const inspectorPlacementId = "guide.branch-inspector";
 const newDocumentCommandId = "guide.new-document";
 const documents = {
   alpha: {
@@ -29,18 +28,6 @@ const documents = {
     label: "Gamma.md",
   },
 } as const satisfies Record<string, ResourceRef>;
-const branches = {
-  main: {
-    type: "branch",
-    id: "main",
-    label: "main",
-  },
-  release: {
-    type: "branch",
-    id: "release",
-    label: "release/v0.31",
-  },
-} as const satisfies Record<string, ResourceRef>;
 const openDocument = (
   workbench: WorkbenchCore,
   resource: ResourceRef,
@@ -56,44 +43,15 @@ const openDocument = (
   });
   return identity;
 };
-const inspectBranch = (workbench: WorkbenchCore, resource: ResourceRef) => {
-  workbench.shellPlacements.openPlacement({
-    placementId: inspectorPlacementId,
-    resource,
-    title: `Inspect ${resource.label}`,
-  });
-};
-const DocumentLauncher = (props: { showCardinalityComparison: boolean; workbench: WorkbenchCore }) => {
-  const { showCardinalityComparison, workbench } = props;
+const DocumentLauncher = (props: { workbench: WorkbenchCore }) => {
+  const { workbench } = props;
   return (
     <Stack gap="md" p="lg">
       <Stack gap="xs">
-        <Text textStyle="heading/M">Resource cardinality</Text>
-        <Text color="fg.muted">
-          One placement replaces its resource. The other keeps a tab for every open document.
-        </Text>
+        <Text textStyle="heading/M">Resource tabs</Text>
+        <Text color="fg.muted">Pinned documents stay open. The next preview replaces the unpinned one.</Text>
       </Stack>
-      {showCardinalityComparison ? (
-        <Stack gap="sm" borderWidth="1px" borderColor="border.subtle" p="md">
-          <HStack gap="sm" flexWrap="wrap">
-            <Code>cardinality: "one"</Code>
-            <Text color="fg.muted">One inspector tab follows the latest branch.</Text>
-          </HStack>
-          <HStack gap="sm" flexWrap="wrap">
-            <Button size="sm" variant="outline" onClick={() => inspectBranch(workbench, branches.main)}>
-              Inspect main
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => inspectBranch(workbench, branches.release)}>
-              Inspect release/v0.31
-            </Button>
-          </HStack>
-        </Stack>
-      ) : null}
       <Stack gap="sm" borderWidth="1px" borderColor="border.subtle" p="md">
-        <HStack gap="sm" flexWrap="wrap">
-          <Code>cardinality: "many"</Code>
-          <Text color="fg.muted">Pinned documents stay open. The unpinned preview is reused.</Text>
-        </HStack>
         <HStack gap="sm" flexWrap="wrap">
           <Button size="sm" onClick={() => void workbench.commands.executeCommand(newDocumentCommandId)}>
             New document
@@ -118,7 +76,7 @@ const DocumentLauncher = (props: { showCardinalityComparison: boolean; workbench
     </Stack>
   );
 };
-export const createResourceTabsWorkbench = (showCardinalityComparison = false) => {
+export const createResourceTabsWorkbench = () => {
   const workbench = createWorkbench({ regionSettings: { secondary: { alwaysShowTabs: true } } });
   let nextDocumentNumber = 1;
   workbench.commands.registerCommand(
@@ -140,9 +98,7 @@ export const createResourceTabsWorkbench = (showCardinalityComparison = false) =
     title: "Documents",
     body: {
       kind: "react",
-      render: ({ workbench }) => (
-        <DocumentLauncher workbench={workbench} showCardinalityComparison={showCardinalityComparison} />
-      ),
+      render: ({ workbench }) => <DocumentLauncher workbench={workbench} />,
     },
   });
   workbench.shellPlacements.registerPlacement({
@@ -185,56 +141,15 @@ export const createResourceTabsWorkbench = (showCardinalityComparison = false) =
           kind: "view",
           id: "guide.document-view",
         },
-        cardinality: "many",
         add: { kind: "command", target: { command: { kind: "command", id: newDocumentCommandId } } },
       },
     },
     region: "secondary",
   });
-  if (showCardinalityComparison) {
-    workbench.views.registerView({
-      id: "guide.branch-inspector",
-      title: "Branch inspector",
-      body: {
-        kind: "react",
-        render: ({ instance }) => (
-          <Stack gap="sm" p="lg">
-            <Text textStyle="heading/M">{instance.resource?.label}</Text>
-            <Text color="fg.muted">This same tab rebinds when you inspect another branch.</Text>
-            <Code alignSelf="flex-start">{resourceKey(instance.resource)}</Code>
-          </Stack>
-        ),
-      },
-    });
-    workbench.shellPlacements.registerPlacement({
-      id: inspectorPlacementId,
-      item: {
-        kind: "binding",
-        binding: {
-          kinds: [
-            {
-              kind: "resource-kind",
-              id: "branch",
-            },
-          ],
-          view: {
-            kind: "view",
-            id: "guide.branch-inspector",
-          },
-          cardinality: "one",
-        },
-      },
-      region: "secondary",
-    });
-    inspectBranch(workbench, branches.main);
-    openDocument(workbench, documents.alpha, "pin");
-    openDocument(workbench, documents.beta, "preview");
-  }
   return workbench;
 };
-export const ResourceTabsExample = (props: { showCardinalityComparison?: boolean }) => {
-  const { showCardinalityComparison = false } = props;
-  const [workbench] = useState(() => createResourceTabsWorkbench(showCardinalityComparison));
+export const ResourceTabsExample = () => {
+  const [workbench] = useState(createResourceTabsWorkbench);
   return (
     <WorkbenchThemeProvider>
       <Box h="480px" minH="360px" borderWidth="1px" borderColor="border.subtle" overflow="hidden">

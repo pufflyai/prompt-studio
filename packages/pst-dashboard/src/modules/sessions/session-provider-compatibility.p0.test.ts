@@ -30,7 +30,7 @@ test("legacy URLs and saved panels reuse the provider view without duplicate Add
   expect(wb.modePlacements.getPlacement(workbenchPanels.projectSession)).toMatchObject({
     id: "dashboard.session-bubble.project",
     addableIn: [],
-    item: { kind: "binding", binding: { view: sessionBrowser.views.conversation, cardinality: "many" } },
+    item: { kind: "binding", binding: { view: sessionBrowser.views.conversation } },
   });
   expect(wb.views.listViews().map((item) => item.id)).toEqual([contributionRefId(sessionBrowser.views.conversation)]);
   view.dispose();

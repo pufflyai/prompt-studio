@@ -100,7 +100,6 @@ export {
   defineMode,
   defineNavigationItem,
   defineNavigationTree,
-  definePage,
   definePlacement,
   defineResourceHierarchyProvider,
   defineResourceKind,
@@ -124,6 +123,7 @@ export {
   type PropsStore,
   type WebviewFilesClient,
 } from "./define-extension-view";
+export { definePage, type PageDefinition } from "./define-page";
 export { defineTextSource } from "./define-text-source";
 export {
   type ComposedViewBody,

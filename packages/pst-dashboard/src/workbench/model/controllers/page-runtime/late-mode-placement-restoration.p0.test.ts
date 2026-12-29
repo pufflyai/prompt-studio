@@ -18,7 +18,6 @@ const registerReader = (w: ReturnType<typeof createWorkbench>, id = "reader") =>
       binding: {
         view: { kind: "view", id: "reader" },
         kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "record" }],
-        cardinality: "many",
       },
     },
   });

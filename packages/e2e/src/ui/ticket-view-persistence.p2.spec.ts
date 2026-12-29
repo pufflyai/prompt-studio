@@ -28,11 +28,12 @@ test("shares saved ticket views while keeping active views local", async ({ page
           const [response] = await Promise.all([initialViews, client.goto(path)]);
           expect(await response.finished()).toBeNull();
           expect(response.ok()).toBe(true);
-          await expect(client.getByRole("tab", { name: "All", exact: true })).toBeVisible();
+          await expect(client.getByRole("button", { name: "Add view", exact: true })).toBeVisible();
+          // One view leaves nothing to choose between.
+          await expect(client.getByRole("tab", { name: "All", exact: true })).toHaveCount(0);
         }),
       );
     });
-    await expect(second.getByRole("tab", { name: "All", exact: true })).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: "Add view", exact: true }).click();
     const created = page.getByRole("tab", { name: "View 2", exact: true });
     await expect(created).toHaveAttribute("aria-selected", "true");
@@ -70,12 +71,6 @@ test("shares saved ticket views while keeping active views local", async ({ page
     await expect(second.getByRole("tab", { name: /^Agent edit/ })).toBeVisible();
     await expect(second.getByRole("button", { name: "Save view", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save view", exact: true })).toHaveCount(0);
-    await page.getByRole("tab", { name: /^Agent edit/ }).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Delete view", exact: true }).click();
-    for (const client of [page, second]) {
-      await expect(client.getByRole("tab", { name: /^Agent edit/ })).toHaveCount(0);
-      await expect(client.getByRole("tab", { name: "All", exact: true })).toHaveAttribute("aria-selected", "true");
-    }
     await page.getByRole("tab", { name: "All", exact: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
     await page.getByRole("textbox", { name: "View name" }).fill("Everything");
@@ -91,12 +86,16 @@ test("shares saved ticket views while keeping active views local", async ({ page
     await page.getByRole("tab", { name: "Everything copy", exact: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Delete view", exact: true }).click();
     await expect(page.getByRole("tab", { name: "Everything copy", exact: true })).toHaveCount(0);
+    await page.getByRole("tab", { name: /^Agent edit/ }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete view", exact: true }).click();
+    for (const client of [page, second]) await expect(client.getByRole("tab", { name: /^Agent edit/ })).toHaveCount(0);
+    for (const client of [page, second])
+      await expect(client.getByRole("tab", { name: "Everything", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Remove Ticket filter", exact: true }).click();
     await page.getByRole("button", { name: "Save view", exact: true }).click();
-    await expect(page.getByRole("tab", { name: "Everything", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("button", { name: "Save view", exact: true })).toHaveCount(0);
     await second.reload();
-    await second.getByRole("tab", { name: "Everything", exact: true }).click();
+    await expect(second.getByRole("button", { name: "Add view", exact: true })).toBeVisible();
     await expect(second.getByRole("button", { name: "Remove Ticket filter", exact: true })).toHaveCount(0);
     const cli = spawnSync(
       "bun",

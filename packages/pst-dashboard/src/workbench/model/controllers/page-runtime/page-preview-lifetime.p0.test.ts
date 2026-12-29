@@ -1,27 +1,29 @@
 import { expect, test } from "bun:test";
 import { modePanelFixture } from "./mode-panel-state.fixture";
 
-test.each(["main", "side", "secondary"] as const)("page navigation closes every unpinned %s tab", (region) => {
+test("page navigation closes every unpinned Main tab", () => {
+  const s = modePanelFixture();
+  s.open("kept", "main", "pin");
+  s.open("temporary", "main");
+  s.navigate("alpha-list");
+  expect(s.ids("main")).toEqual([]);
+  s.navigate("alpha");
+  expect(s.ids("main")).toEqual(["kept"]);
+});
+
+test.each(["side", "secondary"] as const)("page navigation keeps a tab that a person opened in %s", (region) => {
   const s = modePanelFixture();
   s.open("kept", region, "pin");
   s.open("temporary", region);
-  s.w.layout.setRegionVisible(region, true);
-  s.navigate("alpha-list");
-  expect(s.ids(region)).toEqual(region === "main" ? [] : ["kept"]);
-  s.navigate("alpha");
-  expect(s.ids(region)).toEqual(["kept"]);
-});
-
-test.each(["side", "secondary"] as const)("page navigation closes an empty %s panel", (region) => {
-  const s = modePanelFixture();
-  s.open("temporary", region);
   s.w.shell.setRegionOpen(region, true);
   s.navigate("alpha-list");
-  expect(s.ids(region)).toEqual([]);
-  expect(s.w.shell.getRegionState(region).open).toBe(false);
+  expect(s.ids(region)).toEqual(["temporary", "kept"]);
+  expect(s.w.shell.getRegionState(region).open).toBe(true);
+  s.open("next", region);
+  expect(s.ids(region)).toEqual(["next", "kept"]);
 });
 
-test("mode switching keeps previews until a page changes inside their own mode", () => {
+test("each mode keeps its own previews across mode and page changes", () => {
   const s = modePanelFixture();
   s.open("alpha-preview", "side");
   s.navigate("beta");
@@ -29,21 +31,21 @@ test("mode switching keeps previews until a page changes inside their own mode",
   s.navigate("alpha");
   expect(s.ids("side")).toEqual(["alpha-preview"]);
   s.navigate("alpha-list");
-  expect(s.ids("side")).toEqual([]);
+  expect(s.ids("side")).toEqual(["alpha-preview"]);
   s.navigate("beta");
   expect(s.ids("secondary")).toEqual(["beta-preview"]);
 });
 
-test("changing resources closes the old preview without closing the incoming resource", () => {
+test("changing the page's resource keeps the preview beside it", () => {
   const s = modePanelFixture();
   s.navigate("document", "old");
   s.open("temporary", "side");
   s.navigate("document", "next");
   expect(s.ids("main")).toEqual(["next"]);
-  expect(s.ids("side")).toEqual([]);
+  expect(s.ids("side")).toEqual(["temporary"]);
   s.navigate("document", "old");
   expect(s.ids("main")).toEqual(["old"]);
-  expect(s.ids("side")).toEqual([]);
+  expect(s.ids("side")).toEqual(["temporary"]);
 });
 
 test("refreshing metadata and reselecting the current page preserve its previews", () => {

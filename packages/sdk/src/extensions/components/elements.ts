@@ -28,7 +28,11 @@ type WithoutActions<T> = Omit<T, "rowActions" | "selectionActions" | "selectionM
 export type KanbanProps = WithParts & WithoutActions<Source<"kanban">>;
 export type ListProps = WithParts & WithoutActions<Source<"resourceList">>;
 export type TableProps = WithParts & WithoutActions<Source<"dataTable">>;
-export type TreeProps = WithParts & Source<"tree">;
+export type TreeProps = WithParts &
+  Omit<Source<"tree">, "children"> & {
+    /** Reads the rows under a row when someone opens it. */
+    loadChildren?: Source<"tree">["children"];
+  };
 export type FileProps = WithParts & Source<"file">;
 export type ChatProps = WithParts & Source<"chat">;
 export type TerminalProps = ContentIdentity & Source<"terminal">;
@@ -48,9 +52,26 @@ export type PanelProps = Omit<Child<"panel">, "view"> & {
   children: ReactNode;
 };
 
+export interface TabsProps {
+  /** The id of the section that opens first. The first one when omitted. */
+  default?: string;
+  /** Only `Tab`s. */
+  children: ReactNode;
+}
+export interface TabProps {
+  /** Names the section in the page's URL and in links: `{ kind: "page", page, tab: id }`. */
+  id: string;
+  title: Localizable<string>;
+  icon?: string;
+  children: ReactNode;
+}
+
 export type ActionProps = Omit<Child<"action">, "layout" | "subject" | "placement"> & {
-  /** Lay the button over the content. Otherwise it sits where you write it: in a toolbar, or with the page's buttons. */
-  placement?: "floating";
+  /**
+   * `floating` lays the button over the content. `menu` lists the action in the menu of the page or tab, without a
+   * button. Otherwise the button sits where you write it: in a toolbar, or with the page's buttons.
+   */
+  placement?: "floating" | "menu";
 } & {
   /**
    * What the action works on: this view, each row, the selected rows, or the selected text.
@@ -166,6 +187,10 @@ export const Column = group("Column");
 export const Include = element<IncludeProps>("Include");
 /** Content beside the view, with a button that opens and closes it. */
 export const Panel = element<PanelProps>("Panel");
+/** Sections of a page, of which one shows at a time. They are the main content of their view. */
+export const Tabs = element<TabsProps>("Tabs");
+/** One section inside `Tabs`. It holds what a view can hold, except more `Tabs`. */
+export const Tab = element<TabProps>("Tab");
 /** A button that runs a command. */
 export const Action = element<ActionProps | LiveActionProps>("Action");
 /** Actions that depend on data. */

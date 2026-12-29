@@ -30,7 +30,6 @@ export const validatePageLandingDeclaration = (
     const binding = placement.item.binding;
     if (
       !page.resource ||
-      binding.cardinality !== "many" ||
       placement.region !== "main" ||
       !page.resource.kinds.every((kind) =>
         resourceMatchesConstraint(binding, { type: kind.id, id: "", extensionId: kind.extensionId }),

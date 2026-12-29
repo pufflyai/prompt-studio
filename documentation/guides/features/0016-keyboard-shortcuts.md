@@ -64,4 +64,4 @@ A create shortcut uses the first letter of the resource kind it creates. For act
 - [Extension keyboard shortcuts](../../references/workbench/0007-extension-shortcuts.md) lists the defaults of first-party tools.
 - [Keybindings](../../references/extensions/0004-contribution-api.md#keybindings) covers `defineKeybinding` options and checks.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-28*
