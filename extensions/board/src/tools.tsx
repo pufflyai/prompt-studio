@@ -34,7 +34,8 @@ interface ToolProps {
   active?: boolean;
   click: () => void;
 }
-export function Tool({ label, icon, click, active }: ToolProps) {
+export function Tool(props: ToolProps) {
+  const { label, icon, click, active } = props;
   return (
     <IconButton
       title={label}
@@ -55,7 +56,8 @@ interface ToolsProps {
   hand: boolean;
   pan: (enabled: boolean) => void;
 }
-export function Tools({ add, hand, pan }: ToolsProps) {
+export function Tools(props: ToolsProps) {
+  const { add, hand, pan } = props;
   const [library, show] = useState(false);
   const [search, filter] = useState("");
   const choices = kinds.filter((k) => k.toLowerCase().includes(search.trim().toLowerCase()));

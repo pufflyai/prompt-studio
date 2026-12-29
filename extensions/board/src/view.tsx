@@ -15,7 +15,8 @@ const connect = (host: GuestHost) => {
     openResourceLive<BoardState, BoardEvents>(host, { visible: true, onUpdate });
   return { client, open };
 };
-const Board = ({ client, open }: ReturnType<typeof connect>) => {
+const Board = (props: ReturnType<typeof connect>) => {
+  const { client, open } = props;
   const active = useWebviewVisibility();
   const [stored, accept] = useState<Shape[]>();
   const [staged, stage] = useState<Change[]>([]);

@@ -12,7 +12,8 @@ const fills = {
   Rose: "pink.200",
   Lilac: "purple.200",
 };
-const Glyph = ({ item }: { item: Shape }) => {
+const Glyph = (props: { item: Shape }) => {
+  const { item } = props;
   const style = {
     fill: "currentColor",
     stroke: "var(--chakra-colors-gray-700)",
@@ -57,7 +58,8 @@ interface Props {
   edit: (enabled: boolean) => void;
   save: (change: Change) => void;
 }
-export function ShapeView({ item, selected, editing, hand, begin, edit, save }: Props) {
+export function ShapeView(props: Props) {
+  const { item, selected, editing, hand, begin, edit, save } = props;
   const canceled = useRef(false);
   const original = useRef("");
   if (!editing) canceled.current = false;
@@ -173,7 +175,8 @@ interface OptionsProps {
   duplicate: () => void;
   remove: () => void;
 }
-export function Options({ item, left, top, save, edit, duplicate, remove }: OptionsProps) {
+export function Options(props: OptionsProps) {
+  const { item, left, top, save, edit, duplicate, remove } = props;
   return (
     <Flex
       data-canvas-control

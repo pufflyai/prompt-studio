@@ -23,7 +23,8 @@ interface Gesture {
 const moved = (start: Gesture, event: PointerEvent) =>
   position(start.item, event.clientX - start.x, event.clientY - start.y, start.zoom, start.action);
 
-export function Surface({ items, open, active, status, change }: Props) {
+export function Surface(props: Props) {
+  const { items, open, active, status, change } = props;
   const viewport = useRef<HTMLDivElement>(null);
   const [camera, move] = useState({ x: 0, y: 0, zoom: 1 });
   const [selected, select] = useState<string | undefined>("start");
