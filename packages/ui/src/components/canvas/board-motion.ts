@@ -18,7 +18,7 @@ export const sample = (motion: Motion, time: number) => {
 
 // Play a short path in order. Restarting a tween on every packet cuts corners and
 // changes velocity even when the sender is moving at a steady speed.
-const append = (previous: Motion | undefined, to: BoardState, now: number): Motion => {
+const append = (previous: Motion | undefined, to: BoardState, now: number) => {
   const gap = previous ? now - previous.received : Infinity;
   const interval = !previous || gap > 320 ? 32 : Math.max(gap, previous.interval - gap / 3);
   const end = previous ? now + Math.round(Math.min(240, Math.max(32, interval) + 16)) : now;

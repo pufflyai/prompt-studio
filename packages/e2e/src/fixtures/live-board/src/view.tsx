@@ -12,7 +12,7 @@ import {
   type LiveBoardAdapter,
   zoomCanvas,
 } from "@pstdio/ui/canvas";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "../extension";
 
@@ -20,7 +20,7 @@ const size = { width: 160, height: 80 };
 const Board = ({ host }: { host: GuestHost }) => {
   const visible = useWebviewVisibility();
   const viewport = useRef<HTMLDivElement>(null);
-  const client = useMemo(() => createWebviewClient<typeof commands>(host), [host]);
+  const [client] = useState(() => createWebviewClient<typeof commands>(host));
   const [saved, accept] = useState<CanvasPoint>();
   const [draft, preview] = useState<CanvasPoint>();
   const [pending, hold] = useState<CanvasPoint>();
@@ -33,37 +33,34 @@ const Board = ({ host }: { host: GuestHost }) => {
   const current = useRef({ point, draft, camera });
   current.current = { point, draft, camera };
   const listeners = useRef(new Set<() => void>());
-  const board = useMemo<LiveBoardAdapter>(
-    () => ({
-      read() {
-        const { camera, draft } = current.current;
-        return {
-          camera,
-          selected: "card",
-          width: viewport.current?.clientWidth ?? 0,
-          height: viewport.current?.clientHeight ?? 0,
-          drag: draft && { id: "card", ...draft },
-        };
-      },
-      bounds(id) {
-        const point = current.current.point;
-        return id === "card" && point ? { ...point, ...size } : undefined;
-      },
-      subscribe(listener) {
-        listeners.current.add(listener);
-        return () => listeners.current.delete(listener);
-      },
-      previewCamera(next) {
-        current.current.camera = next;
-        move(next);
-      },
-      cancelDrag() {
-        gesture.current = undefined;
-        preview(undefined);
-      },
-    }),
-    [],
-  );
+  const [board] = useState<LiveBoardAdapter>(() => ({
+    read() {
+      const { camera, draft } = current.current;
+      return {
+        camera,
+        selected: "card",
+        width: viewport.current?.clientWidth ?? 0,
+        height: viewport.current?.clientHeight ?? 0,
+        drag: draft && { id: "card", ...draft },
+      };
+    },
+    bounds(id) {
+      const point = current.current.point;
+      return id === "card" && point ? { ...point, ...size } : undefined;
+    },
+    subscribe(listener) {
+      listeners.current.add(listener);
+      return () => listeners.current.delete(listener);
+    },
+    previewCamera(next) {
+      current.current.camera = next;
+      move(next);
+    },
+    cancelDrag() {
+      gesture.current = undefined;
+      preview(undefined);
+    },
+  }));
   useEffect(() => {
     if (!visible) {
       board.cancelDrag();
@@ -116,9 +113,8 @@ const Board = ({ host }: { host: GuestHost }) => {
   useEffect(() => {
     for (const listener of listeners.current) listener();
   });
-  const open = useCallback<Parameters<typeof LiveBoard>[0]["open"]>(
-    (onUpdate) => openResourceLive<BoardState, BoardEvents>(host, { visible: true, onUpdate }),
-    [host],
+  const [open] = useState<Parameters<typeof LiveBoard>[0]["open"]>(
+    () => (onUpdate) => openResourceLive<BoardState, BoardEvents>(host, { visible: true, onUpdate }),
   );
   // End the live preview on release, but keep the card at the drop point while
   // storage commits. A slower earlier save must not undo the next drag.
