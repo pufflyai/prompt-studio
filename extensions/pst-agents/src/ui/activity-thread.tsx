@@ -78,6 +78,47 @@ export function Events({ actions, view }: { actions: PlannerChange[]; view: Acti
   );
 }
 
+function RunStatus({ item, view }: { item: ActivityTurn; view: ActivityViewProps }) {
+  const { t, name, enabled, onAction, onRetrySend, onEditSend } = view;
+  const { sendKey, unsent } = item;
+  if (sendKey && unsent)
+    return (
+      <HStack px="md" py="sm" gap="sm" flexWrap="wrap">
+        <Text role="alert" textStyle="label/S/regular" color="fg.error">
+          {t("agents.notSent", "Not sent. {{reason}}", { reason: unsent })}
+        </Text>
+        <HStack gap="2xs">
+          <Button size="2xs" variant="ghost" disabled={!enabled} onClick={() => onRetrySend?.(sendKey)}>
+            {t("agents.retry", "Retry")}
+          </Button>
+          {item.canEdit && (
+            <Button size="2xs" variant="ghost" disabled={!enabled} onClick={() => onEditSend?.(sendKey)}>
+              {t("agents.editMessage", "Edit")}
+            </Button>
+          )}
+        </HStack>
+      </HStack>
+    );
+  return (
+    <HStack px="md" py="sm">
+      <HStack role="status" gap="xs" color="fg.muted">
+        {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
+        <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
+      </HStack>
+      {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
+        <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
+          {t("agents.fullAnswer", "Read full answer ↗")}
+        </Button>
+      )}
+      {item.needsResolution && (
+        <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
+          {t("agents.reviewActivity", "Review task")}
+        </Button>
+      )}
+    </HStack>
+  );
+}
+
 function Message({
   row,
   view,
@@ -91,25 +132,7 @@ function Message({
 }) {
   const { item, post, part } = row;
   const { t, name, onAction } = view;
-  if (part === "status")
-    return (
-      <HStack px="md" py="sm">
-        <HStack role="status" gap="xs" color="fg.muted">
-          {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
-          <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
-        </HStack>
-        {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
-          <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
-            {t("agents.fullAnswer", "Read full answer ↗")}
-          </Button>
-        )}
-        {item.needsResolution && (
-          <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
-            {t("agents.reviewActivity", "Review task")}
-          </Button>
-        )}
-      </HStack>
-    );
+  if (part === "status") return <RunStatus item={item} view={view} />;
   if (part === "header") return <Text>{name}</Text>;
   const answer = part === "answer" ? item.answer : null;
   const text = post?.text ?? answer?.text ?? item.markdown;

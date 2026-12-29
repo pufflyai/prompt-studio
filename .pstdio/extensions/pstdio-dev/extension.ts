@@ -35,6 +35,7 @@ import {
 } from "./src/preview-resource-view";
 import { healthSync, releaseCommands } from "./src/releases/commands";
 import { tourCommand } from "./src/tour/commands";
+import { reviewCommands } from "./src/visual-reviews/commands";
 
 const hasTour = Boolean(process.env.PSTDIO_PREVIEW_TOUR);
 
@@ -107,6 +108,7 @@ export default defineExtension({
     ...Object.values(benchmarkCommands),
     ...Object.values(releaseCommands),
     ...Object.values(diagnosticsCommands),
+    ...Object.values(reviewCommands),
     ...insightsCommands,
     ...(hasTour ? [tourCommand] : []),
     repairRemovedCommand,

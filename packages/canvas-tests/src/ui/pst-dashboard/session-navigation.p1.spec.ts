@@ -174,6 +174,9 @@ test("session resources use their panel menu and toggle from its opener", async 
 
 // Critical: adding a resource menu must leave ordinary message submission reachable.
 test("the floating Side Panel leaves the session composer operable beside its resources", async ({ page }) => {
+  // Fit the whole frame at native scale. In a scaled iframe, opening the floating
+  // menu can scroll Main out of view and put its row outside the click target.
+  await page.setViewportSize({ width: 1600, height: 1200 });
   const preview = await openCanvasPreview(page, source.replace("#Interactive", "#ComposerWithResources"));
   const main = preview.locator('[data-workbench-panel="main"]');
   const resource = main.getByRole("option", { name: "Relationship test", exact: true });
