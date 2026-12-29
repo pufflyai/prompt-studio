@@ -33,7 +33,8 @@ test("sharing with a team starts the subscription and finishes after the payment
   await expect(dialog).toContainText("VAT included");
   const pay = dialog.getByRole("button", { name: "Continue to payment", exact: true });
   await expect(pay).toBeDisabled();
-  await dialog.getByRole("textbox", { name: "Team name" }).fill("Studio");
+  await expect(dialog.getByRole("textbox", { name: "Team name" })).toBeFocused();
+  await page.keyboard.type("Studio");
   expect(await opensPage(page, pay)).toBe(`${cloud.managerOrigin}/pay`);
   await expect(dialog.getByRole("status")).toHaveText("Finish paying in your browser");
   await opensPage(page, dialog.getByRole("button", { name: "Open the payment page again", exact: true }));

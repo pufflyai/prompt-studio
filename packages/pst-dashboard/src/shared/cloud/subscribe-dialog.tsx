@@ -3,7 +3,7 @@ import type { DeviceLogin } from "@pstdio/sdk/client";
 import { AlertMessage, ScopedDialog as Dialog, Portal, SettingsContentSkeleton } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { createTeam } from "./create-team";
@@ -37,6 +37,7 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
   const title = useTitle(goal);
   const { checkout } = usePaymentPages(login);
   const [name, setName] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
   const [paying, setPaying] = useState(false);
   const { data: plan, error, refetch } = useBilling(login, { waiting: paying });
   const namesTeam = goal.kind === "team" && !goal.teamId;
@@ -67,7 +68,13 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
   const failure = finish.error ?? checkout.error ?? error;
 
   return (
-    <Dialog.Root open size="sm" placement="center" onOpenChange={({ open }) => !open && !finishing && onClose()}>
+    <Dialog.Root
+      open
+      size="sm"
+      placement="center"
+      initialFocusEl={() => nameInput.current}
+      onOpenChange={({ open }) => !open && !finishing && onClose()}
+    >
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
@@ -102,7 +109,7 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
                   )}
                   {!paying && namesTeam && (
                     <Input
-                      autoFocus
+                      ref={nameInput}
                       aria-label={t("cloudPlace.teamName", { defaultValue: "Team name" })}
                       placeholder={t("cloudPlace.teamName", { defaultValue: "Team name" })}
                       value={name}

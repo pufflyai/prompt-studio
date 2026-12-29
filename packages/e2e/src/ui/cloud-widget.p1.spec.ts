@@ -78,6 +78,7 @@ test("a project moves to all devices, to a new team and back", async ({ page, re
   await choose("New team…");
   const dialog = page.getByRole("dialog", { name: "New team", exact: true });
   await expect(dialog.getByRole("button", { name: "Create team", exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("textbox", { name: "Team name" })).toBeFocused();
   await dialog.getByRole("textbox", { name: "Team name" }).fill("Studio");
   await dialog.getByRole("textbox", { name: "Team name" }).press("Enter");
   await expect(dialog).toHaveCount(0);
