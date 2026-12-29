@@ -97,7 +97,6 @@ const createWindowWorkbench = (windowId: WindowId, windowState: ReturnType<typeo
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "proposal.note" },
-          cardinality: "many",
         },
       },
       region,

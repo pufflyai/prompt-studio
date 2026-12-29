@@ -40,8 +40,7 @@ export const pantryPage = definePage({
   title: "Pantry",
   path: "pantry",
   mode: workbenchModes.project,
-  main: { kind: "view", view: pantryView.ref, cardinality: "one" },
-  slots: [],
+  view: pantryView.ref,
 });
 // Opening this page starts the Recipes level.
 const recipesPage = definePage({
@@ -49,8 +48,7 @@ const recipesPage = definePage({
   title: "Recipes",
   path: "recipes",
   mode: workbenchModes.project,
-  main: { kind: "view", view: recipeView.ref, cardinality: "one" },
-  slots: [],
+  view: recipeView.ref,
 });
 // A child page keeps the Recipes level open through its declared parent.
 const recipePage = definePage({
@@ -60,8 +58,7 @@ const recipePage = definePage({
   mode: workbenchModes.project,
   parent: recipesPage.ref,
   resource: { kinds: [recipe.ref] },
-  main: { kind: "view", view: recipeView.ref, cardinality: "one" },
-  slots: [],
+  view: recipeView.ref,
 });
 
 const recipeList = defineView({

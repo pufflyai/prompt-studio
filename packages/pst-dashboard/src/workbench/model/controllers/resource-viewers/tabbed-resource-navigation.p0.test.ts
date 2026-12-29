@@ -179,7 +179,6 @@ for (const main of ["view", "landing"] as const)
         binding: {
           ...w.pages.getPage("reader")!.resource!,
           view: { kind: "view", id: "reader" },
-          cardinality: "many",
         },
       },
     });
@@ -242,7 +241,6 @@ test("a resource page with one binding landing opens its own tabbed page", async
       binding: {
         ...w.pages.getPage("reader")!.resource!,
         view: { kind: "view", id: "reader" },
-        cardinality: "many",
       },
     },
   });

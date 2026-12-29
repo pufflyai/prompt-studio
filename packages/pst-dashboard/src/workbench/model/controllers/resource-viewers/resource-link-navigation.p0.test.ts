@@ -35,46 +35,38 @@ for (const compound of [false, true])
     expect(w.pages.getContent()?.resource?.id).toBe("linked");
   });
 
-for (const owner of ["mode", "page"])
-  test(`a link to a single-instance ${owner} binding opens without an unsupported retention intent`, async () => {
-    const { w, openMain } = createResourceViewerFixture({ viewerCardinality: "one" });
-    let panel: import("@pstdio/sdk/extensions").PanelRef = {
-      kind: "placement",
-      extensionId: "example.readers",
-      id: "reader",
-    };
-    if (owner === "page") {
-      w.pages.registerPage({
-        id: "single",
-        ref: viewerPage("single"),
-        path: "single",
-        modeId: "project",
-        main: { kind: "panels" },
-        slots: [
-          {
-            id: "record",
-            region: "main",
-            item: {
-              kind: "binding",
-              binding: {
-                kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "record" }],
-                view: { kind: "view", id: "reader" },
-                cardinality: "one",
-              },
-            },
+test("a link to a page slot with a single instance opens without an unsupported retention intent", async () => {
+  const { w } = createResourceViewerFixture();
+  w.pages.registerPage({
+    id: "single",
+    ref: viewerPage("single"),
+    path: "single",
+    modeId: "project",
+    main: { kind: "panels" },
+    slots: [
+      {
+        id: "record",
+        region: "main",
+        item: {
+          kind: "binding",
+          binding: {
+            kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "record" }],
+            view: { kind: "view", id: "reader" },
+            cardinality: "one",
           },
-        ],
-      });
-      await w.navigation.openPage({ page: viewerPage("single") });
-      panel = { kind: "page-slot", page: viewerPage("single"), id: "record" };
-    } else await openMain("source");
-    const location = w.pages.store.getState().location;
-    await w.navigation.openTarget(
-      toWorkbenchNavigationTarget(resourceLinkTarget({ kind: "panel", panel, resource: viewerResource("linked") })),
-    );
-    expect(w.pages.store.getState().location).toEqual(location);
-    expect(w.layout.getActivePanel("side")?.resource?.id).toBe("linked");
+        },
+      },
+    ],
   });
+  await w.navigation.openPage({ page: viewerPage("single") });
+  const panel = { kind: "page-slot" as const, page: viewerPage("single"), id: "record" };
+  const location = w.pages.store.getState().location;
+  await w.navigation.openTarget(
+    toWorkbenchNavigationTarget(resourceLinkTarget({ kind: "panel", panel, resource: viewerResource("linked") })),
+  );
+  expect(w.pages.store.getState().location).toEqual(location);
+  expect(w.layout.getActivePanel("side")?.resource?.id).toBe("linked");
+});
 
 test("a multi-result resource path retains every explicitly pinned result in Side", async () => {
   const { w, openMain } = createResourceViewerFixture();
@@ -143,7 +135,6 @@ test("a cross-mode resource landing preserves explicit multi-result pins", async
       binding: {
         kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "record" }],
         view: { kind: "view", id: "reader" },
-        cardinality: "many",
       },
     },
   });

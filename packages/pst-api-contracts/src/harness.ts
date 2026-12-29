@@ -164,6 +164,16 @@ export type HarnessSession = {
   pid?: number;
 };
 
+/** A single prompt answered without tools, project files or a saved native session. */
+export type HarnessGenerateTextInput = {
+  /** Instructions kept apart from the prompt, which can quote untrusted text. */
+  system?: string;
+  prompt: string;
+  model?: string;
+  params?: HarnessParams;
+  signal?: AbortSignal;
+};
+
 export type HarnessStartInput = {
   /** Opaque host credential for this exact request. Forward only to this request’s tool environment. */
   invocationToken?: string;

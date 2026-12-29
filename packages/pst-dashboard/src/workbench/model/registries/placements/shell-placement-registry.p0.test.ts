@@ -65,7 +65,6 @@ describe("shell placement registry", () => {
             kind: "view",
             id: "terminal",
           },
-          cardinality: "many",
         },
       },
       region: "secondary",

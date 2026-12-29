@@ -68,7 +68,7 @@ test("restoring a mode keeps the user's unpinned choice instead of replaying aut
   await s.controller.open(s.source);
   expect(s.workbench.layout.getActivePanel("side")?.resource?.id).toBe("chosen");
   s.leavePage();
-  expect(s.workbench.layout.listPanelInstances("side")).toEqual([]);
+  expect(s.workbench.layout.getActivePanel("side")?.resource?.id).toBe("chosen");
   s.controller.dispose();
 });
 
@@ -113,7 +113,6 @@ test("one mode's automatic panel reveal cannot close another mode's restored pan
       binding: {
         kinds: [{ kind: "resource-kind", id: "document" }],
         view: { kind: "view", id: "document" },
-        cardinality: "many",
       },
     },
   });

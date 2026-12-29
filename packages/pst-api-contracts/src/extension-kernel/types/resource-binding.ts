@@ -5,8 +5,8 @@ export interface ResourceConstraint {
   readonly kinds: readonly ResourceKindRef[];
 }
 
+/** Opens each resource in its own tab: a preview until a person pins it. */
 export interface ResourceBinding extends ResourceConstraint {
   readonly view: ViewRef;
-  readonly cardinality: "one" | "many";
   readonly add?: NavigationTarget;
 }

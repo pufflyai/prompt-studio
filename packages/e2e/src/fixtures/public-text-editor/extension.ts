@@ -41,8 +41,7 @@ const page = definePage({
   title: "Editor document",
   path: "own",
   mode: workbenchModes.project,
-  main: { kind: "view", view: editor.ref, cardinality: "one" },
-  slots: [],
+  view: editor.ref,
 });
 
 export default defineExtension({

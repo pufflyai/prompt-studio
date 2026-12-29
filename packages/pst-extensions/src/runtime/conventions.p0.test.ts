@@ -4,7 +4,6 @@ import {
   defineMode,
   defineNavigationItem,
   defineNavigationTree,
-  definePage,
   definePlacement,
   defineStatusBarItem,
   type NavigationOwnerRef,
@@ -13,7 +12,7 @@ import {
   workbenchModes,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
-import { defineExtension, defineView } from "../test-utils/host-format";
+import { defineExtension, definePage, defineView } from "../test-utils/host-format";
 import { collectConventionDiagnostics } from "./conventions";
 import type { LoadedExtensionSource } from "./loader";
 import { normalizeExtensionSources } from "./normalize";

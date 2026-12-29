@@ -14,13 +14,17 @@ const prepareDashboard = async (page: import("@playwright/test").Page, projectId
   }, projectId);
 };
 
-const openWorkspaceTerminal = async (page: import("@playwright/test").Page, workspaceName: string) => {
+const openWorkspaceTerminal = async (
+  page: import("@playwright/test").Page,
+  workspaceName: string,
+  timeout = 30_000,
+) => {
   const workspaceRow = page
     .getByRole("region", { name: "Main", exact: true })
     .getByRole("option")
     .filter({ hasText: workspaceName })
     .first();
-  await expect(workspaceRow).toBeVisible({ timeout: 30_000 });
+  await expect(workspaceRow).toBeVisible({ timeout });
   await workspaceRow.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Terminal input" })).toBeFocused();
@@ -38,8 +42,9 @@ test("keeps HTTP same-origin and opens terminals through the runtime WebSocket e
   page,
   request,
 }, testInfo) => {
-  // Includes cold Vite loading, two terminal launches and a full page reload on CI.
-  test.setTimeout(60_000);
+  // The development server transforms the workbench modules on the first visit.
+  const development = testInfo.project.name === "vite-development";
+  test.setTimeout(development ? 90_000 : 60_000);
   const repoRoot = createGitRepo("pstdio-ps-232-", "vite terminal e2e");
   const projectResponse = await request.post(`${apiBase}/v1/projects`, {
     data: folderProjectInput({ name: `PS-232 Vite Terminal ${testInfo.project.name}` }, repoRoot),
@@ -61,7 +66,7 @@ test("keeps HTTP same-origin and opens terminals through the runtime WebSocket e
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}/extensions/pstdio.pstdio-workspaces/workspaces`);
 
-    await openWorkspaceTerminal(page, "Project folder");
+    await openWorkspaceTerminal(page, "Project folder", development ? 45_000 : 30_000);
     expect(apiRequestOrigins).toContain(new URL(baseURL ?? "").origin);
     await runTerminalCommand(page, "echo __ps232_first_terminal__", "__ps232_first_terminal__");
     await runTerminalCommand(page, "exit", "exit");

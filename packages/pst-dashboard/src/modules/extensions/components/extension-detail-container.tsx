@@ -9,6 +9,7 @@ import { saveExtensionFile } from "@/shared/extensions/save-extension-file";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import {
   useExtensionContributions,
+  useExtensionRelease,
   useReloadProjectExtension,
   useUninstallProjectExtension,
 } from "@/shared/extensions/use-project-extensions";
@@ -72,6 +73,7 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
   // is disabled, unlike the workbench metadata which only covers enabled ones.
   const contributionsQuery = useExtensionContributions(projectId, extension.id);
   const definitions = contributionsQuery.data?.connections;
+  const release = useExtensionRelease(projectId, extension);
   const { displayName, enabled, extensionId } = extension;
   const hasActiveOwner = metadata?.extensions.some((owner) => owner.id === extensionId);
   useEffect(() => {
@@ -160,6 +162,12 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
         workbench={workbench}
         projectId={projectId}
         extension={extension}
+        // A read can finish after an upgrade the inventory has not shown yet; a failed refresh shows no date.
+        releasedAt={
+          !release.releaseUnavailable && release.data?.version === extension.version
+            ? release.data?.publishedAt
+            : undefined
+        }
         metadata={contributions}
         unavailableHarnesses={unavailableExtensionHarnesses(
           extension,
