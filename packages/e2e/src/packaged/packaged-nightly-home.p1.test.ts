@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
@@ -59,9 +59,9 @@ test(
       const database = join(source, "pstdio.db");
       let projectId: string;
       let marker: string;
+      const folder = join(root, "project");
+      await mkdir(folder);
       try {
-        const folder = join(root, "project");
-        await mkdir(folder);
         host = await startPackagedServe(source, { PSTDIO_DB_PATH: database }, nightly.path);
         projectId = (await request("POST", "/v1/projects", folderProjectInput({ name: "Nightly project" }, folder))).id;
         await stopProcess(host.child);
