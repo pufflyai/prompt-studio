@@ -7,6 +7,7 @@ import { borderWidths, radii, sizes, spacing } from "./primitives/sizes";
 import { alertSlotRecipe } from "./recipes/alert";
 import { badgeRecipe } from "./recipes/badge";
 import { buttonRecipe } from "./recipes/button";
+import { liveBoardMarksSlotRecipe } from "./recipes/canvas";
 import { chartRecipe } from "./recipes/chart";
 import { chatMessageSenderRecipe } from "./recipes/chat-message-sender";
 import { chatOutlineRecipe } from "./recipes/chat-outline";
@@ -122,6 +123,7 @@ const config = defineConfig({
       chart: chartRecipe,
       dataTable: dataTableRecipe,
       documentPresence: documentPresenceSlotRecipe,
+      liveBoardMarks: liveBoardMarksSlotRecipe,
       kanbanBoardColumn: kanbanBoardColumnSlotRecipe,
       kanbanLaneRow: kanbanLaneRowSlotRecipe,
       scrollArea: scrollAreaSlotRecipe,
