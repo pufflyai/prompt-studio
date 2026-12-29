@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { projectKey } from "./accounts";
 import type { RelayDatabase } from "./database";
+import { findProjectHome } from "./project-homes";
 
 type RelayDb = RelayDatabase;
 
@@ -35,7 +36,6 @@ export const inspectRelayAccount = async (
 ) => {
   const { accountId, gracePeriodMs } = input;
   const now = input.now ?? new Date();
-  const labels = new Map((input.projectIds ?? []).map((id) => [projectKey(accountId, id), id]));
   const grace = sql`${gracePeriodMs} * interval '1 millisecond'`;
   const owned = sql`SELECT "projectKey" FROM relay_sync_projects WHERE "accountId" = ${accountId}`;
   const listed = sql`
@@ -50,6 +50,11 @@ export const inspectRelayAccount = async (
     async (tx) => {
       await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${Math.round(input.statementTimeoutMs ?? 300_000)}`));
       await tx.execute(sql`SET LOCAL lock_timeout = 3000`);
+      const labels = new Map<string, string>();
+      for (const id of input.projectIds ?? []) {
+        const key = await findProjectHome(tx, projectKey(accountId, id));
+        if (key) labels.set(key, id);
+      }
       const projects = await tx.execute<{ projectKey: string; createdAt: string }>(sql`
         SELECT "projectKey", "createdAt" FROM relay_sync_projects WHERE "accountId" = ${accountId}
         ORDER BY "createdAt"`);

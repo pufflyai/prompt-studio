@@ -12,7 +12,7 @@ import {
 import { z } from "zod";
 import { AccountFeatureDenied } from "./account-features";
 import type { createManagerAuthentication } from "./manager-authentication";
-import { ProjectRetired } from "./project-deletion";
+import { ProjectRefused } from "./project-deletion";
 import { DeviceAccessDenied } from "./renewal-errors";
 import { ManagedPackageError } from "./team-managed-extensions";
 import { teamManagedHttp } from "./team-managed-http";
@@ -64,7 +64,7 @@ const deletionRoute = async (auth: Authentication, request: Request, path: strin
 };
 
 const workbenchRoute = async (
-  devices: Authentication["devices"],
+  { devices, projectDeletions }: Authentication,
   request: Request,
   path: string,
   accountId?: string,
@@ -81,6 +81,12 @@ const workbenchRoute = async (
       request.headers.get(managedExtensionHostHeader) === managedExtensionHostVersion,
     );
     return found ? json(found) : json({ error: "Unknown workbench" }, 404);
+  }
+  const move = /^\/v1\/workbenches\/([^/]+)\/move$/.exec(path);
+  if (move && method === "POST") {
+    const id = decodeURIComponent(move[1]);
+    const moved = await devices.moveWorkbench(bearer(request), id, accountId, projectDeletions.enabled);
+    return json(moved, moved.state === "moved" ? 200 : 202);
   }
   const workbench = /^\/v1\/workbenches\/([^/]+?)(\/remove)?$/.exec(path);
   if (workbench && method === "POST") {
@@ -115,8 +121,10 @@ const teamRoute = async (devices: Authentication["devices"], request: Request) =
   if (method === "GET") return json(await devices.teams(bearer(request)));
   if (method === "POST") {
     const token = bearer(request);
-    const { name } = z.strictObject({ name: z.string() }).parse(await request.json());
-    return json(await devices.createTeam(token, name), 201);
+    const { name, membersOpenAllProjects } = z
+      .strictObject({ name: z.string(), membersOpenAllProjects: z.boolean().optional() })
+      .parse(await request.json());
+    return json(await devices.createTeam(token, name, membersOpenAllProjects), 201);
   }
   return null;
 };
@@ -228,7 +236,7 @@ const route = async (auth: Authentication, origin: string, request: Request, pat
     if (!(await devices.rename(bearer(request), id, name))) return json({ error: "Unknown device" }, 404);
     return json({ ok: true });
   }
-  return path.startsWith("/v1/workbenches/") ? workbenchRoute(devices, request, path, accountId) : null;
+  return path.startsWith("/v1/workbenches/") ? workbenchRoute(auth, request, path, accountId) : null;
 };
 
 const workspaceAccessRoute = (auth: Authentication, request: Request, path: string) => {
@@ -291,7 +299,7 @@ export const deviceHttp = async (auth: Authentication, address: string, request:
     );
   } catch (error) {
     if (error instanceof ManagedPackageError) return json({ error: error.message }, error.status);
-    if (error instanceof ProjectRetired) return json({ error: error.message }, 410);
+    if (error instanceof ProjectRefused) return json({ error: error.message }, error.status);
     if (error instanceof TeamMembershipDenied) return json({ error: error.message }, 403);
     if (error instanceof AccountFeatureDenied) return json({ error: error.message }, 403);
     if (error instanceof z.ZodError || error instanceof SyntaxError || error instanceof URIError)

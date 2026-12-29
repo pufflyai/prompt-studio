@@ -20,6 +20,7 @@ import type { ManagedPackageObjects } from "./managed-package-objects";
 import { microsoftSignIn } from "./microsoft-provider";
 import { type NativeLoginAttempt, nativeApprovalId, nativeLoginApproval } from "./native-login-approval";
 import { acknowledgeProjectDeletion, listProjectDeletionJobs } from "./project-deletion";
+import { finishProjectMove, listProjectMoveJobs, startProjectMove } from "./project-move";
 import { readProviderIdentity } from "./provider-identity";
 import { socialProviders } from "./provider-registry";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
@@ -91,6 +92,11 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       jobs: () => listProjectDeletionJobs(connection.db),
       acknowledge: (input: Parameters<typeof acknowledgeProjectDeletion>[1]) =>
         acknowledgeProjectDeletion(connection.db, input),
+    },
+    projectMoves: {
+      jobs: () => listProjectMoveJobs(connection.db),
+      start: (operationId: string) => startProjectMove(connection.db, operationId),
+      finish: (operationId: string) => finishProjectMove(connection.db, operationId),
     },
     handler: auth.handler,
     // The relay origin comes from the manager's own configuration, never from the client.

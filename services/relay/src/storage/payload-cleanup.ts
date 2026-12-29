@@ -2,7 +2,7 @@ import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { connectRelay, RelayTransaction } from "./database";
 import { projectRetirements, syncObjectDeletions, syncStates, syncUpdates } from "./document-schema";
 import type { PayloadObjects } from "./payloads";
-import { tryLockProject } from "./project-access";
+import { createProjectPace, tryLockProject } from "./project-access";
 
 const batchSize = 500;
 
@@ -64,6 +64,7 @@ export const cleanupPayloads = async (
   signal?: AbortSignal,
   legacyOnly = false,
 ) => {
+  const pace = createProjectPace();
   let after = "";
   let firstFailure: { error: unknown } | undefined;
   while (true) {
@@ -108,6 +109,7 @@ export const cleanupPayloads = async (
         signal?.throwIfAborted();
         // The transaction commits completed rows before the provider failure is reported.
         firstFailure ??= failure;
+        if (projectKey) await pace();
       }
     }
     if (keys.length < batchSize) break;
