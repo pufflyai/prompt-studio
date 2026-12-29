@@ -33,7 +33,7 @@ export const canvasPanel = definePlacement({
   mode: workbenchModes.project,
   region: "main",
   mountStrategy: "keep-mounted",
-  item: { kind: "binding", binding: { kinds: [canvasResource.ref], view: canvasView.ref, cardinality: "many" } },
+  item: { kind: "binding", binding: { kinds: [canvasResource.ref], view: canvasView.ref } },
 });
 export const homePage = definePage({
   id: "canvases",

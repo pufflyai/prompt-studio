@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { TreeNode } from "@pstdio/sdk/extensions";
 import extension from "../extension";
-import { canvasPage, canvasPanel, canvasView, homePage } from "./navigation";
+import { canvasPage, canvasPanel, canvasResource, canvasView, homePage } from "./navigation";
 import { resolveCanvasCommand } from "./resource";
 import { testContext, testManifest } from "./test-build";
 
@@ -17,7 +17,7 @@ test("design links open a standalone page and retain resource-specific panel pla
     cardinality: "one",
   });
   expect(canvasPage).toMatchObject({ panelView: canvasPanel.ref });
-  expect(canvasPanel.item).toMatchObject({ kind: "binding", binding: { cardinality: "many" } });
+  expect(canvasPanel.item).toEqual({ kind: "binding", binding: { kinds: [canvasResource.ref], view: canvasView.ref } });
 });
 
 test("the canvas navigation panel exposes each grouped resource on overview and detail pages", async () => {
