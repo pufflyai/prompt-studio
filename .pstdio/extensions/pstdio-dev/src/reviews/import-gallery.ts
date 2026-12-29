@@ -36,6 +36,6 @@ if (import.meta.main) {
   if (!input) throw new Error("Pass the path to the standalone gallery HTML file.");
   const { rows, files } = parseGallery(await Bun.file(input).text());
   const storage = ".pstdio/extension-storage/pstdio.dev";
-  await publish(storage, files, async () => rows);
+  await publish(storage, files, () => rows);
   console.log(`Imported ${rows.length} reviews and ${files.size} screenshots.`);
 }

@@ -2,24 +2,36 @@
 
 This repository-local extension prepares Prompt Studio worktrees, controls isolated development stacks, discovers high-impact issues, and tracks benchmark performance.
 
-## Visual reviews
+## Reviews
 
-Open **Visual reviews** in project navigation. Pick a pull request and use the screenshot labels, Back and Next, or the left and right arrow keys. Choose **Maximize** to inspect the screenshot in a modal. Use the arrow keys to browse while it stays open. Press Escape or choose **Close** to return to the review. Check the source revision before deciding.
+Open **Reviews** in project navigation to see everything that needs a person: PRs that need human approval before merge and open ticket decisions from Planner.
 
-**Approve** records approval for the entire displayed set. **Reject** requires a comment. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
+The queue groups entries into folders. **To review** opens first, with ticket decisions on top, then updated PRs and new ones. After each answer, the queue advances until you see **All caught up**. Open **Changes requested**, **Rejected**, **Approved** or **Implemented** to revisit a PR. The line under the title says why the PR needs approval and which build it shows.
+
+Use **←** and **→** or the arrow buttons to move between entries in a folder. In the carousel, swipe or use the chevrons beside the image counter to change screenshots. Click the image to expand it in a dialog. Press Escape or choose **Close preview** to return.
+
+**Activity** shows the latest changes, decisions and feedback first. An updated PR has new evidence and needs another review. Activity covers the last 10 submissions per PR and the last 10 decisions per evidence set. Older entries may have no date.
+
+**Approve** records approval for the entire displayed evidence. **Request changes** asks for a revision. **Reject** declines the change. Both require a comment. A revised PR returns to **To review** with the earlier feedback in Activity. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. **Approve** also asks the agent session that handed off the review to merge the PR. If that session no longer exists, a new one starts. The other decisions send nothing. None of them changes GitHub or Planner directly. After the merge, the agent marks the review **Implemented**, which closes it to further decisions.
 
 Choose **Open preview** beside the PR to try a live build. Each reviewer signs in to Cloud. Hover over the button to see its deadline in local time. After the deadline, **Preview expired** replaces the button. Screenshots remain available.
 
-### Hand off a visual review
+### Ticket decisions
 
-Before requesting visual review and after each revision, publish just your PR to the shared project. Verify that the screenshots and any preview show the revision you are handing off. Capture each important state with synthetic data. Put a short JSON file and its PNG or JPEG files in a private directory outside the checkout. Paths are relative to the JSON file.
+Open Planner review requests appear in **To review** until someone answers or withdraws them. Answer here or on the ticket: Planner stores the answer either way. Agents create them with `pst pstdio.planner request-review`. Read the current ones with `pst pstdio.dev reviews decisions`.
+
+### Hand off a review
+
+Publish every PR that needs human approval under [004.1.14](../../../documentation/guidance/0004-ci.md#1-finishing-a-pull-request), before you ask for the review and after each revision. Publish just your PR to the shared project. Put a short JSON file and its files in a private directory outside the checkout. Paths are relative to the JSON file.
 
 ```json
 {
   "pr": 123,
   "title": "Expand long replies",
-  "description": "Compare the collapsed reply with the full message.",
+  "description": "Collapsed and expanded replies.",
   "source": "UI Canvas · a1b2c3d4",
+  "reasons": ["visual"],
+  "changes": "The expand button now spans the card.",
   "images": [
     { "label": "Collapsed", "path": "short.png" },
     { "label": "Expanded", "path": "full.png" }
@@ -27,16 +39,22 @@ Before requesting visual review and after each revision, publish just your PR to
 }
 ```
 
+- `reasons` lists why a person must approve: `visual`, `architecture`, `database`, `large` or `benchmark`. Put the main one first, because the queue shows its icon.
+- `images` lists PNG or JPEG screenshots. A `visual` PR needs them. Capture each important state with synthetic data and verify that they show the revision you hand off.
+- `brief` is the path to a Markdown file of up to 20,000 characters. Write one whenever screenshots do not explain the change: what changes, why, the risks, how to undo it and what the reviewer must decide. An entry needs screenshots, a brief or both.
+- `changes` is for revisions. Say what changed in response to feedback, without navigation instructions. It appears in Activity.
+- `previewWorkspaceId` adds a live Cloud preview.
+
 Include a live preview whenever possible, especially for motion, keyboard input and multi-window changes. Reuse a matching, verified Cloud workspace or follow [the Cloud demo skill](../../../extensions/cloud-control/skills/launch-cloud-demo/SKILL.md) and [prepare its tour](../../../documentation/guides/development/0025-preview-tours.md). Verify the flow and add `"previewWorkspaceId": "<Cloud workspace UUID>"` to the JSON. The script asks Cloud Control for the stable signed-in link and deadline. Keep the link in the private project. Never put credentials, invitation links or preview URLs in the JSON, Git, Activity or PRs.
 
-Run both commands from the root of your linked project worktree. Check that the returned source, screenshot count and preview deadline match the handoff.
+Run both commands from the root of your linked project worktree. Check that the returned source, reasons, screenshot count and preview deadline match the handoff.
 
 ```sh
-bun .pstdio/extensions/pstdio-dev/src/visual-reviews/handoff.ts /private/path/review.json
-pst pstdio.dev visual-reviews sync --pr 123
+bun .pstdio/extensions/pstdio-dev/src/reviews/handoff.ts /private/path/review.json
+pst pstdio.dev reviews sync --pr 123
 ```
 
-The script updates the default project gallery under the same lock as bulk imports. If another agent is publishing, wait for that write to finish and retry. The sync command refreshes open galleries. In the [handoff comment](../../../documentation/guidance/0008-planning.md#7-review-handoff-comments), direct the reviewer to **Visual reviews → #123**. If a preview is unavailable, omit `previewWorkspaceId`, publish the screenshots and explain the limitation. Required Cloud checks still apply.
+The script updates the default project gallery under the same lock as bulk imports. If another agent is publishing, wait for that write to finish and retry. The sync command refreshes open galleries. In the [handoff comment](../../../documentation/guidance/0008-planning.md#7-review-handoff-comments), direct the reviewer to **Reviews → #123**. If a preview is unavailable, omit `previewWorkspaceId`, publish the screenshots and explain the limitation. Required Cloud checks still apply.
 
 To renew only the link, run sync, confirm the evidence still matches and use a JSON file with just `pr`, the returned `fingerprint` and the new `previewWorkspaceId`. Run both commands again. Omit the workspace ID in this form to remove a stopped preview. Changing a link keeps existing feedback.
 
@@ -44,17 +62,17 @@ To renew only the link, run sync, confirm the evidence still matches and use a J
 
 Use this only for a complete snapshot. It removes entries and live links absent from the import.
 
-From the project root, import a standalone review gallery and reopen Visual reviews.
+From the project root, import a standalone review gallery and reopen Reviews.
 
 ```sh
-bun .pstdio/extensions/pstdio-dev/src/visual-reviews/import-gallery.ts /path/to/gallery.html
+bun .pstdio/extensions/pstdio-dev/src/reviews/import-gallery.ts /path/to/gallery.html
 ```
 
 The importer reads the embedded JSON on the line `const data=[...],images={...};` without executing the HTML. Each row has the form `[title, prNumber, description, source, ["imageKey|caption"]]`. Each key maps to a PNG or JPEG data URL. The import replaces the displayed list with up to 100 PRs and stores screenshots under `.pstdio/extension-storage/pstdio.dev/visual-reviews/`. Changes to the text, source, or images create a fresh pending review. Identical sets retain their previous decisions. Run `pst pstdio.dev visual-reviews list` to see the current list and feedback.
 
 Each successful import removes obsolete screenshot files. For recovery after an interrupted import, check the process ID in `visual-reviews/gallery.json.import/pid` under that storage directory. Only after confirming that no importer is running, move the leftover `gallery.json.import` directory aside and rerun the import. The existing gallery stays available until its replacement is complete.
 
-For an interactive example using sample data, open **Dev tools → Visual reviews** in UI Canvas.
+For an interactive example using sample data, open **Dev tools → Reviews** in UI Canvas.
 
 ## Welcome tours
 
@@ -210,6 +228,8 @@ The Release Dry Run workflow verifies the next stable candidate at 09:00 and 21:
 Only one repair or escalation session runs at a time, and a session waiting for input still counts. A failed run gets at most one repair session. A newer run, including a rerun that is still going, replaces older failures. When the same job fails three dry runs in a row with a repair after each, the automation starts an escalation session instead. That session changes no code: it files a planner ticket with the evidence and asks the maintainer to decide. Escalated jobs stay with the maintainer until a green dry run ends the red streak: later repairs in that streak leave them alone, and other failing jobs still get repaired. The command needs an authenticated `gh` CLI.
 
 ## Skills
+
+[Hand off a review](skills/hand-off-review/SKILL.md) covers publishing a PR that needs human approval to **Reviews**, acting on feedback and merging after approval.
 
 [Prune tests](skills/prune-tests/SKILL.md) removes duplicate tests and checks that guard no intended behavior. Pass an optional path to limit the review.
 
