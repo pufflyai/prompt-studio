@@ -1,9 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
+import { homePage } from "../helpers/home-loading";
 import { pretendCloud } from "./helpers/cloud-account";
 import { test } from "./helpers/team-feature";
 
 const openPicker = async (page: Page) => {
+  // The first page closes open dialogs when it opens.
+  await expect(homePage(page)).toBeVisible();
   await page.getByRole("button", { name: "Switch project", exact: true }).click();
   return page.getByRole("dialog", { name: "Projects", exact: true });
 };
