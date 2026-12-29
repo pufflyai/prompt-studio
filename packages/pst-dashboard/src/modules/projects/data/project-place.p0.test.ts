@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { AccountStatus } from "@pstdio/sdk/client";
-import { canChangePlace, ownedTeams, projectPlace } from "./project-place";
+import { canChangePlace, ownedTeams, projectMovingTo, projectPlace } from "./project-place";
 
 const team = (accountId: string, role: "owner" | "member", relay = true) => ({
   accountId,
@@ -26,6 +26,14 @@ test("a project is in the team or on the devices where Cloud lists it, and other
     "device",
   ]);
   expect(projectPlace(undefined, "journal")).toBe("device");
+});
+
+test("a project that Cloud still moves stays in its place, on every device of the person", () => {
+  const moving = { ...account, movingProjects: { website: "person", journal: "studio" } } as AccountStatus;
+  const ids = ["website", "journal", "scratchpad"];
+  expect(ids.map((id) => projectMovingTo(moving, id))).toEqual(["you", "studio", undefined]);
+  expect(ids.map((id) => projectPlace(moving, id))).toEqual(["studio", "you", "device"]);
+  expect(projectMovingTo(undefined, "journal")).toBeUndefined();
 });
 
 test("only the owner of a project's team can change its place", () => {
