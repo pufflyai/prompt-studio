@@ -45,7 +45,7 @@ Each matching file must also pass these exclusions, including core files. A test
 
 The final `any-glob-to-any-file` list in [the mapping](../../../.github/labeler.yml#L102) names extension entry points with UI contributions, other declarative view modules and Canvas rendering code by path. Shared JSX components under `utils` count as UI. Update that list when moving a view or adding one outside these naming conventions. Find candidates with `git grep -lE 'define(View|Page)\(' -- 'extensions/*/src/*.ts' '.pstdio/extensions/*/src/*.ts'`.
 
-Check the actual diff for visual effects outside these paths. The workflow classifies filenames and size. It cannot verify human review or demo evidence.
+Check the actual diff for visual effects outside these paths. The workflow classifies filenames and size, and reads the `bug` label. It cannot verify human review or demo evidence.
 
 ## Bug fixes
 
