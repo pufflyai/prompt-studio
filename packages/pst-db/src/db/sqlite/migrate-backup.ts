@@ -12,7 +12,7 @@ import { openFile } from "./open";
 import { restoreLegacy } from "./restore-legacy";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
-import { prepareUploadPaths, relocateUploads, verifyReferences } from "./verify-references";
+import { prepareUploadPaths, relocateHomeFiles, verifyReferences } from "./verify-references";
 
 async function upgrade(source: string, destination: string, ready: string) {
   const legacy = await openPglite(source, pgliteIdentity);
@@ -24,7 +24,7 @@ async function upgrade(source: string, destination: string, ready: string) {
       initialize(target);
       await copySnapshot(legacy, target);
       await verifyReferences(target, destination);
-      await relocateUploads(target, dirname(destination), ready);
+      await relocateHomeFiles(target, dirname(destination), ready);
     } finally {
       target.close(true);
     }
@@ -42,7 +42,7 @@ async function rollback(source: string, destination: string, ready: string) {
     )
       throw Error("Invalid SQLite backup");
     await verifyReferences(sqlite, destination);
-    await relocateUploads(sqlite, dirname(destination), ready);
+    await relocateHomeFiles(sqlite, dirname(destination), ready);
     const legacy = await openLegacy({ path: destination, deferCleanup: true });
     try {
       await restoreLegacy(sqlite, legacy.pglite);

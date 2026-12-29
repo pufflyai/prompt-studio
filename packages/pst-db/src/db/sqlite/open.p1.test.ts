@@ -117,12 +117,21 @@ test("process death releases ownership and only committed WAL entries survive", 
  const {db}=createSqliteDb({path:${JSON.stringify(path)}});
  await sqliteRead(db,sqlite=>{
   sqlite.exec("CREATE TABLE events(seq INTEGER); INSERT INTO events VALUES(1); BEGIN IMMEDIATE; INSERT INTO events VALUES(2)");
-  process.kill(process.pid,"SIGKILL");
+  console.log("uncommitted");
+  setInterval(()=>{},1000);
  });
  `;
-  const child = Bun.spawn([process.execPath, "--no-env-file", "-e", source], { stdout: "ignore", stderr: "inherit" });
-  await child.exited;
-  expect(child.signalCode).toBe("SIGKILL");
+  const child = Bun.spawn([process.execPath, "--no-env-file", "-e", source], { stdout: "pipe", stderr: "inherit" });
+  try {
+    const reader = child.stdout.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain("uncommitted");
+    expect(() => createSqliteDb({ path })).toThrow("in use");
+  } finally {
+    child.kill("SIGKILL");
+    await child.exited;
+  }
+  // Windows reports no POSIX signal. Verify ownership and recovery on every platform.
+  if (process.platform !== "win32") expect(child.signalCode).toBe("SIGKILL");
   const { db } = open(path);
   expect((await db.execute(sql`SELECT seq FROM events`)).rows).toEqual([{ seq: 1 }]);
   expect((await db.execute(sql`PRAGMA integrity_check`)).rows).toEqual([{ integrity_check: "ok" }]);

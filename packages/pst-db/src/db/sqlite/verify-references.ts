@@ -1,7 +1,8 @@
 import type { Database } from "bun:sqlite";
-import { lstat } from "node:fs/promises";
-import { dirname, isAbsolute, join, sep } from "node:path";
+import { lstat, readFile } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import { assetBytePaths, resolveFileStoragePath } from "pst-storage";
 import { createDocumentFiles } from "../../services/extension-storage/document-files";
 import { createRecoveryFiles } from "../../services/extension-storage/recovery-files";
@@ -45,7 +46,8 @@ type Upload = { id: string; project_id: string; storage_path: string; size_bytes
 
 // Managed uploads use absolute paths. Never follow the source row to read or
 // write bytes: it can still name the original installation.
-export async function relocateUploads(db: Database, stage: string, ready: string) {
+export async function relocateHomeFiles(db: Database, stage: string, ready: string) {
+  await relocateExtensions(db, stage, ready);
   const update = db.query("UPDATE files SET storage_path=? WHERE id=?");
   const uploads = db.query<Upload, []>("SELECT id,project_id,storage_path,size_bytes,hash FROM files");
   for (const row of uploads.iterate()) {
@@ -113,5 +115,33 @@ async function verifyAssets(db: Database, path: string) {
     });
     if (stat && (!stat.isFile() || stat.size !== byteLength || (await digest(bytes)) !== sha256))
       throw Error("Asset content mismatch");
+  }
+}
+
+// Only rebind installations shipped inside this home. Never resolve a
+// missing package through the original installation or an external checkout.
+async function relocateExtensions(db: Database, stage: string, ready: string) {
+  type Source = { id: string; extension_id: string; source_path: string };
+  const sources = db.query<Source, []>("SELECT id,extension_id,source_path FROM extensions");
+  const update = db.query("UPDATE extensions SET source_path=? WHERE id=?");
+  for (const row of sources.all()) {
+    const name = basename(row.source_path);
+    const relative = join("extensions", name);
+    if (
+      !isAbsolute(row.source_path) ||
+      !name ||
+      name === "." ||
+      name === ".." ||
+      !row.source_path.endsWith(sep + relative)
+    )
+      throw Error("Backup requires an external extension installation");
+    const manifest = JSON.parse(await readFile(join(stage, relative, "package.json"), "utf8"));
+    if (
+      !manifest.publisher ||
+      !manifest.name ||
+      canonicalExtensionId(`${manifest.publisher}.${manifest.name}`) !== canonicalExtensionId(row.extension_id)
+    )
+      throw Error("Extension package does not match the backup");
+    update.run(join(ready, relative), row.id);
   }
 }

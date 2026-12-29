@@ -197,8 +197,15 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     const data = Buffer.from("source");
     const original = uploads.writeFile("p", "upload", data);
     const readable = await readableFilePath(original, "saved.txt");
+    const installation = join(source, "extensions", "example");
+    await mkdir(installation, { recursive: true });
+    await writeFile(join(installation, "package.json"), JSON.stringify({ name: "records", publisher: "example" }));
     const before = await createDb({ path: file(source) });
     try {
+      await before.pglite.query(
+        "INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,created_at,updated_at) VALUES ('s','example','example.records','Records','local_path',$1,now(),now())",
+        [installation],
+      );
       await before.pglite.query(
         "INSERT INTO files(id,project_id,file_name,file_kind,storage_path,size_bytes,hash,created_at,updated_at) VALUES ('upload','p','saved.txt','text',$1,$2,$3,now(),now())",
         [original, data.length, uploads.computeHash(data)],
@@ -213,6 +220,9 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     const connection = await openWorker({ path: file(next) });
     try {
       await retry(connection.db);
+      expect((await connection.db.execute(sql`SELECT source_path FROM extensions`)).rows).toEqual([
+        { source_path: join(next, "extensions", "example") },
+      ]);
       const upload = (
         await connection.db.execute<{ storage_path: string }>(sql`SELECT storage_path FROM files WHERE id='upload'`)
       ).rows[0]!;
@@ -236,6 +246,9 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     const restored = await createDb({ path: file(legacy) });
     try {
       await retry(restored.db);
+      expect((await restored.pglite.query("SELECT source_path FROM extensions")).rows).toEqual([
+        { source_path: join(legacy, "extensions", "example") },
+      ]);
       const path = (
         await restored.pglite.query<{ storage_path: string }>("SELECT storage_path FROM files WHERE id='upload'")
       ).rows[0]!.storage_path;
