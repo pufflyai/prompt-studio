@@ -1,5 +1,5 @@
 import { Button, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
-import { Check, CircleX, MessageSquareDiff, PackageCheck, Pencil } from "lucide-react";
+import { Check, CircleX, MessageSquareDiff, Pencil } from "lucide-react";
 import { useState } from "react";
 import { commentLimit, type Decision, type FeedbackStatus } from "./types";
 
@@ -133,19 +133,6 @@ export const DecisionForm = (props: Props) => {
               </Button>
             );
           })}
-          <Button
-            size={{ base: "xs", md: "sm" }}
-            variant="outline"
-            aria-label="Implemented"
-            title="Implemented"
-            disabled={saving || !canApprove || decision?.status === "implemented"}
-            onClick={() => save({ status: "implemented" })}
-          >
-            <PackageCheck />
-            <Text as="span" hideBelow="md">
-              Implemented
-            </Text>
-          </Button>
           <Button
             size={{ base: "xs", md: "sm" }}
             loading={saving}

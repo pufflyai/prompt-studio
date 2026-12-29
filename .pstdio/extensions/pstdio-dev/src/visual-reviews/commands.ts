@@ -4,12 +4,29 @@ import { key, listReviews, snapshot } from "./history";
 import { requestMerge } from "./merge";
 import { readPreview } from "./preview";
 import { catalog, decisionFor, imagePath, manifest, screenshot } from "./reviews";
-import { historyLimit, type Review } from "./types";
+import { type Decision, historyLimit, type Review } from "./types";
 
 const gallery = async (ctx: ExtensionContextBase) => {
   const files = ctx.extensionFiles;
   if (!files || !(await files.exists(manifest))) return [];
   return catalog(JSON.parse(await files.readText(manifest)));
+};
+
+const saveDecision = async (ctx: ExtensionContextBase, fingerprint: string, choice: Decision, revision?: string) => {
+  const { records, ids } = ctx.storage.scope({ type: "project" });
+  const recordId = records.id(key(fingerprint));
+  const [current] = await records.readMany([recordId]);
+  const saved = snapshot(current!);
+  if (choice.status === "implemented" && saved.decision?.status !== "approved")
+    throw new Error("Only an approved review can be marked implemented.");
+  const previous = saved.decisions.slice(0, historyLimit - 1);
+  const replace = { ...choice, at: new Date().toISOString(), previous };
+  const committed = await records.commit({
+    operationId: ids.create(),
+    edits: [{ recordId, expectedRevision: revision ?? saved.revision, replace }],
+  });
+  if (committed.state === "refused") throw new Error("Another review was saved. Check it before deciding again.");
+  await ctx.events.emit(reviewsChanged, {});
 };
 
 export const reviewCommands = {
@@ -78,19 +95,21 @@ export const reviewCommands = {
     async run(ctx, { fingerprint, revision, status, comment }) {
       const rows = await gallery(ctx);
       const choice = decisionFor(rows, fingerprint, status, comment);
-      const { records, ids } = ctx.storage.scope({ type: "project" });
-      const recordId = records.id(key(fingerprint));
-      const [current] = await records.readMany([recordId]);
-      const previous = snapshot(current!).decisions.slice(0, historyLimit - 1);
-      const replace = { ...choice, at: new Date().toISOString(), previous };
-      const committed = await records.commit({
-        operationId: ids.create(),
-        edits: [{ recordId, expectedRevision: revision, replace }],
-      });
-      if (committed.state === "refused") throw new Error("Another review was saved. Check it before deciding again.");
-      await ctx.events.emit(reviewsChanged, {});
+      await saveDecision(ctx, fingerprint, choice, revision);
       if (choice.status === "approved") await requestMerge(ctx, rows.find((row) => row.fingerprint === fingerprint)!);
       return choice;
+    },
+  }),
+  "visual-reviews.implemented": defineCommand({
+    id: "visual-reviews.implemented",
+    title: "Mark an approved review implemented after its PR merges",
+    cli: true,
+    params: { pr: params.number({ required: true }) },
+    async run(ctx, { pr }) {
+      const row = (await gallery(ctx)).find((item) => item.pr === pr);
+      if (!row) throw new Error(`No review for PR #${pr}.`);
+      await saveDecision(ctx, row.fingerprint, { status: "implemented" });
+      return { pr, status: "implemented" };
     },
   }),
 };

@@ -35,4 +35,5 @@ Read the comment with `pst pstdio.dev visual-reviews list`. For **Changes reques
    ```
 
 6. Watch the PR until it merges. If the queue removes it, fix the cause and queue it again.
-7. Move the ticket to Done when no work remains. If something blocks the merge, report the blocker on the ticket.
+7. Once it has merged, mark the review implemented with `pst pstdio.dev visual-reviews implemented --pr <number>`. The reviewer has no button for this.
+8. Move the ticket to Done when no work remains. If something blocks the merge, report the blocker on the ticket.

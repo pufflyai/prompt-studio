@@ -189,18 +189,20 @@ export const Gallery = (props: Props) => {
                       onExpand={() => setExpanded(true)}
                     />
                   </Box>
-                  <DecisionForm
-                    fingerprint={review.fingerprint}
-                    draft={drafts[review.pr]}
-                    onDraftChange={(draft) => {
-                      setDrafts((current) => ({ ...current, [review.pr]: draft }));
-                    }}
-                    revision={review.revision}
-                    canApprove={loaded === image.hash}
-                    decision={review.decision}
-                    saving={saving}
-                    onSave={save}
-                  />
+                  {review.decision?.status !== "implemented" && (
+                    <DecisionForm
+                      fingerprint={review.fingerprint}
+                      draft={drafts[review.pr]}
+                      onDraftChange={(draft) => {
+                        setDrafts((current) => ({ ...current, [review.pr]: draft }));
+                      }}
+                      revision={review.revision}
+                      canApprove={loaded === image.hash}
+                      decision={review.decision}
+                      saving={saving}
+                      onSave={save}
+                    />
+                  )}
                   <ReviewActivity events={review.activity} />
                 </Stack>
               </ScrollArea>
