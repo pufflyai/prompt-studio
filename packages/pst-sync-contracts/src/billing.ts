@@ -26,7 +26,7 @@ export const billingStatusSchema = z.strictObject({
 });
 
 /** A page of the payment provider that opens in the browser. */
-export const billingLinkSchema = z.strictObject({ url: z.url() });
+export const billingLinkSchema = z.strictObject({ url: z.url({ protocol: /^https$/ }) });
 export const billingCancellationSchema = z.strictObject({ cancel: z.boolean() });
 
 export type BillingStatus = z.infer<typeof billingStatusSchema>;

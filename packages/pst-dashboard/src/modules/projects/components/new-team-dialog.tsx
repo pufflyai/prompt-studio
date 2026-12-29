@@ -4,36 +4,25 @@ import { AlertMessage, ScopedDialog as Dialog, Portal } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getApiClient } from "@/lib/api";
-import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
+import { createTeam } from "@/shared/cloud/create-team";
 
 interface NewTeamDialogProps {
   login: DeviceLogin;
   onCreated: (teamId: string) => void;
+  /** Set when the Cloud service has payments. The person's own team needs their own subscription. */
+  onNeedsPayment?: (teamId: string) => void;
   onClose: () => void;
 }
 
-/** Everyone in the new team opens every project in it. */
-export const NewTeamDialog = ({ login, onCreated, onClose }: NewTeamDialogProps) => {
+export const NewTeamDialog = ({ login, onCreated, onNeedsPayment, onClose }: NewTeamDialogProps) => {
   const { t } = useTranslation("projects");
   const [name, setName] = useState("");
   const create = useMutation({
     networkMode: "always",
-    async mutationFn() {
-      const { accountId, managerOrigin } = login;
-      const team = await getApiClient().account.createTeam(
-        name.trim(),
-        { accountId, managerOrigin },
-        { membersOpenAllProjects: true },
-      );
-      await getDashboardAccountStatusQuery()
-        .refresh()
-        .catch(() => undefined);
-      return team;
-    },
+    mutationFn: () => createTeam(login, name),
     onSuccess(team) {
-      if (!team.features.relay) return;
-      onCreated(team.accountId);
+      if (!team.features.relay && !onNeedsPayment) return;
+      (team.features.relay ? onCreated : onNeedsPayment)?.(team.accountId);
       onClose();
     },
   });

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
+import { useBilling, useBillingFormat } from "@/shared/cloud/use-billing";
 
 interface InviteDialogProps {
   login: DeviceLogin;
@@ -22,6 +23,10 @@ export const InviteDialog = ({ login, team, projectId, onClose }: InviteDialogPr
   const runtime = getRuntimeCollections();
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState<string>();
+  const { data: plan } = useBilling(login);
+  const { price } = useBillingFormat();
+  const pays = plan?.state === "active" || plan?.state === "late";
+  const seat = pays && plan.lines.find(({ kind }) => kind === "seat");
   const { accountId, managerOrigin } = login;
   const createLink = (reset?: true) =>
     getRuntimeApiClient(runtime).account.writeTeamMembership(
@@ -83,6 +88,19 @@ export const InviteDialog = ({ login, team, projectId, onClose }: InviteDialogPr
                         month: "long",
                       }),
                     })}
+                  </Text>
+                )}
+                {seat && (
+                  <Text textStyle="paragraph/S/regular" color="fg.muted">
+                    {plan.interval === "year"
+                      ? t("invite.costYear", {
+                          defaultValue: "Each person who joins adds {{price}} a year.",
+                          price: price(plan, seat.amount),
+                        })
+                      : t("invite.costMonth", {
+                          defaultValue: "Each person who joins adds {{price}} a month.",
+                          price: price(plan, seat.amount),
+                        })}
                   </Text>
                 )}
                 {error && <AlertMessage compact status="error" title={error.message} />}

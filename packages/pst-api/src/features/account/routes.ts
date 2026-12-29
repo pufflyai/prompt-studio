@@ -8,6 +8,7 @@ import {
   type createNativeAccount,
 } from "../../services/account/native-account";
 import type { AppBindings } from "../../types";
+import { registerBillingRoutes } from "./billing-routes";
 import { registerCloudDeploymentRoutes } from "./cloud-deployment-routes";
 import { enforceDeviceCommandBodyLimit } from "./device-command-body";
 import { registerCloudProjectRoutes } from "./project-cloud-routes";
@@ -176,6 +177,7 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
     async (c) => c.json(await service.status(), 200),
   );
   registerCloudDeploymentRoutes(routes, service.deployment);
+  registerBillingRoutes(routes, service.billing);
   routes.openapi(createRoute({ method: "post", path: "/account/logout", tags, responses }), async (c) =>
     c.json(await service.logout(), 200),
   );

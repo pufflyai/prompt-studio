@@ -11,6 +11,7 @@ import { createCloudDeploymentSettings } from "./cloud-deployment-settings";
 import { createDeviceIdentity } from "./device-identity";
 import { readSignInProviders } from "./manager-client";
 import { createMissingProjectRecovery } from "./missing-project-recovery";
+import { createNativeBilling } from "./native-billing";
 import { type CloudReturn, createNativeCloudReturn } from "./native-cloud-return";
 import { createNativeCloudState } from "./native-cloud-state";
 import { finalizeDeviceLogin } from "./native-device-read";
@@ -276,13 +277,8 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     },
   });
   const refresh = refreshes.refresh;
-  const membership = createNativeTeamMembership({
-    current,
-    call,
-    refresh,
-    localProjectNames: teams.localProjectNames,
-    managed,
-  });
+  const { localProjectNames } = teams;
+  const membership = createNativeTeamMembership({ current, call, refresh, localProjectNames, managed });
   const logout = createNativeLogout({ logins, readLogin, store, refresh });
   const status = () =>
     readNativeStatus({ environment: input.environment, readLogin, logins, store, cloud, catalog, copies });
@@ -302,6 +298,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   return {
     ...catalog,
     deployment,
+    billing: createNativeBilling({ current, call, cloud, refresh }),
     workspaceSession: () => readLogin().then((login) => (login ? workspaceSession(login) : null)),
     workspaceRequest: createNativeWorkspaceRequests({ current, manager: call, shutdown: shutdown.signal }),
     publisherIdentity: createPublisherIdentity(current, call),

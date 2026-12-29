@@ -9,15 +9,17 @@ import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
+import { SubscribeDialog, type SubscribeGoal } from "@/shared/cloud/subscribe-dialog";
+import { useBilling } from "@/shared/cloud/use-billing";
 import {
   canChangePlace,
-  hasCloudAccess,
   isTeamPlace,
   ownedTeams,
   type ProjectPlace,
   useChangePlace,
   useProjectPlace,
 } from "../data/project-place";
+import { CloudAccess } from "./cloud-access";
 import { InviteDialog } from "./invite-dialog";
 import { NewTeamDialog } from "./new-team-dialog";
 import { placeIcon, usePlaceName } from "./place-names";
@@ -62,12 +64,14 @@ const TeamPeople = ({ teamId, login, onInvite }: { teamId: string; login: Device
 interface PlaceMenuProps {
   account: AccountStatus;
   place: ProjectPlace;
+  /** The person can subscribe, so a team without Cloud can be chosen too. */
+  canSubscribe: boolean;
   disabled: boolean;
   onChoose: (place: ProjectPlace) => void;
   onNewTeam: () => void;
 }
 
-const PlaceMenu = ({ account, place, disabled, onChoose, onNewTeam }: PlaceMenuProps) => {
+const PlaceMenu = ({ account, place, canSubscribe, disabled, onChoose, onNewTeam }: PlaceMenuProps) => {
   const { t } = useTranslation("projects");
   const placeName = usePlaceName(account);
   const Icon = placeIcon(place);
@@ -106,7 +110,7 @@ const PlaceMenu = ({ account, place, disabled, onChoose, onNewTeam }: PlaceMenuP
       items={[
         choice("device"),
         choice("you", personal),
-        ...ownedTeams(account).map((team) => choice(team.accountId, team.features.relay)),
+        ...ownedTeams(account).map((team) => choice(team.accountId, team.features.relay || canSubscribe)),
         ...(personal
           ? [
               {
@@ -137,11 +141,25 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const [leaving, setLeaving] = useState<ProjectPlace>();
   const [creatingTeam, setCreatingTeam] = useState(false);
   const [inviting, setInviting] = useState<string>();
+  const [subscribing, setSubscribing] = useState<{ goal: SubscribeGoal; moves: boolean }>();
+  const billing = useBilling(login);
   if (!account) return null;
   const Icon = placeIcon(place);
   const shared = isTeamPlace(place);
-  const moveTo = (to: ProjectPlace) => change.mutate({ projectId, to });
   const owned = ownedTeams(account);
+  const plan = billing.data;
+  const canSubscribe = plan?.state === "none" || plan?.state === "ended";
+  const subscribeFor = (goal: SubscribeGoal, moves = !shared) => setSubscribing({ goal, moves });
+  const moveTo = (to: ProjectPlace) => {
+    const team = owned.find(({ accountId }) => accountId === to);
+    if (team && !team.features.relay) return subscribeFor({ kind: "team", teamId: to }, true);
+    change.mutate({ projectId, to });
+  };
+  // A project that already belongs to a team stays there, unless the person chose to move it.
+  const continueWithTeam = (teamId: string, moves = !shared) => {
+    if (!moves) return setInviting(teamId);
+    change.mutate({ projectId, to: teamId }, { onSuccess: () => setInviting(teamId) });
+  };
   const invitedTeam = owned.find((team) => team.accountId === inviting);
   const staysShared = leaving && isTeamPlace(leaving);
 
@@ -154,6 +172,7 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
         <PlaceMenu
           account={account}
           place={place}
+          canSubscribe={canSubscribe}
           disabled={pending || Boolean(movingTo)}
           // Teammates stop getting changes, so leaving a team asks first.
           onChoose={shared ? setLeaving : moveTo}
@@ -167,11 +186,7 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           </Text>
         </HStack>
       )}
-      {account.cloudProjectsLoaded && !hasCloudAccess(account) && (
-        <Text textStyle="paragraph/S/regular" color="fg.muted">
-          {t("cloudPlace.noAccess", { defaultValue: "Cloud access is not enabled for this account yet." })}
-        </Text>
-      )}
+      <CloudAccess login={login} account={account} place={place} billing={billing} onSubscribe={subscribeFor} />
       {movingTo && (
         <Text role="status" textStyle="paragraph/S/regular" color="fg.muted">
           {t("cloudPlace.moving", { defaultValue: "Moving to {{place}}", place: placeName(movingTo) })}
@@ -225,10 +240,18 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
         <NewTeamDialog
           login={login}
           onClose={() => setCreatingTeam(false)}
-          // A project that already belongs to a team stays there.
-          onCreated={(teamId) => {
-            if (shared) return setInviting(teamId);
-            change.mutate({ projectId, to: teamId }, { onSuccess: () => setInviting(teamId) });
+          onCreated={(teamId) => continueWithTeam(teamId)}
+          onNeedsPayment={canSubscribe ? (teamId) => subscribeFor({ kind: "team", teamId }) : undefined}
+        />
+      )}
+      {subscribing && (
+        <SubscribeDialog
+          login={login}
+          goal={subscribing.goal}
+          onClose={() => setSubscribing(undefined)}
+          onSubscribed={(done) => {
+            if (done.kind === "devices") moveTo("you");
+            if (done.kind === "team" && done.teamId) continueWithTeam(done.teamId, subscribing.moves);
           }}
         />
       )}

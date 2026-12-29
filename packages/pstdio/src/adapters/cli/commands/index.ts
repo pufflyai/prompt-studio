@@ -1,3 +1,4 @@
+import { accountCommand } from "./account";
 import * as agentsCommand from "./agents";
 import * as closeCommand from "./close";
 import cloudDeploymentCommand from "./cloud-deployment";
@@ -21,6 +22,7 @@ import * as workbenchCommand from "./workbench";
 import * as workspaceCommand from "./workspace";
 
 export const topLevelCommandModules = [
+  accountCommand,
   agentsCommand,
   closeCommand,
   cloudDeploymentCommand,

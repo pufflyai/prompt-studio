@@ -1,12 +1,13 @@
 import { Avatar, HStack, Stack, Text } from "@chakra-ui/react";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { ReadErrorRecovery } from "@pstdio/ui";
-import { Cloud, CloudOff, KeyRound, RefreshCw } from "lucide-react";
+import { Cloud, CloudAlert, CloudOff, KeyRound, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
+import { useBilling } from "@/shared/cloud/use-billing";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
-import { isTeamPlace, useProjectPlace } from "../data/project-place";
+import { hasCloudAccess, isTeamPlace, useProjectPlace } from "../data/project-place";
 import { CloudPopover } from "./cloud-popover";
 import { CloudProjectPlace } from "./cloud-project-place";
 import {
@@ -19,17 +20,31 @@ import {
 import { CloudSignIn, isSignedIn } from "./cloud-sign-in";
 import { usePlaceName } from "./place-names";
 
+const labelStaleMs = 60 * 60 * 1000;
+
 const useWidgetStatus = (projectId: string): CloudStatusPresentation => {
   const { t } = useTranslation("projects");
   const { account, place, pending, movingTo } = useProjectPlace(projectId);
   const placeName = usePlaceName(account);
   const sync = useCloudProjectStatus(projectId);
   const presentation = useCloudStatusPresentation(sync);
+  // Opening the item reads this again. Here it only tells a payer that a payment failed.
+  const { data: plan } = useBilling(isSignedIn(account) ? (account?.login ?? undefined) : undefined, {
+    staleTime: labelStaleMs,
+  });
   if (!account) return { label: t("cloudWidget.cloud", { defaultValue: "Cloud" }), icon: Cloud, color: "fg.muted" };
   if (account.loginAttempt?.status === "pending")
     return { label: t("cloudWidget.signingIn", { defaultValue: "Signing in…" }), icon: Cloud, color: "fg.muted" };
   if (!isSignedIn(account))
     return { label: t("cloudWidget.signIn", { defaultValue: "Sign in" }), icon: KeyRound, color: "fg.muted" };
+  if (plan?.state === "late")
+    return {
+      label: t("plan.paymentFailed", { defaultValue: "Payment failed" }),
+      icon: CloudAlert,
+      color: "fg.warning",
+    };
+  if (place !== "device" && account.cloudProjectsLoaded && !hasCloudAccess(account))
+    return { label: t("cloudWidget.paused", { defaultValue: "Paused" }), icon: CloudAlert, color: "fg.warning" };
   if (movingTo || (pending && place !== "device"))
     return { label: t("cloudStatus.syncing", { defaultValue: "Syncing" }), icon: RefreshCw, color: "fg.info" };
   if (place === "device")

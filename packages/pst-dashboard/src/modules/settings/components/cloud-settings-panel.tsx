@@ -16,9 +16,11 @@ import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
+import { useBilling } from "@/shared/cloud/use-billing";
 import { useCloudSignIn } from "@/shared/cloud/use-cloud-sign-in";
 import { useTeamsEnabled } from "@/shared/settings/synced-settings";
 import { CloudDevices } from "./cloud-devices";
+import { CloudPlan } from "./cloud-plan";
 import { CloudProjectControls } from "./cloud-project-controls";
 
 const CloudManagerSettings = ({
@@ -93,6 +95,7 @@ const CloudConnectedSettings = ({ account, projectId }: { account?: AccountStatu
   const { t } = useTranslation("settings");
   const teamsEnabled = useTeamsEnabled();
   const login = account?.login;
+  const { data: plan } = useBilling(login ?? undefined, { enabled: teamsEnabled && !account?.signInRequired });
   if (!account || !login || account.signInRequired) return null;
   const teamId = projectId && (account.teamProjectOwners?.[projectId] ?? account.teamProjects?.[projectId]);
   const isMember = account.teamAccounts?.some((team) => team.accountId === teamId && team.role === "member");
@@ -101,11 +104,12 @@ const CloudConnectedSettings = ({ account, projectId }: { account?: AccountStatu
   const sessionKey = JSON.stringify([login.managerOrigin, login.accountId, login.deviceId]);
   return (
     <>
-      {account.features?.relay === false && (
+      {account.features?.relay === false && !plan && (
         <Text textStyle="paragraph/S/regular" color="fg.muted">
           {t("cloud.noAccess", { defaultValue: "Cloud sync is coming soon for this account." })}
         </Text>
       )}
+      {teamsEnabled && <CloudPlan key={`plan:${sessionKey}`} login={login} account={account} />}
       {projectId && showProject && (
         <CloudProjectControls key={`${sessionKey}:${projectId}`} projectId={projectId} account={account} />
       )}

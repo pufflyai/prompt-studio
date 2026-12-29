@@ -5,6 +5,7 @@ import {
   type AccountLoginStatus,
   type AccountSignInProvider,
   type AccountStatus,
+  type BillingStatus,
   type CloudDeploymentSelection,
   type CloudDeploymentStatus,
   type CloudProjectCatalog,
@@ -36,6 +37,7 @@ export type {
   AccountDevice,
   AccountSignInProvider,
   AccountStatus,
+  BillingStatus,
   CloudDeploymentSelection,
   CloudDeploymentStatus,
   DeviceLogin,
@@ -134,6 +136,22 @@ export const createAccountClient = (request: RequestFn) => {
     /** Cancels a pending sign-in. A sign-in that already completed stays complete. */
     cancelLogin: (id: string) =>
       request<Ok & { status: Exclude<AccountLoginStatus, "pending"> }>(login(id), { method: "DELETE" }),
+    billing: {
+      /** The subscription of the signed-in person. Null means that the Cloud service has no payments. */
+      status: (options?: AccountReadOptions & { expected?: AccountReadIdentity }) =>
+        request<BillingStatus | null>(`/v1/account/billing${expectedIdentityQuery(options?.expected)}`, {
+          signal: options?.signal,
+        }),
+      /** Creates a payment page for a new subscription, or for a payment that failed. */
+      checkout: (expected?: AccountReadIdentity) =>
+        request<{ url: string }>("/v1/account/billing/checkout", { method: "POST", body: { expected } }),
+      /** Creates a page for the payment method and the invoices. */
+      portal: (expected?: AccountReadIdentity) =>
+        request<{ url: string }>("/v1/account/billing/portal", { method: "POST", body: { expected } }),
+      /** Ends the subscription at the end of the paid time, or keeps it. */
+      setCancellation: (cancel: boolean, expected?: AccountReadIdentity) =>
+        request<BillingStatus>("/v1/account/billing/cancellation", { method: "POST", body: { cancel, expected } }),
+    },
     teams: (options?: AccountReadOptions) => request<TeamAccount[]>("/v1/account/teams", options),
     createTeam: (name: string, expected?: AccountReadIdentity, options?: CreateTeamOptions) =>
       request<TeamAccount>("/v1/account/teams", { method: "POST", body: { name, expected, options } }),
