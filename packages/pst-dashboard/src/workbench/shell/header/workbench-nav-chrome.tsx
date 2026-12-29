@@ -21,6 +21,7 @@ import { WorkbenchContentHeader } from "./content-header";
 import { ControlSlot, useControlSlot } from "./control-slot";
 import { WorkbenchHeaderActions } from "./header-actions";
 import { PageLocation } from "./page-location";
+import { useShowsPageLocation } from "./use-page-location";
 import { useSingleHeader } from "./use-single-header";
 import { WorkbenchPresence } from "./workbench-presence";
 
@@ -126,7 +127,7 @@ const HeaderLocation = (props: HeaderLocationProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasNav, hasMainHeader, fullscreen, history } = props;
   const chrome = useModeChrome(workbench, "nav");
-  const ownLocation = chrome === undefined && !fullscreen;
+  const ownLocation = useShowsPageLocation(workbench);
   const showNav = hasNav && !fullscreen;
   const leading = (
     <Box display={ownLocation ? "contents" : "none"}>

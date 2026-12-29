@@ -131,3 +131,41 @@ test("a tab lists what its view offers for itself, without the resource's action
   expect(createWorkbenchViewMenu(workbench, placement).map(({ label }) => label)).toEqual(["create", "tidy"]);
   expect(createWorkbenchViewMenu(workbench, undefined)).toEqual([]);
 });
+
+test("the menu follows an action's conditions on the view's resource", () => {
+  const workbench = createWorkbench();
+  const action = (id: string, conditions: object = {}) => ({
+    kind: "action" as const,
+    placement: "menu" as const,
+    command: { kind: "command" as const, id },
+    subject: "view" as const,
+    layout: ["label" as const],
+    ...conditions,
+  });
+  for (const id of ["always", "draft", "locked"])
+    workbench.commands.registerCommand({ id: `notes.command.${id}`, label: id }, { execute() {} });
+  const isDraft = { metadata: { draft: true } };
+  const children = [action("always"), action("draft", { when: isDraft }), action("locked", { disabledWhen: isDraft })];
+  workbench.views.registerView({
+    id: "notes.view.editor",
+    title: "Editor",
+    content: { extensionId: "notes", children: [...children, { kind: "body" }] },
+    body: { kind: "react", render: () => null },
+  });
+  const menu = (draft: boolean) =>
+    createWorkbenchViewMenu(workbench, {
+      widgetId: "tab",
+      contributionId: "slot",
+      viewId: "notes.view.editor",
+      resource: { type: "note", id: "one", extensionId: "notes", metadata: { draft } },
+    }).map(({ label, isDisabled }) => [label, Boolean(isDisabled)]);
+  expect(menu(true)).toEqual([
+    ["always", false],
+    ["draft", false],
+    ["locked", true],
+  ]);
+  expect(menu(false)).toEqual([
+    ["always", false],
+    ["locked", false],
+  ]);
+});

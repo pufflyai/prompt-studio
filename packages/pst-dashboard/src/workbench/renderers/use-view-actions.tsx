@@ -3,16 +3,13 @@ import { ActionLayout, Tooltip } from "@pstdio/ui";
 import type { ResourceRef, WorkbenchPanelRenderInput } from "../model";
 import { createMenuItems } from "../shell/menus/command-menu-items";
 import { useWorkbenchStore } from "../shell/shared/use-workbench-store";
-import { viewActions } from "./view-actions";
+import { resolveViewResource, viewActions } from "./view-actions";
 
 /** The resource a view shows now, with pending changes applied. */
 export const useViewResource = ({ workbench, instance }: WorkbenchPanelRenderInput) => {
   "use no memo";
   useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
-  const subject = instance.resource;
-  const kind = subject && workbench.resources.getKind(subject.type, subject.extensionId);
-  const current = kind?.resolve && subject ? kind.resolve(subject) : subject;
-  return current && workbench.resources.preview.resolve(current);
+  return resolveViewResource(workbench, instance.resource);
 };
 
 /** Buttons for a view's actions, keyed by the element that declares them. An icon stands for its action unless it is primary. */
