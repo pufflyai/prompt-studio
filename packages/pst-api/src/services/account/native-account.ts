@@ -81,6 +81,7 @@ const readNativeStatus = async (input: {
     ...cloud.teamStatus(login),
     ...(bindings.length > 0 && {
       teamProjectOwners: Object.fromEntries(bindings.map(({ projectId, accountId }) => [projectId, accountId])),
+      ...(login && !cloud.teamsRead(login) && { teamProjectsLoaded: false }),
     }),
     ...(loginAttempt && { loginAttempt }),
   };

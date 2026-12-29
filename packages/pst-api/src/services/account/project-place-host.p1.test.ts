@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createNativeAccount } from "./native-account";
 import { createAccountHostFixture } from "./native-host.fixture";
 import { createNativeStore } from "./native-store";
 import { createProjectCopyStore } from "./project-copy-store";
@@ -151,4 +152,32 @@ test.each([["/v1/teams"], ["studio"]])("a moved project keeps syncing while %s c
   rosters = { person: [], studio: [] };
   await host.account.refresh();
   expect(host.synced()).toEqual([]);
+});
+
+test("a shared project is known to be a team's before that team has answered", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  await host.account.moveProject(id, "studio");
+  rosters.studio = [{ workbenchId: id, grantId: "grant" }];
+  await host.account.refresh();
+  expect((await host.account.status()).teamProjectsLoaded).toBeUndefined();
+
+  unreadable = ["studio"];
+  const restarted = createNativeAccount({
+    file: host.file,
+    environment: host.deps.environmentService,
+    projects: host.projects,
+  });
+  await restarted.refresh();
+  expect(await restarted.status()).toMatchObject({
+    cloudProjectsLoaded: true,
+    teamProjects: {},
+    teamProjectOwners: { [id]: "studio" },
+    teamProjectsLoaded: false,
+  });
+  unreadable = [];
+  await restarted.refresh();
+  const status = await restarted.status();
+  expect(status.teamProjects).toEqual({ [id]: "studio" });
+  expect(status.teamProjectsLoaded).toBeUndefined();
+  await restarted.close();
 });

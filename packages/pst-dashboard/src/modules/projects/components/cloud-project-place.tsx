@@ -2,7 +2,7 @@ import { Avatar, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus, DeviceLogin } from "@pstdio/sdk/client";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import { AlertMessage, DeleteConfirmationModal, SearchableMenu, Tooltip } from "@pstdio/ui";
+import { AlertMessage, SearchableMenu, Tooltip } from "@pstdio/ui";
 import { ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import {
   useChangePlace,
   useProjectPlace,
 } from "../data/project-place";
+import { LeavePlace } from "./leave-place";
 import { NewTeamDialog } from "./new-team-dialog";
 import { placeIcon, usePlaceName } from "./place-names";
 
@@ -41,7 +42,7 @@ const TeamPeople = ({ teamId, login }: { teamId: string; login: DeviceLogin }) =
     <HStack gap="2xs" flexWrap="wrap">
       {people.map((person) => (
         <Tooltip key={person.userId} content={person.name}>
-          <Avatar.Root size="2xs">
+          <Avatar.Root size="2xs" role="img" aria-label={person.name}>
             <Avatar.Fallback name={person.name} />
           </Avatar.Root>
         </Tooltip>
@@ -131,7 +132,8 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const Icon = placeIcon(place);
   const shared = isTeamPlace(place);
   const moveTo = (to: ProjectPlace) => change.mutate({ projectId, to });
-  const staysShared = leaving && isTeamPlace(leaving);
+  // Everybody else stops getting changes, so this asks first.
+  const choose = (to: ProjectPlace) => (shared || to === "device" ? setLeaving(to) : moveTo(to));
 
   return (
     <Stack gap="xs" w="full">
@@ -143,8 +145,7 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           account={account}
           place={place}
           disabled={pending || Boolean(movingTo)}
-          // Teammates stop getting changes, so leaving a team asks first.
-          onChoose={shared ? setLeaving : moveTo}
+          onChoose={choose}
           onNewTeam={() => setCreatingTeam(true)}
         />
       ) : (
@@ -168,38 +169,16 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
       {error && <AlertMessage compact status="error" title={error.message} />}
       {shared && <TeamPeople key={place} teamId={place} login={login} />}
       {leaving && (
-        <DeleteConfirmationModal
-          open
+        <LeavePlace
+          projectName={projectName}
+          from={place}
+          to={leaving}
+          placeName={placeName}
+          onConfirm={() => moveTo(leaving)}
           onClose={() => setLeaving(undefined)}
-          onDelete={() => moveTo(leaving)}
-          headline={
-            staysShared
-              ? t("cloudPlace.confirmMove", {
-                  defaultValue: "Move {{name}} to {{place}}?",
-                  name: projectName,
-                  place: placeName(leaving),
-                })
-              : t("cloudPlace.confirmStop", { defaultValue: "Stop sharing {{name}}?", name: projectName })
-          }
-          notificationText={t("cloudPlace.leaveEffect", {
-            defaultValue: "{{team}} stops getting changes. Everyone keeps the copy they have.",
-            team: placeName(place),
-          })}
-          buttonText={
-            staysShared
-              ? t("cloudPlace.move", { defaultValue: "Move" })
-              : t("cloudPlace.stop", { defaultValue: "Stop sharing" })
-          }
         />
       )}
-      {creatingTeam && (
-        <NewTeamDialog
-          login={login}
-          onClose={() => setCreatingTeam(false)}
-          // A project that already belongs to a team stays there.
-          onCreated={(teamId) => !shared && moveTo(teamId)}
-        />
-      )}
+      {creatingTeam && <NewTeamDialog login={login} onClose={() => setCreatingTeam(false)} onCreated={choose} />}
     </Stack>
   );
 };

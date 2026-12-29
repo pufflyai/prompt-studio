@@ -19,6 +19,8 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
   const state = {
     signedIn: input.signedIn,
     access: true,
+    /** False while the service cannot be reached after the app started. */
+    reachable: true,
     loginAttempt: undefined as { id: string; status: "pending" | "complete" } | undefined,
     teams: [] as PretendTeam[],
     /** "you", or the account ID of a team. */
@@ -42,12 +44,12 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
         }
       : null,
     loginAttempt: state.loginAttempt,
-    features: state.signedIn ? { relay: state.access } : null,
-    cloudProjectsLoaded: true,
+    features: state.signedIn && state.reachable ? { relay: state.access } : null,
+    cloudProjectsLoaded: state.reachable,
     cloudProjects: inPlace((place) => place === "you").map(([id]) => id),
-    teamProjects: Object.fromEntries(inPlace((place) => place !== "you")),
+    teamProjects: !state.reachable ? undefined : Object.fromEntries(inPlace((place) => place !== "you")),
     teamProjectOwners: Object.fromEntries(inPlace((place) => place !== "you")),
-    teamAccounts: state.signedIn ? state.teams.map(teamAccount) : [],
+    teamAccounts: state.signedIn && state.reachable ? state.teams.map(teamAccount) : [],
   });
   const catalog = (scope: string) => ({
     account: { accountId: scope, managerOrigin },
@@ -81,7 +83,11 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       { userId: "morgan", name: "Morgan Lee", role: "member" },
     ],
     "POST /teams": ({ name }) => {
-      const team: PretendTeam = { accountId: "new-team", name, role: "owner" };
+      const team: PretendTeam = {
+        accountId: state.teams.length ? `team-${state.teams.length + 1}` : "new-team",
+        name,
+        role: "owner",
+      };
       state.teams.push(team);
       return teamAccount(team);
     },

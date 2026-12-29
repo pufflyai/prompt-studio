@@ -1,4 +1,5 @@
 import { Stack } from "@chakra-ui/react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -37,6 +38,15 @@ const CloudStatusDetails = ({ ctx, projectId }: { ctx: WorkbenchModuleContext; p
   );
 };
 
+/** The browser keeps one status bar item for all projects, so its content follows the open one. */
+const OpenProject = ({ ctx, render }: { ctx: WorkbenchModuleContext; render: (projectId: string) => ReactNode }) => {
+  const projectId = useSyncExternalStore(
+    (changed) => subscribeDashboardSelectedProject(ctx, changed),
+    () => getDashboardSelectedProjectId(ctx),
+  );
+  return projectId ? render(projectId) : null;
+};
+
 /**
  * With Teams on, the item is where a person signs in and chooses where a project syncs, so every project has it.
  * With Teams off, it only reports on projects that sync.
@@ -50,16 +60,13 @@ const cloudItemViews = (projectId?: string) => {
 };
 
 export const registerProjectCloudStatus = (ctx: WorkbenchModuleContext) => {
-  const register = (id: string, title: string, render: (projectId: string) => React.ReactNode) =>
+  const register = (id: string, title: string, render: (projectId: string) => ReactNode) =>
     ctx.views.registerView({
       id,
       title,
       body: {
         kind: "react",
-        render: () => {
-          const projectId = getDashboardSelectedProjectId(ctx);
-          return projectId && render(projectId);
-        },
+        render: () => <OpenProject ctx={ctx} render={render} />,
       },
     });
   register(viewId, "Cloud sync", (id) => <CloudStatus projectId={id} />);

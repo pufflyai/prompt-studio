@@ -39,6 +39,8 @@ export const createNativeCloudState = () => {
   let online = false;
   /** Set while the last refresh could not read every team, with the downloads that were running before it. */
   let unfinished: Follow | undefined;
+  /** False until every team answered once for this account. */
+  let teamsRead = false;
   const scopesFor = (login: DeviceLogin | null) =>
     [personal, ...teams.values()].filter(
       (snapshot): snapshot is CloudRoster => snapshot !== undefined && matchesManagerLogin(snapshot, login),
@@ -47,6 +49,7 @@ export const createNativeCloudState = () => {
     personal = undefined;
     teamAccounts = [];
     teams.clear();
+    teamsRead = false;
     unfinished = undefined;
   };
 
@@ -98,6 +101,7 @@ export const createNativeCloudState = () => {
       teamAccounts = listed;
     }
     const complete = reads?.every((read) => read.complete);
+    teamsRead = complete ?? false;
     unfinished = complete ? undefined : follow;
     if (!complete) keepDeparted(before);
   };
@@ -116,6 +120,7 @@ export const createNativeCloudState = () => {
     },
     projectsFor: (login: DeviceLogin | null) =>
       matchesManagerLogin(personal, login) ? scopesFor(login).flatMap(({ ids }) => ids) : undefined,
+    teamsRead: (login: DeviceLogin | null) => teamsRead && matchesManagerLogin(personal, login),
     teamStatus(login: DeviceLogin | null) {
       if (!matchesManagerLogin(personal, login) || !teamAccounts.length) return {};
       return {

@@ -55,6 +55,7 @@ export const getProjectCreation = createRuntimeState((owner) => {
     path: string,
     teamAccountId?: string,
     onSetupAvailable?: (project: ProjectReceipt) => void,
+    yourDevices?: boolean,
   ): Promise<ProjectReceipt> => {
     const subject = operationSubject("project", "open-folder", path);
     const snapshot = operations.getSnapshot();
@@ -85,6 +86,7 @@ export const getProjectCreation = createRuntimeState((owner) => {
         sourceCommand: {
           id: dashboardCommandIds.createProject,
           ...(teamAccountId && { args: { teamAccountId } }),
+          ...(yourDevices && { args: { yourDevices } }),
         },
         title: "Open project folder",
         intent: path,
