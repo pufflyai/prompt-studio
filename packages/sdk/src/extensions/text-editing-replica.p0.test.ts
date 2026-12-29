@@ -16,7 +16,7 @@ const fixture = () => {
   const replica = createTextEditingReplica(
     snapshot(),
     (context) => contexts.push(context()),
-    () => true,
+    (incoming) => !incoming.editable,
   );
   return {
     host,
@@ -105,7 +105,7 @@ test("a refused receive leaves the live document untouched and can be received a
     () => {
       if (refuse) throw new Error("drain refused");
     },
-    () => true,
+    (incoming) => !incoming.editable,
   );
   try {
     host.getText("content").insert(0, "peer ");

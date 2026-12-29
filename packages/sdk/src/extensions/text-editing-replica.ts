@@ -51,16 +51,16 @@ const changesText = (document: Y.Doc, snapshot: TextReplicaSnapshot) => {
 
 /** All callbacks retain their ingress barrier; metadata distinguishes pure receipts from incoming edits. */
 export const createTextEditingReplica = (
-  initial: TextReplicaSnapshot & { editable: boolean },
+  initial: TextReplicaSnapshot & { editable: boolean; accessVersion?: number },
   beforeReceive: (context: () => TextEditingReceiveContext) => void,
-  editable: () => boolean,
+  editableChanged: (snapshot: typeof initial) => boolean,
 ) => {
   const replica = createTextReplica(initial);
   const before = (snapshot: typeof initial) => {
     const historyChanged = snapshot.seedId !== initial.seedId;
     beforeReceive(() => ({
       historyChanged,
-      editableChanged: snapshot.editable !== editable(),
+      editableChanged: editableChanged(snapshot),
       textChanged: historyChanged || changesText(replica.document, snapshot),
     }));
   };
