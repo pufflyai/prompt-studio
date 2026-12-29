@@ -59,7 +59,7 @@ pst projects create "Studio Notes" --path /path/to/new-folder --team <team-accou
 pst projects list --team <team-account-id>
 ```
 
-The team owns a newly created project. Choosing a folder that already has a project moves that project to the team. Your other signed-in devices can discover the team project using the same account ID.
+The team owns a newly created project. Choosing a folder that already has a project moves that project to the team. If another team has the project, the command refuses; use `pst projects share`. Your other signed-in devices can discover the team project using the same account ID.
 
 `pst projects share <project-id> --team <team-account-id>` moves an existing project to a team you own. It keeps its ID, history, files and agent sessions, and your other devices follow. Your personal data in the project stays private to you.
 

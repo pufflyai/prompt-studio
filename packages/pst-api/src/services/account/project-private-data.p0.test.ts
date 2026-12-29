@@ -140,6 +140,25 @@ test("owner export freezes competing writes and preserves data until explicit de
   }
 });
 
+test("a refused share only undoes its own seal", async () => {
+  const f = await fixture();
+  const write = () => f.data.storage("project", "example.private").write("owner", "text");
+  try {
+    for (const decide of [f.data.export, f.data.delete]) {
+      await f.data.seal("project");
+      await decide("project", true);
+      await f.data.unseal("project");
+      await expect(write()).rejects.toThrow("independently local");
+      await rm(f.privateRoot, { recursive: true });
+    }
+    await f.data.seal("project");
+    await f.data.unseal("project");
+    await write();
+  } finally {
+    await f.close();
+  }
+});
+
 test("owner export keeps saved entries available after an interrupted first write", async () => {
   const f = await fixture();
   try {
