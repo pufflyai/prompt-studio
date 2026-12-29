@@ -128,6 +128,28 @@ test("a move that did not start can be changed or cancelled", async () => {
   }
 });
 
+test("a project cannot stop syncing while the relay moves it", async () => {
+  const { owner, manager, send, ask, job, step, createTeam, close } = open();
+  try {
+    const device = await connectDevice(owner, await provisionAccount(owner), "leaving");
+    await manager.devices.keys(device.token, "leaving");
+    const team = await createTeam(device.token);
+    await ask(device.token, "leaving", team);
+    const { operationId } = (await job("leaving"))!;
+    expect(await step(operationId, "start")).toBe(true);
+    const refused = await send("/v1/workbenches/leaving/remove", device.token, {});
+    expect(refused).toMatchObject({ status: 409 });
+    expect(await manager.devices.workbenches(device.token)).toEqual([{ workbenchId: "leaving" }]);
+
+    expect(await step(operationId, "finish")).toBe(true);
+    const remove = `/v1/workbenches/leaving/remove?accountId=${team}`;
+    expect((await send(remove, device.token, {})).status).toBe(200);
+    expect(await manager.devices.workbenches(device.token, team)).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
 test("deleting a moved project permanently ends its identity in every place", async () => {
   const { owner, send, move, createTeam, close } = open();
   try {
