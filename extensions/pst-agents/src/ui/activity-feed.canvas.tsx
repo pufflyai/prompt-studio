@@ -39,12 +39,13 @@ const changes = Array.from({ length: 40 }, (_, index) => ({
 export const ReplyAboveChanges = () => <Feed />;
 
 /** The Planner changes load a second after you reply. Your message stays where it is. */
-export const ChangesAfterReply = () => <Feed loaded={0} />;
+export const ChangesAfterReply = () => <Feed initial={[]} />;
 
-/** The same when the list already ends with a change. */
-export const MoreChangesAfterReply = () => <Feed loaded={1} />;
+/** The same when the first or the last change was already there. */
+export const NewerChangesAfterReply = () => <Feed initial={changes.slice(0, 1)} />;
+export const OlderChangesAfterReply = () => <Feed initial={changes.slice(-1)} />;
 
-function Feed({ loaded: initial = changes.length }: { loaded?: number }) {
+function Feed({ initial = changes }: { initial?: typeof changes }) {
   const [loaded, setLoaded] = useState(initial);
   const [items, setItems] = useState(saved);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -52,7 +53,7 @@ function Feed({ loaded: initial = changes.length }: { loaded?: number }) {
   const [sentKey, setSentKey] = useState<string>();
   return (
     <>
-      {initial < changes.length && (
+      {initial !== changes && (
         <Button position="fixed" top="sm" right="md" zIndex="3" size="xs" onClick={() => setThread("tickets")}>
           Open a conversation
         </Button>
@@ -63,7 +64,7 @@ function Feed({ loaded: initial = changes.length }: { loaded?: number }) {
         name="Supervisor"
         items={thread ? items.filter((item) => item.threadId === thread) : items}
         queryThread={thread}
-        sessionActions={thread ? [] : changes.slice(0, loaded)}
+        sessionActions={thread ? [] : loaded}
         sentKey={sentKey}
         upcoming={[]}
         drafts={drafts}
@@ -79,7 +80,7 @@ function Feed({ loaded: initial = changes.length }: { loaded?: number }) {
           setSentKey(id);
           // A delivered message is saved without the key it was sent with.
           setTimeout(() => setItems((current) => current.map((item) => ({ ...item, sendKey: undefined }))), 500);
-          setTimeout(() => setLoaded(changes.length), 1000);
+          setTimeout(() => setLoaded(changes), 1000);
         }}
         onCancelUpcoming={() => undefined}
         onThread={setThread}
