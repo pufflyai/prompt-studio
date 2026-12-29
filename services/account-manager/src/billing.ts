@@ -7,6 +7,7 @@ import { accounts, subscriptions, teamMembers } from "./schema";
 /** The request makes no sense for the subscription as it is now. */
 export class BillingRefused extends Error {}
 
+const alreadyPaid = "This account already has a subscription";
 const graceDays = 14;
 const pauseAfterFailure = sql`now() + make_interval(days => ${graceDays})`;
 
@@ -68,7 +69,9 @@ export const createBilling = (
   const customer = async (accountId: string) => {
     const known = await stored(accountId);
     if (known) return known.customerId;
-    const customerId = await provider.createCustomer(accountId, (await readProfile(db, accountId))?.email);
+    const customerId =
+      (await provider.findCustomer(accountId)) ??
+      (await provider.createCustomer(accountId, (await readProfile(db, accountId))?.email));
     await db
       .insert(subscriptions)
       .values({ accountId, customerId })
@@ -115,9 +118,12 @@ export const createBilling = (
     async checkout(accountId: string) {
       const customerId = await customer(accountId);
       const found = await read(accountId, customerId);
-      if (found?.state === "active") throw new BillingRefused("This account already has a subscription");
+      if (found?.state === "active") throw new BillingRefused(alreadyPaid);
       if (found?.state === "late") return { url: await provider.portal(customerId, returnUrl) };
-      return { url: await provider.checkout(customerId, await countPeople(db, accountId), returnUrl) };
+      const url = await provider.checkout(customerId, await countPeople(db, accountId), returnUrl);
+      // An earlier page can be paid until the new one replaces it.
+      if ((await read(accountId, customerId))?.state === "active") throw new BillingRefused(alreadyPaid);
+      return { url };
     },
     async portal(accountId: string) {
       const row = await stored(accountId);
@@ -178,15 +184,22 @@ const minuteMs = 60_000;
 const minutesPerFullRead = 60;
 
 /** Keeps the provider and this service equal in the background. */
-export const startBillingSync = (billing: Billing, failed: () => void) => {
-  let minutes = 0;
+export const startBillingSync = (
+  billing: Pick<Billing, "readAll" | "sendSeats">,
+  failed: () => void,
+  everyMs = minuteMs,
+) => {
+  let minutesLeft = 0;
   let running = Promise.resolve();
   let busy = false;
   const tick = async () => {
-    const all = minutes % minutesPerFullRead === 0;
-    minutes += 1;
+    minutesLeft -= 1;
     try {
-      if (all) await billing.readAll();
+      if (minutesLeft < 0) {
+        // A failed read is tried again after a minute.
+        await billing.readAll();
+        minutesLeft = minutesPerFullRead - 1;
+      }
       await billing.sendSeats();
     } catch (error) {
       failed();
@@ -201,7 +214,7 @@ export const startBillingSync = (billing: Billing, failed: () => void) => {
     });
   };
   run();
-  const timer = setInterval(run, minuteMs);
+  const timer = setInterval(run, everyMs);
   return async () => {
     clearInterval(timer);
     await running;

@@ -57,7 +57,8 @@ Payments work only in Stripe's test mode until Teams launches. The manager refus
 1. In Stripe's test mode, create a product with a monthly price for one person. Set whether the price includes tax. Turn on Stripe Tax, because the payment page calculates it.
 2. In the customer portal settings, allow changing the payment method and reading invoices. Turn off changing quantities and plans, because the manager sets the number of people.
 3. Add a webhook for `https://<manager address>/v1/billing/events` with the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`.
-4. Set these values with the manager's other secrets. Helm reads them from `manager.runtimeSecret`, Terraform from `manager_secrets`.
+4. In the settings for failed payments, let Stripe retry for longer than 14 days before it cancels a subscription. Cancelling ends Cloud at once, also when some of the 14 days are left.
+5. Set these values with the manager's other secrets. Helm reads them from `manager.runtimeSecret`, Terraform from `manager_secrets`.
 
 | Setting | Value |
 | --- | --- |
@@ -88,10 +89,10 @@ All requests except the last two carry a device credential and act for its perso
 `manager_subscriptions` stores what the provider said last. An event only names the customer to read again, so events may arrive late, twice or in another order.
 
 - After a failed payment, the state is `late` and Cloud stays on for 14 days. Later failures do not extend this. When the 14 days are over or the subscription has ended, new Cloud access is refused. Projects, memberships and keys stay, and paying resumes sync.
-- Joining and leaving never wait for the provider. Every minute, the manager sends the number of people for subscriptions where it changed. Someone who joins is charged for the rest of the month. Someone who leaves is not refunded.
-- Every hour and at each start, the manager reads all subscriptions. This repairs missed events, and finds subscriptions again after a [restore](#recovery), because snapshots do not include them.
+- Joining and leaving never wait for the provider. Every minute, the manager sends the number of people for subscriptions where it changed. Someone who joins is charged for the rest of the month. Someone who leaves is not refunded, and their place can be used again until the next payment without another charge. The provider keeps the number of paid places, so a restore does not charge for them again.
+- Every hour and at each start, the manager reads all subscriptions. After a failure it tries again every minute. This repairs missed events, and finds subscriptions again after a [restore](#recovery), because snapshots do not include them.
 
-Several services can share one Stripe account. Each customer stores the address of its service, and other services ignore it. To end a subscription by hand, cancel it in Stripe. Do not delete the customer.
+Several services can share one Stripe account. Each customer stores the address of its service, and other services ignore it. To end a subscription by hand, cancel it in Stripe. Do not delete the customer. The log entry `billing.subscription.duplicate` names an account with more than one subscription. Cancel and refund the extra one in Stripe.
 
 ## Internal operations
 

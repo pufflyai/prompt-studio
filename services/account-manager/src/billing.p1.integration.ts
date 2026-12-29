@@ -139,13 +139,28 @@ test("someone in two teams is counted once, and a member can join while the prov
     expect((await morgan.app("POST", `/v1/teams/${teams[1]}/leave`, {})).status).toBe(200);
     await auth.billing!.sendSeats();
     expect(row.quantity).toBe(1);
-    // Joining is charged for the rest of the month. Leaving is not refunded.
+    // Leaving is not refunded, so the place can be used again until the next payment.
+    await join(alex, teams[0], morgan);
+    await auth.billing!.sendSeats();
+    const casey = await person();
+    await join(alex, teams[0], casey);
+    await auth.billing!.sendSeats();
+    await alex.app("POST", `/v1/teams/${teams[0]}/members/${casey.accountId}/remove`, {});
+    await alex.app("POST", `/v1/teams/${teams[0]}/members/${morgan.accountId}/remove`, {});
+    await auth.billing!.sendSeats();
+    stripe.state.periodEnd += 30 * 86_400;
+    await join(alex, teams[0], morgan);
+    await auth.billing!.sendSeats();
     expect(stripe.state.seatChanges).toEqual([
       { quantity: 2, proration: "create_prorations" },
       { quantity: 1, proration: "none" },
+      { quantity: 2, proration: "none" },
+      { quantity: 3, proration: "create_prorations" },
+      { quantity: 1, proration: "none" },
+      { quantity: 2, proration: "create_prorations" },
     ]);
     const [saved] = await connection.db.select().from(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
-    expect(saved.seats).toBe(1);
+    expect(saved.seats).toBe(2);
   } finally {
     await close();
   }
@@ -229,7 +244,12 @@ test("a person cannot start two subscriptions, or manage one that does not exist
     await alex.app("POST", "/v1/billing/checkout");
     expect(stripe.state.customers.size).toBe(1);
     expect(stripe.state.sessions.map(({ status }) => status)).toEqual(["expired", "open"]);
-    stripe.pay();
+    // Two devices at once end up on the same page.
+    const pages = await Promise.all([1, 2, 3].map(() => alex.app("POST", "/v1/billing/checkout")));
+    const open = stripe.state.sessions.filter(({ status }) => status === "open");
+    expect(open).toHaveLength(1);
+    expect(pages.map(({ body }) => body.url)).toContain(open[0]!.url);
+    stripe.pay(open[0]);
     // The event has not arrived yet.
     expect((await alex.app("POST", "/v1/billing/checkout")).body).toEqual({
       error: "This account already has a subscription",
@@ -253,6 +273,11 @@ test("only signed events count, and missed ones are repaired, also after a resto
     expect(await alex.hasCloud()).toBe(false);
 
     row.status = "active";
+    await connection.db.delete(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
+    // Before the next full read, a person who pays already cannot buy a second subscription.
+    expect((await alex.app("POST", "/v1/billing/checkout")).status).toBe(409);
+    expect(stripe.state.customers.size).toBe(1);
+    expect(await alex.hasCloud()).toBe(true);
     await connection.db.delete(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
     await auth.billing!.readAll();
     expect(await alex.hasCloud()).toBe(true);

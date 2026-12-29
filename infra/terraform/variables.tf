@@ -98,10 +98,6 @@ variable "relay_secrets" {
     S3_SECRET_ACCESS_KEY         = string
     RELAY_ACCESS_TRUST           = string
     PROJECT_DELETION_RELAY_TOKEN = optional(string)
-    BILLING_PROVIDER             = optional(string)
-    BILLING_SECRET               = optional(string)
-    BILLING_EVENT_SECRET         = optional(string)
-    BILLING_SEAT_PRICE_ID        = optional(string)
   })
   sensitive = true
 }
@@ -120,6 +116,10 @@ variable "manager_secrets" {
     GITHUB_ORGANIZATION_ID       = optional(string)
     SIGN_IN_ALLOWLIST            = optional(string)
     PROJECT_DELETION_RELAY_TOKEN = optional(string)
+    BILLING_PROVIDER             = optional(string)
+    BILLING_SECRET               = optional(string)
+    BILLING_EVENT_SECRET         = optional(string)
+    BILLING_SEAT_PRICE_ID        = optional(string)
   })
   sensitive = true
   validation {
