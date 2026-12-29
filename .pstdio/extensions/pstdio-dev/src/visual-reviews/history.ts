@@ -18,6 +18,7 @@ export const snapshot = (record: { revision: string; exists: boolean; deleted?: 
 
 const activity = (submissions: Submission[], saved: Map<string, Snapshot>) => {
   const events: ReviewEvent[] = [];
+  const beforeWindow: ReviewEvent[] = [];
   // A rollback can submit the same evidence twice. Show each decision just once.
   const remaining = new Map<string, SavedDecision[]>();
   const oldest = new Map(submissions.map((item, index) => [item.fingerprint, index]));
@@ -27,8 +28,13 @@ const activity = (submissions: Submission[], saved: Map<string, Snapshot>) => {
     const repeated = oldest.get(fingerprint) !== index;
     const earlier: SavedDecision[] = [];
     for (const decision of decisions) {
-      if (repeated && at && (!decision.at || decision.at < at)) earlier.push(decision);
-      else events.push(decisionEvent(decision, source, decision.at));
+      if (at && (!decision.at || decision.at < at)) {
+        // The original submission may already have aged out of the gallery.
+        if (repeated) earlier.push(decision);
+        else beforeWindow.push(decisionEvent(decision, source, decision.at));
+      } else {
+        events.push(decisionEvent(decision, source, decision.at));
+      }
     }
     remaining.set(fingerprint, earlier);
     events.push({
@@ -38,7 +44,8 @@ const activity = (submissions: Submission[], saved: Map<string, Snapshot>) => {
       changes,
     });
   }
-  return events;
+  beforeWindow.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+  return events.concat(beforeWindow);
 };
 
 const priority = (row: Review) => {
