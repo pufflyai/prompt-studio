@@ -5,15 +5,21 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createOrderedReceiptIndex } from "pst-sync/relay";
 import { seedDocumentHistory } from "../../services/extension-storage/document-history.fixture";
 import { createIndexNodeFiles } from "../../services/extension-storage/index-node-files";
-import { orderedIndexBlobDocumentId } from "../../services/extension-storage/ordered-receipts-blobs";
+import {
+  createOrderedManifestCache,
+  orderedIndexBlobDocumentId,
+} from "../../services/extension-storage/ordered-receipts-blobs";
 import { encodeOrderedJson } from "../../services/extension-storage/ordered-sql";
 import { createDb as openLegacy } from "../connection.pglite";
 import { acquirePgliteLock } from "../pglite-lock";
 import { inventory } from "./backup";
 import { upgradeInstalled } from "./installed-upgrade";
 import { migrateBackup } from "./migrate-backup";
+import { verifyReceiptGraphs } from "./receipt-migration";
 import { createDb } from "./remote";
 import { initialize } from "./schema";
 import { verifyReferences } from "./verify-references";
@@ -245,3 +251,61 @@ test("the 0.46 admission retires the released journal before verifying the new l
     db.close();
   }
 }, 60000);
+
+test("a second device can migrate a checkpoint with lazily fetched receipt pages", async () => {
+  const space = await createSyncSpace({
+    projectId: "p",
+    spaceOwner: null,
+    keys: [{ generation: 1, secret: "A".repeat(43) }],
+  });
+  const pages = new Map<string, Uint8Array>();
+  const blobs = {
+    put: async (k: string, v: Uint8Array) => {
+      pages.set(k, v);
+    },
+    get: async (k: string) => pages.get(k)!,
+  };
+  const checkpoint = await createOrderedReceiptIndex({ space, blobs }).append(
+    null,
+    Array.from({ length: 20 }, (_, i) => ({
+      decision: {
+        operationId: `operation-${i}`,
+        epoch: "first",
+        state: "accepted" as const,
+        fingerprint: "a".repeat(64),
+      },
+      admissionFingerprint: "b".repeat(64),
+    })),
+  );
+  const path = join(await folder(), "pstdio.db");
+  const files = createIndexNodeFiles(`${path}-index-nodes`);
+  const cache = createOrderedManifestCache(files, owner, "receipts", space, blobs);
+  const reader = createOrderedReceiptIndex({ space, blobs: cache.blobs });
+  const merged = await reader.merge(checkpoint, null);
+  expect(pages.size).toBeGreaterThan(1);
+  expect(await files.list(owner, "receipts")).toEqual([checkpoint!.blobId]);
+  const db = new Database(":memory:");
+  try {
+    db.exec("CREATE TABLE owners(project_id,extension_id,receipt_root)");
+    db.run("INSERT INTO owners VALUES(?,?,?)", [
+      owner.workbenchId,
+      owner.extensionId,
+      encodeOrderedJson({ version: 1, root: merged, published: checkpoint, stateId: "state" }),
+    ]);
+    await verifyReceiptGraphs(db, path);
+    const saved = await files.read(owner, "receipts", checkpoint!.blobId);
+    const edge = saved!.children![0]!;
+    await files.write(owner, "receipts", edge.blobId, { bytes, children: [] });
+    await rejects(verifyReceiptGraphs(db, path), /receipt/i);
+    await files.remove(owner, "receipts", [edge.blobId]);
+    await files.write(owner, "receipts", root.blobId, { bytes, children: [edge, child] });
+    db.run("UPDATE owners SET receipt_root=?", [
+      encodeOrderedJson({ version: 1, root, published: checkpoint, stateId: "state" }),
+    ]);
+    await rejects(verifyReceiptGraphs(db, path), /receipt/i);
+    await files.write(owner, "receipts", child.blobId, { bytes, children: [] });
+    await verifyReceiptGraphs(db, path);
+  } finally {
+    db.close();
+  }
+});

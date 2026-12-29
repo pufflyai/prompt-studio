@@ -21,8 +21,10 @@ async function verifiedChildren(
   files: IndexNodeFiles,
   owner: StorageOwner,
   { blobId, byteLength }: OrderedIndexReference,
+  remote: boolean,
 ) {
   const saved = await files.read(owner, "receipts", blobId);
+  if (remote && (!saved || (saved.children === null && saved.bytes.byteLength === byteLength))) return [];
   if (!saved?.children || saved.bytes.byteLength !== byteLength) throw Error("Incomplete local receipt graph");
   if (
     saved.children.length > blobReferenceFanout ||
@@ -32,17 +34,19 @@ async function verifiedChildren(
   return saved.children;
 }
 
-// Check both roots independently of relay availability. A shared subtree can
-// have many parents, but every parent must agree on its ciphertext extent.
+// Visit the published checkpoint first. A second device reads its root but downloads
+// descendants lazily. The local writer may share those pages, while its own branches
+// must be complete. Check every available page and every claimed ciphertext extent.
 async function verifyOwner(files: IndexNodeFiles, row: Owner) {
   const owner = ownerOf(row);
-  const { root, published } = receiptRoots(row.receipt_root);
+  const { root, published, stateId } = receiptRoots(row.receipt_root);
   const lengths = new Map<string, number>();
   const visiting = new Set<string>();
-  const pending: Array<{ node: OrderedIndexReference; finish?: boolean }> = [];
-  for (const node of [root, published]) if (node) pending.push({ node });
+  const pending: Array<{ node: OrderedIndexReference; publishedPage?: boolean; finish?: boolean }> = [];
+  if (root) pending.push({ node: root });
+  if (published) pending.push({ node: published, publishedPage: stateId !== null });
   while (pending.length) {
-    const { node, finish } = pending.pop()!;
+    const { node, publishedPage, finish } = pending.pop()!;
     const { blobId, byteLength } = node;
     if (finish) {
       visiting.delete(blobId);
@@ -55,10 +59,15 @@ async function verifyOwner(files: IndexNodeFiles, row: Owner) {
       if (length !== byteLength) throw Error("Inconsistent receipt extent");
       continue;
     }
-    const children = await verifiedChildren(files, owner, node);
+    const children = await verifiedChildren(
+      files,
+      owner,
+      node,
+      !!publishedPage && blobId !== published?.blobId && blobId !== root?.blobId,
+    );
     visiting.add(blobId);
     pending.push({ node, finish: true });
-    for (const child of children) pending.push({ node: child });
+    for (const child of children) pending.push({ node: child, publishedPage });
   }
 }
 
