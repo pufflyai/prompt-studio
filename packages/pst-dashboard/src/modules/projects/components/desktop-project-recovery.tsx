@@ -17,7 +17,7 @@ interface DesktopProjectRecoveryProps {
 }
 
 export const ProjectRecoveryMessage = (props: { canSwitch: boolean; retry: () => void; children?: ReactNode }) => {
-  const { canSwitch, retry } = props;
+  const { canSwitch, children, retry } = props;
   const retryButton = useRef<HTMLButtonElement>(null);
   useEffect(() => retryButton.current?.focus(), []);
   return (
@@ -30,7 +30,7 @@ export const ProjectRecoveryMessage = (props: { canSwitch: boolean; retry: () =>
         <Button ref={retryButton} onClick={retry}>
           Retry project
         </Button>
-        {props.children}
+        {children}
       </EmptyState>
     </Center>
   );
