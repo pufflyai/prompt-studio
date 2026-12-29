@@ -8,6 +8,7 @@ import { createSyncDocuments, type DocumentChange } from "./documents";
 import { createPayloadObjects } from "./payloads";
 import { createProjectAccess } from "./project-access";
 import { createProjectDeletion } from "./project-deletion";
+import { createProjectMove } from "./project-move";
 import { createProjectNotices } from "./project-notices";
 
 export interface RelaySyncConfig extends ObjectConfig {
@@ -24,6 +25,9 @@ export interface RelaySyncConfig extends ObjectConfig {
 export const createRelaySync = ({ databaseUrl, bucket, s3, assets, limits, poolMax }: RelaySyncConfig) => {
   const connection = connectRelay(databaseUrl, poolMax);
   const control = connectRelay(databaseUrl, poolMax);
+  // Moves and deletions wait for running requests, sometimes for long. They take turns on a connection of their own,
+  // so they never use one that requests need.
+  const background = connectRelay(databaseUrl, 1);
   const projectAccess = createProjectAccess(control);
   const retired = new Set<(key: string) => void>();
   const disconnected = new Set<() => void>();
@@ -51,7 +55,8 @@ export const createRelaySync = ({ databaseUrl, bucket, s3, assets, limits, poolM
     documents,
     projectAccess,
     projectNotices,
-    deleteProject: createProjectDeletion({ connection, control, payloads, assets }),
+    deleteProject: createProjectDeletion({ connection, background, payloads, assets }),
+    moveProject: createProjectMove({ connection, background, payloads, assets }),
     watchRetirement(onRetired: (key: string) => void, onDisconnected: () => void) {
       retired.add(onRetired);
       disconnected.add(onDisconnected);
@@ -67,7 +72,7 @@ export const createRelaySync = ({ databaseUrl, bucket, s3, assets, limits, poolM
       listeners.clear();
       await projectNotices.close();
       payloads.close();
-      await Promise.all([connection.close(), control.close()]);
+      await Promise.all([connection.close(), control.close(), background.close()]);
     },
   };
 };

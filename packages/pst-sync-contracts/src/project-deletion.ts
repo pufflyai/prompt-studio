@@ -19,6 +19,26 @@ export const projectDeletionAcknowledgementSchema = z.discriminatedUnion("result
 ]);
 export type ProjectDeletionAcknowledgement = z.infer<typeof projectDeletionAcknowledgementSchema>;
 
+// The relay keeps a moved project's data and only changes which account it belongs to.
+export const projectMoveServicePath = "/internal/v1/project-moves";
+export const projectMoveJobSchema = z.strictObject({
+  operationId: identitySchema,
+  workbenchId: identitySchema,
+  fromAccountId: identitySchema,
+  toAccountId: identitySchema,
+});
+export const projectMoveJobsSchema = z.array(projectMoveJobSchema);
+export type ProjectMoveJob = z.infer<typeof projectMoveJobSchema>;
+
+/** The relay asks before it moves the data, and reports when it has. */
+export const projectMoveStepSchema = z.strictObject({ operationId: identitySchema, step: z.enum(["start", "finish"]) });
+/** Not accepted: the move was cancelled or is no longer allowed, so the data stays where it is. */
+export const projectMoveStepResultSchema = z.strictObject({ accepted: z.boolean() });
+
+/** `moving`: the project still syncs in its old place. Ask again until the relay has moved it. */
+export const projectMoveSchema = z.strictObject({ state: z.enum(["moved", "moving"]) });
+export type ProjectMove = z.infer<typeof projectMoveSchema>;
+
 export const startProjectDeletionSchema = z.strictObject({ confirm: z.literal(true) });
 
 export const projectDeletionStatusSchema = projectDeletionIdentitySchema.omit({ accountId: true }).extend({

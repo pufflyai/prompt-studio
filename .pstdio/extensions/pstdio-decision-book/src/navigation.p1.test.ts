@@ -25,16 +25,15 @@ test("selecting another rule replaces the current viewer instead of mounting ano
   expect(ruleSelectionTarget(book.rules[1], book.chapters[0], "project").kind).toBe("page");
 });
 
-test("the book has five fixed host tabs and shares one action bar across all tabs", async () => {
-  const { page, header, tabs } = await import("./navigation");
-  expect(page.main).toMatchObject({ kind: "panels", fixedTabs: true, landing: "decisions" });
-  expect(page.slots.map((slot) => slot.id)).toEqual(["decisions", "ideas", "conflicts", "pending", "glossary"]);
-  expect(
-    page.slots.every((slot) => slot.region === "main" && slot.item.kind === "view" && slot.item.presence === "open"),
-  ).toBe(true);
-  expect(tabs.map((tab) => tab.header?.view)).toEqual(tabs.map(() => header.ref));
-  expect(header.body).toMatchObject({ kind: "actionBar", orientation: "horizontal" });
-  if (header.body.kind !== "actionBar") throw new Error("Missing actions");
+test("the book has five tabs that share one set of actions", async () => {
+  const { default: extension } = await import("../extension");
+  const { page } = await import("./navigation");
+  const view = extension.views?.find(({ id }) => id === page.main.view.id);
+  if (view?.body.kind !== "tabs") throw new Error("Missing tabs");
+  expect(view.body.tabs.map((tab) => tab.id)).toEqual(["decisions", "ideas", "conflicts", "pending", "glossary"]);
+  expect(view.body.default).toBeUndefined();
+  const live = view.content?.filter((child) => child.kind === "live") ?? [];
+  expect(live).toHaveLength(1);
   const ctx = {
     settings: { get: async () => "book-workspace" },
     workspaces: {
@@ -47,6 +46,9 @@ test("the book has five fixed host tabs and shares one action bar across all tab
       }),
     },
   };
-  const { items } = await header.body.query(ctx as never);
-  expect(JSON.stringify(items.find((item) => item.id === "suggest"))).toContain("--workspace-id book-workspace");
+  const { content } = (await live[0].query?.(ctx as never, { renderer: {} } as never)) ?? {};
+  const rows = content?.flatMap((group) => group.rows) ?? [];
+  expect(rows.map((row) => row.id)).toEqual(["revisit", "suggest"]);
+  expect(rows[0].action).toMatchObject({ kind: "dialog", page: { id: "revisit" } });
+  expect(JSON.stringify(rows[1])).toContain("--workspace-id book-workspace");
 });

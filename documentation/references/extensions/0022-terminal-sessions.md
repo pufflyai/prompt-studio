@@ -34,7 +34,7 @@ const shell = defineView({
 });
 ```
 
-Place this view in an ordinary page slot or placement and open it through public
+Place this view in a page or a placement and open it through public
 page/panel navigation. No extension React entry, UI bundle, webview, or terminal
 bridge is required. Input, output, resize, foreground titles, and exit use the
 existing native renderer and PTY supervisor.

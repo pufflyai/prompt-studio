@@ -1,6 +1,6 @@
 # Webview patterns
 
-Use a webview for content that native file, tree, table, board, or controls views cannot express. The public contract is [Webview client](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#webview-client). Prefer a native controls view for ordinary parameters: the host provides the parameter editor, form state, and scrolling. Use the public `@pstdio/ui/param-editor` export when a custom webview actually needs an embedded form.
+Use a webview for content that no component of a composed view can show. The public contract is [Webview client](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#webview-client). Prefer `Controls` for ordinary parameters: the host provides the parameter editor, form state, and scrolling. Use the public `@pstdio/ui/param-editor` export when a custom webview actually needs an embedded form.
 
 Use the [typed client contracts](client-contracts.md) for capabilities, host props, errors and `useCommandQuery.refreshOn`.
 
@@ -21,7 +21,7 @@ Use one scroll owner for each scrollable region. An outer `overflow="auto"` adds
 
 ## Share saved state through commands and events
 
-Follow the reviewer's [commands](examples/resource-reviewer/commands.ts), [native inspector](examples/resource-reviewer/inspector.ts), and [subscription hook](examples/resource-reviewer/use-review-settings.ts):
+Follow the reviewer's [commands](examples/resource-reviewer/commands.ts), [inspector](examples/resource-reviewer/inspector.tsx), and [subscription hook](examples/resource-reviewer/use-review-settings.ts):
 
 1. Read and write through typed commands. Import the commands record with `import type` in browser code and use `createWebviewClient<typeof commands>(host)`.
 2. Store settings by resource ID in the command handler. This example uses the extension's project storage; choose a different storage scope only when the data's ownership requires it.

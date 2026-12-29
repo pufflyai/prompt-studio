@@ -43,8 +43,6 @@ for (const outcome of ["available", "removed", "navigate", "resource", "switch",
       ref: other,
       path: "other",
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [],
     });
     selectDashboardProject(w, { id: projectId, name: "Cloud" });
     const source = resource ? metadataWithResourceExtension : metadata;

@@ -86,6 +86,41 @@ in `relay_sync_object_deletions` and `relay_sync_blobs` identify work the worker
 still owns. Handoff failures emit the fixed `project_deletion_handoff_failed`
 diagnostic. Keep tokens, content and object keys out of logs.
 
+## Move a project to another account
+
+A project can [move between a person's own devices and a team](0007-account-manager.md#move-a-project-between-places).
+The relay copies and rewrites nothing. `relay_project_homes` says which project key
+holds the data for an account and project. A place without a row uses its own key,
+and a place that a project left answers `410 project-retired`. Encrypted history,
+sequence numbers, logs and files stay valid, so devices continue where they were.
+
+The relay reads open moves at `/internal/v1/project-moves` with the same service
+credential as deletions. An account manager without this route has nothing to move.
+For each move, the relay:
+
+1. Asks the account manager to start. A cancelled move ends here.
+2. Removes an unrelated older copy in the new place, if there is one.
+3. Changes both places in one transaction, gives the storage quota to the new
+   account and closes the project's live connections.
+4. Reports that it finished. The account manager then changes the project's account.
+
+`relay_project_moves` records finished moves, so a slow replica never repeats one.
+Every step can run again after a crash. The project syncs in its old place until
+step 3.
+
+Steps 2 and 3 wait until no request uses the project. New requests for that project
+wait up to two seconds, then get `503`, and clients try again. Running downloads and
+uploads can finish. If they take too long, the relay lets requests through again for
+three times as long and then makes a new attempt. Each attempt waits longer, up to ten
+seconds.
+Moves and deletions share one database connection of their own, so other projects do
+not wait for them. Failures, and moves that wait for more than five minutes, emit the
+fixed `project_move_handoff_failed` diagnostic.
+
+After the first move, do not go back to a relay version without
+`relay_project_homes`. It would look for moved projects under the wrong key and
+split their data.
+
 ## Build and validation
 
 Use Bun 1.4.4 and Docker with the Compose plugin:

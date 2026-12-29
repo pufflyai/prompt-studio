@@ -13,6 +13,8 @@ gateway:
 
 manager:
   restrictSignIn: false
+  # "everyone" gives Cloud to every account and team that can sign in. "granted" waits for an operator.
+  cloudAccess: granted
   metricsEnabled: false
   image: ""
   runtimeSecret: ""

@@ -41,14 +41,8 @@ export const resourceContributions = resourceSpecs.map((spec) => {
     parent: { kind: "page", id: "book" },
     resource: { kinds: [kind.ref] },
     ...(spec.id === "decision" || spec.id === "idea" ? { panelView: decisionPanel } : {}),
-    main: {
-      kind: "view",
-      view: { kind: "view", id: "book" },
-      cardinality: "one",
-      presentation: "page",
-      tab: bookTitle,
-    },
-    slots: [],
+    view: { kind: "view", id: "book" },
+    tab: bookTitle,
   });
   const search = defineCommandPaletteResource({
     id: spec.id === "requirement" ? "requirements" : spec.plural.toLowerCase(),
@@ -97,7 +91,6 @@ export const decisionViewer = definePlacement({
         .filter(({ kind }) => kind.id === "decision" || kind.id === "idea")
         .map(({ kind }) => kind.ref),
       view: { kind: "view", id: "book-panel" },
-      cardinality: "many",
     },
   },
 });

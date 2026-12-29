@@ -15,7 +15,7 @@ definePlacement({
 });
 ```
 
-A placement can show a static view or bind a resource kind to a view. A static item declares `presence`: `open` (open until the user closes it) or `closed` (opened from the Add panel). The deprecated `fixed` value behaves like `open` in tab regions. Every tab can close. Chrome regions have no tabs and stay shown with their owner. A binding opens each resource in its own tab. The tab is a preview until a person pins it, and the next preview replaces it. A binding can declare an `add` action for the Add panel. For content that follows the selection on a page, such as an inspector, put a [`Panel`](0036-composed-views.md#panels) in the page's view instead. A placement may also declare `order` and `addableIn`. The latter chooses the panels whose Add menu and default placeholder offer the tool. Region size and collapsibility belong to the mode's `regionSettings`, not to placements. Region choices are `main`, `secondary`, and `side`; navigation normally belongs in the shared Sidenav tree.
+A placement can show a static view or bind a resource kind to a view. A static item declares `presence`: `open` (open until the user closes it) or `closed` (opened from the Add panel). The deprecated `fixed` value behaves like `open` in tab regions. Every tab can close. Chrome regions have no tabs and stay shown with their owner. A binding opens each resource in its own tab. The tab is a preview until a person pins it, and the next preview replaces it. A binding can declare an `add` action for the Add panel. For content that follows the selection on a page, such as an inspector, put a [`Panel`](0036-composed-views.md#panels) in the page's view instead. A placement may also declare `order` and `addableIn`. The latter chooses the panels whose Add menu and default placeholder offer the tool. Region size and collapsibility belong to the mode's `regionSettings`, not to placements. Region choices are `secondary` and `side`; navigation normally belongs in the shared Sidenav tree.
 
 Use `definePage` for content with its own address:
 
@@ -88,7 +88,9 @@ Tool cards use the compact action-card style: small body padding, the standard r
 
 Set `reuseViewForResources: true` on a page to keep its view mounted while navigation changes the resource. The view receives the updated resource and owns the state of its content.
 
-Home uses a tabless Main view. Sessions also uses a tabless Main view. Its root opens the new-session composer, whose tab presentation supplies the current breadcrumb label. A resource or draft replaces Main content. Its independent Session panel view offers new drafts and can switch its own resource. Creating from a routed Main draft opens `workbenchPages.session`; creating in a panel replaces that actual viewer. Late completion cannot reopen a source that has closed, switched, or left its project. Tickets uses a tabless board with an independent browser panel view. The ticket editor includes a Properties panel in the page content. Notes tree, search, creation and path links target the Note page; its independent viewer retains the old note-slot reference as a replacement. UI Canvas resource pages use page presentation and keep one live Main viewer across designs. Explicit panel opens use Canvas’s independent resource binding. The Workspaces list and project Files page are tabless. Diff-capable workspace details use Files and Changes tabs in Main; Changes is not a shared file-view menu. Timeline is tabless without a panel view. Pages uses a tabless library and dedicated pages for published artifacts.
+Set it on a page with a `document` too when the view lists the documents, such as a file tree beside an editor. Otherwise each opened file loads the page again, and the tree shows its loading state.
+
+Main always shows one full page. The Sessions page opens the new-session composer; a session or a draft replaces it. Creating from a draft in Main opens `workbenchPages.session`, and creating in a panel replaces the content of that panel. Late completion cannot reopen a source that has closed, switched, or left its project. The page of a workspace has the sections Files and Changes. The ticket editor has a Properties panel beside the document. Notes and UI Canvas open one document per page.
 
 Opening a resource activates its page and shows it in Main.
 
@@ -127,11 +129,9 @@ const board = definePage({
 
 Include both declarations in the extension's `pages` and `placements` arrays. An open static browser is a singleton and disappears from Add choices in every panel. A binding needs an explicit `add` action to appear there.
 
-A placement can declare `replaces: [previousPageSlot]` when moving an extension's public page slot to an independent owner. Old links resolve to the new placement. Saved tabs migrate in place, retaining their region, selection, and retention. Each previous slot has one replacement, owned by the same extension. Keep the old public ref exported with `@deprecated` and name the new placement ref.
-
 Static tools support the same Pin tab and Unpin tab actions as resource previews. Static tabs start pinned. Unpinning makes a normal preview that the next one replaces. Retention is stored in the existing layout, independently of the declaration that creates the content.
 
-Resource links open in Main. If the same resource is already open in this project and mode, Workbench selects and reveals its viewer instead. This includes inactive tabs and collapsed panels. A browser's selected row and an automatic `openOn: "page-resource"` context follower do not own independent viewers. Document identity includes the metadata key declared by `page.document`.
+Resource links open in Main. If the same resource is already open in this project and mode, Workbench selects and reveals its viewer instead. This includes inactive tabs and collapsed panels. A browser's selected row does not own an independent viewer. Document identity includes the metadata key declared by `page.document`.
 
 A viewer switches its own resource with a caller-relative navigation target:
 
@@ -148,7 +148,7 @@ The host captures the calling placement. Extensions cannot choose another viewer
 
 Page and viewer targets accept a heading `section` or source `position`. These belong to the selected viewer. Webviews receive them as `props.viewLocation`. Its `pageContext` retains the viewer's page, parent resource hierarchy, and parameters when opened through page navigation. `props.pageLocation` continues to describe Main. Auxiliary switches never rewrite Main's URL, breadcrumbs, or navigation memory.
 
-Closing a selected collection viewer follows the next resource tab. If no routed viewer remains selected, Main returns to the collection's parent location without reopening a closed browser. Creation and switch callbacks stay in their captured project. The host captures the deletion version before an asynchronous command. A later deletion invalidates that older result; a fresh action can still open a recreated resource with the same identity. Native integrations can use `workbench.viewers.capture(identity)` for the same guarded handoff.
+When the resource in Main is deleted, Main returns to the parent of its page. Creation and switch callbacks stay in their captured project. The host captures the deletion version before an asynchronous command. A later deletion invalidates that older result; a fresh action can still open a recreated resource with the same identity. Native integrations can use `workbench.viewers.capture(identity)` for the same guarded handoff.
 
 Navigation items can use `intent: "restore"` on a page target to return to the last location within that page and ancestor resource context. Restoration does not reserve a resource. If an auxiliary viewer now owns it, Main returns to its landing state and consumes that remembered resource location. Deleting a resource also clears its navigation references. Explicit resource links still focus an existing viewer.
 
@@ -156,7 +156,7 @@ Live views stay mounted during tab selection and page navigation. Iframe state a
 
 ## Panel policy
 
-Each permission is independent. The active mode owns the policy; the saved mode layout owns panel visibility and geometry. Header choices belong to each page layout. Main always remains available as page context. Side and Bottom remain global within the mode.
+Each permission is independent. The active mode owns the policy; the saved mode layout owns panel visibility and geometry. Main always remains available as page context. Side and Bottom remain global within the mode.
 
 | Region setting | Behavior |
 | --- | --- |
@@ -174,7 +174,7 @@ The booleans are optional and default to true. Unavailable panels reject opening
 
 Auxiliary defaults come from mode `regionSettings`. Host and extension pages follow the same rules.
 
-Optional panels still collapse when their final tab closes or moves away. An explicit empty-panel open does not exempt a later final-tab close. Related placement, manual closure and revisit keep the [related-opening rules](0019-related-resource-openings.md). No page Side/Bottom layer or page panel snapshots are added.
+Optional panels still collapse when their final tab closes or moves away. An explicit empty-panel open does not exempt a later final-tab close. Related placement, manual closure and revisit keep the [related-opening rules](0019-related-resource-openings.md).
 
 Declare `floatingPanels: "hidden"` on the mode to prevent floating side panels. The controller attaches an open floating panel when entering the mode and leaves a closed panel closed. Floating requests and restored state obey the same policy. The default is `"visible"`. Placements do not control floating.
 

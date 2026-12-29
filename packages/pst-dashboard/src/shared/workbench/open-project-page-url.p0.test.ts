@@ -193,8 +193,7 @@ test("a link to a section of a page in the same project opens that section", asy
       ref: page,
       path: "agents",
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "agents" }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id: "agents" },
     });
     await open(`/projects/${sourceProjectId}/extensions/pstdio.agents/agents?tab=runs`);
     expect(workbench.pages.store.getState().location).toMatchObject({ page, tab: "runs" });

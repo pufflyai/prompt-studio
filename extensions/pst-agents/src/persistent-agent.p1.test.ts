@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { ExtensionSession, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import extension from "../extension";
 import { activityList } from "./agent-ui";
 import { memoryApply } from "./commands";
-import { editorViews } from "./editors";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
@@ -165,7 +165,7 @@ describe("approved project knowledge", () => {
       { kind: "remove", entryId: "removed" },
       { kind: "replace", entryId: "retained", content: "Current retained entry", provenance },
     ]);
-    const editor = editorViews.find(({ id }) => id === "agent-memory")?.body;
+    const editor = extension.views.find(({ id }) => id === "agent-memory")?.body;
     if (editor?.kind !== "controls" || !editor.onApply) throw new Error("Project memory editor is missing");
     const renderer = {
       rendererId: "agent-memory",

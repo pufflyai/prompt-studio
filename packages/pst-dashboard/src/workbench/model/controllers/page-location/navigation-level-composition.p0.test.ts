@@ -20,8 +20,7 @@ const registerPage = (workbench: WorkbenchCore, pageId: string, resourceKind?: s
     path: pageId,
     modeId: "project",
     ...(resourceKind ? { resource: { kinds: [{ kind: "resource-kind" as const, id: resourceKind }] } } : {}),
-    main: { kind: "panels", empty: { kind: "view", id: viewId } },
-    slots: [],
+    view: { kind: "view", id: viewId },
   });
   return page;
 };

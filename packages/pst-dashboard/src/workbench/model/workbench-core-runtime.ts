@@ -67,7 +67,6 @@ export const connectWorkbenchRuntime = (
   };
   const breadcrumbs = connectWorkbenchPageBreadcrumbs({
     ...breadcrumbSources,
-    layout: core.layout,
     resources: input.pageResources ?? defaultPageResourceCodec,
   });
   const state = connectWorkbenchCoreState(core, input);

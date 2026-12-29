@@ -13,8 +13,8 @@ import { ziplineTheme } from "./themes";
 import { type IssueStatus, type ZiplineIssue, ziplineIssues } from "./zipline-data";
 import { WorkspaceNav, ZiplineRail } from "./zipline-navigation";
 
-const page: PageRef = { extensionId: "preview.showcases", kind: "page", id: "zipline-resource" };
-const homePage: PageRef = { ...page, id: "zipline" };
+const inspector = { extensionId: "preview.showcases", kind: "placement", id: "zipline-inspector" } as const;
+const homePage: PageRef = { extensionId: "preview.showcases", kind: "page", id: "zipline" };
 const resource = (issue: ZiplineIssue): ResourceRef => ({ type: "zipline.issue", id: issue.id, label: issue.title });
 const store = createShowcaseStore({
   statuses: Object.fromEntries(ziplineIssues.map((issue) => [issue.id, issue.status])) as Record<string, IssueStatus>,
@@ -141,7 +141,7 @@ const IssueInspector = (props: { input: WorkbenchPanelRenderInput }) => {
           aria-label="Close issue inspector"
           size="xs"
           variant="ghost"
-          onClick={() => input.workbench.pageLocations.navigate({ kind: "page", page: homePage })}
+          onClick={() => input.workbench.closePlacement(input.instance.placementIdentity!)}
         >
           <WorkbenchIcon name="X" />
         </IconButton>
@@ -252,7 +252,8 @@ export const createZiplineWorkbench = () => {
       subscribe: store.subscribe,
       onRowActivate: (row) => {
         const issue = ziplineIssues.find((item) => item.id === row.id);
-        if (issue) workbench.pageLocations.navigate({ kind: "page", page, resource: resource(issue) });
+        if (issue)
+          void workbench.navigation.openPanel({ panel: inspector, resource: resource(issue), open: "preview" });
       },
       onAttributeChange: updateBoardAttribute,
       getBoardColumnConfig,
@@ -276,62 +277,23 @@ export const createZiplineWorkbench = () => {
     title: "My issues",
     path: "zipline/issues",
     modeId: "zipline",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "zipline.board",
-      },
-      cardinality: "one",
+      id: "zipline.board",
     },
-    slots: [],
   });
-  workbench.pages.registerPage({
-    id: "zipline.resource",
-    ref: page,
-    title: "My issues",
-    path: "zipline/issues/resource",
+  workbench.modePlacements.registerPlacement({
+    id: inspector.id,
+    ref: inspector,
     modeId: "zipline",
-    parentId: "zipline.home",
-    resource: {
-      kinds: [
-        {
-          kind: "resource-kind",
-          id: "zipline.issue",
-        },
-      ],
-    },
-    main: {
-      kind: "view",
-      view: {
-        kind: "view",
-        id: "zipline.board",
+    region: "side",
+    item: {
+      kind: "binding",
+      binding: {
+        kinds: [{ kind: "resource-kind", id: "zipline.issue" }],
+        view: { kind: "view", id: "zipline.inspector" },
       },
-      cardinality: "one",
     },
-    slots: [
-      {
-        id: "inspector",
-        region: "side",
-        openOn: "page-resource",
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [
-              {
-                kind: "resource-kind",
-                id: "zipline.issue",
-              },
-            ],
-            view: {
-              kind: "view",
-              id: "zipline.inspector",
-            },
-            cardinality: "one",
-          },
-        },
-      },
-    ],
   });
   workbench.pageLocations.switchProject("preview-zipline");
   return workbench;

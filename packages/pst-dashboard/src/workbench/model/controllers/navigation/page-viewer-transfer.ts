@@ -7,14 +7,7 @@ type Transfer = { source: WorkbenchWidgetPlacement; destination: WorkbenchWidget
 
 export const retainPageViewer = (previous: PageState, next: PageState, transfers: Transfer[]) => {
   if (previous.projectId !== next.projectId || previous.activePageId !== next.activePageId) return;
-  const main = next.pages[next.activePageId ?? ""]?.main;
-  if (
-    main?.kind !== "view" ||
-    main.presentation !== "page" ||
-    main.cardinality !== "one" ||
-    !main.reuseViewForResources
-  )
-    return;
+  if (!next.pages[next.activePageId ?? ""]?.reuseViewForResources) return;
   const source = resolvePageContent(previous);
   const destination = resolvePageContent(next);
   if (

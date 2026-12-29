@@ -25,9 +25,11 @@ Renewal prepares its signed token before opening the account transaction. Signin
 
 ## Cloud early access
 
-Signing in and managing devices work for every active account. Cloud projects, encryption keys and new relay access require the account's `relay` feature. `manager_account_features` stores one row per account and feature, with `grantedAt`. There is no grant by default, including for existing accounts after migration. Plans and billing are separate future work.
+Signing in and managing devices work for every active account. Cloud projects, encryption keys and new relay access require the account's `relay` feature. `manager_account_features` stores one row per account and feature, with `grantedAt`. With the default setting there is no grant, including for existing accounts after migration. Plans and billing are separate future work.
 
-An operator grants or revokes early access by the verified Google email after the person signs in once. Run these commands with the manager's private `DATABASE_URL` already set in the operator environment:
+To skip grants, set `CLOUD_ACCESS=everyone`. Every active account and team then has the `relay` feature. This is the usual choice for a [self-hosted service](0012-portable-cloud-deployment.md#who-gets-cloud). The default is `granted`; any other value stops the manager from starting. Helm uses `manager.cloudAccess`, and the Terraform app module uses `cloud_access`.
+
+With `granted`, an operator grants or revokes early access by the verified Google email after the person signs in once. Run these commands with the manager's private `DATABASE_URL` already set in the operator environment:
 
 ```sh
 bun run --cwd services/account-manager account-feature grant --email person@example.com --feature relay
@@ -177,7 +179,7 @@ Docker allocates the fixture network automatically. `MANAGER_TEST_SUBNET` remain
 
 A personal account ID remains the stable user ID for existing devices and private spaces. Team accounts have a separate ID and explicit team and project grants. The relay token carries the owning account ID and the signed-in user ID. The relay routes shared data by account and project, and checks private spaces by user.
 
-A team starts with early access disabled. Grant or revoke Cloud relay access for a specific team with `account-feature grant --account-id <team-account-id> --feature relay` or the matching `revoke` command. Email lookup continues to target a verified personal account.
+With `CLOUD_ACCESS=granted`, a team starts with early access disabled. Grant or revoke Cloud relay access for a specific team with `account-feature grant --account-id <team-account-id> --feature relay` or the matching `revoke` command. Email lookup continues to target a verified personal account.
 
 Snapshots keep team ownership, project grants and key history. Restoring an existing team preserves its current membership. Restored accounts remain disabled until operator reconciliation. For a team, reconcile its state without supplying a Google owner.
 
@@ -206,6 +208,24 @@ An already issued relay token stays valid until its configured expiry. Team sync
 Each active team project grant has its own identity. Team devices include that identity when asking for renewed access or keys. The manager rechecks it under the team lock. If a device misses a revocation and later sees a new grant for the same project, it folds the older queued edits and runs the returning-device flow before reconnecting. Team members use a native build that supports grant identities. Personal access continues to use the device and project identity.
 
 Pausing a team project ends its active grants and rotates the shared key. An owner explicitly resumes their own access when restarting sync, then grants access to the other members again. Project discovery uses a single lease and only downloads the encrypted project record. While team HTTP requests are queued or streaming, their original lease expiry also cancels request admission or transfer.
+
+## Move a project between places
+
+A project syncs in one place: on its owner's own devices, or in a team they own. `POST /v1/workbenches/:id/move?accountId=<team>` moves it there, and without `accountId` it moves back to the owner's devices. A project that never synced is added to that place. Only the owner of both places can move a project, and the destination needs Cloud access.
+
+- `200 {"state":"moved"}`: the project syncs in the new place.
+- `202 {"state":"moving"}`: the project still syncs in its old place, and the [relay will move its data](0006-relay.md#move-a-project-to-another-account). Send the request again until it returns `200`.
+- `503`: Cloud already stores this project, and `PROJECT_DELETION_RELAY_TOKEN` is not set, so the relay cannot receive the move.
+
+Until the relay starts, a request for another place replaces the move, and a request for the current place, pausing sync or permanent deletion cancels it. After that the move always finishes, and permanent deletion returns `409` until it has.
+
+When the relay reports that it finished, one transaction changes the project's account, moves its encryption keys, adds a new shared key and grants access in the new place. The old keys travel with it because they open its history. The new key keeps later changes from people who could open the project in the old place. `movedFrom` in `GET /v1/workbenches` lists the earlier accounts, so every device can follow the project.
+
+Starting sync at a place that a project left, or where one is about to arrive, returns `409`. Deleting a moved project permanently also ends its identity in every earlier place.
+
+Create a team with `"membersOpenAllProjects": true` to let every member open every project in it. Members get access when they join and when a project is added, and the per-person access routes refuse changes. Teams created without it keep an access list for each project.
+
+Snapshots hold finished and started moves and the team setting. The relay keeps the current place of each project, so restoring an older snapshot into an empty database can point at a place that a project left. Move the project again to repair it.
 
 ## Ownership consent and recovery
 

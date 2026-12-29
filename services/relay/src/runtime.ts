@@ -2,7 +2,7 @@ import { createEnvironmentAccessVerifier } from "pst-account-manager/access";
 import type { ReportFailure, ServiceMonitoring } from "pst-service-telemetry";
 import { createRelayAssets } from "./assets/assets";
 import { readRelayLimits } from "./limits";
-import { createProjectDeletionWorker } from "./project-deletion-worker";
+import { createProjectDeletionWorker, createProjectMoveWorker } from "./project-deletion-worker";
 import { readRuntimeSecrets } from "./runtime-secrets";
 import { scheduleSyncCleanup } from "./storage/cleanup";
 import { createSyncOwners } from "./transport/owners";
@@ -45,15 +45,17 @@ export const createRelayRuntime = (
       () => report("sync_cleanup_failed"),
     );
     const deletionToken = env.PROJECT_DELETION_RELAY_TOKEN;
-    const stopDeletion = deletionToken
+    const manager = deletionToken ? { managerUrl: secrets.trust.issuer, token: deletionToken } : undefined;
+    const stopDeletion = manager
       ? scheduleSyncCleanup(
-          createProjectDeletionWorker({
-            managerUrl: secrets.trust.issuer,
-            token: deletionToken,
-            deleteProject: sync.sync.deleteProject,
-          }),
+          createProjectDeletionWorker({ ...manager, deleteProject: sync.sync.deleteProject }),
           2_000,
           () => report("project_deletion_handoff_failed"),
+        )
+      : undefined;
+    const stopMoves = manager
+      ? scheduleSyncCleanup(createProjectMoveWorker({ ...manager, moveProject: sync.sync.moveProject }), 2_000, () =>
+          report("project_move_handoff_failed"),
         )
       : undefined;
     return {
@@ -61,7 +63,7 @@ export const createRelayRuntime = (
       assets,
       ...sync,
       async close() {
-        await Promise.all([stopCleanup(), stopDeletion?.()]);
+        await Promise.all([stopCleanup(), stopDeletion?.(), stopMoves?.()]);
         const results = await Promise.allSettled([sync.sync.close(), assets.close()]);
         if (results.some((result) => result.status === "rejected")) throw new Error("Relay storage shutdown failed");
       },

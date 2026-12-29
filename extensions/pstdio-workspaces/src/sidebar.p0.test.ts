@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ExtensionWorkspace } from "@pstdio/sdk/extensions";
-import { sidebarView } from "./sidebar";
+import extension from "../extension";
+
+const sidebar = extension.views.find((view) => view.id === "sidebar")?.body;
+if (sidebar?.kind !== "tree") throw new Error("Expected the sidebar view");
 
 const workspace: ExtensionWorkspace = {
   id: "default",
@@ -11,12 +14,8 @@ const workspace: ExtensionWorkspace = {
   capabilities: { files: "write", diff: false, delete: false, merge: false, rebase: false },
 };
 const nodes = async (current?: ExtensionWorkspace) => {
-  if (sidebarView.body.kind !== "tree" || typeof sidebarView.body.body !== "function")
-    throw new Error("Expected native tree");
-  const sections = await sidebarView.body.body({
-    project: { id: "project" },
-    workspaces: { getDefault: async () => current },
-  } as never);
+  const ctx = { project: { id: "project" }, workspaces: { getDefault: async () => current } };
+  const sections = await sidebar.body(ctx as never, { renderer: { rendererId: "sidebar" } });
   return sections[0]!.nodes;
 };
 

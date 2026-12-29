@@ -103,21 +103,21 @@ export const createSyncDocuments = ({ connection, payloads, access, limits, chan
   // Claim the provider reservation before uploading bytes. A lost Create leaves no
   // document address in storage. The cleanup sweep shares the reservation lock.
   const store = <T extends { stored: boolean }>(
-    projectKey: string,
+    address: DocumentAddress,
     objectKey: string,
     bytes: Uint8Array,
     signal: AbortSignal | undefined,
     commit: (transaction: RelayTransaction) => Promise<T>,
   ) =>
     access.write(
-      projectKey,
+      address,
       async () => {
         const uploadId = await connection.run(
           (db) =>
             db.transaction(async (tx) => {
               await tx.execute(sql`SELECT pg_advisory_xact_lock(${reservationLock(objectKey)})`);
               const multipartId = await payloads.reserve(objectKey);
-              await tx.insert(syncObjectDeletions).values({ objectKey, projectKey, multipartId });
+              await tx.insert(syncObjectDeletions).values({ objectKey, projectKey: address.projectKey, multipartId });
               return multipartId;
             }),
           signal,
@@ -145,7 +145,7 @@ export const createSyncDocuments = ({ connection, payloads, access, limits, chan
       const bytes = decode(envelope.payload, limits.maxUpdateBytes);
       const now = new Date();
       const objectKey = reservationKey();
-      const result = await store(address.projectKey, objectKey, bytes, signal, async (transaction) => {
+      const result = await store(address, objectKey, bytes, signal, async (transaction) => {
         await admitWrite(transaction, address.projectKey, caller.accountId, now);
         const document = await lockDocument(transaction, address);
         const [duplicate] = await transaction
@@ -186,7 +186,7 @@ export const createSyncDocuments = ({ connection, payloads, access, limits, chan
       decode(envelope.summary, limits.maxSummaryBytes);
       const now = new Date();
       const objectKey = reservationKey();
-      const result = await store(address.projectKey, objectKey, bytes, signal, async (transaction) => {
+      const result = await store(address, objectKey, bytes, signal, async (transaction) => {
         await admitWrite(transaction, address.projectKey, caller.accountId, now);
         const document = await lockDocument(transaction, address);
         const { current, retry } = await requireReplaceable(transaction, address, document, envelope);

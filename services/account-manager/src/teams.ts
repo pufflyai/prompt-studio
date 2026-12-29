@@ -25,12 +25,17 @@ export const listTeams = (db: Reader, userId: string) =>
     .orderBy(asc(teams.name), asc(teams.accountId))
     .then((rows) => rows.map(({ relay, ...team }) => ({ ...team, features: { relay } })));
 
-export const createTeam = async (transaction: ManagerTransaction, userId: string, input: unknown) => {
+export const createTeam = async (
+  transaction: ManagerTransaction,
+  userId: string,
+  input: unknown,
+  membersOpenAllProjects = false,
+) => {
   const name = teamNameSchema.parse(input);
   const accountId = crypto.randomUUID();
   const role = "owner";
   await transaction.insert(accounts).values({ id: accountId, state: "active" });
-  await transaction.insert(teams).values({ accountId, name });
+  await transaction.insert(teams).values({ accountId, name, membersOpenAllProjects });
   await transaction.insert(teamMembers).values({ accountId, userId, role });
   return { accountId, name, role, features: await readAccountFeatures(transaction, accountId) };
 };

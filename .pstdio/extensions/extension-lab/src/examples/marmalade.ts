@@ -1,13 +1,11 @@
-import {
-  defineExtension,
-  defineMode,
-  defineNavigationItem,
-  definePage,
-  l10n,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { defineMode, defineNavigationItem, definePage, l10n, workbenchModes } from "@pstdio/sdk/extensions";
 import { marmaladeActionBar } from "../apps/marmalade/marmalade-action-bar";
-import { resolveMarmaladeDocument } from "../apps/marmalade/marmalade-document-commands";
+import {
+  deleteMarmaladeDocument,
+  renameMarmaladeDocument,
+  resolveMarmaladeDocument,
+  restoreMarmaladeSample,
+} from "../apps/marmalade/marmalade-document-commands";
 import { marmaladeDocumentsView } from "../apps/marmalade/marmalade-documents-view";
 import { marmaladeEditor } from "../apps/marmalade/marmalade-editor-view";
 import { marmaladeLayersView } from "../apps/marmalade/marmalade-layers-view";
@@ -44,8 +42,7 @@ const homePage = definePage({
   icon: "Image",
   path: "marmalade",
   mode: documentsMode.ref,
-  main: { kind: "view", view: marmaladeDocumentsView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: marmaladeDocumentsView.ref,
 });
 const page = definePage({
   id: marmaladeDocumentPage.id,
@@ -55,8 +52,7 @@ const page = definePage({
   mode: mode.ref,
   parent: homePage.ref,
   resource: { kinds: [resourceKind.ref] },
-  main: { kind: "view", view: marmaladeEditor.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: marmaladeEditor.ref,
 });
 const navigation = defineNavigationItem({
   id: "marmalade",
@@ -67,10 +63,21 @@ const navigation = defineNavigationItem({
   slot: "content",
   action: { kind: "page", page: page.ref, resource: exampleResources.marmalade[0] },
 });
-export default defineExtension({
+export default {
   modes: [mode, documentsMode],
   themes: [theme],
-  resourceKinds: [{ ...resourceKind, resolve: resolveMarmaladeDocument.ref }],
+  resourceKinds: [
+    {
+      ...resourceKind,
+      resolve: resolveMarmaladeDocument.ref,
+      // Every row and tab of a document offers these, which keeps the bar above the canvas short.
+      actions: [
+        { command: renameMarmaladeDocument.ref, icon: "pencil" },
+        { command: restoreMarmaladeSample.ref, icon: "rotate-ccw", when: { metadata: { sample: true } } },
+        { command: deleteMarmaladeDocument.ref, icon: "trash-2", when: { metadata: { sample: false } } },
+      ],
+    },
+  ],
   pages: [homePage, page],
   views: [
     marmaladeEditor,
@@ -82,4 +89,4 @@ export default defineExtension({
   ],
   keybindings: marmaladeShortcuts(marmaladeEditor.ref),
   navigationItems: [navigation],
-});
+};
