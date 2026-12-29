@@ -1,0 +1,79 @@
+import { dirname, join, resolve } from "node:path";
+import { readPreview } from "./preview";
+import { publish } from "./publish";
+import { catalog, digest, type Entry } from "./reviews";
+
+interface Handoff {
+  pr: number;
+  title: string;
+  description: string;
+  source: string;
+  images: { path: string; label: string }[];
+  previewWorkspaceId?: string;
+}
+
+type Renewal = Pick<Handoff, "pr" | "previewWorkspaceId"> & { fingerprint: string };
+
+// Linked worktrees have their own working directories, but the project has just one gallery.
+const projectStorage = async () => {
+  const common = (await Bun.$`git rev-parse --path-format=absolute --git-common-dir`.text()).trim();
+  const root = dirname(common);
+  const local = await Bun.file(".pstdio/config.json").json();
+  const project = await Bun.file(join(root, ".pstdio/config.json")).json();
+  if (!local.project_id || project.project_id !== local.project_id)
+    throw new Error("Run the handoff from a worktree linked to the review project.");
+  return join(root, ".pstdio/extension-storage/pstdio.dev");
+};
+
+const getPreview = async (workspaceId: string) => {
+  if (typeof workspaceId !== "string" || !/^[a-f0-9-]{36}$/.test(workspaceId))
+    throw new Error("Provide a Cloud preview workspace ID.");
+  const result = await Bun.$`pst pstdio.cloud-control preview open --workspace-id ${workspaceId}`.quiet().nothrow();
+  const preview = result.exitCode === 0 ? readPreview(result.json()) : undefined;
+  if (!preview || preview.workspaceId !== workspaceId || Date.parse(preview.expiresAt) <= Date.now())
+    throw new Error("No live Cloud preview. Verify the workspace or publish screenshots without previewWorkspaceId.");
+  return preview;
+};
+
+const handoff = async (input: string) => {
+  const storage = await projectStorage();
+  const data: Handoff | Renewal = await Bun.file(input).json();
+  const files = new Map<string, string>();
+  const images: Entry["images"] = [];
+  if (!("fingerprint" in data)) {
+    for (const { path, label } of data.images) {
+      const bytes = Buffer.from(await Bun.file(resolve(dirname(input), path)).arrayBuffer());
+      const png = bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+      if (!png && bytes.subarray(0, 3).toString("hex") !== "ffd8ff") throw new Error("Use a PNG or JPEG screenshot.");
+      const value = `data:image/${png ? "png" : "jpeg"};base64,${bytes.toString("base64")}`;
+      const hash = digest(value);
+      files.set(hash, value);
+      images.push({ hash, label });
+    }
+  }
+  const preview = data.previewWorkspaceId ? await getPreview(data.previewWorkspaceId) : undefined;
+  await publish(storage, files, async (target) => {
+    const file = Bun.file(target);
+    const current = (await file.exists()) ? catalog(await file.json()) : [];
+    const rows: Entry[] = current.map(({ fingerprint, ...entry }) => entry);
+    const index = current.findIndex((entry) => entry.pr === data.pr);
+    if ("fingerprint" in data) {
+      if (current[index]?.fingerprint !== data.fingerprint)
+        throw new Error("The review changed. Check the latest screenshots before updating its preview.");
+      rows[index] = { ...rows[index]!, preview };
+    } else {
+      const { pr, title, source, description } = data;
+      const entry = { pr, title, source, description, images, preview };
+      if (index === -1) rows.push(entry);
+      else rows[index] = entry;
+    }
+    return rows;
+  });
+  console.log(`Updated PR #${data.pr}. ${preview ? `Preview expires ${preview.expiresAt}.` : "Screenshots only."}`);
+};
+
+if (import.meta.main) {
+  const path = process.argv[2];
+  if (!path) throw new Error("Pass the path to the review JSON file. See Visual reviews in the Dev README.");
+  await handoff(path);
+}

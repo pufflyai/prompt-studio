@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { type Preview, readPreview } from "./preview";
 import { commentLimit, type Decision, type Evidence } from "./types";
 
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -19,10 +20,14 @@ const label = (value: unknown) => {
   return value;
 };
 
+export interface Entry extends Evidence {
+  preview?: Preview;
+}
+
 export const catalog = (rows: unknown) => {
   if (!Array.isArray(rows) || rows.length > 100) throw new Error("Expected a gallery of up to 100 pull requests.");
   const seen = new Set<number>();
-  return rows.map(({ pr, title, description, source, images }: Evidence) => {
+  return rows.map(({ pr, title, description, source, images, preview }: Entry) => {
     if (!Number.isSafeInteger(pr) || pr < 1 || seen.has(pr)) throw new Error("Invalid or duplicate pull request.");
     seen.add(pr);
     if (!Array.isArray(images) || !images.length) throw new Error(`No screenshots for PR #${pr}.`);
@@ -36,7 +41,8 @@ export const catalog = (rows: unknown) => {
         return { hash: item.hash, label: label(item.label) };
       }),
     };
-    return { ...evidence, fingerprint: digest(JSON.stringify(evidence)) };
+    // Renewing a temporary link must not reset a reviewer's decision.
+    return { ...evidence, preview: readPreview(preview), fingerprint: digest(JSON.stringify(evidence)) };
   });
 };
 

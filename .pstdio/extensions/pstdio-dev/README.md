@@ -8,6 +8,42 @@ Open **Visual reviews** in project navigation. Pick a pull request and use the s
 
 **Approve** records approval for the entire displayed set. **Reject** requires a comment. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
 
+Choose **Open preview** beside the PR to try a live build. Each reviewer signs in to Cloud. Hover over the button to see its deadline in local time. After the deadline, **Preview expired** replaces the button. Screenshots remain available.
+
+### Hand off a visual review
+
+Before requesting visual review and after each revision, publish just your PR to the shared project. Verify that the screenshots and any preview show the revision you are handing off. Capture each important state with synthetic data. Put a short JSON file and its PNG or JPEG files in a private directory outside the checkout. Paths are relative to the JSON file.
+
+```json
+{
+  "pr": 123,
+  "title": "Expand long replies",
+  "description": "Compare the collapsed reply with the full message.",
+  "source": "UI Canvas · a1b2c3d4",
+  "images": [
+    { "label": "Collapsed", "path": "short.png" },
+    { "label": "Expanded", "path": "full.png" }
+  ]
+}
+```
+
+Include a live preview whenever possible, especially for motion, keyboard input and multi-window changes. Reuse a matching, verified Cloud workspace or follow [the Cloud demo skill](../../../extensions/cloud-control/skills/launch-cloud-demo/SKILL.md) and [prepare its tour](../../../documentation/guides/development/0025-preview-tours.md). Verify the flow and add `"previewWorkspaceId": "<Cloud workspace UUID>"` to the JSON. The script asks Cloud Control for the stable signed-in link and deadline. Keep the link in the private project. Never put credentials, invitation links or preview URLs in the JSON, Git, Activity or PRs.
+
+Run both commands from the root of your linked project worktree. Check that the returned source, screenshot count and preview deadline match the handoff.
+
+```sh
+bun .pstdio/extensions/pstdio-dev/src/visual-reviews/handoff.ts /private/path/review.json
+pst pstdio.dev visual-reviews sync --pr 123
+```
+
+The script updates the default project gallery under the same lock as bulk imports. If another agent is publishing, wait for that write to finish and retry. The sync command refreshes open galleries. In the [handoff comment](../../../documentation/guidance/0008-planning.md#7-review-handoff-comments), direct the reviewer to **Visual reviews → #123**. If a preview is unavailable, omit `previewWorkspaceId`, publish the screenshots and explain the limitation. Required Cloud checks still apply.
+
+To renew only the link, run sync, confirm the evidence still matches and use a JSON file with just `pr`, the returned `fingerprint` and the new `previewWorkspaceId`. Run both commands again. Omit the workspace ID in this form to remove a stopped preview. Changing a link keeps existing feedback.
+
+### Replace the entire gallery
+
+Use this only for a complete snapshot. It removes entries and live links absent from the import.
+
 From the project root, import a standalone review gallery and reopen Visual reviews.
 
 ```sh

@@ -89,6 +89,14 @@ const VisualReviews = () => {
       saving={decision.isPending}
       onRefresh={refresh}
       onOpen={open}
+      onPreview={async ({ fingerprint }) => {
+        try {
+          await client.commands["visual-reviews.open-preview"]({ fingerprint });
+        } catch (error) {
+          refresh();
+          throw error;
+        }
+      }}
       Screenshot={Screenshot}
       onSave={async (review, choice) => {
         await decision.mutateAsync({ review, choice });

@@ -2,6 +2,7 @@ import { Box, Button, createListCollection, Flex, HStack, Select, Stack, Text } 
 import { ScopedDialog as Dialog, EmptyState, Portal, ScrollArea } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState } from "react";
 import { DecisionForm, type FeedbackDraft, statusLabel } from "./decision-form";
+import { LivePreview } from "./live-preview";
 import type { Decision, Review, ScreenshotProps } from "./types";
 
 const reveal = (button: HTMLButtonElement | null) => button?.scrollIntoView({ block: "nearest" });
@@ -13,11 +14,12 @@ interface Props {
   Screenshot: ComponentType<ScreenshotProps>;
   onSave: (review: Review, decision: Decision) => Promise<void>;
   onOpen?: (url: string) => void;
+  onPreview?: (review: Review) => Promise<void>;
   onRefresh?: () => void;
 }
 
 export const Gallery = (props: Props) => {
-  const { reviews, saving, Screenshot, onSave, onOpen, onRefresh } = props;
+  const { reviews, saving, Screenshot, onSave, onOpen, onRefresh, onPreview } = props;
   const [dismissed, setDismissed] = useState<Error | null>(null);
   const [drafts, setDrafts] = useState<Record<string, FeedbackDraft | null>>({});
   const [loaded, setLoaded] = useState("");
@@ -28,18 +30,18 @@ export const Gallery = (props: Props) => {
       row,
     })),
   });
-  const [selected, setSelected] = useState({ fingerprint: "", index: 0 });
+  const [selected, setSelected] = useState({ pr: 0, fingerprint: "", index: 0 });
   const [expanded, setExpanded] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const position = Math.max(
     0,
-    reviews.findIndex((r) => r.fingerprint === selected.fingerprint),
+    reviews.findIndex((r) => r.pr === selected.pr),
   );
   const review = reviews[position];
   const index = review?.fingerprint === selected.fingerprint ? selected.index : 0;
   const image = review?.images[index];
   const select = (row: Review, offset = 0) => {
-    setSelected({ fingerprint: row.fingerprint, index: offset });
+    setSelected({ pr: row.pr, fingerprint: row.fingerprint, index: offset });
   };
   const move = (delta: number) => {
     if (!review || saving) return;
@@ -160,6 +162,13 @@ export const Gallery = (props: Props) => {
                       ×
                     </Button>
                   </HStack>
+                )}
+                {review.previewExpiresAt && onPreview && (
+                  <LivePreview
+                    key={review.previewExpiresAt}
+                    expiresAt={review.previewExpiresAt}
+                    onOpen={() => onPreview(review)}
+                  />
                 )}
                 {onOpen && (
                   <Button
