@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { uiFixtureExtensions } from "pst-scripts/testing";
 import { preparePackagedExtensionSource, preparePackagedPackageArtifacts } from "../packaged/packaged-extension-source";
@@ -40,12 +40,21 @@ const prepareFixtures = async (
   // Preparations share one Bun cache; finish each installer before starting the next.
   for (const name of names) {
     const reusedSource = Boolean(sources[name]);
+    let source = join(import.meta.dirname, "../../../../extensions", name);
+    if (!reusedSource && name === "canvas" && dependencies[name] === "candidate") {
+      // Canvas has migrated to the candidate page and live APIs. Stage it as a
+      // separate consumer until the release pins catch up (PS-1673).
+      const consumer = join(env.E2E_HOME!, "fixtures", "canvas-consumer");
+      await cp(source, consumer, { recursive: true, filter: (path) => basename(path) !== "node_modules" });
+      source = consumer;
+    }
     if (!reusedSource)
-      sources[name] = await preparePackagedExtensionSource(
-        join(env.E2E_HOME!, "fixtures", name),
-        join(import.meta.dirname, "../../../../extensions", name),
-        { env: installEnv, signal, packageArtifacts: artifacts, dependencies: dependencies[name] },
-      );
+      sources[name] = await preparePackagedExtensionSource(join(env.E2E_HOME!, "fixtures", name), source, {
+        env: installEnv,
+        signal,
+        packageArtifacts: artifacts,
+        dependencies: dependencies[name],
+      });
     if (!reusedSource)
       await promisify(execFile)("bun", ["install", "--frozen-lockfile", "--ignore-scripts"], {
         cwd: sources[name],

@@ -1,20 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import {
-  copyFileSync,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { type APIRequestContext, expect, test as playwrightTest } from "@playwright/test";
+import { e2eExtension } from "../default-extensions";
 import { exerciseBoardPeers } from "../helpers/board-live-peer";
 import { folderProjectInput } from "../helpers/folder-project";
-import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { stopChildProcess } from "../scripts/child-process";
 
 const repoRoot = resolve(import.meta.dirname, "../../../..");
@@ -39,18 +30,8 @@ const test = playwrightTest.extend<{ canvasProject: CanvasProject }>({
   },
 });
 
-const installCanvas = async (request: APIRequestContext, projectId: string, root: string) => {
-  // Only this test needs unreleased Canvas APIs. Stage an independent consumer
-  // so packaged workloads continue to use the published extension dependencies.
-  const consumer = join(root, ".pstdio", "canvas-consumer");
-  cpSync(join(repoRoot, "extensions/canvas"), consumer, {
-    recursive: true,
-    filter: (path) => basename(path) !== "node_modules",
-  });
-  const sourcePath = await preparePackagedExtensionSource(join(root, ".pstdio", "canvas-fixture"), consumer, {
-    install: true,
-    dependencies: "candidate",
-  });
+const installCanvas = async (request: APIRequestContext, projectId: string) => {
+  const sourcePath = e2eExtension("canvas").source;
   const enabled = await request.post(`/v1/projects/${projectId}/extensions/installed/canvas/enable`, {
     data: {
       displayName: "UI Canvas",
@@ -115,7 +96,7 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     expect(created.ok(), await created.text()).toBe(true);
     const project = (await created.json()) as { id: string };
     canvasProject.projectId = project.id;
-    await installCanvas(request, project.id, root);
+    await installCanvas(request, project.id);
     // Opened before any build exists, the navigation tree must fill in once the watcher writes one.
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${project.id}/extensions/pstdio.canvas/canvases`);
@@ -270,7 +251,7 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     expect(created.ok(), await created.text()).toBe(true);
     const project = (await created.json()) as { id: string };
     canvasProject.projectId = project.id;
-    await installCanvas(request, project.id, root);
+    await installCanvas(request, project.id);
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${project.id}/extensions/pstdio.canvas/canvases`);
     const viewer = page.frameLocator('iframe[title="UI Canvas"]:visible');
