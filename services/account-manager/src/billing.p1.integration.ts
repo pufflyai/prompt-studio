@@ -242,7 +242,7 @@ test("amounts come from the provider, and a new price does not change what a sub
 });
 
 test("a person cannot start two subscriptions, or manage one that does not exist", async () => {
-  const { stripe, person, close } = open();
+  const { stripe, person, join, close } = open();
   try {
     const alex = await person();
     for (const [method, path, body] of [
@@ -253,10 +253,19 @@ test("a person cannot start two subscriptions, or manage one that does not exist
         status: 409,
         body: { error: "This account has no subscription" },
       });
-    await alex.app("POST", "/v1/billing/checkout");
-    await alex.app("POST", "/v1/billing/checkout");
+    const page = async () => (await alex.app("POST", "/v1/billing/checkout")).body.url as string;
+    const first = await page();
+    // Asking again must not close the page on which someone is paying already.
+    expect(await page()).toBe(first);
     expect(stripe.state.customers.size).toBe(1);
-    expect(stripe.state.sessions.map(({ status }) => status)).toEqual(["expired", "open"]);
+    // Another person makes the amount on that page wrong.
+    await join(alex, await alex.createTeam(), await person());
+    expect(await page()).not.toBe(first);
+    expect(stripe.state.sessions.map(({ status, quantity }) => [status, quantity])).toEqual([
+      ["expired", 1],
+      ["open", 2],
+    ]);
+    stripe.state.sessions[1]!.status = "expired";
     // Two devices at once end up on the same page.
     const pages = await Promise.all([1, 2, 3].map(() => alex.app("POST", "/v1/billing/checkout")));
     const open = stripe.state.sessions.filter(({ status }) => status === "open");
@@ -298,6 +307,22 @@ test("only signed events count, and missed ones are repaired, also after a resto
     stripe.state.customers.get(row.customer)!.metadata.service = "https://other.example.test";
     await connection.db.delete(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
     await auth.billing!.readAll();
+    expect(await alex.hasCloud()).toBe(false);
+  } finally {
+    await close();
+  }
+});
+
+test("a restored database does not give an unpaid subscription more time", async () => {
+  const { stripe, auth, person, subscribe, connection, close } = open();
+  try {
+    const alex = await person();
+    const row = await subscribe(alex);
+    row.status = "past_due";
+    stripe.state.periodStart -= 15 * 86_400;
+    await connection.db.delete(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
+    await auth.billing!.readAll();
+    expect((await alex.status()).state).toBe("late");
     expect(await alex.hasCloud()).toBe(false);
   } finally {
     await close();

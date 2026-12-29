@@ -78,7 +78,7 @@ All requests except the last two carry a device credential and act for its perso
 | Request | Result |
 | --- | --- |
 | `GET /v1/billing` | State, currency, interval, whether tax is included, lines, total, and the date of the next payment, the end or the pause. Without a subscription, the lines show what one costs now. |
-| `POST /v1/billing/checkout` | `{ url }` of the payment page. After a failed payment, it is the page that repairs the payment. |
+| `POST /v1/billing/checkout` | `{ url }` of the payment page. An open page is used again while its number of people is right. After a failed payment, it is the page that repairs the payment. |
 | `POST /v1/billing/portal` | `{ url }` of the page for the payment method and invoices |
 | `POST /v1/billing/cancellation` `{ cancel }` | Ends the subscription after the paid month, or keeps it |
 | `POST /v1/billing/events` | Receives signed events from the provider |
@@ -88,7 +88,7 @@ All requests except the last two carry a device credential and act for its perso
 
 `manager_subscriptions` stores what the provider said last. An event only names the customer to read again, so events may arrive late, twice or in another order.
 
-- After a failed payment, the state is `late` and Cloud stays on for 14 days. Later failures do not extend this. When the 14 days are over or the subscription has ended, new Cloud access is refused. Projects, memberships and keys stay, and paying resumes sync.
+- After a failed payment, the state is `late` and Cloud stays on until 14 days after the start of the period that was not paid. Later failures and a restored database do not extend this. When the 14 days are over or the subscription has ended, new Cloud access is refused. Projects, memberships and keys stay, and paying resumes sync.
 - Joining and leaving never wait for the provider. Every minute, the manager sends the number of people for subscriptions where it changed. Someone who joins is charged for the rest of the month. Someone who leaves is not refunded, and their place can be used again until the next payment without another charge. The provider keeps the number of paid places, so a restore does not charge for them again.
 - Every hour and at each start, the manager reads all subscriptions. If the provider cannot list them, it tries again every minute. One customer that cannot be read is reported as `billing_sync_failed` and does not hold up the others. This repairs missed events, and finds subscriptions again after a [restore](#recovery), because snapshots do not include them.
 
