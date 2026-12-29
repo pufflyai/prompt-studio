@@ -256,12 +256,12 @@ test("legacy saved panel and page use the installed provider's title, and its vi
       for (const presentation of [tab, pageTab]) {
         expect(presentation!.getSnapshot(instance)).toMatchObject({ label: "Saved" });
       }
-      const live = wb.views.getView("pstdio.session-browser.view.conversation")?.content?.live;
-      expect(live).toBeDefined();
-      subscriptions.push(live!.subscribe?.(() => {}));
-      const buttons = () => live!.getSnapshot(instance).content?.flatMap((group) => group.rows.map((row) => row.id));
-      for (let attempt = 0; !buttons()?.length && attempt < 200; attempt++) await Bun.sleep(25);
-      expect(buttons()).toEqual(["new-session", "switch-session"]);
+      const { children } = wb.views.getView("pstdio.session-browser.view.conversation")!.content!;
+      const own = children.flatMap((item) => (item.kind === "action" && item.subject === "view" ? [item] : []));
+      expect(own.map(({ command, placement }) => [command.id, placement])).toEqual([
+        ["new-in-viewer", "menu"],
+        ["switch", "menu"],
+      ]);
     } finally {
       for (const subscription of subscriptions) {
         if (typeof subscription === "function") subscription();
