@@ -6,11 +6,15 @@ import { logStartupPhase } from "./lib/startup-phase";
 export const openAppDatabase = async (path: string, lifecycle: AppLifecycle = {}, storageRoot?: string) => {
   apiLogger.info({ event: "db.open", engine: "sqlite", thread: "worker" }, "Opening the database");
   try {
+    let opened = false;
     const database = await openSqliteWorker({
       path,
       storageRoot,
       onPhase(phase) {
-        if (phase !== "database_opened") logStartupPhase(phase);
+        // The legacy reader finishes its own migrations before the SQLite copy begins.
+        if (phase === "database_migrated") return;
+        if (phase === "database_opened") opened = true;
+        logStartupPhase(phase);
       },
       onLocked() {
         logStartupPhase("database_locked");
@@ -23,7 +27,8 @@ export const openAppDatabase = async (path: string, lifecycle: AppLifecycle = {}
         });
       },
     });
-    logStartupPhase("database_opened");
+    if (!opened) logStartupPhase("database_opened");
+    logStartupPhase("database_migrated");
     return {
       ...database,
       startCleanup: (isQuiet: () => boolean) =>

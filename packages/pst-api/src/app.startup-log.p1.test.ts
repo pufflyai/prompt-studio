@@ -1,5 +1,10 @@
 import { expect, spyOn, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { seedClosedHome } from "pst-db/tools";
+import * as startup from "./lib/startup-phase";
+import { openAppDatabase } from "./open-app-database";
 import { createTestApp } from "./test-utils/create-test-app";
 
 test("startup logs each step at the default level with the database worker", async () => {
@@ -21,10 +26,14 @@ test("startup logs each step at the default level with the database worker", asy
     .map((line) => JSON.parse(line) as { event?: string; phase?: string; elapsedMs?: number })
     .filter((entry) => entry.event === "runtime.startup.phase");
 
-  expect(phases.slice(0, 2).map((entry) => entry.phase)).toEqual(["database_locked", "database_opened"]);
+  expect(phases.slice(0, 3).map((entry) => entry.phase)).toEqual([
+    "database_locked",
+    "database_opened",
+    "database_migrated",
+  ]);
   expect(
     phases
-      .slice(2)
+      .slice(3)
       .map((entry) => entry.phase)
       .sort(),
   ).toEqual(["app_ready", "extensions_ready"]);
@@ -54,5 +63,26 @@ test("the sidecar preserves the desktop progress protocol without duplicating st
     else process.env.PSTDIO_DESKTOP_SIDECAR = previous;
     if (path === undefined) delete process.env.PSTDIO_LOG_PATH;
     else process.env.PSTDIO_LOG_PATH = path;
+  }
+});
+
+test("desktop progress stays on migration until SQLite replaces the legacy directory", async () => {
+  const root = mkdtempSync(join(tmpdir(), "startup-progress-"));
+  const path = join(root, "pstdio.db");
+  const events: [string, boolean][] = [];
+  const log = spyOn(startup, "logStartupPhase").mockImplementation((phase) => {
+    if (phase === "database_opened" || phase === "database_migrated") events.push([phase, statSync(path).isFile()]);
+  });
+  try {
+    await seedClosedHome(path);
+    const db = await openAppDatabase(path);
+    await db.close();
+    expect(events).toEqual([
+      ["database_opened", false],
+      ["database_migrated", true],
+    ]);
+  } finally {
+    log.mockRestore();
+    rmSync(root, { recursive: true, force: true });
   }
 });
