@@ -115,11 +115,15 @@ const useProjectChoices = (dataVersion: unknown) => {
   const deletion = useLocalProjectDeletion();
   const placeName = usePlaceName(account);
   const catalogs = [...(personal.data ? [personal.data] : []), ...teamCatalogs.map(({ catalog }) => catalog)];
-  const catalog = personal.data && {
-    ...personal.data,
-    projects: catalogs.flatMap(({ projects }) => projects),
-    deletions: catalogs.flatMap(({ deletions }) => deletions),
-  };
+  // One list that cannot be read does not hide the projects of the others.
+  const catalog =
+    catalogs.length > 0
+      ? {
+          ...personal.data,
+          projects: catalogs.flatMap(({ projects }) => projects),
+          deletions: catalogs.flatMap(({ deletions }) => deletions),
+        }
+      : undefined;
   const projects = mergeCloudProjectCatalog(readProjects(dataVersion), catalog).filter(
     ({ id }) => !deletion.hidden(id),
   );

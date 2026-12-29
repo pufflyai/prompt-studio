@@ -10,7 +10,6 @@ import { getRuntimeCollections } from "@/lib/sync/collections";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID, type WorkbenchPanelRenderInput } from "@/workbench/public/react";
-import { projectTeamAccountId } from "../data/project-copy-scope";
 import { findDashboardProject } from "../data/project-data";
 import { CloudSignIn, isSignedIn } from "./cloud-sign-in";
 
@@ -74,7 +73,9 @@ export const SharedProject = ({ input }: { input: WorkbenchPanelRenderInput }) =
   useCollectionSelection({ tables: ["projects"] });
   const local = findDashboardProject(id);
   const signedIn = isSignedIn(account);
-  const listed = signedIn && Boolean(projectTeamAccountId(account, id) || account?.cloudProjects.includes(id));
+  // Not the team that this device remembers: another account that signs in here may not have the project.
+  const listed =
+    signedIn && Boolean(Object.hasOwn(account?.teamProjects ?? {}, id) || account?.cloudProjects.includes(id));
   const ready = Boolean(local) || listed;
   const open = useEffectEvent(() => {
     input.workbench.overlays.closeOverlay(input.instance.instanceId);
