@@ -1,11 +1,12 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { folderProjectInput } from "./folder-project";
-import { viewAction } from "./view-actions";
+import { openViewActions, viewAction } from "./view-actions";
 
 export const fakeHarnessId = "pstdio.workbench-fixture.harness.fake";
 
 export const switchSession = async (page: Page, title: string) => {
+  await openViewActions(page, "side");
   await viewAction(page, "Switch session", "side").click();
   const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
   const search = picker.getByRole("textbox");
@@ -67,8 +68,10 @@ export const openSessionsInOneSidePanelTab = async (page: Page, request: APIRequ
   const header = await showSideSession(page);
   const switchTab = async (from: string, to: string) => {
     await header.getByRole("tab", { name: from, exact: true }).click();
-    if (to === "New session") await viewAction(page, "New session", "side").click();
-    else await switchSession(page, to);
+    if (to === "New session") {
+      await openViewActions(page, "side");
+      await viewAction(page, "New session", "side").click();
+    } else await switchSession(page, to);
     await expect(header.getByRole("tab", { name: to, exact: true })).toBeVisible();
   };
   await expect(header.getByRole("tab", { name: "New session", exact: true })).toBeVisible();

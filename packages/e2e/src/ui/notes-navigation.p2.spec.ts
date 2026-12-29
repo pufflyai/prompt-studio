@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import { nativePublicTextEditor, verifyNativePublicTextEditor } from "../helpers/verify-public-text-editor";
-import { viewAction } from "../helpers/view-actions";
+import { openViewActions, viewAction } from "../helpers/view-actions";
 import { type APIRequestContext, expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 
@@ -170,10 +170,12 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     // Deleting the open note returns to its Notes page, which selects no note and still offers a new one.
     await expect(page).toHaveURL(/\/extensions\/pstdio\.notes\/notes(?:\?.*)?$/);
     await expect(firstRow).toHaveAttribute("aria-selected", "false");
+    await openViewActions(page);
     await viewAction(page, "New note").click();
     const form = page.getByRole("dialog", { name: "New note", exact: true });
     await form.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(viewAction(page, "New note")).toBeFocused();
+    await expect(page.locator("[data-view-location]:visible")).toBeFocused();
+    await openViewActions(page);
     await viewAction(page, "New note").click();
     await form.getByRole("textbox", { name: "Title", exact: true }).fill("Page action note");
     await form.getByRole("button", { name: "Run", exact: true }).click();

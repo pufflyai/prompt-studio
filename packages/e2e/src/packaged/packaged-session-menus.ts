@@ -66,6 +66,7 @@ const startNewSessionInViewer = async (page: Page, preview: Locator, workspaceNa
   await expect(page).toHaveURL(workspaceUrl);
   await expect(preview).toBeVisible();
   await preview.click();
+  await openViewActions(page, "side");
   await viewAction(page, "New session", "side").click();
 };
 
@@ -210,6 +211,7 @@ export const verifyPackagedSessionMenus = async (
   }
   await page.keyboard.press("Escape");
   await verifyFloatingSidePanel(page);
+  await openViewActions(page, "side");
   await viewAction(page, "Switch session", "side").click();
   const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
   await picker.getByRole("textbox").fill("Packaged session actions");

@@ -55,6 +55,7 @@ test("Session menus share resource actions and switch through the full history",
   await expect(page.getByRole("group", { name: "Panel", exact: true })).toBeVisible();
   await expect(resourceGroup().getByRole("menuitem")).toContainText(expected);
   await page.keyboard.press("Escape");
+  await openViewActions(page, "side");
   await viewAction(page, "Switch session", "side").click();
   const picker = page.getByRole("dialog", { name: "Switch session", exact: true });
   const search = picker.getByRole("textbox");
@@ -101,6 +102,7 @@ test("Session menus share resource actions and switch through the full history",
   await openViewActions(page);
   for (const name of expected) await expect(viewAction(page, name)).toBeVisible();
   await page.keyboard.press("Escape");
+  await openViewActions(page);
   await viewAction(page, "Switch session").click();
   await picker.getByRole("textbox").fill("History 01");
   await expect(picker.getByRole("option", { name: "History 01", exact: true })).toBeVisible();

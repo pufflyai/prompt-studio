@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { copySessionNickname } from "./copy-session-nickname";
-import { newInViewer } from "./navigation";
+import { newInViewer, switchConversation } from "./navigation";
 import { sessionPromptTitle, submitMessage } from "./submit-message";
 import { conversationTab } from "./tab";
 
@@ -28,20 +28,12 @@ test("New session in an existing viewer starts a draft immediately with its work
   });
   const snapshot = await conversationTab.query(ctx, { renderer: { rendererId: "conversation", resource } });
   expect(snapshot.tooltip).toBe(await copySessionNickname.run(ctx, { sessionId: resource.id }));
-  const buttons = async (current?: { type: string; id: string }) => {
-    const live = extension.views
-      .find((view) => view.id === "conversation")
-      ?.content?.find((item) => item.kind === "live");
-    if (live?.kind !== "live" || !live.query) throw new Error("The conversation must declare its live actions.");
-    const { content } = await live.query(ctx, {
-      renderer: { rendererId: "conversation", ...(current && { resource: current }) },
-    });
-    return content.flatMap((group) => group.rows.map((row) => row.id));
-  };
-  expect(await buttons(resource)).toEqual(["new-session", "switch-session"]);
-  expect(await buttons({ type: "session-draft", id: "draft" })).toEqual(["new-session", "switch-session"]);
-  // The composer of the Sessions page has no session yet, so its header takes no height.
-  expect(await buttons()).toEqual([]);
+  const content = extension.views.find((view) => view.id === "conversation")?.content ?? [];
+  const own = content.flatMap((item) => (item.kind === "action" && item.subject === "view" ? [item] : []));
+  expect(own.map((item) => [item.command.id, item.placement])).toEqual([
+    [newInViewer.id, "menu"],
+    [switchConversation.id, "menu"],
+  ]);
   const command = extension.commands?.find((command) => command.id === newInViewer.id);
   if (!command) throw new Error("The provider must declare its New session action.");
   // The view action needs no form; workspace/device come from its captured resource.

@@ -79,6 +79,7 @@ export const editor = defineView({
           label={l10n("commands.create", "New note")}
           icon="plus"
           command={{ kind: "command", id: "notes.create" }}
+          placement="menu"
         />
       </>
     ),
