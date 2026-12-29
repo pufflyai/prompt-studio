@@ -57,6 +57,7 @@ function parameter(value: Json) {
 }
 
 function filterSql(index: StorageRecordIndex, bind: (v: SQLQueryBindings) => string, where?: StoragePredicate) {
+  let usesNumbers = false;
   function predicate(condition?: StoragePredicate): string | undefined {
     if (!condition) return "1";
     if ("not" in condition) {
@@ -72,8 +73,29 @@ function filterSql(index: StorageRecordIndex, bind: (v: SQLQueryBindings) => str
     const parts = children.map(predicate);
     if (parts.every(Boolean)) return `(${parts.join(separator)})`;
   }
+  function numberMatch(condition: Extract<StoragePredicate, { field: string }>, aliases: boolean) {
+    // Match the live number in the membership check. Never trust a stale
+    // value stored under the same name in the extension record.
+    usesNumbers = true;
+    if (aliases) {
+      const values =
+        "(SELECT json_group_array(a.shorthand) FROM resource_numbers a WHERE a.alias AND a.project_id=n.project_id AND a.resource_id=n.resource_id)";
+      return `storage_matches(${values},${bind(JSON.stringify(["array", condition, true]))})`;
+    }
+    const comparison = compareScalar(condition, "lower(hex(n.shorthand))");
+    if (comparison) return comparison;
+    const shared = `storage_matches(json_quote(n.shorthand),${bind(JSON.stringify(["string", condition]))})`;
+    if ((condition.op === "contains" || condition.op === "textContains") && typeof condition.value === "string") {
+      // SQLite lower() is ASCII-only. Preserve shared case folding on Unicode prefixes.
+      const needle = bind(Buffer.from(projectionSubstringBytes(condition.value.toLowerCase()), "hex"));
+      return `CASE WHEN length(n.shorthand)=length(CAST(n.shorthand AS BLOB)) THEN instr(CAST(lower(n.shorthand) AS BLOB),${needle})>0 ELSE ${shared} END`;
+    }
+    return shared;
+  }
   function compare(condition: StoragePredicate): string | undefined {
     if (!("field" in condition)) return;
+    if (index.identity?.aliasesField === condition.field) return numberMatch(condition, true);
+    if (index.identity?.shorthandField === condition.field) return numberMatch(condition, false);
     const projection = projectedField(index, condition.field, bind);
     if (!projection) return;
     const { source, path, f } = projection;
@@ -125,7 +147,7 @@ function filterSql(index: StorageRecordIndex, bind: (v: SQLQueryBindings) => str
       );
     }
   }
-  return predicate(where);
+  return { filter: predicate(where), usesNumbers };
 }
 function projectedField(index: StorageRecordIndex, name: string, bind: (v: SQLQueryBindings) => string) {
   if (
@@ -201,9 +223,10 @@ export function scalarSelection(
   const { params } = scopeSql;
   const bind = (value: SQLQueryBindings) => `?${params.push(value)}`;
   const field = (name: string, raw = false) => scalarField(index, name, bind, raw ? "identity" : "value");
-  const filter = filterSql(index, bind, where);
+  const { filter, usesNumbers } = filterSql(index, bind, where);
   if (!filter) return;
-  let clause = `${scopeSql.where} AND (${filter})`;
+  let clause = scopeSql.where;
+  if (!usesNumbers) clause += ` AND (${filter})`;
   if (index.identity) {
     const id = field(index.identity.idField, true);
     if (!id) return;
@@ -216,6 +239,7 @@ export function scalarSelection(
       bind(index.identity.kind) +
       " AND n.resource_id=" +
       id +
+      (usesNumbers ? ` AND (${filter})` : "") +
       ")";
   }
   if (!page) return { clause, params };

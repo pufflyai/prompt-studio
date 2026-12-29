@@ -133,7 +133,7 @@ export const rebuildDerivedQueryValues = async (
     }));
     const merged = dialectExpression(
       sql`(target.query_values - ${removed}) || input.query_values`,
-      sql`json_patch(json_remove(target.query_values,${sql.join(
+      sql`merge_objects(json_remove(target.query_values,${sql.join(
         changes.names.map((name) => sql`${`$.${JSON.stringify(projectionKey(name))}`}`),
         sql`,`,
       )}),input.query_values)`,

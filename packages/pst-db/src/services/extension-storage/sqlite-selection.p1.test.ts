@@ -289,3 +289,34 @@ test("projected matches preserve Unicode, typed nulls, invalid values and negati
     await f.close();
   }
 });
+
+test("installing a derived index preserves null fields and nested keys just like a later write", async () => {
+  const f = await populateExtensionStorageFixture(createSqliteDb({ path: ":memory:" }));
+  try {
+    const owner = { workbenchId: f.projectAId, extensionId: "example.catalog" };
+    const records = createDocumentStorageDBService(f.db).open({ owner }).records;
+    const derive = { kind: "expression" as const, expression: { variable: "value" } };
+    const write = (recordId: string) =>
+      records.commit({
+        operationId: recordId,
+        edits: [{ recordId, replace: { label: null, metadata: { tag: null } } }],
+      });
+    await write("before");
+    await records.defineIndexes([
+      {
+        name: "items",
+        fields: {
+          label: { path: ["label"], type: "string", derive },
+          metadata: { path: ["metadata"], type: "object", derive },
+        },
+      },
+    ]);
+    await write("after");
+    const matching = async (where: StoragePredicate) =>
+      (await records.query({ index: "items", where })).records.map((row) => row.recordId).sort();
+    expect(await matching({ field: "metadata", op: "hasKey", value: "tag" })).toEqual(["after", "before"]);
+    expect(await matching({ field: "label", op: "exists" })).toEqual(["after", "before"]);
+  } finally {
+    await f.close();
+  }
+});

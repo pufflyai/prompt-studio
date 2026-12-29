@@ -1,5 +1,11 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
-import { type aggregateOptions, compareAggregateGroups, matchesPredicate, typedFieldValue } from "pst-sync/records";
+import {
+  type aggregateOptions,
+  compareAggregateGroups,
+  compareQueryValues,
+  matchesPredicate,
+  typedFieldValue,
+} from "pst-sync/records";
 import type {
   Json,
   StorageAggregateQuery,
@@ -17,11 +23,14 @@ export function registerProjectionMatch(db: Database) {
   // SQLite passes just the projected JSON field. Keep the shared evaluator for
   // typed arrays, missing vs null and JavaScript's exact scalar text formatting.
   db.function("storage_matches", (raw, spec) => {
-    const [type, condition]: [StorageIndexField["type"], Extract<StoragePredicate, { field: string }>] = JSON.parse(
-      String(spec),
-    );
+    const [type, condition, aliases]: [
+      StorageIndexField["type"],
+      Extract<StoragePredicate, { field: string }>,
+      boolean?,
+    ] = JSON.parse(String(spec));
     const value =
       raw === null ? undefined : typedFieldValue(decodeProjectionValue(JSON.parse(String(raw))), { type, path: [] });
+    if (aliases && Array.isArray(value)) value.sort(compareQueryValues);
     return Number(matchesPredicate({ name: "projection", fields: {} }, null, condition, undefined, () => value));
   });
   registered.add(db);
