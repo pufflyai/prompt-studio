@@ -8,7 +8,7 @@ Open **Visual reviews** in project navigation. **To review** opens first, with u
 
 Use the screenshot labels, Back and Next, or the left and right arrow keys to browse within a group. Choose **Maximize** to inspect the screenshot in a modal. Use the arrow keys to browse while it stays open. Press Escape or choose **Close** to return to the review. Check the source revision before deciding.
 
-**Activity** below the demo shows the latest changes, decisions and feedback first. **Updated** means the evidence changed and needs another review. Older entries may have no date.
+**Activity** below the demo shows the latest changes, decisions and feedback first. **Updated** means the evidence changed and needs another review. Activity covers the last 10 submissions per PR and the last 10 decisions per evidence set. Older entries may have no date.
 
 **Approve** records approval for the entire displayed set. **Reject** requires a comment. You can edit feedback or replace a decision. Each project keeps one current decision per evidence set. These actions leave GitHub and Planner unchanged.
 

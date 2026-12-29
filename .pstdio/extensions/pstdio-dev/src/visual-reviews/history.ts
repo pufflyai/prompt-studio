@@ -1,24 +1,19 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import type { catalog, Submission } from "./reviews";
-import { type Decision, decisionEvent, type Review, type ReviewEvent } from "./types";
+import { type Decision, decisionEvent, historyLimit, type Review, type ReviewEvent } from "./types";
 
 type SavedDecision = Decision & { at?: string };
 type RecordValue = SavedDecision & { previous?: SavedDecision[] };
-type Snapshot = { revision: string; decision: Decision | null; decisions: SavedDecision[] };
+type Snapshot = ReturnType<typeof snapshot>;
 
 export const key = (fingerprint: string) => `visual-review:${fingerprint}`;
 
-export const snapshot = (record: {
-  revision: string;
-  exists: boolean;
-  deleted?: boolean;
-  value?: unknown;
-}): Snapshot => {
+export const snapshot = (record: { revision: string; exists: boolean; deleted?: boolean; value?: unknown }) => {
   if (!record.exists || record.deleted) return { revision: record.revision, decision: null, decisions: [] };
   const { previous = [], ...latest } = record.value as RecordValue;
   const decision: Decision =
     latest.status === "approved" ? { status: "approved" } : { status: "rejected", comment: latest.comment };
-  return { revision: record.revision, decision, decisions: [latest, ...previous] };
+  return { revision: record.revision, decision, decisions: [latest, ...previous.slice(0, historyLimit - 1)] };
 };
 
 const activity = (submissions: Submission[], saved: Map<string, Snapshot>) => {
@@ -36,7 +31,12 @@ const activity = (submissions: Submission[], saved: Map<string, Snapshot>) => {
       else events.push(decisionEvent(decision, source, decision.at));
     }
     remaining.set(fingerprint, earlier);
-    events.push({ kind: index === submissions.length - 1 ? "submitted" : "updated", at, source, changes });
+    events.push({
+      kind: item.updated ? "updated" : "submitted",
+      at,
+      source,
+      changes,
+    });
   }
   return events;
 };

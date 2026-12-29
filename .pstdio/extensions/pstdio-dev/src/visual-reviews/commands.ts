@@ -3,7 +3,7 @@ import { reviewsChanged } from "./events";
 import { key, listReviews, snapshot } from "./history";
 import { readPreview } from "./preview";
 import { catalog, decisionFor, imagePath, manifest, screenshot } from "./reviews";
-import type { Review } from "./types";
+import { historyLimit, type Review } from "./types";
 
 const gallery = async (ctx: ExtensionContextBase) => {
   const files = ctx.extensionFiles;
@@ -79,7 +79,7 @@ export const reviewCommands = {
       const { records, ids } = ctx.storage.scope({ type: "project" });
       const recordId = records.id(key(fingerprint));
       const [current] = await records.readMany([recordId]);
-      const previous = snapshot(current!).decisions;
+      const previous = snapshot(current!).decisions.slice(0, historyLimit - 1);
       const replace = { ...choice, at: new Date().toISOString(), previous };
       const committed = await records.commit({
         operationId: ids.create(),

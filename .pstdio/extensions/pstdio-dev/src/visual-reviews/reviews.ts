@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { type Preview, readPreview } from "./preview";
-import { commentLimit, type Decision, type Evidence } from "./types";
+import { commentLimit, type Decision, type Evidence, historyLimit } from "./types";
 
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 export const manifest = "visual-reviews/gallery.json";
@@ -21,6 +21,7 @@ const label = (value: unknown) => {
 };
 
 export interface Submission {
+  updated?: boolean;
   fingerprint: string;
   source: string;
   at?: string;
@@ -51,9 +52,10 @@ export const catalog = (rows: unknown) => {
     };
     // Renewing a temporary link must not reset a reviewer's decision.
     const fingerprint = digest(JSON.stringify(evidence));
-    const history = submissions?.map((item) => {
+    const history = submissions?.slice(0, historyLimit).map((item, index) => {
       if (!/^[a-f0-9]{64}$/.test(item.fingerprint)) throw new Error("Invalid review history.");
       return {
+        updated: item.updated === true || index < submissions.length - 1,
         fingerprint: item.fingerprint,
         source: label(item.source),
         at: item.at && label(item.at),
@@ -61,7 +63,7 @@ export const catalog = (rows: unknown) => {
       };
     });
     // Older galleries have no submission dates. Keep their original decision keys.
-    const timeline = history?.[0]?.fingerprint === fingerprint ? history : [{ fingerprint, source }];
+    const timeline = history?.[0]?.fingerprint === fingerprint ? history : [{ fingerprint, source, updated: false }];
     return { ...evidence, preview: readPreview(preview), fingerprint, submissions: timeline };
   });
 };

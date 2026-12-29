@@ -1,6 +1,7 @@
 import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { catalog, type Entry, imagePath, manifest } from "./reviews";
+import { historyLimit } from "./types";
 
 export const publish = async (
   storage: string,
@@ -28,8 +29,8 @@ export const publish = async (
       const prior = previous.get(entry.pr);
       if (prior?.fingerprint === fingerprint) return { ...entry, submissions: prior.submissions };
       const note = changes?.trim() || (prior ? entry.description : undefined);
-      const submission = { fingerprint, source: entry.source, at, changes: note };
-      return { ...entry, submissions: [submission, ...(prior?.submissions ?? [])] };
+      const submission = { updated: !!prior, fingerprint, source: entry.source, at, changes: note };
+      return { ...entry, submissions: [submission, ...(prior?.submissions ?? [])].slice(0, historyLimit) };
     });
     const keep = new Set(rows.flatMap((row) => row.images.map((item) => item.hash)));
     const temp = join(lock, "next");

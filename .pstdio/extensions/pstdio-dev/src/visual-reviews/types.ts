@@ -8,6 +8,8 @@ export interface Evidence {
 
 export type Decision = { status: "approved" } | { status: "rejected"; comment: string };
 export const commentLimit = 2000;
+// Ten decisions, even with fully escaped comments, fit within one 256 KiB record.
+export const historyLimit = 10;
 
 export interface Review extends Evidence {
   previewExpiresAt?: string;
@@ -32,7 +34,7 @@ export type ReviewEvent = {
   | { kind: "rejected"; comment: string }
 );
 
-export const decisionEvent = (decision: Decision, source: string, at?: string): ReviewEvent => {
-  if (decision.status === "rejected") return { kind: "rejected", comment: decision.comment, source, at };
-  return { kind: "approved", source, at };
+export const decisionEvent = (decision: Decision, source: string, at?: string) => {
+  if (decision.status === "rejected") return { kind: "rejected" as const, comment: decision.comment, source, at };
+  return { kind: "approved" as const, source, at };
 };

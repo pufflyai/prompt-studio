@@ -11,7 +11,8 @@ const states = {
 
 export const reviewStatus = (review: Review) => review.decision?.status ?? review.activity[0]?.kind ?? "submitted";
 
-export const Status = ({ kind }: { kind: ReviewEvent["kind"] }) => {
+export const Status = (props: { kind: ReviewEvent["kind"] }) => {
+  const { kind } = props;
   const { icon, color, label } = states[kind];
   return (
     <HStack gap="xs" color={color} textStyle="label/S/medium">
@@ -23,7 +24,8 @@ export const Status = ({ kind }: { kind: ReviewEvent["kind"] }) => {
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-const ActivityRow = ({ event }: { event: ReviewEvent }) => {
+const ActivityRow = (props: { event: ReviewEvent }) => {
+  const { event } = props;
   const { kind, at, source } = event;
   const { label, icon, color } = states[kind];
   let title = label;
@@ -58,15 +60,18 @@ const ActivityRow = ({ event }: { event: ReviewEvent }) => {
   );
 };
 
-export const Activity = ({ events }: { events: ReviewEvent[] }) => (
-  <Box as="section" aria-label="Activity" borderTopWidth="1px" borderColor="border.subtle" pt="sm">
-    <Text textStyle="label/M/medium" mb="xs">
-      Activity
-    </Text>
-    <Stack gap="xs">
-      {events.map((event, i) => (
-        <ActivityRow key={`${event.source}-${event.kind}-${events.length - i}`} event={event} />
-      ))}
-    </Stack>
-  </Box>
-);
+export const Activity = (props: { events: ReviewEvent[] }) => {
+  const { events } = props;
+  return (
+    <Box as="section" aria-label="Activity" borderTopWidth="1px" borderColor="border.subtle" pt="sm">
+      <Text textStyle="label/M/medium" mb="xs">
+        Activity
+      </Text>
+      <Stack gap="xs">
+        {events.map((event, i) => (
+          <ActivityRow key={`${event.source}-${event.kind}-${events.length - i}`} event={event} />
+        ))}
+      </Stack>
+    </Box>
+  );
+};
