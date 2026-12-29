@@ -3,10 +3,10 @@ import type { AccountStatus, DeviceLogin } from "@pstdio/sdk/client";
 import { ReadErrorRecovery } from "@pstdio/ui";
 import { ChevronRight, MonitorSmartphone, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { isPaused, PaymentAlert } from "@/shared/cloud/payment-alert";
+import { PaymentAlert } from "@/shared/cloud/payment-alert";
 import type { SubscribeGoal } from "@/shared/cloud/subscribe-dialog";
 import type { useBilling } from "@/shared/cloud/use-billing";
-import { hasCloudAccess, isTeamPlace, ownedTeams, type ProjectPlace } from "../data/project-place";
+import { hasCloudAccess, isPlacePaused, isTeamPlace, ownedTeams, type ProjectPlace } from "../data/project-place";
 
 const Offers = ({ onChoose }: { onChoose: (goal: SubscribeGoal) => void }) => {
   const { t } = useTranslation("projects");
@@ -36,29 +36,33 @@ const Offers = ({ onChoose }: { onChoose: (goal: SubscribeGoal) => void }) => {
 interface CloudAccessProps {
   login: DeviceLogin;
   account: AccountStatus;
+  projectId: string;
   place: ProjectPlace;
   billing: ReturnType<typeof useBilling>;
   onSubscribe: (goal: SubscribeGoal) => void;
 }
 
-/** What this person can do to get Cloud, or to keep it. Nothing while Cloud works and is paid. */
-export const CloudAccess = ({ login, account, place, billing, onSubscribe }: CloudAccessProps) => {
+/** What this person can do to get Cloud for the project, or to keep it. Nothing while Cloud works and is paid. */
+export const CloudAccess = ({ login, account, projectId, place, billing, onSubscribe }: CloudAccessProps) => {
   const { t } = useTranslation("projects");
   const plan = billing.data;
-  if (plan && (plan.state === "late" || isPaused(account, plan)))
-    return (
-      <PaymentAlert login={login} account={account} plan={plan} onSubscribe={() => onSubscribe({ kind: "plan" })} />
-    );
-  if (!account.cloudProjectsLoaded || hasCloudAccess(account)) return null;
-  const inOwnTeam = ownedTeams(account).some((team) => team.accountId === place);
-  if (isTeamPlace(place) && !inOwnTeam)
-    return (
+  const paused = isPlacePaused(account, projectId);
+  const alert = (ended: boolean) =>
+    plan && <PaymentAlert login={login} ended={ended} plan={plan} onSubscribe={() => onSubscribe({ kind: "plan" })} />;
+  if (plan?.state === "late") return alert(false);
+  // A subscription of this person covers only the teams they own.
+  if (isTeamPlace(place) && !ownedTeams(account).some((team) => team.accountId === place))
+    return paused ? (
       <Text textStyle="paragraph/S/regular" color="fg.muted">
         {t("cloudPlace.teamPaused", {
           defaultValue: "Syncing is paused for this team. Its owner can turn it on again.",
         })}
       </Text>
-    );
+    ) : null;
+  // Someone who just paid gets Cloud with the next refresh.
+  if (!account.cloudProjectsLoaded || plan?.state === "active") return null;
+  if (!paused && hasCloudAccess(account)) return null;
+  if (plan && (paused || plan.state === "ended")) return alert(true);
   if (plan) return <Offers onChoose={onSubscribe} />;
   if (plan === null)
     return (

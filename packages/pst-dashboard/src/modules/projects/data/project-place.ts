@@ -12,8 +12,24 @@ export type ProjectPlace = "device" | "you" | (string & {});
 
 export const isTeamPlace = (place: ProjectPlace) => place !== "device" && place !== "you";
 
+/** Reads a place out of a list of account IDs. The person's own account means their own devices. */
+const placeIn = (
+  account: AccountStatus | undefined,
+  accounts: Record<string, string> | undefined,
+  projectId: string,
+): ProjectPlace | undefined => {
+  const accountId = accounts?.[projectId];
+  return accountId && accountId === account?.login?.accountId ? "you" : accountId;
+};
+
+/** The project belongs to its place, but nothing syncs there now because the account has no Cloud access. */
+export const isPlacePaused = (account: AccountStatus | undefined, projectId: string) =>
+  Boolean(account?.pausedProjects?.[projectId]);
+
 const listedPlace = (account: AccountStatus | undefined, projectId: string): ProjectPlace =>
-  account?.teamProjects?.[projectId] ?? (account?.cloudProjects.includes(projectId) ? "you" : "device");
+  account?.teamProjects?.[projectId] ??
+  (account?.cloudProjects.includes(projectId) ? "you" : placeIn(account, account?.pausedProjects, projectId)) ??
+  "device";
 
 /** This device's copy belongs to a team that did not say yet whether it still has the project. */
 export const isPlaceUnconfirmed = (account: AccountStatus | undefined, projectId: string) =>
@@ -30,10 +46,8 @@ export const projectPlace = (account: AccountStatus | undefined, projectId: stri
   listedPlace(account, projectId);
 
 /** Where Cloud still moves this project. Any of the person's devices can have asked for it. */
-export const projectMovingTo = (account: AccountStatus | undefined, projectId: string): ProjectPlace | undefined => {
-  const accountId = account?.movingProjects?.[projectId];
-  return accountId && accountId === account?.login?.accountId ? "you" : accountId;
-};
+export const projectMovingTo = (account: AccountStatus | undefined, projectId: string) =>
+  placeIn(account, account?.movingProjects, projectId);
 
 /** Teams this person owns. Only the owner adds a project to a team or takes it out. */
 export const ownedTeams = (account?: AccountStatus) =>
@@ -49,6 +63,9 @@ export const canChangePlace = (account: AccountStatus | undefined, projectId: st
   if (teamId) return ownedTeams(account).some((team) => team.accountId === teamId);
   return hasCloudAccess(account);
 };
+
+const expectedLogin = (account?: AccountStatus) =>
+  account?.login ? { accountId: account.login.accountId, managerOrigin: account.login.managerOrigin } : undefined;
 
 interface PlaceChange {
   projectId: string;
@@ -76,7 +93,7 @@ export const useChangePlace = () => {
     async mutationFn({ projectId, to }: PlaceChange) {
       const actions = getRuntimeApiClient(runtime).account;
       if (to === "device") await actions.stopProjectSync(projectId);
-      else await actions.moveProject(projectId, to === "you" ? {} : { teamAccountId: to });
+      else await actions.moveProject(projectId, to === "you" ? {} : { teamAccountId: to }, expectedLogin(account));
       await getDashboardAccountStatusQuery(runtime)
         .refresh()
         .catch(() => undefined);

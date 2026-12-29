@@ -13,6 +13,7 @@ import { SubscribeDialog, type SubscribeGoal } from "@/shared/cloud/subscribe-di
 import { useBilling } from "@/shared/cloud/use-billing";
 import {
   canChangePlace,
+  isPlacePaused,
   isTeamPlace,
   ownedTeams,
   type ProjectPlace,
@@ -163,6 +164,7 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   // Everybody else stops getting changes, so this asks first.
   const asksFirst = (to: ProjectPlace) => to !== place && (shared || to === "device");
   const choose = (to: ProjectPlace) => (asksFirst(to) ? setLeaving({ to }) : moveTo(to));
+  const canInvite = owned.some((team) => team.accountId === place) && !isPlacePaused(account, projectId);
   const invitedTeam = owned.find((team) => team.accountId === inviting);
 
   return (
@@ -188,7 +190,14 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           </Text>
         </HStack>
       )}
-      <CloudAccess login={login} account={account} place={place} billing={billing} onSubscribe={subscribeFor} />
+      <CloudAccess
+        login={login}
+        account={account}
+        projectId={projectId}
+        place={place}
+        billing={billing}
+        onSubscribe={subscribeFor}
+      />
       {movingTo && (
         <Text role="status" textStyle="paragraph/S/regular" color="fg.muted">
           {t("cloudPlace.moving", { defaultValue: "Moving to {{place}}", place: placeName(movingTo) })}
@@ -200,7 +209,7 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
           key={place}
           teamId={place}
           login={login}
-          onInvite={owned.some((team) => team.accountId === place) ? () => setInviting(place) : undefined}
+          onInvite={canInvite ? () => setInviting(place) : undefined}
         />
       )}
       {invitedTeam && (

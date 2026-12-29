@@ -43,7 +43,9 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
   const finish = useMutation({
     networkMode: "always",
     async mutationFn() {
-      await getDashboardAccountStatusQuery().refresh();
+      const { login: current } = await getDashboardAccountStatusQuery().refresh();
+      if (current?.accountId !== login.accountId || current.managerOrigin !== login.managerOrigin)
+        throw new Error(t("plan.accountChanged", { defaultValue: "Another person signed in. Nothing was changed." }));
       return namesTeam ? { kind: "team" as const, teamId: (await createTeam(login, name)).accountId } : goal;
     },
     onSuccess(done) {
@@ -60,10 +62,12 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
   useEffect(() => {
     if (paid && isIdle) finishGoal();
   }, [paid, isIdle, finishGoal]);
+  // Cloud already creates the team or moves the project, so closing could no longer stop it.
+  const finishing = paid && !finish.error;
   const failure = finish.error ?? checkout.error ?? error;
 
   return (
-    <Dialog.Root open size="sm" placement="center" onOpenChange={({ open }) => !open && onClose()}>
+    <Dialog.Root open size="sm" placement="center" onOpenChange={({ open }) => !open && !finishing && onClose()}>
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
@@ -77,7 +81,11 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
               <Dialog.Header>
                 <Dialog.Title>{title}</Dialog.Title>
                 <Dialog.CloseTrigger asChild>
-                  <CloseButton size="sm" aria-label={t("cloudPlace.close", { defaultValue: "Close" })} />
+                  <CloseButton
+                    size="sm"
+                    disabled={finishing}
+                    aria-label={t("cloudPlace.close", { defaultValue: "Close" })}
+                  />
                 </Dialog.CloseTrigger>
               </Dialog.Header>
               <Dialog.Body>
@@ -115,7 +123,7 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
                 </Stack>
               </Dialog.Body>
               <Dialog.Footer>
-                <Button size="sm" variant="ghost" onClick={onClose}>
+                <Button size="sm" variant="ghost" disabled={finishing} onClick={onClose}>
                   {t("cloudPlace.cancel", { defaultValue: "Cancel" })}
                 </Button>
                 {finish.error && (

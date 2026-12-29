@@ -15,6 +15,7 @@ let service: ReturnType<typeof Bun.serve>;
 let rosters: Record<string, Roster>;
 let unreadable: string[];
 let projectMoves: { workbenchId: string; toAccountId: string }[] | undefined;
+let pausedProjects: Record<string, string[]>;
 let move: (projectId: string) => Response;
 let enroll: (url: URL) => Response | undefined;
 let deviceId: string;
@@ -26,6 +27,7 @@ beforeEach(async () => {
   teams = [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }];
   unreadable = [];
   projectMoves = undefined;
+  pausedProjects = {};
   move = () => Response.json({ state: "moved" });
   enroll = () => undefined;
   service = Bun.serve({
@@ -42,7 +44,12 @@ beforeEach(async () => {
       if (enrolled) return enrolled;
       const answers: Record<string, unknown> = {
         "/v1/teams": teams,
-        "/v1/account": { features: { relay: true }, projectDeletion: true, projectMoves },
+        "/v1/account": {
+          features: { relay: true },
+          projectDeletion: true,
+          projectMoves,
+          pausedProjects: pausedProjects[accountId],
+        },
         "/v1/project-deletions": [],
         "/v1/workbenches": rosters[accountId],
       };
@@ -233,4 +240,31 @@ test("a move that Cloud finishes later is known until it ends, whichever device 
   const status = await host.account.status();
   expect(status.teamProjects).toEqual({ [id]: "studio" });
   expect(status.movingProjects).toBeUndefined();
+});
+
+test("projects without Cloud access are known as paused in their place", async () => {
+  pausedProjects = { person: ["notes"], studio: ["plans"] };
+  await host.account.refresh();
+  expect(await host.account.status()).toMatchObject({
+    cloudProjects: [],
+    teamProjects: {},
+    pausedProjects: { notes: "person", plans: "studio" },
+  });
+  pausedProjects = {};
+  await host.account.refresh();
+  expect((await host.account.status()).pausedProjects).toBeUndefined();
+});
+
+test("a project does not move to the account of another person who signed in meanwhile", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  const asked: string[] = [];
+  move = (projectId) => {
+    asked.push(projectId);
+    return Response.json({ state: "moved" });
+  };
+  const expected = { accountId: "somebody-else", managerOrigin: service.url.origin };
+  await expect(host.account.moveProject(id, undefined, expected)).rejects.toThrow("The signed-in account changed");
+  expect(asked).toEqual([]);
+  await host.account.moveProject(id, undefined, { ...expected, accountId: "person" });
+  expect(asked).toEqual([id]);
 });

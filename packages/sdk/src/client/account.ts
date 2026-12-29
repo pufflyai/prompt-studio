@@ -231,10 +231,10 @@ export const createAccountClient = (request: RequestFn) => {
     syncProject: (projectId: string) => request<Ok>(project(projectId), { method: "PUT" }),
     /**
      * Puts a project in a team you own, or without a team on your own devices. It starts syncing if it was local, and
-     * keeps its history if it synced somewhere else.
+     * keeps its history if it synced somewhere else. With `expected`, it fails if another person signed in meanwhile.
      */
-    moveProject: (projectId: string, to: { teamAccountId?: string } = {}) =>
-      request<ProjectPlaceResult>(`${project(projectId)}/place`, { method: "PUT", body: to }),
+    moveProject: (projectId: string, to: { teamAccountId?: string } = {}, expected?: AccountReadIdentity) =>
+      request<ProjectPlaceResult>(`${project(projectId)}/place`, { method: "PUT", body: { ...to, expected } }),
     /** Stops syncing a cloud project. Every device keeps its local copy. */
     stopProjectSync: (projectId: string) => request<Ok>(project(projectId), { method: "DELETE" }),
     /** Applies or discards a held return, or clears the replaced-changes list, on this device. */

@@ -121,6 +121,12 @@ export const createNativeCloudState = () => {
     projectsFor: (login: DeviceLogin | null) =>
       matchesManagerLogin(personal, login) ? scopesFor(login).flatMap(({ ids }) => ids) : undefined,
     teamsRead: (login: DeviceLogin | null) => teamsRead && matchesManagerLogin(personal, login),
+    pausedProjects(login: DeviceLogin | null) {
+      const paused = scopesFor(login).flatMap(({ accountId, pausedProjects = [] }) =>
+        pausedProjects.map((id) => [id, accountId]),
+      );
+      return paused.length > 0 ? { pausedProjects: Object.fromEntries(paused) as Record<string, string> } : {};
+    },
     teamStatus(login: DeviceLogin | null) {
       if (!matchesManagerLogin(personal, login) || !teamAccounts.length) return {};
       return {

@@ -4,7 +4,6 @@ import { accountEvents } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../../helpers/folder-project";
 
 const managerOrigin = "https://accounts.example.test";
-const accountId = "personal-account";
 
 const projectIn = (url: URL) => url.pathname.split("/")[4] ?? "";
 
@@ -30,6 +29,7 @@ export const pretendPlan = (change: Partial<BillingStatus> = {}, people = 1): Bi
 export const pretendCloud = async (page: Page, request: APIRequestContext, input: { signedIn: boolean }) => {
   const state = {
     signedIn: input.signedIn,
+    accountId: "personal-account",
     access: true,
     /** False while the service cannot be reached after the app started. */
     reachable: true,
@@ -52,13 +52,17 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     calls: [] as { method: string; path: string; body?: unknown }[],
   };
   const teamAccount = ({ relay = true, ...team }: PretendTeam) => ({ ...team, features: { relay } });
+  const hasAccess = (place: string) =>
+    place === "you" ? state.access : (state.teams.find((team) => team.accountId === place)?.relay ?? true);
   const inPlace = (matches: (place: string) => boolean) =>
     Object.entries(state.places).filter(([, place]) => matches(place));
+  const idOf = (place: string) => (place === "you" ? state.accountId : place);
+  const withIds = (places: [string, string][]) => Object.fromEntries(places.map(([id, place]) => [id, idOf(place)]));
 
   const account = () => ({
     login: state.signedIn
       ? {
-          accountId,
+          accountId: state.accountId,
           deviceId: "this-device",
           managerOrigin,
           relayOrigin: "https://relay.example.test",
@@ -68,19 +72,21 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     loginAttempt: state.loginAttempt,
     features: state.signedIn && state.reachable ? { relay: state.access } : null,
     cloudProjectsLoaded: state.reachable,
-    cloudProjects: inPlace((place) => place === "you").map(([id]) => id),
-    teamProjects: !state.reachable ? undefined : Object.fromEntries(inPlace((place) => place !== "you")),
-    teamProjectOwners: Object.fromEntries(inPlace((place) => place !== "you")),
-    movingProjects: !state.signedIn
+    cloudProjects: inPlace((place) => place === "you" && hasAccess(place)).map(([id]) => id),
+    teamProjects: !state.reachable
       ? undefined
-      : Object.fromEntries(Object.entries(state.moving).map(([id, to]) => [id, to === "you" ? accountId : to])),
+      : Object.fromEntries(inPlace((place) => place !== "you" && hasAccess(place))),
+    // Cloud lists no projects for an account without access, and says which ones wait for it.
+    pausedProjects: state.signedIn && state.reachable ? withIds(inPlace((place) => !hasAccess(place))) : undefined,
+    teamProjectOwners: Object.fromEntries(inPlace((place) => place !== "you")),
+    movingProjects: state.signedIn ? withIds(Object.entries(state.moving)) : undefined,
     teamAccounts: state.signedIn && state.reachable ? state.teams.map(teamAccount) : [],
   });
   const catalog = (scope: string) => ({
     account: { accountId: scope, managerOrigin },
     membershipKnown: true,
     projects: state.cloudOnly
-      .filter(({ teamId }) => (teamId ?? accountId) === scope)
+      .filter(({ teamId }) => (teamId ?? state.accountId) === scope)
       .map(({ id, name }) => ({
         id,
         name,
@@ -148,7 +154,7 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       state.teams.push(team);
       return teamAccount(team);
     },
-    "GET /projects": (_body, url) => catalog(url.searchParams.get("accountId") ?? accountId),
+    "GET /projects": (_body, url) => catalog(url.searchParams.get("accountId") ?? state.accountId),
   };
   const projectAnswers: typeof answers = {
     "PUT place": ({ teamAccountId }, url) => {

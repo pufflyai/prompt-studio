@@ -7,7 +7,7 @@ import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { useBilling } from "@/shared/cloud/use-billing";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
-import { hasCloudAccess, isTeamPlace, useProjectPlace } from "../data/project-place";
+import { isPlacePaused, isTeamPlace, useProjectPlace } from "../data/project-place";
 import { CloudPopover } from "./cloud-popover";
 import { CloudProjectPlace } from "./cloud-project-place";
 import {
@@ -43,7 +43,7 @@ const useWidgetStatus = (projectId: string): CloudStatusPresentation => {
       icon: CloudAlert,
       color: "fg.warning",
     };
-  if (place !== "device" && account.cloudProjectsLoaded && !hasCloudAccess(account))
+  if (isPlacePaused(account, projectId))
     return { label: t("cloudWidget.paused", { defaultValue: "Paused" }), icon: CloudAlert, color: "fg.warning" };
   if (error)
     return {
@@ -107,7 +107,13 @@ export const CloudWidget = ({ ctx, projectId }: { ctx: WorkbenchModuleContext; p
       )}
       {login && (
         <Stack gap="sm" align="start">
-          <CloudProjectPlace login={login} projectId={projectId} projectName={String(project?.name ?? "")} />
+          {/* A payment or question that is open belongs to this person and project only. */}
+          <CloudProjectPlace
+            key={JSON.stringify([login.managerOrigin, login.accountId, login.deviceId, projectId])}
+            login={login}
+            projectId={projectId}
+            projectName={String(project?.name ?? "")}
+          />
           {status.sync && <CloudProjectSync ctx={ctx} projectId={projectId} status={status} />}
         </Stack>
       )}

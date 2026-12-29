@@ -1,10 +1,10 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus, BillingStatus, DeviceLogin } from "@pstdio/sdk/client";
-import { AlertMessage, DeleteConfirmationModal, SettingsGroup, SettingsRow } from "@pstdio/ui";
+import { AlertMessage, DeleteConfirmationModal, ReadErrorRecovery, SettingsGroup, SettingsRow } from "@pstdio/ui";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { isPaused, PaymentAlert } from "@/shared/cloud/payment-alert";
+import { hasEnded, PaymentAlert } from "@/shared/cloud/payment-alert";
 import { PlanOffer, useTaxNote } from "@/shared/cloud/plan-offer";
 import { SubscribeDialog } from "@/shared/cloud/subscribe-dialog";
 import { useBilling, useBillingFormat, useCancellation, usePaymentPages } from "@/shared/cloud/use-billing";
@@ -106,15 +106,18 @@ const Subscription = ({ login, plan }: { login: DeviceLogin; plan: BillingStatus
 /** The person's own subscription. It is empty for people who do not pay and for services without payments. */
 export const CloudPlan = ({ login, account }: { login: DeviceLogin; account: AccountStatus }) => {
   const { t } = useTranslation("projects");
-  const { data: plan } = useBilling(login);
+  const { data: plan, error, refetch } = useBilling(login);
   const [subscribing, setSubscribing] = useState(false);
-  if (!plan) return null;
+  if (!plan)
+    return error ? (
+      <ReadErrorRecovery title={error.message} retry={() => void refetch()} retryLabel={t("opening.retry")} />
+    ) : null;
   const pays = plan.state === "active" || plan.state === "late";
-  const paused = isPaused(account, plan);
-  if (!pays && !paused && account.features?.relay) return null;
+  const ended = hasEnded(account, plan);
+  if (!pays && !ended && account.features?.relay) return null;
   return (
     <Stack gap="md">
-      <PaymentAlert login={login} account={account} plan={plan} onSubscribe={() => setSubscribing(true)} />
+      <PaymentAlert login={login} ended={ended} plan={plan} onSubscribe={() => setSubscribing(true)} />
       {pays ? (
         <>
           <Costs plan={plan} />
@@ -123,7 +126,7 @@ export const CloudPlan = ({ login, account }: { login: DeviceLogin; account: Acc
       ) : (
         <PlanOffer plan={plan} />
       )}
-      {!pays && !paused && (
+      {!pays && !ended && (
         <Button size="sm" variant="primary" alignSelf="start" onClick={() => setSubscribing(true)}>
           {t("plan.subscribe", { defaultValue: "Subscribe" })}
         </Button>

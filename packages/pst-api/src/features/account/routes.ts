@@ -12,7 +12,12 @@ import { registerCloudDeploymentRoutes } from "./cloud-deployment-routes";
 import { enforceDeviceCommandBodyLimit } from "./device-command-body";
 import { registerCloudProjectRoutes } from "./project-cloud-routes";
 import { registerProjectPrivacyRoutes } from "./project-privacy-routes";
-import { expectedAccountQuery, expectedProjectAccountQuery, readExpectedAccount } from "./read-identity";
+import {
+  expectedAccountIdentity,
+  expectedAccountQuery,
+  expectedProjectAccountQuery,
+  readExpectedAccount,
+} from "./read-identity";
 import { registerTeamRoutes } from "./team-routes";
 
 const json = <T extends z.ZodType>(schema: T) => ({ content: { "application/json": { schema } } });
@@ -21,6 +26,10 @@ const responses = {
   400: { description: "Account request unavailable.", ...json(z.object({ error: z.string() })) },
 };
 const params = z.object({ id: z.string().min(1) });
+const placeInput = z.strictObject({
+  teamAccountId: z.string().min(1).optional(),
+  expected: expectedAccountIdentity.optional(),
+});
 const tags = ["Account"];
 
 export const createAccountRoutes = (service: ReturnType<typeof createNativeAccount>) => {
@@ -146,10 +155,13 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
       path: "/account/projects/{id}/place",
       description: "Put a project in a team the signed-in person owns, or on their own devices.",
       tags,
-      request: { params, body: json(z.strictObject({ teamAccountId: z.string().min(1).optional() })) },
+      request: { params, body: json(placeInput) },
       responses,
     }),
-    async (c) => c.json(await service.moveProject(c.req.valid("param").id, c.req.valid("json").teamAccountId), 200),
+    async (c) => {
+      const { teamAccountId, expected } = c.req.valid("json");
+      return c.json(await service.moveProject(c.req.valid("param").id, teamAccountId, expected), 200);
+    },
   );
   routes.openapi(
     createRoute({ method: "delete", path: "/account/projects/{id}", tags, request: { params }, responses }),
