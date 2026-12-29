@@ -9,6 +9,7 @@ import { compactOrderedTombstones } from "../../services/extension-storage/compa
 import { createDocumentStorageDBService } from "../../services/extension-storage/document-storage";
 import { populateExtensionStorageFixture } from "../../services/extension-storage/extension-storage.fixture";
 import { purgeOrderedTombstones } from "../../services/extension-storage/purge-tombstones";
+import { createAssets } from "../../services/extension-storage/record-stream-relay.fixture";
 import { retainedPageKey } from "../../services/extension-storage/retained-page-format";
 import { createDb } from "./remote";
 import { verifyReferences } from "./verify-references";
@@ -22,15 +23,17 @@ test.each([
   const sha256 = createHash("sha256").update("data").digest("hex");
   const value = {
     note: state === "compact" ? "x".repeat(9000) : "small",
-    asset: { sha256, mediaType: "text/plain", byteLength: 4 },
   };
+  const asset = { sha256, mediaType: "text/plain", byteLength: 4 };
+  const assets = createAssets();
+  assets.files.set(sha256, new TextEncoder().encode("data"));
   try {
     const f = await populateExtensionStorageFixture(await createDb({ path }));
     const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };
     const service = createDocumentStorageDBService(f.db);
     try {
-      const records = service.open({ owner }).records;
-      await records.commit({ operationId: "seed", edits: [{ recordId: "card", replace: value }] });
+      const records = service.open({ owner, assets: assets.store }).records;
+      await records.commit({ operationId: "seed", edits: [{ recordId: "card", replace: value, asset }] });
       await records.commit({ operationId: "delete", edits: [{ recordId: "card", deleted: true }] });
       expect(await compactOrderedTombstones(f.db, owner)).toBe(1);
       if (state === "purged")
@@ -56,7 +59,9 @@ test.each([
       await rejects(verify(), /ENOENT/);
       db.run("UPDATE owners SET joined=true");
       await verify();
-      db.run("UPDATE owners SET joined=false");
+      db.run("UPDATE owners SET joined=false,epoch='cloud-epoch'");
+      await verify();
+      db.run("UPDATE owners SET epoch='local:test'");
       await writeFile(join(root, sha256), "oops");
       await rejects(verify(), /asset content mismatch/i);
       await writeFile(join(root, sha256), "data");
@@ -75,7 +80,7 @@ test.each([
     try {
       const records = restored.open({ owner }).records;
       await records.commit({ operationId: "restore", edits: [{ recordId: "card", deleted: false }] });
-      expect((await records.read("card")).value).toEqual(value);
+      expect(await records.read("card")).toMatchObject({ value, asset });
     } finally {
       await restored.flushStatistics();
       await reopened.close();

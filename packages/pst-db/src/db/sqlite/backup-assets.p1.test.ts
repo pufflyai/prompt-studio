@@ -42,7 +42,15 @@ test.each([
         "INSERT INTO records(owner_id,record_id,deleted,revision,asset,base) SELECT id,'example',true,'r',?,? FROM owners",
         [
           location === "deleted" ? JSON.stringify(asset) : null,
-          location === "base" ? encodeOrderedJson({ asset }) : null,
+          location === "base"
+            ? encodeOrderedJson({
+                recordId: "example",
+                value: { asset },
+                deleted: false,
+                lifetime: "initial",
+                stamps: {},
+              })
+            : null,
         ],
       );
     await rejects(
@@ -101,6 +109,53 @@ test("backup digests cover complete files including empty and partial final bloc
       expect(digest(file)).toEqual(new Bun.CryptoHasher("sha256").update(content).digest("hex"));
     }
   } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
+
+test.each([
+  "metadata",
+  "lost cursor",
+  "title edit",
+])("an owner with %s may upgrade without a local upload", async (scenario) => {
+  const db = new Database(":memory:");
+  const root = await mkdtemp(join(tmpdir(), "asset-intent-"));
+  const path = join(root, "pstdio.db");
+  const file = { sha256: "c".repeat(64), byteLength: 42, mediaType: "application/pdf" };
+  const verify = () => verifyReferences(db, path, { version: (_, __, sha) => join(root, sha) });
+  try {
+    initialize(db);
+    db.exec(
+      "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','example','P','2026-01-02T03:04:05Z','2026-01-02T03:04:05Z');INSERT INTO owners(project_id,extension_id) VALUES('p','example.records')",
+    );
+    const metadata = scenario === "metadata";
+    const value = metadata ? { download: file, asset: file } : { title: "before" };
+    db.run("UPDATE owners SET joined=?,epoch=?", [
+      scenario === "title edit" ? 1 : 0,
+      metadata ? "local:test" : "cloud-epoch",
+    ]);
+    db.run(
+      "INSERT INTO records(owner_id,record_id,deleted,revision,value,asset) SELECT id,'r',false,'r',?,? FROM owners",
+      [JSON.stringify(value), metadata ? null : JSON.stringify(file)],
+    );
+    await verify();
+    const envelope = (path: string[], set: unknown) =>
+      encodeOrderedJson({ edits: [{ recordId: "r", changes: [{ path, set }] }] });
+    db.run(
+      "INSERT INTO operations(owner_id,operation_id,fingerprint,touches,envelope) SELECT id,'queued','fp','[\"r\"]',? FROM owners",
+      [metadata ? envelope(["value", "asset"], file) : envelope(["value", "title"], "after")],
+    );
+    await verify();
+    for (const edit of [
+      envelope([], { asset: file }),
+      envelope(["asset"], file),
+      envelope(["asset", "sha256"], file.sha256),
+    ]) {
+      db.run("UPDATE operations SET envelope=?", [edit]);
+      await rejects(verify(), /ENOENT/);
+    }
+  } finally {
+    db.close();
     await rm(root, { force: true, recursive: true });
   }
 });
