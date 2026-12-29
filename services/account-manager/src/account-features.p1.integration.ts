@@ -52,6 +52,7 @@ test("accounts without early access can manage devices but receive no Cloud proj
     expect(await (await request("/v1/account")).json()).toEqual({
       features: { relay: false },
       projectDeletion: false,
+      pausedProjects: ["workbench"],
     });
     expect(await (await request("/v1/workbenches")).json()).toEqual([]);
     expect((await request(`/v1/workbenches/${device.workbenchId}/keys`)).status).toBe(404);
