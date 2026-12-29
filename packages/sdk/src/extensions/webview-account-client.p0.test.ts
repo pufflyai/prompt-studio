@@ -124,6 +124,8 @@ describe("webview account client", () => {
     await client.account.stopProjectSync("project-2");
     await client.account.moveProject({ teamAccountId: "team" }, "project-2");
     await client.account.moveProject({});
+    // The host refuses this one. Without the value it would mean the person's own devices.
+    await client.account.moveProject({ teamAccountId: "" });
     await client.account.retryProjectSyncSource("sessions", "project-2");
 
     expect(calls).toEqual([
@@ -131,6 +133,7 @@ describe("webview account client", () => {
       { method: "account.manage", params: { op: "stopProjectSync", projectId: "project-2" } },
       { method: "account.manage", params: { op: "moveProject", teamAccountId: "team", projectId: "project-2" } },
       { method: "account.manage", params: { op: "moveProject" } },
+      { method: "account.manage", params: { op: "moveProject", teamAccountId: "" } },
       {
         method: "account.manage",
         params: { op: "retryProjectSyncSource", sourceId: "sessions", projectId: "project-2" },
