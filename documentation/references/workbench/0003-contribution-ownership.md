@@ -19,19 +19,19 @@ Visible placement identity is more specific than registration ownership:
 ```ts
 type PlacementIdentity =
   | { kind: "mode"; modeId: string; placementId: string; instanceKey: string }
-  | { kind: "page"; pageId: string; slotId: string; instanceKey: string }
+  | { kind: "page"; pageId: string; instanceKey: string }
   | { kind: "shell"; placementId: string; instanceKey: string };
 ```
 
-An owner owns its placements, not a whole region. The active page and mode may both place content in one region. Reconciliation removes a placement only when its exact owner identity leaves or its open state changes.
+An owner owns its placements, not a whole region. The mode and the shell may both place content in one region. The active page owns the content of Main. Reconciliation removes a placement only when its exact owner identity leaves or its open state changes.
 
-Resource identity forms the instance key for a resource-bound slot. The same resource in two slots is two independent placements. An update can change a placement's resource, and the placement keeps its instance key. Opening a resource finds the placement that shows it now. A new placement never takes a key that another placement already holds. Region, label, active tab, and registration timing do not define ownership.
+Resource identity forms the instance key for a resource-bound placement. The same resource in two bindings is two independent placements. An update can change a placement's resource, and the placement keeps its instance key. Opening a resource finds the placement that shows it now. A new placement never takes a key that another placement already holds. Region, label, active tab, and registration timing do not define ownership.
 
 When a page declares a document selector, that selector also distinguishes binding instances for its routed resource kind. Two documents sharing a resource ID can occupy different trays. Opening the next document does not replace a moved document or remove the incoming preview while closing the previous preview. Bindings for other resource kinds keep their normal resource identity.
 
-Static views on a resource page also belong to that resource and its declared document selector. Switching resources creates separate view instances. Changing the section or parent route keeps the same instance. Moving one of these views to Side or Bottom preserves its source resource. Closing an optional view changes only that source resource's open state.
+The view of a resource page also belongs to that resource and its declared document selector. Switching resources creates a separate view instance, unless the page declares `reuseViewForResources`. Changing the section or parent route keeps the same instance. Moving the page to Side or Bottom preserves its source resource.
 
-Main snapshots use that declared document identity too. Restoring a snapshot reads a static slot's open state only from views of that source document. Another document's view, including one moved into the page, does not reopen a closed source view.
+The layout never stores the content of Main. The page location restores it. Saved tabs without a known placement are ignored.
 
 The first page uses the current panel choices to initialize its mode unless that mode already has saved state. Later mode switches restore the destination mode's saved state, or its defaults on its first visit. Opening a panel into closed Side attaches it. Opening a panel into visible floating Side keeps it floating.
 
@@ -50,4 +50,4 @@ Mode and page Sidenav contributions carry opaque owner keys. TreeRenderer receiv
 - Never use ownership as a permission decision by itself.
 - Return and track every registration disposable.
 
-*Updated at: 2026-11-07*
+*Updated at: 2026-12-28*

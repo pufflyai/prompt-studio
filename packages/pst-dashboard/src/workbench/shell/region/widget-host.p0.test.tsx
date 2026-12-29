@@ -45,8 +45,7 @@ describe("WorkbenchWidgetHost", () => {
       modeId: "project",
       document: { metadataKey: "selectedFile" },
       resource: { kinds: [{ kind: "resource-kind", extensionId: "example.notes", id: "note" }] },
-      main: { kind: "view", view: { kind: "view", id: "content" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "content" },
     });
     const markup = renderToStaticMarkup(
       <WorkbenchThemeProvider>

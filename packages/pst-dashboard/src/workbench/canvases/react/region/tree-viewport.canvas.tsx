@@ -48,8 +48,7 @@ const createTreeWorkbench = (menu: boolean) => {
     title: "Files",
     path: "files",
     modeId: "files",
-    main: { kind: "view", view: { kind: "view", id: menu ? "editor" : "files" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: menu ? "editor" : "files" },
   });
   workbench.pageLocations.switchProject("tree-viewport");
   workbench.pageLocations.navigate({ kind: "page", page });

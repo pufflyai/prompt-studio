@@ -11,6 +11,7 @@ const RowTargetNavigation = (props: { panel?: boolean }) => {
   const [workbench] = useState(() => {
     const w = createWorkbench();
     const ref = (id: string) => ({ kind: "page" as const, id, extensionId: "preview" });
+    const attention = { kind: "placement" as const, id: "attention", extensionId: "preview" };
     w.views.registerView({
       id: "board",
       title: "Board",
@@ -59,7 +60,7 @@ const RowTargetNavigation = (props: { panel?: boolean }) => {
                   icon: "message-circle-warning",
                   action: {
                     kind: "panel",
-                    panel: { kind: "page-slot", page: ref("tickets"), id: "attention" },
+                    panel: attention,
                     resource: { type: "ticket", id: "a" },
                   },
                 },
@@ -88,6 +89,19 @@ const RowTargetNavigation = (props: { panel?: boolean }) => {
       body: { kind: "react", render: () => <Text>Ticket attention</Text> },
     });
     w.modes.registerMode({ id: "project", activate() {} });
+    w.modePlacements.registerPlacement({
+      id: "attention",
+      ref: attention,
+      modeId: "project",
+      region: "side",
+      item: {
+        kind: "binding",
+        binding: {
+          kinds: [{ kind: "resource-kind", id: "ticket" }],
+          view: { kind: "view", id: "attention" },
+        },
+      },
+    });
     for (const id of ["tickets", "ticket"])
       w.pages.registerPage({
         id,
@@ -95,27 +109,10 @@ const RowTargetNavigation = (props: { panel?: boolean }) => {
         title: id,
         path: id,
         modeId: "project",
-        slots:
-          id === "tickets"
-            ? [
-                {
-                  id: "attention",
-                  region: "side",
-                  item: {
-                    kind: "binding",
-                    binding: {
-                      kinds: [{ kind: "resource-kind", id: "ticket" }],
-                      view: { kind: "view", id: "attention" },
-                      cardinality: "one",
-                    },
-                  },
-                },
-              ]
-            : [],
         ...(id === "ticket"
           ? { parentId: "tickets", resource: { kinds: [{ kind: "resource-kind" as const, id: "ticket" }] } }
           : {}),
-        main: { kind: "view", view: { kind: "view", id: id === "tickets" ? "board" : "editor" }, cardinality: "one" },
+        view: { kind: "view", id: id === "tickets" ? "board" : "editor" },
       });
     w.pageLocations.setProject("project");
     w.pageLocations.navigate({ kind: "page", page: ref("tickets") });

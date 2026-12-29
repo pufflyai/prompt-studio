@@ -59,37 +59,6 @@ test("applies a shell Sub Panel opened after a scoped page becomes active", asyn
         },
       ],
     },
-    main: {
-      kind: "view",
-      view: {
-        kind: "view",
-        id: "workspace",
-      },
-      cardinality: "many",
-    },
-    slots: [
-      {
-        id: "files",
-        region: "main",
-        openOn: "page-resource",
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [
-              {
-                kind: "resource-kind",
-                id: "workspace",
-              },
-            ],
-            view: {
-              kind: "view",
-              id: "files",
-            },
-            cardinality: "one",
-          },
-        },
-      },
-    ],
   });
   workbench.pageLocations.setProject("project-1");
   let opened = false;

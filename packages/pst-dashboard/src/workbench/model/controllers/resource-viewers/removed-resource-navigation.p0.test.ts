@@ -49,14 +49,14 @@ test.each([
   "page",
   "viewer",
 ])("reopening through %s gives a recreated resource a fresh read lease", async (path) => {
-  const { w, side, openMain } = createResourceViewerFixture({ tabs: path === "page" });
+  const { w, side, openMain } = createResourceViewerFixture();
   const resource = viewerResource("recreated");
   const open = () => {
     if (path === "page") return w.navigation.openPage({ page: viewerPage("reader"), resource, open: "pin" });
     if (path === "placement") return w.modePlacements.openPlacement({ panel: viewerPanel, resource });
     return w.navigation.openPanel({ panel: viewerPanel, resource, region: "side" });
   };
-  const selected = () => (path === "page" ? w.layout.getActivePanel("main")! : side());
+  const selected = () => (path === "page" ? w.pages.getContent()! : side());
   try {
     if (path === "page") await openMain(resource.id);
     else await open();
@@ -66,7 +66,7 @@ test.each([
     const hold = w.resources.onWillRemove(() => [identity]);
     try {
       w.resources.removed(resource);
-      if (path !== "page") w.layout.activatePanel(selected().instanceId);
+      if (path !== "page") w.layout.activatePanel(side().instanceId);
       expect(w.viewers.captureDataContext(identity).isViewerCurrent?.()).toBe(false);
     } finally {
       hold.dispose();

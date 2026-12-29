@@ -18,8 +18,6 @@ test("navigation shows breadcrumbs for both tabbed and standalone pages", async 
     title: "Home",
     path: "home",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   w.pages.registerPage({
     id: "detail",
@@ -27,8 +25,7 @@ test("navigation shows breadcrumbs for both tabbed and standalone pages", async 
     title: "Detail",
     path: "detail",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "detail" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "detail" },
   });
   w.registerModule(createHeadersModule());
   w.pageLocations.setProject("project");

@@ -4,7 +4,7 @@ import { createWorkbench } from "../../workbench-core";
 import { createOwnedAddablePanels } from "./owned-addable-panels";
 
 const page = { kind: "page" as const, extensionId: "test", id: "tools" };
-const fixture = (owner: "shell" | "mode" | "page", item: PageSlotItem) => {
+const fixture = (owner: "shell" | "mode", item: PageSlotItem) => {
   const w = createWorkbench();
   w.views.registerView({ id: "tool", title: "Tool", body: { kind: "react", render: () => null } });
   w.modes.registerMode({ id: "project", activate() {} });
@@ -21,10 +21,6 @@ const fixture = (owner: "shell" | "mode" | "page", item: PageSlotItem) => {
     ref: page,
     path: "tools",
     modeId: "project",
-    main: { kind: "panels" },
-    // A tabbed page's Main offers only its own slots and the mode panels it owns.
-    panelView: owner === "mode" ? { kind: "placement", extensionId: "test", id: "tool" } : undefined,
-    slots: owner === "page" ? [placement] : [],
   });
   w.pageLocations.setProject("project");
   if (owner !== "shell") w.pageLocations.navigate({ kind: "page", page });
@@ -32,13 +28,13 @@ const fixture = (owner: "shell" | "mode" | "page", item: PageSlotItem) => {
     createOwnedAddablePanels(w, {
       layout: w.layout.getLayout(),
       modeId: "project",
-      region: "main",
+      region: "secondary",
       resource: { type: "tool", id: "one" },
     });
   return { w, choices };
 };
 
-test.each(["shell", "mode", "page"] as const)("%s resource bindings require an explicit add action", (owner) => {
+test.each(["shell", "mode"] as const)("%s resource bindings require an explicit add action", (owner) => {
   const { choices } = fixture(owner, {
     kind: "binding",
     binding: {
@@ -51,7 +47,7 @@ test.each(["shell", "mode", "page"] as const)("%s resource bindings require an e
 });
 
 test("creation choices use the command presentation without renaming the resource renderer", async () => {
-  const { w, choices } = fixture("page", {
+  const { w, choices } = fixture("mode", {
     kind: "binding",
     binding: {
       kinds: [{ kind: "resource-kind", id: "tool" }],
@@ -76,58 +72,36 @@ test("creation choices use the command presentation without renaming the resourc
   expect(created).toBe(true);
 });
 
-test.each([
-  "shell",
-  "mode",
-  "page",
-] as const)("an open %s singleton is absent from other panels' choices", async (owner) => {
+test.each(["shell", "mode"] as const)("an open %s singleton is absent from other panels' choices", async (owner) => {
   const { w, choices } = fixture(owner, { kind: "view", view: { kind: "view", id: "tool" }, presence: "closed" });
   await choices()[0]!.open!();
-  const tab = w.layout.getActivePanel("main")!;
+  const tab = w.layout.getActivePanel("secondary")!;
   w.movePanel(tab.instanceId, "side");
   expect(choices()).toEqual([]);
   w.closePlacement(tab.placementIdentity!);
   expect(choices()).toHaveLength(1);
 });
 
-test.each(["page", "mode"] as const)("%s Add regions do not restrict where an open tab can move", async (owner) => {
-  const { w } = fixture("page", { kind: "view", view: { kind: "view", id: "tool" }, presence: "closed" });
-  const placement = {
+test("Add regions do not restrict where an open tab can move", async () => {
+  const { w } = fixture("shell", { kind: "view", view: { kind: "view", id: "tool" }, presence: "open" });
+  w.modePlacements.registerPlacement({
     id: "library",
-    region: "main",
-    addableIn: ["main"],
-    item: { kind: "view", view: { kind: "view", id: "tool" }, presence: "closed" },
-  } as const;
-  if (owner === "mode")
-    w.modePlacements.registerPlacement({
-      ...placement,
-      ref: { kind: "placement", extensionId: "test", id: "library" },
-      modeId: "project",
-    });
-  w.pages.registerPage({
-    id: "library",
-    ref: { ...page, id: "library" },
-    path: "library",
+    ref: { kind: "placement", extensionId: "test", id: "library" },
     modeId: "project",
-    main: { kind: "panels" },
-    panelView: owner === "mode" ? { kind: "placement", extensionId: "test", id: "library" } : undefined,
-    slots: owner === "page" ? [placement] : [],
+    region: "side",
+    addableIn: ["side"],
+    item: { kind: "view", view: { kind: "view", id: "tool" }, presence: "closed" },
   });
-  w.pageLocations.navigate({ kind: "page", page: { ...page, id: "library" } });
-  const choices = (region: "main" | "side" | "secondary") => w.composition.panelsFor(region).addable;
-  expect(choices("main")).toHaveLength(1);
-  expect(choices("side")).toEqual([]);
+  w.pageLocations.navigate({ kind: "page", page });
+  const choices = (region: "side" | "secondary") => w.composition.panelsFor(region).addable;
+  expect(choices("side")).toHaveLength(1);
   expect(choices("secondary")).toEqual([]);
-  await choices("main")[0]!.open!();
-  const tab = w.layout.getActivePanel("main")!;
-  expect(w.getPanelDestinations(tab.instanceId)).toHaveLength(3);
-  for (const region of ["side", "secondary"] as const) {
-    w.movePanel(tab.instanceId, region);
-    expect(w.layout.getActivePanel(region)?.instanceId).toBe(tab.instanceId);
-    expect(choices("main")).toEqual([]);
-  }
-  w.closePlacement(tab.placementIdentity!);
-  expect(choices("main")).toHaveLength(1);
+  await choices("side")[0]!.open!();
+  const tab = w.layout.getActivePanel("side")!;
+  w.movePanel(tab.instanceId, "secondary");
+  expect(w.layout.getActivePanel("secondary")?.instanceId).toBe(tab.instanceId);
   expect(choices("side")).toEqual([]);
+  w.closePlacement(tab.placementIdentity!);
+  expect(choices("side")).toHaveLength(1);
   expect(choices("secondary")).toEqual([]);
 });

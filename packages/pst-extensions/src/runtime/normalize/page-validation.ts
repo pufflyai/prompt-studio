@@ -1,15 +1,9 @@
 import type { ContributionRef } from "@pstdio/sdk/extensions";
-import {
-  isValidLocalContributionId,
-  pagePlaceholderView,
-  workbenchModeDefinitions,
-  workbenchPageDefinitions,
-} from "@pstdio/sdk/extensions";
-import type { RuntimePageRecord, RuntimePageSlot } from "../../types/runtime";
+import { pagePlaceholderView, workbenchModeDefinitions, workbenchPageDefinitions } from "@pstdio/sdk/extensions";
+import type { RuntimePageRecord } from "../../types/runtime";
 import { createDiagnostic } from "../diagnostics";
 import type { Accumulator } from "./accumulator";
 import { validatePageGroup } from "./page-group-validation";
-import { validatePagePanels } from "./page-panel-validation";
 
 export interface PageDiagnosticInput {
   code: string;
@@ -63,142 +57,37 @@ const ownRefMissing = (
   });
 };
 
-const validateSlotContent = (runtime: Accumulator, record: RuntimePageRecord, slot: RuntimePageSlot, index: number) => {
-  const fieldPath = `pages.${record.localId}.slots.${index}.item`;
-  const item = slot.item;
-  if (item.kind === "view") ownRefMissing(runtime, record, item.view, `${fieldPath}.view`);
-  else {
-    item.binding.kinds.forEach((kind, kindIndex) => {
-      ownRefMissing(runtime, record, kind, `${fieldPath}.binding.kinds.${kindIndex}`);
-    });
-    ownRefMissing(runtime, record, item.binding.view, `${fieldPath}.binding.view`);
-  }
-};
+const hostModes = new Set<string>(Object.values(workbenchModeDefinitions).map((definition) => definition.ref.id));
 
-const hostModeRegions = new Map(
-  Object.values(workbenchModeDefinitions).map((definition) => [
-    definition.ref.id,
-    definition.regions as readonly string[],
-  ]),
-);
-
-const validateModeAndRegions = (runtime: Accumulator, record: RuntimePageRecord) => {
+const validateMode = (runtime: Accumulator, record: RuntimePageRecord) => {
   const mode = record.contribution.mode;
   const modeOwner = mode.extensionId ?? record.extensionId;
-  const regions =
+  const known =
     modeOwner === "pstdio"
-      ? hostModeRegions.get(mode.id)
-      : runtime.modes.find((candidate) => candidate.id === normalizedRefId(mode, record.extensionId))?.contribution
-          .regions;
-  if (!regions) {
-    addPageDiagnostic(runtime, {
-      code: "extension_page_mode_invalid",
-      fieldPath: `pages.${record.localId}.mode`,
-      failedReference: mode.id,
-      message: `Page "${record.localId}" names an unknown mode or a mode without declared regions`,
-      record,
-    });
-    return;
-  }
-  for (const [index, slot] of record.contribution.slots.entries()) {
-    if (regions.includes(slot.region)) continue;
-    addPageDiagnostic(runtime, {
-      code: "extension_page_region_invalid",
-      fieldPath: `pages.${record.localId}.slots.${index}.region`,
-      failedReference: slot.region,
-      message: `Mode "${mode.id}" does not expose region "${slot.region}"`,
-      record,
-    });
-  }
-};
-
-const validatePageMainDefaults = (runtime: Accumulator, record: RuntimePageRecord) => {
-  const page = record.contribution;
-  const main = page.main;
-  if (main.kind === "view" && main.empty)
-    ownRefMissing(runtime, record, pagePlaceholderView(main.empty)!, `pages.${record.localId}.main.empty`);
-  if (
-    main.kind === "panels" &&
-    main.landing &&
-    typeof main.landing === "string" &&
-    !page.slots.some((slot) => slot.id === main.landing && slot.region === "main" && slot.item.kind === "view")
-  ) {
-    addPageDiagnostic(runtime, {
-      code: "extension_page_main_invalid",
-      fieldPath: `pages.${record.localId}.main.landing`,
-      message: "The landing slot must be a static Main view",
-      record,
-    });
-  }
+      ? hostModes.has(mode.id)
+      : runtime.modes.some((candidate) => candidate.id === normalizedRefId(mode, record.extensionId));
+  if (known) return;
+  addPageDiagnostic(runtime, {
+    code: "extension_page_mode_invalid",
+    fieldPath: `pages.${record.localId}.mode`,
+    failedReference: mode.id,
+    message: `Page "${record.localId}" names an unknown mode`,
+    record,
+  });
 };
 
 const validatePageStructure = (runtime: Accumulator, record: RuntimePageRecord) => {
   const page = record.contribution;
   const main = page.main;
-  const empty = main.kind === "group" ? undefined : main.empty;
-  const view = main.kind === "view" ? main.view : pagePlaceholderView(empty);
-  if (view)
-    ownRefMissing(runtime, record, view, `pages.${record.localId}.main.${main.kind === "view" ? "view" : "empty"}`);
-  validatePageMainDefaults(runtime, record);
+  if (main.kind === "view") {
+    ownRefMissing(runtime, record, main.view, `pages.${record.localId}.main.view`);
+    if (main.empty)
+      ownRefMissing(runtime, record, pagePlaceholderView(main.empty)!, `pages.${record.localId}.main.empty`);
+  }
   page.resource?.kinds.forEach((kind, index) => {
     ownRefMissing(runtime, record, kind, `pages.${record.localId}.resource.kinds.${index}`);
   });
-  if (main.kind === "view" && main.cardinality === "many" && !page.resource) {
-    addPageDiagnostic(runtime, {
-      code: "extension_page_main_invalid",
-      fieldPath: `pages.${record.localId}.resource`,
-      message: "A Main view with many instances requires a routed resource constraint",
-      record,
-    });
-  }
-  if (main.kind === "view" && page.resource && !page.parent) {
-    addPageDiagnostic(runtime, {
-      code: "extension_page_main_invalid",
-      fieldPath: `pages.${record.localId}.parent`,
-      message: "A resource view page requires a parent for breadcrumbs and the page hierarchy",
-      record,
-    });
-  }
-  for (const [index, slot] of page.slots.entries()) {
-    if (slot.openOn !== "page-resource") continue;
-    if (
-      slot.item.kind === "binding" &&
-      slot.item.binding.kinds.some((kind) =>
-        page.resource?.kinds.some((routed) => routed.id === kind.id && routed.extensionId === kind.extensionId),
-      )
-    )
-      continue;
-    addPageDiagnostic(runtime, {
-      code: "extension_page_slot_invalid",
-      fieldPath: `pages.${record.localId}.slots.${index}.openOn`,
-      message: "A panel following the page resource must accept its resource kind",
-      record,
-    });
-  }
-  const seen = new Set<string>();
-  for (const [index, slot] of record.contribution.slots.entries()) {
-    if (!isValidLocalContributionId(slot.id)) {
-      addPageDiagnostic(runtime, {
-        code: "extension_page_slot_id_invalid",
-        fieldPath: `pages.${record.localId}.slots.${index}.id`,
-        failedReference: slot.id,
-        message: `Slot id "${slot.id}" must use the local contribution id grammar`,
-        record,
-      });
-    }
-    if (seen.has(slot.id)) {
-      addPageDiagnostic(runtime, {
-        code: "extension_page_slot_duplicate",
-        fieldPath: `pages.${record.localId}.slots.${index}.id`,
-        failedReference: slot.id,
-        message: `Slot "${slot.id}" is declared more than once`,
-        record,
-      });
-    }
-    seen.add(slot.id);
-    validateSlotContent(runtime, record, slot, index);
-  }
-  validateModeAndRegions(runtime, record);
+  validateMode(runtime, record);
 };
 
 const hostDefinitions = Object.values(workbenchPageDefinitions);
@@ -295,10 +184,28 @@ const validateParentCycles = (runtime: Accumulator) => {
   for (const page of runtime.pages) visit(page);
 };
 
+const validatePanelView = (runtime: Accumulator, record: RuntimePageRecord) => {
+  const { panelView, mode } = record.contribution;
+  if (!panelView || panelView.extensionId !== record.extensionId) return;
+  const placement = runtime.placements.find(({ id }) => id === normalizedRefId(panelView, record.extensionId));
+  if (
+    placement &&
+    normalizedRefId(placement.contribution.mode, record.extensionId) === normalizedRefId(mode, record.extensionId)
+  )
+    return;
+  addPageDiagnostic(runtime, {
+    record,
+    code: "extension_page_panel_invalid",
+    fieldPath: `pages.${record.localId}.panelView`,
+    failedReference: panelView.id,
+    message: "The panel view must name a placement in the page's mode",
+  });
+};
+
 export const validatePageDefinitions = (runtime: Accumulator) => {
   for (const record of runtime.pages) {
     validatePageStructure(runtime, record);
-    validatePagePanels(runtime, record);
+    validatePanelView(runtime, record);
     validatePageGroup(runtime, record);
   }
   validatePaths(runtime);

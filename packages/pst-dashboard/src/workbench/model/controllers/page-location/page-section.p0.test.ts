@@ -17,8 +17,7 @@ const start = () => {
       title: id,
       path: id,
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id },
     });
   }
   workbench.pageLocations.boot("p1");
@@ -55,4 +54,48 @@ test("Back leaves the page instead of stepping through its sections", () => {
   expect(workbench.pages.store.getState().location?.page.id).toBe("home");
   workbench.pageLocations.goForward();
   expect(section()).toBe("usage");
+});
+
+test("naming a section of the open page keeps its resource, and other pages do not inherit it", () => {
+  const { workbench, section } = start();
+  workbench.pages.registerPage({
+    id: "order",
+    ref: ref("order"),
+    path: "order",
+    modeId: "project",
+    parentId: "home",
+    resource: { kinds: [{ kind: "resource-kind", id: "order" }] },
+    view: { kind: "view", id: "home" },
+  });
+  const shown = () => workbench.pages.store.getState().location?.resource?.id;
+  workbench.pageLocations.navigate({ kind: "page", page: ref("order"), resource: { type: "order", id: "42" } });
+  workbench.pageLocations.navigate({ kind: "page", page: ref("order"), tab: "notes" });
+  expect([shown(), section()]).toEqual(["42", "notes"]);
+  workbench.pageLocations.navigate({ kind: "page", page: ref("cloud"), tab: "logs" });
+  expect(shown()).toBeUndefined();
+  expect(workbench.pageLocations.navigate({ kind: "page", page: ref("order"), tab: "notes" }).ok).toBe(false);
+});
+
+test("naming a section of the open page keeps its parameters, and another resource starts with the defaults", () => {
+  const { workbench } = start();
+  workbench.pages.registerPage({
+    id: "order",
+    ref: ref("order"),
+    path: "order",
+    modeId: "project",
+    parentId: "home",
+    resource: { kinds: [{ kind: "resource-kind", id: "order" }] },
+    params: { filter: { type: "string", default: "all" } },
+    view: { kind: "view", id: "home" },
+  });
+  const order = (id: string) => ({ type: "order", id });
+  const filter = () => workbench.pages.store.getState().location?.params?.filter ?? "all";
+  const page = ref("order");
+  workbench.pageLocations.navigate({ kind: "page", page, resource: order("42"), params: { filter: "mine" } });
+  workbench.pageLocations.navigate({ kind: "page", page, tab: "notes" });
+  expect(filter()).toBe("mine");
+  workbench.pageLocations.navigate({ kind: "page", page, resource: order("42"), tab: "history" });
+  expect(filter()).toBe("mine");
+  workbench.pageLocations.navigate({ kind: "page", page, resource: order("43"), tab: "notes" });
+  expect(filter()).toBe("all");
 });

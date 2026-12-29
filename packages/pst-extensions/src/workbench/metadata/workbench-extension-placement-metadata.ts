@@ -1,11 +1,10 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { contributionRefId, type PlacementItem, type ResourceBinding } from "@pstdio/sdk/extensions";
-import type { LegacyPagePlaceholder, PageSlotItem } from "pst-api-contracts/extension-kernel";
-import type { ExtensionRuntime, RuntimePageMain, RuntimePageSlot, RuntimePlacementTab } from "../../types/runtime";
+import type { LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
+import type { ExtensionRuntime, RuntimePageMain, RuntimePlacementTab } from "../../types/runtime";
 import { normalizedRef, normalizeTarget, refreshEventIds } from "./workbench-extension-metadata-normalizers";
 
 type PlacementRecord = WorkbenchExtensionMetadata["placements"][number];
-type SlotRecord = WorkbenchExtensionMetadata["pages"][number]["slots"][number];
 const bindingRecord = (binding: ResourceBinding, extensionId: string) => ({
   kinds: binding.kinds.map((kind) => normalizedRef(kind, extensionId)),
   view: normalizedRef(binding.view, extensionId),
@@ -15,21 +14,14 @@ const placementItemRecord = (item: PlacementItem, extensionId: string): Placemen
   item.kind === "view"
     ? { ...item, view: normalizedRef(item.view, extensionId) }
     : { kind: "binding", binding: bindingRecord(item.binding, extensionId) };
-const slotItemRecord = (item: PageSlotItem, extensionId: string): SlotRecord["item"] =>
-  item.kind === "view"
-    ? { ...item, view: normalizedRef(item.view, extensionId) }
-    : {
-        kind: "binding",
-        binding: { ...bindingRecord(item.binding, extensionId), cardinality: item.binding.cardinality },
-      };
 type RuntimePage = ExtensionRuntime["pages"][number];
 const showsPageResource = (
   { contribution, extensionId }: ExtensionRuntime["placements"][number],
   page: RuntimePage,
 ) => {
-  const { item, region, mode } = contribution;
+  const { item, mode } = contribution;
   const { resource, main, mode: pageMode } = page.contribution;
-  if (extensionId !== page.extensionId || region === "main" || item.kind !== "binding") return false;
+  if (extensionId !== page.extensionId || item.kind !== "binding") return false;
   if (!resource || main.kind !== "view" || contributionRefId(mode) !== contributionRefId(pageMode)) return false;
   const shown = item.binding.kinds.map((kind) => contributionRefId(kind));
   return resource.kinds.every((kind) => shown.includes(contributionRefId(kind)));
@@ -88,27 +80,15 @@ const emptyRecord = (empty: LegacyPagePlaceholder | undefined, extensionId: stri
 };
 const mainRecord = (main: RuntimePageMain, extensionId: string) => {
   if (main.kind === "group") return { ...main, default: normalizedRef(main.default, extensionId) };
-  if (main.kind === "panels")
-    return {
-      ...main,
-      empty: emptyRecord(main.empty, extensionId),
-      landing:
-        main.landing && typeof main.landing !== "string" ? normalizedRef(main.landing, extensionId) : main.landing,
-    };
   return {
     ...main,
     view: normalizedRef(main.view, extensionId),
+    cardinality: "one" as const,
+    presentation: "page" as const,
     empty: emptyRecord(main.empty, extensionId),
     tab: tabRecord(main.tab, extensionId),
   };
 };
-const slotRecord = (slot: RuntimePageSlot, extensionId: string) => ({
-  ...slot,
-  addableIn: slot.addableIn ? [...slot.addableIn] : undefined,
-  movableTo: slot.movableTo ? [...slot.movableTo] : undefined,
-  item: slotItemRecord(slot.item, extensionId),
-  tab: tabRecord(slot.tab, extensionId),
-});
 export const toPageRecords = (runtime: ExtensionRuntime): WorkbenchExtensionMetadata["pages"] =>
   runtime.pages.map((page) => {
     const panelView = panelViewOf(runtime, page);
@@ -121,7 +101,6 @@ export const toPageRecords = (runtime: ExtensionRuntime): WorkbenchExtensionMeta
       path: page.contribution.path,
       document: page.contribution.document,
       params: page.contribution.params,
-      regionSettings: page.contribution.regionSettings,
       mode: normalizedRef(page.contribution.mode, page.extensionId),
       parent: page.contribution.parent ? normalizedRef(page.contribution.parent, page.extensionId) : undefined,
       resource: page.contribution.resource
@@ -129,7 +108,7 @@ export const toPageRecords = (runtime: ExtensionRuntime): WorkbenchExtensionMeta
         : undefined,
       main: mainRecord(page.contribution.main, page.extensionId),
       panelView: panelView && normalizedRef(panelView, page.extensionId),
-      slots: page.contribution.slots.map((slot) => slotRecord(slot, page.extensionId)),
+      slots: [],
     };
   });
 export const toPlacementRecords = (runtime: ExtensionRuntime): WorkbenchExtensionMetadata["placements"] =>
@@ -138,10 +117,6 @@ export const toPlacementRecords = (runtime: ExtensionRuntime): WorkbenchExtensio
     localId: placement.localId,
     extensionId: placement.extensionId,
     mode: normalizedRef(placement.contribution.mode, placement.extensionId),
-    replaces: placement.contribution.replaces?.map((ref) => ({
-      ...ref,
-      page: normalizedRef(ref.page, placement.extensionId),
-    })),
     item: placementItemRecord(placement.contribution.item, placement.extensionId),
     region: placement.contribution.region,
     order: placement.contribution.order,

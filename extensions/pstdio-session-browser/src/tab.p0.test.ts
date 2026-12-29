@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { copySessionNickname } from "./copy-session-nickname";
-import { newInViewer } from "./navigation";
+import { newInViewer, switchConversation } from "./navigation";
 import { sessionPromptTitle, submitMessage } from "./submit-message";
 import { conversationTab } from "./tab";
 
@@ -28,13 +28,16 @@ test("New session in an existing viewer starts a draft immediately with its work
   });
   const snapshot = await conversationTab.query(ctx, { renderer: { rendererId: "conversation", resource } });
   expect(snapshot.tooltip).toBe(await copySessionNickname.run(ctx, { sessionId: resource.id }));
-  const action = snapshot.menu?.flatMap((group) => group.rows).find((row) => row.id === "new-session")?.action;
-  if (action?.kind !== "command") throw new Error("New session must use the public command contract.");
-  const command = extension.commands?.find((command) => command.id === action.target.command.id);
+  const content = extension.views.find((view) => view.id === "conversation")?.content ?? [];
+  const own = content.flatMap((item) => (item.kind === "action" && item.subject === "view" ? [item] : []));
+  expect(own.map((item) => [item.command.id, item.placement])).toEqual([
+    [newInViewer.id, "menu"],
+    [switchConversation.id, "menu"],
+  ]);
+  const command = extension.commands?.find((command) => command.id === newInViewer.id);
   if (!command) throw new Error("The provider must declare its New session action.");
-  // The tab action needs no form; workspace/device come from its captured resource.
+  // The view action needs no form; workspace/device come from its captured resource.
   expect(Object.values(command.params ?? {}).filter((param) => param.resolvedFrom !== "resource")).toHaveLength(0);
-  expect(action.target.command).toEqual(newInViewer.ref);
   await newInViewer.run(ctx, {});
   expect(opened).toEqual([
     expect.objectContaining({

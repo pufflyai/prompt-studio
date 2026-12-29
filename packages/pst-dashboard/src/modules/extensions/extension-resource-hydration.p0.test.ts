@@ -20,8 +20,6 @@ test.each([
     ref: { kind: "page", extensionId, id: "sessions" },
     path: "sessions",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   w.pages.registerPage({
     id: "session",
@@ -30,16 +28,14 @@ test.each([
     modeId: "project",
     parentId: "sessions",
     resource: { kinds: [{ kind: "resource-kind", extensionId, id: "session" }] },
-    main: { kind: "view", view: { kind: "view", id: "session" }, presentation, cardinality: "many" },
-    slots: [],
+    view: { kind: "view", id: "session" },
   });
   w.pageLocations.setProject(projectId);
   expect(w.pageLocations.navigate({ kind: "page", page, resource: { type: resource.type, id: resource.id } }).ok).toBe(
     true,
   );
-  const current = () => (presentation === "page" ? w.pages.getContent() : w.layout.getActivePanel("main"));
-  const currentId = () =>
-    presentation === "page" ? w.pages.getContent()?.widgetId : w.layout.getActivePanel("main")?.instanceId;
+  const current = () => (presentation === "page" ? w.pages.getContent() : w.pages.getContent());
+  const currentId = () => (presentation === "page" ? w.pages.getContent()?.widgetId : w.pages.getContent()?.widgetId);
   const initial = current()!;
   const initialId = currentId();
   const captured = w.viewers.captureContext(initial.placementIdentity!);

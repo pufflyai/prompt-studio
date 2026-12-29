@@ -1,4 +1,4 @@
-import { dockedWorkbenchRegions, type PlacementIdentity } from "@pstdio/sdk/extensions";
+import { dockedWorkbenchRegions } from "@pstdio/sdk/extensions";
 import {
   activateInLayout,
   findPlacementByWidgetId,
@@ -12,6 +12,7 @@ import {
   workbenchRegions,
 } from "./layout-types";
 import { indexCurrentOwnedPlacements, indexCurrentWidgetOwners } from "./owned-placement-index";
+import type { PlacementIdentity } from "./placement-identity";
 import {
   composeOwnedPlacements,
   type PlacementDestination,
@@ -44,18 +45,6 @@ interface RenderedOwnedPlacement {
   placement: WorkbenchWidgetPlacement;
   transferredFromKey?: string;
 }
-
-const bindsToLocation = (placement: WorkbenchOwnedWidgetPlacement) =>
-  placement.value.role === "sub-panel" && placement.identity.kind === "page";
-
-const resolveOwnerResourceKey = (
-  desired: WorkbenchOwnedWidgetPlacement,
-  exact?: WorkbenchWidgetPlacement,
-  transfer?: WorkbenchWidgetPlacement,
-) =>
-  bindsToLocation(desired)
-    ? (desired.value.ownerResourceKey ?? exact?.ownerResourceKey ?? transfer?.ownerResourceKey)
-    : desired.value.ownerResourceKey;
 
 const findModePlacementTransfer = (input: {
   current: ReturnType<typeof indexCurrentOwnedPlacements>;
@@ -99,16 +88,11 @@ const restoreModeWidgets = (
   const ordered = restored.sort(
     (a, b) => (positions.get(a.widgetId) ?? order.length) - (positions.get(b.widgetId) ?? order.length),
   );
-  // Page snapshots own the mixed slots. Mode snapshots own the order of
-  // shared tabs occupying those slots, including edits made on another page.
+  // The mode's own snapshot has the order of its tabs, including edits made on another page.
   const sharedPositions = new Map(saved.map((widget, index) => [widget.widgetId, index]));
-  const shared = ordered
-    .filter((widget) => widget.placementIdentity?.kind !== "page")
-    .sort(
-      (a, b) => (sharedPositions.get(a.widgetId) ?? saved.length) - (sharedPositions.get(b.widgetId) ?? saved.length),
-    );
-  let sharedIndex = 0;
-  return ordered.map((widget) => (widget.placementIdentity?.kind !== "page" ? shared[sharedIndex++]! : widget));
+  return ordered.sort(
+    (a, b) => (sharedPositions.get(a.widgetId) ?? saved.length) - (sharedPositions.get(b.widgetId) ?? saved.length),
+  );
 };
 
 export const renderDesiredPlacements = (
@@ -127,7 +111,6 @@ export const renderDesiredPlacements = (
   const ordered = composeOwnedPlacements({
     shell: input.placements.filter((placement) => placement.identity.kind === "shell"),
     mode: input.placements.filter((placement) => placement.identity.kind === "mode"),
-    page: input.placements.filter((placement) => placement.identity.kind === "page"),
   }).placements;
   const desiredKeys = new Set(ordered.map((placement) => placementIdentityKey(placement.identity)));
   const transferredCurrentKeys = new Set<string>();
@@ -148,7 +131,6 @@ export const renderDesiredPlacements = (
     }
     if (desiredWidgetIds.has(widgetId)) throw new Error(`Duplicate desired widget ID: ${widgetId}`);
     desiredWidgetIds.add(widgetId);
-    const ownerResourceKey = resolveOwnerResourceKey(desired, exact?.placement, transfer?.[1].placement);
     const region = destinations.get(key) ?? exact?.region ?? desired.region;
     rendered.push({
       identity: desired.identity,
@@ -158,7 +140,6 @@ export const renderDesiredPlacements = (
         ...placementTabState(region, desired.value, exact?.placement),
         widgetId,
         placementIdentity: desired.identity,
-        ...(ownerResourceKey ? { ownerResourceKey } : {}),
       },
       ...(transferredFromKey ? { transferredFromKey } : {}),
     });
@@ -186,12 +167,6 @@ const reconcileRegions = (
   const transferredCurrentKeys = new Set(desired.flatMap((placement) => placement.transferredFromKey ?? []));
   for (const regionId of workbenchRegions) {
     const region = layout.regions[regionId];
-    const pageOwnsPrimaryLocation = desired.some(
-      (entry) => entry.region === regionId && entry.identity.kind === "page" && entry.placement.role === "location",
-    );
-    // A routed page owns the primary Location. An unowned Location cannot coexist
-    // with it because that would turn page replacement into tab accumulation.
-    // Other unowned host panels remain additive.
     const placedKeys = new Set<string>();
     // Keep the visible order while updating existing placements in place. Any
     // desired placement left afterward is a new tab and belongs at the end.
@@ -202,9 +177,7 @@ const reconcileRegions = (
       region.savedWidgetOrder,
     );
     const widgets = restored.flatMap((placement) => {
-      if (!placement.placementIdentity) {
-        return regionId === "main" && pageOwnsPrimaryLocation && placement.role === "location" ? [] : [placement];
-      }
+      if (!placement.placementIdentity) return [placement];
       const key = placementIdentityKey(placement.placementIdentity);
       const replacement = desiredByKey.get(key);
       if (replacement) {
@@ -283,39 +256,6 @@ const normalizeRemovedState = (input: {
   };
 };
 
-const bindOwnedSubPanelsToLocation = (layout: WorkbenchLayout, desired: readonly RenderedOwnedPlacement[]) => {
-  const location = getActiveLocationPlacement(layout);
-  const ownerResourceKey = location?.resourceKey;
-  if (!ownerResourceKey) return layout;
-  const locationIdentity = location.placementIdentity;
-  const desiredByKey = new Map(desired.map((entry) => [placementIdentityKey(entry.identity), entry]));
-  const regions = Object.fromEntries(
-    Object.entries(layout.regions).map(([regionId, region]) => [
-      regionId,
-      {
-        ...region,
-        widgets: region.widgets.map((placement) => {
-          if (placement.role !== "sub-panel" || !placement.placementIdentity) return placement;
-          const desiredPlacement = desiredByKey.get(placementIdentityKey(placement.placementIdentity));
-          if (!desiredPlacement) return placement;
-          // Shared resources own their content; visiting a page does not make it their owner.
-          if (desiredPlacement.identity.kind !== "page") return placement;
-          // A shared page tray keeps other pages' tabs and the page's views of other
-          // resources; they do not close with this Location.
-          if (
-            locationIdentity?.kind === "page" &&
-            (desiredPlacement.identity.pageId !== locationIdentity.pageId ||
-              desiredPlacement.identity.slotId === locationIdentity.slotId)
-          )
-            return placement;
-          return { ...placement, ownerResourceKey };
-        }),
-      },
-    ]),
-  ) as WorkbenchLayout["regions"];
-  return { ...layout, regions };
-};
-
 const updateOwnedWidgetLayout = (input: ReconcileOwnedWidgetLayoutInput, removedKeys: ReadonlySet<string>) => {
   const current = indexCurrentOwnedPlacements(input.layout);
   const desired = renderDesiredPlacements(input, current);
@@ -332,7 +272,7 @@ const updateOwnedWidgetLayout = (input: ReconcileOwnedWidgetLayoutInput, removed
     if (!entry) throw new Error(`Cannot activate missing rendered placement: ${placementIdentityKey(identity)}`);
     layout = activateInLayout(layout, entry.region, entry.placement);
   }
-  return bindOwnedSubPanelsToLocation(layout, desired);
+  return layout;
 };
 
 export const reconcileOwnedWidgetLayout = (input: ReconcileOwnedWidgetLayoutInput) => {

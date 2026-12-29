@@ -46,8 +46,7 @@ const createFixture = (pageOwned: boolean, resourceDependent: boolean) => {
     title: "Session list",
     path: "session-list",
     modeId: "sessions",
-    main: { kind: "view", view: { kind: "view", id: "session-guide" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "session-guide" },
   });
   workbench.pages.registerPage({
     id: page.id,
@@ -57,8 +56,7 @@ const createFixture = (pageOwned: boolean, resourceDependent: boolean) => {
     modeId: "sessions",
     parentId: parent.id,
     resource: { kinds: [{ kind: "resource-kind", id: "session" }] },
-    main: { kind: "view", view: { kind: "view", id: "session-guide" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "session-guide" },
   });
   const owner = { kind: pageOwned ? ("page" as const) : ("mode" as const), id: page.id, extensionId: "preview" };
   workbench.navigationTrees.registerContribution({

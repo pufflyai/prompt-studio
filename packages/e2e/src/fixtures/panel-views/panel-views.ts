@@ -170,7 +170,7 @@ export const createPanelViewFixture = (baseUrl: string) => {
     parent: mailbox.ref,
     resource: { kinds: [kind.ref] },
     panelView: viewer.ref,
-    main: { kind: "view", presentation: "page", view: reader.ref, cardinality: "many" },
+    main: { kind: "view", presentation: "page", view: reader.ref, cardinality: "one" },
     slots: [],
   });
   const collection = definePage({

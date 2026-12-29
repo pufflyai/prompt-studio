@@ -12,8 +12,7 @@ const fixture = (label = "Project") => {
       ref: page(id),
       path: id,
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "content" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "content" },
     });
   }
   for (const id of ["ticket", "sessions"]) {

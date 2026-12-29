@@ -14,8 +14,7 @@ describe("row activation navigation", () => {
       ref: page,
       path: "details",
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "details" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "details" },
     });
     workbench.pageLocations.setProject("project-1");
     let navigations = 0;

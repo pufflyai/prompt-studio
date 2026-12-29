@@ -25,6 +25,8 @@ with the image's existing `tar`, verify the executable version, and expose `bun`
 `bunx` through `GITHUB_PATH`. The other jobs keep the official setup action.
 
 This adds a bootstrap script to maintain and still requires the registry download.
+Use Node HTTPS over HTTP/1.1 for the single download. [Run 52487269974](https://github.com/pufflyai/prompt-studio/actions/runs/52487269974/job/162385398901) lost the HTTP/2 stream during transfer. An interrupted download still fails setup before extraction.
+
 It adds no OS package installation, install retries, or timeout increases.
 
 ## Isolation
