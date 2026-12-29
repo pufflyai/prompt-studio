@@ -392,7 +392,7 @@
       "https://github.com/pufflyai/prompt-studio/actions/runs/52487269974/job/162385397805"
     ],
     "removalCriteria": "Repair the missing visible terminal output and restore stable coverage after the complete Side Panel journey passes on the first attempt in Linux x64 Chromium with the original two-second polls, shell checks and cleanup.",
-    "failureMessageIncludes": ["Error: Timeout 2000ms exceeded while waiting on the predicate"]
+    "failureMessageIncludes": ["First Side terminal output", "Timeout 2000ms exceeded while waiting on the predicate"]
   },
   {
     "runner": "bun",
