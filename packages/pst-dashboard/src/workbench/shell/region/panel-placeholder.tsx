@@ -21,11 +21,13 @@ export const PanelPlaceholder = (props: PanelPlaceholderProps) => {
   const preview = useContext(ViewPreviewContext);
   const pageState = useWorkbenchStore(workbench.pages.store, (state) => (region === "main" ? state : undefined));
   const page = pageState?.activePageId ? pageState.pages[pageState.activePageId] : undefined;
-  const empty = region === "main" ? pagePlaceholderView(page?.main.empty) : undefined;
+  const empty = region === "main" ? pagePlaceholderView(page?.empty) : undefined;
   if (!empty)
     return (
       fallback ??
-      (policy.acceptsTabs && (active || preview) ? <EmptyPanel workbench={workbench} region={region} /> : null)
+      (region !== "main" && policy.acceptsTabs && (active || preview) ? (
+        <EmptyPanel workbench={workbench} region={region} />
+      ) : null)
     );
   return (
     <PageViewOwnerContext value={pageState?.activePageId}>

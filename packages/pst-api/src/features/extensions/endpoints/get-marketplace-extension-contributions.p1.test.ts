@@ -75,6 +75,7 @@ test("reads only public JSON for the compatible release and never stages an unin
               sha256,
               withdrawn: false,
               preview: previewDescriptor,
+              publishedAt: "2026-12-03T10:00:00.000Z",
             },
             { id, version: "2.0.0", enginesPstdio: "^99.0.0", sha256, withdrawn: false },
           ],
@@ -87,7 +88,9 @@ test("reads only public JSON for the compatible release and never stages an unin
 
   const response = await read();
   expect(response.status).toBe(200);
-  expect((await response.json()).preview).toEqual(contributions);
+  const body = await response.json();
+  expect(body.preview).toEqual(contributions);
+  expect(body.publishedAt).toBe("2026-12-03T10:00:00.000Z");
   expect(requests).toEqual([
     "/api/catalog",
     "/api/alice/reports/versions",

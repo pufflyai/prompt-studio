@@ -5,7 +5,6 @@ import { createWorkbench, type WorkbenchPanelRegion } from "../../model";
 export const createArrangementWorkbench = (
   crowded = false,
   pageContent: ReactNode = <Text p="md">Page without a header</Text>,
-  mainAcceptsTabs = true,
   bottomInitiallyOpen = true,
   sourceRegion: WorkbenchPanelRegion = "side",
 ) => {
@@ -18,7 +17,6 @@ export const createArrangementWorkbench = (
   w.modes.registerMode({
     id: "arrangement",
     label: "Arrange tabs",
-    regionSettings: { main: { showHeader: false, acceptsTabs: mainAcceptsTabs } },
     activate() {},
   });
   w.views.registerView({
@@ -51,8 +49,7 @@ export const createArrangementWorkbench = (
     ref: page,
     path: "arrangement",
     modeId: "arrangement",
-    main: { kind: "view", view: { kind: "view", id: "page" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "page" },
   });
   w.commands.registerCommand(
     { id: "add-session", label: "New session" },
@@ -77,7 +74,6 @@ export const createArrangementWorkbench = (
       binding: {
         kinds: [{ kind: "resource-kind", id: "session" }],
         view: { kind: "view", id: "editor" },
-        cardinality: "many",
         add: { kind: "command", target: { command: { kind: "command", extensionId: "preview", id: "add-session" } } },
       },
     },

@@ -13,6 +13,7 @@ import { l10n, params } from "@pstdio/sdk/extensions";
 import { authenticateClaude, getClaudeAuthentication } from "./authentication";
 import { claudeCommandState, prepareClaudeOperation } from "./commands";
 import { detectClaude, requireSupportedClaude } from "./detection";
+import { type GenerateTextInput, generateClaudeText } from "./generate-text";
 import { recoverClaudeMessages } from "./history-reconciliation";
 import { initializeClaude } from "./initialize";
 import { discoverClaudeModels } from "./models";
@@ -119,6 +120,7 @@ type ClaudeCodeDeps = {
   startSession: (input: Parameters<typeof startClaudeCodeSession>[0]) => Promise<HarnessSession>;
   listModels: (ctx: HarnessContext) => Promise<AgentModel[]>;
   initialize: (cwd: string) => Promise<Record<string, unknown>>;
+  generateText: typeof generateClaudeText;
   now: () => number;
   readTranscript: (agentSessionId: string, cwd?: string) => Promise<string>;
 };
@@ -128,6 +130,7 @@ const defaultDeps: ClaudeCodeDeps = {
   startSession: startClaudeCodeSession,
   listModels: discoverClaudeModels,
   initialize: initializeClaude,
+  generateText: generateClaudeText,
   now: Date.now,
   readTranscript: defaultReadTranscript,
 };
@@ -266,5 +269,10 @@ export const createClaudeCodeHarness = (overrides: Partial<ClaudeCodeDeps> = {})
       return normalizeClaudeCodeMessages(parseTranscript(content));
     },
     recoverMessages: (_ctx, input) => recoverClaudeMessages(input),
+    // TODO(SDK): drop the spread once the released SDK types `generateText`.
+    ...{
+      generateText: async (ctx: HarnessContext, input: GenerateTextInput) =>
+        deps.generateText(input, [await requireSupportedClaude(ctx, input.signal)]),
+    },
   };
 };

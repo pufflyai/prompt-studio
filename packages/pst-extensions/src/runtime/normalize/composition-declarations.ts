@@ -35,22 +35,28 @@ const empty = z.union([
     })
     .strict(),
 ]);
+const cardinality = z.enum(["one", "many"]);
 const binding = resource.extend({
   view: localRefSchema("view"),
-  cardinality: z.enum(["one", "many"]),
   add: navigationDeclarationSchema.optional(),
 });
-const item = z.discriminatedUnion("kind", [
-  z
-    .object({ kind: z.literal("view"), view: localRefSchema("view"), presence: z.enum(["fixed", "open", "closed"]) })
-    .strict(),
-  z.object({ kind: z.literal("binding"), binding }).strict(),
+const staticItem = z
+  .object({ kind: z.literal("view"), view: localRefSchema("view"), presence: z.enum(["fixed", "open", "closed"]) })
+  .strict();
+const slotItem = z.discriminatedUnion("kind", [
+  staticItem,
+  z.object({ kind: z.literal("binding"), binding: binding.extend({ cardinality }) }).strict(),
+]);
+const placementItem = z.discriminatedUnion("kind", [
+  staticItem,
+  // Installed extensions can still send the setting. It no longer changes anything.
+  z.object({ kind: z.literal("binding"), binding: binding.extend({ cardinality: cardinality.optional() }) }).strict(),
 ]);
 const slot = z
   .object({
     id: z.string(),
     region,
-    item,
+    item: slotItem,
     order: z.number().optional(),
     openOn: z.literal("page-resource").optional(),
     addableIn: z.array(region).optional(),
@@ -93,7 +99,7 @@ export const pageDeclarationSchema = z
         .object({
           kind: z.literal("view"),
           view: localRefSchema("view"),
-          cardinality: z.enum(["one", "many"]),
+          cardinality,
           presentation: z.enum(["page", "tabs"]).optional(),
           reuseViewForResources: z.boolean().optional(),
           empty: empty.optional(),
@@ -127,7 +133,7 @@ export const placementDeclarationSchema = z
       .optional(),
     mode: localRefSchema("mode"),
     region,
-    item,
+    item: placementItem,
     order: z.number().optional(),
     addableIn: z.array(region).optional(),
     movableTo: z.array(region).optional(),

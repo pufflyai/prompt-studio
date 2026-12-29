@@ -162,6 +162,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
 
   return {
     canUpgrade,
+    installedRelease: registry.installedRelease,
     getCatalog: catalog,
     enabled: true,
     installSource,

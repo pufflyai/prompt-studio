@@ -37,7 +37,6 @@ const page = definePage({
   title: "Tasks",
   path: "tasks",
   mode: workbenchModes.project,
-  main: { kind: "view", view: table.ref, cardinality: "one" },
-  slots: [],
+  view: table.ref,
 });
 export default defineExtension({ commands: [archive], views: [table], pages: [page] });

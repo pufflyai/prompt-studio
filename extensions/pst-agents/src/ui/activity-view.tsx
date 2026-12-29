@@ -2,16 +2,20 @@ import { Box, Button, IconButton, Stack, Switch, Text } from "@chakra-ui/react";
 import { Activity, EmptyState, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import type { LinkedResource } from "../activity-resources";
+import { activityFeed, type PlannerChange } from "./activity-feed";
 import type { ActivityFile, ReadImage } from "./activity-files";
 import type { ActivitySource } from "./activity-links";
-import { type RunMessage, Thread } from "./activity-thread";
+import type { MessagePart } from "./activity-message";
+import { Events, type RunMessage, Thread } from "./activity-thread";
 import { MessageComposer } from "./message-composer";
-import { groupThreads } from "./model";
 import { ErrorMessage, LoadingIndicator, type Translate } from "./shared";
 import { type UpcomingAction, UpcomingActions } from "./upcoming-actions";
 export interface ActivityTurn {
   id: string;
   threadId: string;
+  /** When the thread started, even if its first message is not loaded. */
+  threadCreatedAt: string;
   actor: { name: string };
   isAutomated?: boolean;
   isScheduled?: boolean;
@@ -19,10 +23,16 @@ export interface ActivityTurn {
   markdown: string;
   attachments?: ActivityFile[];
   status: string;
+  /** Set while this device is sending the message. */
+  sendKey?: string;
+  /** Why the message could not be sent. */
+  unsent?: string;
+  /** The unsent message can return to its field. */
+  canEdit?: boolean;
   opening?: RunMessage;
   posts?: RunMessage[];
   answer: { text: string; createdAt?: number; truncated: boolean } | null;
-  actions: { id: string; summary: string; createdAt: string }[];
+  actions: PlannerChange[];
   startsSession: boolean;
   canReply: boolean;
   canOpen: boolean;
@@ -36,16 +46,25 @@ export interface ActivityViewProps {
   refreshing?: boolean;
   loading?: boolean;
   error?: string;
-  replyError?: { threadId?: string; message: string };
-  sentId?: string;
+  /** The message sent last. Activity scrolls to it when it is at the end of the list. */
+  sentKey?: string;
+  onRetrySend?(sendKey: string): void;
+  /** Returns an unsent message to its field. */
+  onEditSend?(sendKey: string): void;
   name: string;
   drafts: Record<string, string>;
+  /** The field that just received an unsent message to edit, and takes focus. */
+  editing?: string;
   files: Record<string, File[]>;
   readImage?: ReadImage;
   onFiles(files: File[], threadId?: string): void;
   queryThread?: string;
   upcoming: UpcomingAction[];
   items: ActivityTurn[];
+  sessionActions?: PlannerChange[];
+  /** Linked resources by thread ID. */
+  resources?: ReadonlyMap<string, LinkedResource[]>;
+  onResource?(resource: LinkedResource): void;
   end?: ReactNode;
   onDraft(value: string, threadId?: string): void;
   onSubmit(value: string, threadId?: string): void;
@@ -54,15 +73,47 @@ export interface ActivityViewProps {
   onToggle(enabled: boolean): void;
   onAction(actionId: "open", itemId: string): void;
   onRetry?(): void;
+  /** Reads the whole text of a message that Activity shows shortened, or null if there is none. */
+  readMessage?(turnId: string, part: MessagePart): Promise<string | null>;
   /** Opens Prompt Studio links in messages through the host. */
   linkHandler?: ChatLinkHandler;
   /** Scroll to this message part once it renders, for example after Back from a followed link. */
   focus?: ActivitySource;
 }
 
+export interface ThreadView extends ActivityViewProps {
+  /** Expanded content grows below the reader, so the list stops following its end. */
+  onExpand(): void;
+}
+
 const Down = resolveIconComponent("arrow-down");
 function remaining(node: HTMLDivElement) {
   return node.scrollHeight - node.clientHeight - node.scrollTop;
+}
+
+interface SentMessage {
+  id: string;
+  isNew: boolean;
+  endsFeed: boolean;
+  hasNewChange: boolean;
+  footerHeight: number;
+}
+
+/** Keeps a sent message in view. Returns whether the list still follows its end. */
+function keepSentInView(node: HTMLDivElement, sent: SentMessage, follows: boolean) {
+  const { id, isNew, endsFeed, hasNewChange, footerHeight } = sent;
+  if (isNew && endsFeed) return true;
+  const message = node.querySelector(`[data-activity-item="${CSS.escape(id)}"][data-activity-part="prompt"]`);
+  if (!message) return follows;
+  const view = node.getBoundingClientRect();
+  const { top, bottom } = message.getBoundingClientRect();
+  const end = view.bottom - footerHeight;
+  if (isNew && (top < view.top || bottom > end)) {
+    node.scrollTop += top - view.top - 16;
+    return false;
+  }
+  // Changes that load below a message the reader sees must not scroll it away.
+  return follows && !(hasNewChange && !isNew && bottom > view.top && top < end);
 }
 
 export function ActivityView(props: ActivityViewProps) {
@@ -75,20 +126,42 @@ export function ActivityView(props: ActivityViewProps) {
   const [showJump, setShowJump] = useState(false);
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
+  const lastSent = useRef<string | undefined>(undefined);
+  const lastCount = useRef(0);
+  const lastTop = useRef(0);
   const focus = useRef(props.focus);
-  const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
+  const feed = activityFeed(items, props.sessionActions, !!queryThread);
+  const sent = props.sentKey ? items.find((item) => item.sendKey === props.sentKey) : undefined;
+  const sentKey = sent?.sendKey;
+  const sentId = sent?.id;
+  const last = feed.at(-1);
+  // A reply can go to an earlier thread, and Planner changes can follow the last one.
+  const endsFeed = !!sent && !!last && "turns" in last && last.turns.includes(sent);
+  const changeCount = last && "actions" in last ? last.actions.length : 0;
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
       lastThread.current = queryThread;
       followsTail.current = true;
-    }
-    if (accepted && accepted !== lastSeen.current) {
-      lastSeen.current = accepted;
-      followsTail.current = true;
+      lastSent.current = undefined;
     }
     const node = viewport.current;
     const body = content.current;
     if (loading || !node || !body) return;
+    const isNew = !!sentKey && sentKey !== lastSeen.current;
+    // The ID of a message can change while it is sent.
+    if (sentId && (isNew || lastSent.current)) lastSent.current = sentId;
+    if (lastSent.current) {
+      const message = {
+        id: lastSent.current,
+        isNew,
+        endsFeed,
+        hasNewChange: changeCount > lastCount.current,
+        footerHeight: footer.current?.offsetHeight ?? 0,
+      };
+      followsTail.current = keepSentInView(node, message, followsTail.current);
+    }
+    lastSeen.current = sentKey ?? lastSeen.current;
+    lastCount.current = changeCount;
     const follow = () => {
       if (!node.clientHeight) return;
       setFooterHeight(footer.current?.offsetHeight ?? 0);
@@ -105,6 +178,7 @@ export function ActivityView(props: ActivityViewProps) {
         node.scrollTop += focused.getBoundingClientRect().top - node.getBoundingClientRect().top - 16;
       }
       if (followsTail.current) node.scrollTop = node.scrollHeight;
+      lastTop.current = node.scrollTop;
       setShowJump(remaining(node) > 80);
     };
     follow();
@@ -113,7 +187,13 @@ export function ActivityView(props: ActivityViewProps) {
     if (footer.current) observer.observe(footer.current);
     observer.observe(body);
     return () => observer.disconnect();
-  }, [queryThread, loading, accepted]);
+  }, [queryThread, loading, sentKey, sentId, endsFeed, changeCount]);
+  const view = {
+    ...props,
+    onExpand: () => {
+      followsTail.current = false;
+    },
+  };
   const jump = t("agents.jumpLatest", "Scroll to latest");
   return (
     <Activity.Root h="100dvh" minH="0" gap="0" position="relative">
@@ -130,8 +210,13 @@ export function ActivityView(props: ActivityViewProps) {
         viewportProps={{
           "aria-label": t("agents.activity", "Activity"),
           onScroll: (event) => {
-            const distance = remaining(event.currentTarget);
-            followsTail.current = distance < 32;
+            const node = event.currentTarget;
+            const distance = remaining(node);
+            const follows = distance < 32;
+            // A reader who scrolls down to the end follows it again, even if their reply is still in view.
+            if (follows && !followsTail.current && node.scrollTop > lastTop.current) lastSent.current = undefined;
+            followsTail.current = follows;
+            lastTop.current = node.scrollTop;
             setShowJump(distance > 80);
           },
         }}
@@ -141,10 +226,14 @@ export function ActivityView(props: ActivityViewProps) {
             {end}
             <Activity.Feed gap="md" aria-busy={loading}>
               {loading && <LoadingIndicator t={t} />}
-              {groupThreads(items).map((turns) => (
-                <Thread key={turns[0].threadId} turns={turns} view={props} />
-              ))}
-              {!loading && !items.length && !error && (
+              {feed.map((row) =>
+                "turns" in row ? (
+                  <Thread key={row.turns[0].threadId} turns={row.turns} view={view} />
+                ) : (
+                  <Events key={`events-${row.actions[0].id}`} actions={row.actions} view={props} />
+                ),
+              )}
+              {!loading && !feed.length && !error && (
                 <EmptyState
                   title={t("agents.emptyActivity", "No activity yet")}
                   description={
@@ -195,6 +284,7 @@ export function ActivityView(props: ActivityViewProps) {
               rounded="full"
               onClick={() => {
                 followsTail.current = true;
+                lastSent.current = undefined;
                 const node = viewport.current;
                 if (node) node.scrollTop = node.scrollHeight;
               }}

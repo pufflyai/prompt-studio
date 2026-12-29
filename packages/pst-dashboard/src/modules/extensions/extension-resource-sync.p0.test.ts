@@ -16,8 +16,7 @@ describe("removed extension resources", () => {
       ref: landing,
       path: "notes-landing",
       modeId: "project",
-      slots: [],
-      main: { kind: "view", view: { kind: "view", id: "note" }, cardinality: "one" },
+      view: { kind: "view", id: "note" },
     });
     const resource = { type: "note", id: "missing-pasted-note" };
     fixture.workbench.pageLocations.navigate({ kind: "page", page, resource, parent: { kind: "page", page: landing } });
@@ -40,8 +39,7 @@ describe("removed extension resources", () => {
       ref: landing,
       path: "notes-landing",
       modeId: "project",
-      slots: [],
-      main: { kind: "view", view: { kind: "view", id: "note" }, cardinality: "one" },
+      view: { kind: "view", id: "note" },
     });
     fixture.workbench.pageLocations.navigate({ kind: "page", page, resource, parent: { kind: "page", page: landing } });
     await settle();
@@ -72,7 +70,6 @@ describe("removed extension resources", () => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "note" },
-          cardinality: "many",
         },
       },
     });
@@ -125,7 +122,6 @@ describe("open extension resource sync", () => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "note" },
-          cardinality: "many",
         },
       },
     });
@@ -163,7 +159,6 @@ describe("open extension resource sync", () => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "note" }],
           view: { kind: "view", id: "note" },
-          cardinality: "many",
         },
       },
     });
@@ -264,8 +259,7 @@ test("same-kind open resources resolve through their own extension and refresh w
     path: "note",
     modeId: "project",
     resource: { kinds: [{ kind: "resource-kind", id: "note" }] },
-    main: { kind: "panels", empty: { kind: "view", id: "note" } },
-    slots: [],
+    empty: { kind: "view", id: "note" },
   });
   const calls: string[] = [];
   const owners = ["acme.notes", "acme.art"];

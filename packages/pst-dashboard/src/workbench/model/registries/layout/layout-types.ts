@@ -3,19 +3,18 @@ import type {
   FileSourcePosition,
   ModeRegionSettings,
   PageLocation,
-  PlacementIdentity,
   ViewLocation,
 } from "@pstdio/sdk/extensions";
 import type { ContributionSource, RegisteredContributionMetadata } from "../../shared/contributions/metadata";
 import type { NavigationTarget } from "../navigation/navigation-registry";
 import type { ResourceRef } from "../resources/resource-registry";
-
 import type {
   WorkbenchPanelMenuRegion,
   WorkbenchPanelMenuSide,
   WorkbenchPanelRegion,
   WorkbenchRegion,
 } from "./layout-regions";
+import type { PlacementIdentity } from "./placement-identity";
 
 export { createDefaultWorkbenchLayout, mergeWithDefaultRegions } from "./layout-defaults";
 export * from "./layout-regions";
@@ -197,6 +196,11 @@ export interface PlaceholderContribution {
 export type RegisteredPlaceholderContribution = Omit<PlaceholderContribution, "priority"> &
   RegisteredContributionMetadata;
 
+export interface PanelLocation extends ViewLocation {
+  /** Leave it out to keep the open section. Undefined opens the default one. */
+  readonly viewTab?: string;
+}
+
 export interface WorkbenchWidgetPlacement {
   /** Owning route for restoring a page slot after it moves to an auxiliary region. */
   pageOwnerLocation?: PageLocation;
@@ -214,6 +218,8 @@ export interface WorkbenchWidgetPlacement {
   section?: FileRendererSectionTarget;
   position?: FileSourcePosition;
   pageContext?: ViewLocation["pageContext"];
+  /** The open section of a view with tabs. A page keeps it in its URL instead. */
+  viewTab?: string;
   resourceKey?: string;
   ownerResourceKey?: string;
   menuOwnerWidgetId?: string;
@@ -238,6 +244,8 @@ export interface WorkbenchPanelInstance {
   section?: FileRendererSectionTarget;
   position?: FileSourcePosition;
   pageContext?: ViewLocation["pageContext"];
+  /** The open section of a view with tabs. A page keeps it in its URL instead. */
+  viewTab?: string;
   resourceKey?: string;
   ownerResourceKey?: string;
   menuOwnerWidgetId?: string;
@@ -271,6 +279,8 @@ export interface WorkbenchRegionState {
 export interface WorkbenchLayout {
   /** Panel positions shared by all pages in this project and mode. */
   arrangement?: Partial<import("./panel-positions").WorkbenchArrangement>;
+  /** Mode placements declared by the time of this save. A missing tab says nothing about a placement declared later. */
+  knownPlacements?: readonly string[];
   regions: Record<WorkbenchRegion, WorkbenchRegionState>;
   locationSubPanelSelections?: Record<string, Partial<Record<WorkbenchPanelRegion, string>>>;
   activeWidgetId?: string;

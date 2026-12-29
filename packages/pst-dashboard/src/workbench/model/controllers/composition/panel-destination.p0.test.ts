@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { PlacementItem } from "@pstdio/sdk/extensions";
+import type { PageSlotItem } from "pst-api-contracts/extension-kernel";
 import { shellPlacementContributionId } from "../../registries/placements/shell-placement-registry";
 import { createWorkbench } from "../../workbench-core";
 import { createOwnedAddablePanels } from "./owned-addable-panels";
@@ -27,7 +27,6 @@ test("command-backed singleton Add can create a tab again after it closes", asyn
       binding: {
         view: { kind: "view", id: "tool" },
         kinds: [{ kind: "resource-kind", id: "tool" }],
-        cardinality: "one",
         add: { kind: "command", target: { command: { kind: "command", id: "open-tool" } } },
       },
     },
@@ -44,7 +43,7 @@ test("command-backed singleton Add can create a tab again after it closes", asyn
   expect(w.shell.getRegionState("side").open).toBe(false);
 });
 
-for (const owner of ["shell", "mode", "page"] as const) {
+for (const owner of ["shell", "mode"] as const) {
   for (const kind of ["view", "binding"] as const) {
     test(`Add creates a ${owner} ${kind} directly in the chosen panel and keeps later moves`, async () => {
       const w = createWorkbench();
@@ -62,11 +61,10 @@ for (const owner of ["shell", "mode", "page"] as const) {
                 panel: { kind: "placement", extensionId: "test", id: "tool" },
                 open: "pin",
               });
-            if (owner === "page") w.pages.openSlot({ ...target, pageId: "home", slotId: "tool", open: "pin" });
           },
         },
       );
-      const item: PlacementItem =
+      const item: PageSlotItem =
         kind === "view"
           ? { kind: "view", view: { kind: "view", id: "tool" }, presence: "closed" }
           : {
@@ -92,8 +90,7 @@ for (const owner of ["shell", "mode", "page"] as const) {
         ref: page,
         path: "",
         modeId: "project",
-        main: { kind: "view", view: { kind: "view", id: "tool" }, cardinality: "one" },
-        slots: owner === "page" ? [placement] : [],
+        view: { kind: "view", id: "tool" },
       });
       w.pageLocations.setProject("project");
       w.pageLocations.navigate({ kind: "page", page });

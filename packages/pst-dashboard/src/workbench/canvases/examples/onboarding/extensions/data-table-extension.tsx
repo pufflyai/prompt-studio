@@ -39,12 +39,7 @@ export const servicesPage = definePage({
   title: "Services",
   path: "services",
   mode: workbenchModes.project,
-  main: {
-    kind: "view",
-    view: services.ref,
-    cardinality: "one",
-  },
-  slots: [],
+  view: services.ref,
 });
 export default defineExtension({
   views: [services],

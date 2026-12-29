@@ -54,8 +54,7 @@ const home = definePage({
   title: "Synthetic linked resources",
   path: "linked-resources",
   mode: workbenchModes.project,
-  main: { kind: "view", view: view.ref, cardinality: "one" },
-  slots: [],
+  view: view.ref,
 });
 const page = definePage({
   id: "resource",
@@ -64,7 +63,6 @@ const page = definePage({
   mode: workbenchModes.project,
   parent: home.ref,
   resource: { kinds: kinds.map((kind) => kind.ref) },
-  main: { kind: "view", view: view.ref, cardinality: "one" },
-  slots: [],
+  view: view.ref,
 });
 export default defineExtension({ commands: [resolve, link], resourceKinds: kinds, views: [view], pages: [home, page] });

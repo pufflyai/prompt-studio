@@ -20,7 +20,7 @@ const metadata = {
   commands: [],
   menuContributions: [],
   commandPaletteContributions: [],
-  modes: [{ id: modeId, localId: "review", extensionId, label: "Review", regions: ["main"] }],
+  modes: [{ id: modeId, localId: "review", extensionId, label: "Review", regions: ["main", "side"] }],
   pages: [
     {
       id: `${extensionId}.page.review`,
@@ -106,7 +106,7 @@ const metadata = {
       extensionId,
       mode: { extensionId, kind: "mode", id: "review" },
       item: { kind: "view", view: { extensionId, kind: "view", id: "outline" }, presence: "fixed" },
-      region: "main",
+      region: "side",
     },
     {
       id: `${extensionId}.placement.detail`,
@@ -118,7 +118,6 @@ const metadata = {
         binding: {
           kinds: [{ extensionId, kind: "resource-kind", id: "artifact" }],
           view: { extensionId, kind: "view", id: "detail" },
-          cardinality: "many",
         },
       },
       region: "side",
@@ -343,15 +342,10 @@ describe("registerWorkbenchExtensionContributions workbench surfaces", () => {
       title: "Start",
       path: "",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "start",
-        },
-        cardinality: "one",
+        id: "start",
       },
-      slots: [],
     });
     const calls: string[] = [];
     const module: WorkbenchModuleContribution = {
@@ -382,7 +376,7 @@ describe("registerWorkbenchExtensionContributions workbench surfaces", () => {
       side: "left",
       priority: 1000000,
     });
-    expect(workbench.layout.listPanelInstances("main")).toContainEqual(
+    expect(workbench.layout.listPanelInstances("side")).toContainEqual(
       expect.objectContaining({
         panelId: `workbench.mode-placement.${extensionId}.placement.outline`,
         viewId: treeViewId,
@@ -445,7 +439,6 @@ test.each([
           kind: "binding",
           binding: {
             kinds: [{ kind: "resource-kind", extensionId, id: "artifact" }],
-            cardinality: "many",
             view: { kind: "view", extensionId, id: "filters" },
           },
         },

@@ -67,8 +67,9 @@ export async function verifyPackagedNativeSettings(page: Page, input: NativeSett
   const entry = page.getByTestId("extension-entry").filter({ has: page.getByText("Native settings", { exact: true }) });
   await expect(entry).toBeVisible();
   await entry.click();
-  const configure = page.getByRole("button", { name: "Configure", exact: true });
-  await configure.click();
+  const manage = page.getByTestId("extension-manage");
+  await manage.click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const immediate = dialog.getByRole("option", { name: "Immediate choices", exact: true });
   const detail = dialog.getByRole("textbox", { name: "Detail 0", exact: true });
@@ -96,7 +97,8 @@ export async function verifyPackagedNativeSettings(page: Page, input: NativeSett
   });
   expect(scrolls).toBe(1);
   await dialog.getByRole("button", { name: /^Close / }).click();
-  await configure.click();
+  await manage.click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   await expect(detail).toHaveValue("Native controls persist their values");
   await immediate.click();
   const first = page.getByRole("textbox", { name: "First choice", exact: true });
@@ -122,7 +124,8 @@ export async function verifyPackagedNativeSettings(page: Page, input: NativeSett
     .poll(async () => (await execute("read-instant-values")).values)
     .toEqual({ first: "First saved choice", second: "Second saved choice" });
   await dialog.getByRole("button", { name: /^Close / }).click();
-  await configure.click();
+  await manage.click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   await immediate.click();
   await expect(first).toHaveValue("First saved choice");
   await expect(second).toHaveValue("Second saved choice");

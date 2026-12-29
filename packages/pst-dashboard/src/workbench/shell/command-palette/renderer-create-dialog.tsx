@@ -1,10 +1,10 @@
 import { CloseButton } from "@chakra-ui/react";
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { ScopedDialog as Dialog, LoadingState } from "@pstdio/ui";
 import { KanbanRendererCreateDialog } from "@pstdio/ui/kanban-contributions";
 import { useEffect, useState } from "react";
 import type { RegisteredKanbanRendererContribution, ResourceRef, WorkbenchCore } from "../../model";
 import { workbenchPageLocationsEqual } from "../../model/controllers/page-location/page-location-normalization";
+import type { PlacementIdentity } from "../../model/registries/layout/placement-identity";
 import { getWorkbenchPageRegistryInternals } from "../../model/registries/pages/page-registry-internals";
 import { bindKanbanRendererContribution } from "../../model/registries/renderers/kanban-renderer-binding";
 import type { ReactRegisteredKanbanRendererContribution } from "../../renderers/kanban/kanban-presentation";

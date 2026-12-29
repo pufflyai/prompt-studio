@@ -1,16 +1,11 @@
 import { type CommandContext, defineCommand, params, type StoragePredicate } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingActions } from "./activity-actions";
 import { activityAnswers, activityIds } from "./activity-answers";
-import {
-  activityActions,
-  readActivityAnswers,
-  readActivityTurn,
-  readSessions,
-  readTurnReceipt,
-  taskText,
-} from "./activity-details";
+import { readActivityAnswers, readActivityTurn, readSessions, readTurnReceipt, taskText } from "./activity-details";
 import { readPosts } from "./activity-post";
-import { activitySessions } from "./activity-sessions";
+import { activityResources } from "./activity-resources";
+import { activityMessage, activitySessions } from "./activity-sessions";
+import { readSessionActions } from "./activity-tickets";
 import { ensureSupervisor } from "./agent-directory";
 import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -53,6 +48,12 @@ export const activitySubmit = defineCommand({
   },
 });
 
+async function threadStart(ctx: CommandContext, run: AgentRun, thread?: AgentRun) {
+  if (!run.threadId) return run.createdAt;
+  const root = thread ?? (await loadRun(ctx.storage, run.threadId))?.run;
+  return (root ?? run).createdAt;
+}
+
 export const activityList = defineCommand({
   id: "ui.activity.list",
   title: "Read Supervisor activity",
@@ -94,7 +95,7 @@ export const activityList = defineCommand({
     });
     const readSession = readSessions(ctx);
     const readAnswer = readActivityAnswers(ctx);
-    const actionsFor = activityActions(ctx);
+
     const upcoming =
       state.enabled && !input.cursor && !input.ids && !input.threadId
         ? upcomingActions(ctx, agent)
@@ -110,17 +111,12 @@ export const activityList = defineCommand({
 
         const isAutomated = automated(run);
         const task = isAutomated ? "" : await taskText(ctx, saved, Boolean(session));
-        const [answer, actions] =
-          sessionId && !isLearning
-            ? await Promise.all([
-                readAnswer(receipt, run, session, input.deferAnswers),
-                receipt ? actionsFor(sessionId, isAutomated) : [],
-              ])
-            : [null, []];
+        const answer = sessionId && !isLearning ? await readAnswer(receipt, run, session, input.deferAnswers) : null;
 
         return {
           id: run.id,
           threadId: run.threadId ?? run.id,
+          threadCreatedAt: await threadStart(ctx, run, thread),
           createdAt: run.createdAt,
           actor: { name: isAutomated ? agent.name : "You" },
           markdown: task,
@@ -132,7 +128,7 @@ export const activityList = defineCommand({
           answerPending: answer === undefined,
           sessionId,
           workspaceId: run.workspaceId,
-          actions: actions.filter((action) => action.requestId === receipt?.requestId),
+          actions: [] as Awaited<ReturnType<typeof readSessionActions>>,
           canReply: Boolean(
             state.enabled &&
               session &&
@@ -147,6 +143,15 @@ export const activityList = defineCommand({
           canOpen: Boolean(session) || needsResolution,
           needsResolution,
         };
+      }),
+    );
+    // Carry each session's events once per page, independent of submission receipts.
+    const seen = new Set<string>();
+    await Promise.all(
+      items.map(async (item) => {
+        if (!item.sessionId || item.isLearning || seen.has(item.sessionId)) return;
+        seen.add(item.sessionId);
+        item.actions = await readSessionActions(ctx, item.sessionId);
       }),
     );
     return {
@@ -278,7 +283,9 @@ export const uiCommands = [
   activitySubmit,
   activityList,
   activityAnswers,
+  activityMessage,
   activitySessions,
+  activityResources,
   settingsRead,
   routinesList,
   activityOpen,
@@ -292,7 +299,9 @@ export const uiCommandMap = {
   "ui.activity.submit": activitySubmit,
   "ui.activity.list": activityList,
   "ui.activity.answers": activityAnswers,
+  "ui.activity.message": activityMessage,
   "ui.activity.sessions": activitySessions,
+  "ui.activity.resources": activityResources,
   "ui.settings.read": settingsRead,
   "ui.routines.list": routinesList,
   "ui.activity.open": activityOpen,

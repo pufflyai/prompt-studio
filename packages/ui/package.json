@@ -61,6 +61,14 @@
       "import": "./dist/chat-skeleton.js",
       "types": "./dist/chat-skeleton.d.ts"
     },
+    "./data-table-skeleton": {
+      "import": "./dist/data-table-skeleton.js",
+      "types": "./dist/data-table-skeleton.d.ts"
+    },
+    "./kanban-skeleton": {
+      "import": "./dist/kanban-skeleton.js",
+      "types": "./dist/kanban-skeleton.d.ts"
+    },
     "./diff": {
       "import": "./dist/diff.js",
       "types": "./dist/diff.d.ts"

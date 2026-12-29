@@ -5,6 +5,8 @@ import {
   type LegacyCommandMenus,
   type LegacyResourceMenus,
   type LegacyViewMenus,
+  type PageContribution,
+  type PageSlotRef,
   type ResourceKindDefinition,
   type SlotRef,
   type ViewContribution,
@@ -15,6 +17,14 @@ export const defineView = <const Id extends string>(view: Omit<ViewContribution,
   ...view,
   ref: { kind: "view" as const, id: view.id },
 });
+
+export const definePage = (page: Omit<PageContribution, "ref" | "panels">) => {
+  const ref = { kind: "page" as const, id: page.id };
+  const panels: Record<string, PageSlotRef> = Object.fromEntries(
+    page.slots.map((slot) => [slot.id, { kind: "page-slot" as const, page: ref, id: slot.id }]),
+  );
+  return { ...page, ref, panels };
+};
 
 export const defineExtension = <const Definition extends ExtensionDefinition & LegacyViewMenus>(
   definition: Definition,

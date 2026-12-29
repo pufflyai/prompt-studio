@@ -21,6 +21,7 @@ Start agent sessions from an extension, follow them, change queued requests, and
 | `ctx.sessions.listActivity(sessionId, input?)` | Returns `{ items, nextCursor }`; accepts `eventType`, `from`, `to`, `cursor`, and `limit`. |
 | `ctx.sessions.removeQueuedFollowUp(sessionId, queuePosition, expectedRevision?)` | Removes a pending request; rejects a stale revision or a request being consumed. |
 | `ctx.sessions.moveQueuedFollowUp(sessionId, queuePosition, input)` | Moves a request `up` or `down`, optionally by `steps`, with `expectedRevision` and `expectedOrder` guards. Returns its new `queuePosition`. |
+| `ctx.sessions.generateText({ harness, prompt, system?, timeoutMs? })` | Asks a model for a short text and returns `{ text }`. Creates no session and gives the model no tools or project files. Rejects when the harness has no `generateText`. Keep quoted or untrusted text in `prompt` and your instructions in `system`. |
 | `ctx.sessions.getDraftHarnessCommands({ harness, workspaceId? })` | Discovers native commands before creating a session. `harness` uses `{ harnessId, model?, params? }`. |
 | `ctx.sessions.getHarnessCommands(sessionId)` | Reads native commands and modes for an existing session. |
 | `ctx.sessions.invokeHarnessOperation(sessionId, operation, expectedHarnessId?)` | Runs a native command or control through the host's execution and cancellation rules. |

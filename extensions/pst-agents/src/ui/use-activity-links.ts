@@ -32,10 +32,9 @@ export function useActivityLinks(
     createActivityLinks(
       async (href) => {
         const reply = source.current;
-        if (reply)
-          await host.page
-            .updateParams({ thread: current.current.thread ?? null, reply: reply.id, part: reply.part })
-            .catch(() => undefined);
+        await host.page
+          .updateParams({ thread: current.current.thread ?? null, reply: reply?.id ?? null, part: reply?.part ?? null })
+          .catch(() => undefined);
         await host.navigation.open({ kind: "href", href });
       },
       (message) => current.current.onError(message),

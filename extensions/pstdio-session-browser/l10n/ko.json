@@ -30,7 +30,6 @@
   "commands.pin": "세션 고정",
   "commands.unpin": "세션 고정 해제",
   "sessions.pinnedEmpty": "고정된 세션이 없습니다",
-  "sessions.actions": "세션 작업",
   "sessions.unpinnedEmpty": "다른 세션이 없습니다",
   "sessions.pinned": "고정됨",
   "links.title": "연결된 리소스",
@@ -42,5 +41,8 @@
   "quotas.read": "에이전트 할당량 읽기",
   "quotas.history": "세션에 저장된 할당량 기록 읽기",
   "quota.restart.title": "할당량이 초기화된 후 다시 시작",
-  "quota.availability.title": "에이전트 실행 환경의 사용 가능한 할당량 읽기"
+  "quota.availability.title": "에이전트 실행 환경의 사용 가능한 할당량 읽기",
+  "suggestions.title": "채팅 입력 제안",
+  "suggestions.enabled": "답장 제안",
+  "suggestions.model": "제안 모델"
 }

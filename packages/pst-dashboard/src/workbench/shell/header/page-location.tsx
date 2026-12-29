@@ -8,8 +8,8 @@ import { resolveResourcePreview } from "../../model/registries/resources/resourc
 import { useBreadcrumbPlacement } from "../breadcrumb/use-breadcrumb-placement";
 import { createWorkbenchLocationActions, useWorkbenchResourceActionResolver } from "../menus/resource-actions";
 import { createWorkbenchResourceMenu, createWorkbenchViewMenu } from "../menus/resource-menu";
-import { useModeChrome } from "../region/mode-chrome";
 import { usePanelPositionActions } from "../region/panel-position-controls";
+import { useModeChrome } from "../region/use-mode-chrome";
 import { WorkbenchIcon } from "../shared/icon";
 import { placementMenuActions } from "../shared/placement-menu-actions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -21,8 +21,8 @@ export const PageLocation = (props: { workbench: WorkbenchCore }) => {
   const items = useWorkbenchStore(workbench.breadcrumbs.store, (state) => state.items) ?? [];
   const changes = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   useWorkbenchResourceActionResolver(workbench);
-  const { placement, snapshot, resourcePresentation } = useBreadcrumbPlacement(workbench);
-  const subject = placement?.resource ?? items.at(-1)?.resource;
+  const { content, snapshot, resourcePresentation } = useBreadcrumbPlacement(workbench);
+  const subject = content?.resource ?? items.at(-1)?.resource;
   const resource = subject ? resolveResourcePreview(subject, changes) : undefined;
   const moveActions = usePanelPositionActions(workbench, "main");
   const inApp = useWorkbenchStore(workbench.pages.store, inAppMode);
@@ -30,9 +30,9 @@ export const PageLocation = (props: { workbench: WorkbenchCore }) => {
   const hidesSidenav = useModeChrome(workbench, "sidenav") === false;
   const locationGroup = { id: "location", label: translate("location") };
   const actions = [
-    ...createWorkbenchResourceMenu(workbench, resource, snapshot, placement),
-    ...createWorkbenchViewMenu(workbench, placement),
-    ...placementMenuActions(workbench, { menu: items.at(-1)?.menu }, resource, placement),
+    ...createWorkbenchResourceMenu(workbench, resource, snapshot, content),
+    ...createWorkbenchViewMenu(workbench, content),
+    ...placementMenuActions(workbench, { menu: items.at(-1)?.menu }, resource, content),
     ...moveActions.map((action) => ({ ...action, group: { id: "panel", label: translate("panel") } })),
     ...createWorkbenchLocationActions(workbench, resource).map((action) => ({ ...action, group: locationGroup })),
     ...(inApp && hidesSidenav

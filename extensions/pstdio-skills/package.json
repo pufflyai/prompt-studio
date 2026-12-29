@@ -18,12 +18,12 @@
     "lint": "bun run typecheck"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c"
+    "@pstdio/sdk": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
     "typescript": "6.0.2",
-    "@pstdio/ui": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@pstdio/ui": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "^11.0.0",
     "react": "19.2.4",

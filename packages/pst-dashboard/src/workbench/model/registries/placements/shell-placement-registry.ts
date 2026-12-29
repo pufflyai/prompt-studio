@@ -1,13 +1,15 @@
-import type { PageOpenIntent, PlacementIdentity, ViewLocation } from "@pstdio/sdk/extensions";
+import type { PageOpenIntent } from "@pstdio/sdk/extensions";
 import type { Disposable } from "../../shared/disposable";
 import { createPlacement } from "../layout/layout-operations";
 import type {
+  PanelLocation,
   RegisteredWidgetContribution,
   WorkbenchLayout,
   WorkbenchRegion,
   WorkbenchWidgetPlacement,
   WorkbenchWidgetRole,
 } from "../layout/layout-types";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { PlacementDestination, ResolvedOwnedPlacement } from "../layout/placement-reconciliation";
 import type { ResourceRef } from "../resources/resource-registry";
 import type { WorkbenchViewMenuRegistry } from "../view-menus/view-menu-registry";
@@ -18,6 +20,7 @@ import {
   closeOwnedPlacementInstance,
   createOwnedPlacementState,
   isStaticPlacementOpen,
+  type OwnedResourceInstance,
   placementItemForRegion,
   placementItemViewId,
   staticPlacementClosable,
@@ -42,7 +45,7 @@ export interface OpenWorkbenchShellPlacementInput {
   open?: PageOpenIntent;
   title?: string;
   relatedSource?: string;
-  location?: ViewLocation;
+  location?: PanelLocation;
   /** Leave the current tab and global focus selected when opening in the background. */
   activate?: boolean;
 }
@@ -57,7 +60,8 @@ export interface WorkbenchShellPlacementRegistry {
       resource?: ResourceRef;
       title?: string;
       open?: PageOpenIntent;
-      location?: ViewLocation;
+      location?: PanelLocation;
+      viewTab?: string;
     },
   ): void;
   closePlacement(identity: PlacementIdentity): void;
@@ -156,12 +160,9 @@ export const createWorkbenchShellPlacementRegistry = (
   const resolve = (
     placement: WorkbenchShellPlacementContribution,
     instanceKey: string,
-    resource?: ResourceRef,
-    open?: PageOpenIntent,
-    title?: string,
-    relatedSource?: string,
-    location?: ViewLocation,
+    details: Partial<OwnedResourceInstance> = {},
   ): ResolvedOwnedPlacement<WorkbenchWidgetPlacement> => {
+    const { resource, open, title, relatedSource, section, position, pageContext, viewTab } = details;
     const panel = input.getPanel(shellPlacementContributionId(placement.id));
     if (!panel) throw new Error(`Workbench shell placement is not registered: ${placement.id}`);
     const identity = identityFor(placement.id, instanceKey);
@@ -179,9 +180,10 @@ export const createWorkbenchShellPlacementRegistry = (
           ...tabState(open),
         }),
         ...(relatedSource ? { relatedSource } : {}),
-        section: location?.section,
-        position: location?.position,
-        pageContext: location?.pageContext,
+        section,
+        position,
+        pageContext,
+        viewTab,
       },
     };
   };
@@ -249,18 +251,12 @@ export const createWorkbenchShellPlacementRegistry = (
     resolve(_modeId, current = state) {
       return [...placements.values()].flatMap((placement) => {
         if (placement.item.kind === "view") {
-          return isStaticPlacementOpen(placement.item, current, placement.id) ? [resolve(placement, "default")] : [];
+          return isStaticPlacementOpen(placement.item, current, placement.id)
+            ? [resolve(placement, "default", current.staticLocations?.get(placement.id))]
+            : [];
         }
         return (current.resourceInstances.get(placement.id) ?? []).map((instance) =>
-          resolve(
-            placement,
-            instance.instanceKey,
-            instance.resource,
-            instance.open,
-            instance.title,
-            instance.relatedSource,
-            instance,
-          ),
+          resolve(placement, instance.instanceKey, instance),
         );
       });
     },
@@ -278,7 +274,7 @@ export const createWorkbenchShellPlacementRegistry = (
           id: shellPlacementContributionId(registered.id),
           viewId: placementItemViewId(registered.item),
           role: roleForRegion(registered.region),
-          singleton: registered.item.kind === "view" || registered.item.binding.cardinality === "one",
+          singleton: registered.item.kind === "view",
           closable: staticPlacementClosable(registered.item),
         },
         input.viewMenus,

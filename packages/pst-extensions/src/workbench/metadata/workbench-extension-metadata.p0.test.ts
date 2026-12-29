@@ -5,7 +5,6 @@ import {
   defineMode,
   defineNavigationItem,
   defineNavigationTree,
-  definePage,
   definePlacement,
   defineResourceKind,
   defineStatusBarItem,
@@ -21,6 +20,7 @@ import {
   defineExtension,
   defineMenuCommand,
   defineMenuResourceKind,
+  definePage,
   defineView,
   menuSlotRef,
 } from "../../test-utils/host-format";
@@ -114,25 +114,6 @@ test("keeps status detail views qualified through runtime normalization and publ
     kind: "view",
     id: "details",
   });
-});
-test("publishes explicit page slot replacements as qualified placement references", () => {
-  const view = defineView({
-    id: "browser",
-    title: "Browser",
-    body: { kind: "webview", entry: packageAsset("./browser.tsx", "file:///fake/lab/") },
-  });
-  const placement = definePlacement({
-    id: "browser",
-    mode: workbenchModes.project,
-    region: "main",
-    replaces: [{ kind: "page-slot", page: { kind: "page", id: "library" }, id: "list" }],
-    item: { kind: "view", view: view.ref, presence: "closed" },
-  });
-  const runtime = normalizeExtensionSources([source(defineExtension({ views: [view], placements: [placement] }))]);
-  const metadata = createWorkbenchExtensionMetadata({ runtime, resolveWebview: () => null });
-  expect(metadata.placements[0]?.replaces).toEqual([
-    { kind: "page-slot", page: { extensionId: "pstdio.lab", kind: "page", id: "library" }, id: "list" },
-  ]);
 });
 const overflowSlot = menuSlotRef({ id: "workspace" }, "headerOverflow");
 describe("createWorkbenchExtensionMetadata", () => {
@@ -316,7 +297,6 @@ describe("createWorkbenchExtensionMetadata navigation", () => {
                 binding: {
                   kinds: [runKind.ref],
                   view: view.ref,
-                  cardinality: "many",
                   add: { kind: "command", target: { command: open.ref, params: { source: "placement" } } },
                 },
               },
@@ -351,7 +331,7 @@ describe("createWorkbenchExtensionMetadata navigation", () => {
     });
     expect(metadata.placements[0]).toMatchObject({
       id: "pstdio.lab.placement.tickets.review",
-      addableIn: ["main"],
+      addableIn: ["side"],
       mode: { extensionId: "pstdio.lab", kind: "mode", id: "review" },
       item: {
         kind: "view",
@@ -368,7 +348,6 @@ describe("createWorkbenchExtensionMetadata navigation", () => {
       item: {
         kind: "binding",
         binding: {
-          cardinality: "many",
           add: {
             kind: "command",
             target: {
@@ -380,7 +359,6 @@ describe("createWorkbenchExtensionMetadata navigation", () => {
       },
     });
     expect(metadata.pages[0]?.main).toMatchObject({
-      mountStrategy: "keep-mounted",
       tab: {
         queryHandlerId: "pstdio.lab.page.tickets.$main.tab.query",
         refreshEventIds: ["command.completed:pstdio.lab.command.open"],
@@ -406,29 +384,21 @@ describe("createWorkbenchExtensionMetadata pages", () => {
       title: "Tickets",
       path: "tickets",
       mode: workbenchModes.project,
-      main: {
-        kind: "panels",
-        empty: view.ref,
-      },
-      slots: [
-        {
-          id: "tools",
-          region: "side",
-          addableIn: ["side"],
-          movableTo: ["side"],
-          item: {
-            kind: "view",
-            view: view.ref,
-            presence: "open",
-          },
-        },
-      ],
+      main: { kind: "view", view: view.ref, cardinality: "one" },
+      slots: [],
+    });
+    const tools = definePlacement({
+      id: "tools",
+      mode: workbenchModes.project,
+      region: "side",
+      item: { kind: "view", view: view.ref, presence: "open" },
     });
     const runtime = normalizeExtensionSources([
       source(
         defineExtension({
           views: [view],
           pages: [page],
+          placements: [tools],
           navigationItems: [
             defineNavigationItem({
               id: "tickets",
@@ -439,7 +409,7 @@ describe("createWorkbenchExtensionMetadata pages", () => {
                 kind: "compound",
                 targets: [
                   { kind: "page", page: page.ref },
-                  { kind: "panel", panel: page.panels.tools },
+                  { kind: "panel", panel: tools.ref },
                 ],
               },
             }),
@@ -451,19 +421,7 @@ describe("createWorkbenchExtensionMetadata pages", () => {
     expect(metadata.pages[0]).toMatchObject({
       id: "pstdio.lab.page.tickets",
       mode: { extensionId: "pstdio", kind: "mode", id: "project" },
-      main: {
-        kind: "panels",
-        empty: { extensionId: "pstdio.lab", kind: "view", id: "tickets" },
-      },
-      slots: [
-        {
-          id: "tools",
-          region: "side",
-          addableIn: ["side"],
-          movableTo: ["side"],
-          item: { kind: "view", presence: "open", view: { extensionId: "pstdio.lab", kind: "view", id: "tickets" } },
-        },
-      ],
+      main: { kind: "view", view: { extensionId: "pstdio.lab", kind: "view", id: "tickets" } },
     });
     expect(metadata.navigationItems[0]?.action).toEqual({
       kind: "compound",
@@ -471,11 +429,7 @@ describe("createWorkbenchExtensionMetadata pages", () => {
         { kind: "page", page: { extensionId: "pstdio.lab", kind: "page", id: "tickets" } },
         {
           kind: "panel",
-          panel: {
-            kind: "page-slot",
-            page: { extensionId: "pstdio.lab", kind: "page", id: "tickets" },
-            id: "tools",
-          },
+          panel: { extensionId: "pstdio.lab", kind: "placement", id: "tools" },
         },
       ],
     });

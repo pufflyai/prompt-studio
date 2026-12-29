@@ -56,8 +56,14 @@ test("retains extension search and keyboard focus through details and enabled re
   await page.keyboard.press("Enter");
   const detail = modal.getByTestId("extension-detail");
   await expect(detail).toBeVisible();
-  const configure = detail.getByRole("button", { name: "Configure" });
-  await configure.click();
+  const manage = detail.getByTestId("extension-manage");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await manage.click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  await expect(detail.getByText("Link copied", { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(project.id);
+  await manage.click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("option", { name: "Personal tool", exact: true })).toHaveAttribute(
     "aria-selected",
@@ -67,8 +73,8 @@ test("retains extension search and keyboard focus through details and enabled re
   await expect(field).toHaveValue("Initial");
   await field.fill("Custom");
   await dialog.getByRole("button", { name: /^Close / }).click();
-  await expect(configure).toBeFocused();
-  await page.keyboard.press("Tab");
+  await expect(manage).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
   await expect(detail.getByRole("checkbox")).toBeFocused();
   const group = detail.getByRole("button", { name: /^Keyboard shortcuts/ });
   await expect(group).toHaveAttribute("aria-expanded", "false");

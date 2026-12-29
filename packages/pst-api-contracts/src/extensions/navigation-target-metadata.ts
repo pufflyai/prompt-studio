@@ -30,6 +30,7 @@ export interface MetadataPageTarget {
   section?: z.infer<typeof sectionSchema>;
   position?: FileSourcePosition;
   params?: PageParams;
+  tab?: string;
   parent?: MetadataPageTarget;
   intent?: "open" | "restore";
 }
@@ -46,6 +47,7 @@ const pageTargetSchema: z.ZodType<MetadataPageTarget> = z
         section: sectionSchema.optional(),
         position: sourcePositionSchema.optional(),
         params: z.record(z.string(), pageParamValueSchema).optional(),
+        tab: z.string().min(1).optional(),
         parent: pageTargetSchema.optional(),
         intent: z.enum(["open", "restore"]).optional(),
       })

@@ -28,6 +28,8 @@ OpenCode model discovery uses `api GET /api/model --standalone`. Standalone disc
 
 `/v1/agents/query` returns each harness's `capabilities` and `supportsModels`. The `Attachments` capability marks a harness that accepts files. The host does not act on it yet; the composer and server will use it once the built-in harnesses declare it.
 
+`HarnessProvider.generateText(ctx, { system, prompt, model, params, signal })` is optional. It answers one prompt outside any session, for `ctx.sessions.generateText`. Implement it only if the agent can run without tools, project files or project instructions and leaves no native history. The host then reports `supportsTextGeneration` in `/v1/agents/query`.
+
 ## Installation and sign-in
 
 Provider extensions own CLI discovery and installation. Detection, model discovery, sessions, and sign-in must use the same executable and native credential storage.

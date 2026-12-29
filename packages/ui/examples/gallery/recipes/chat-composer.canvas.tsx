@@ -4,6 +4,7 @@ import { AttachmentListExamples } from "./chat/attachment-list";
 import { ChatInputExamples } from "./chat/chat-input";
 import { ChatInputDelayedEnableExamples } from "./chat/chat-input-delayed-enable";
 import { ChatInputSubmissionExamples } from "./chat/chat-input-submission";
+import { ChatInputSuggestionExamples } from "./chat/chat-input-suggestion";
 import { ChatPanelComposerFallbackExamples } from "./chat/chat-panel-composer-fallback";
 import { ChatPanelDecisionExamples } from "./chat/chat-panel-decision";
 import { ChatPanelSurfacesExamples } from "./chat/chat-panel-surfaces";
@@ -27,6 +28,12 @@ export const DelayedEnable = {
 export const FollowUpSubmission = {
   name: "Follow-up submission",
   render: () => <Gallery title="Follow-up submission" example={ChatInputSubmissionExamples} />,
+} satisfies CanvasFrame;
+
+export const SuggestedReply = {
+  name: "Suggested reply",
+  description: "A likely reply in the empty input. Space fills it in; it is never sent by itself.",
+  render: () => <Gallery title="Suggested reply" example={ChatInputSuggestionExamples} />,
 } satisfies CanvasFrame;
 
 export const ComposerControls = {

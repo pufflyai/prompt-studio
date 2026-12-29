@@ -20,16 +20,16 @@ export const isPageHistoryState = (value: unknown): value is WorkbenchPageHistor
       (typeof state.routeKey === "string" && Boolean(state.location && typeof state.location === "object")))
   );
 };
-const locationWithUrlParams = (
+const locationWithUrlState = (
   contextual: PageLocation,
   page: PageRef,
-  params: PageParams | undefined,
+  url: { params?: PageParams; tab?: string },
 ): PageLocation | undefined => {
   if (workbenchPageRefKey(contextual.page) === workbenchPageRefKey(page)) {
-    const { params: previous, ...location } = contextual;
-    return { ...location, ...(params ? { params } : {}) };
+    const { params: _params, tab: _tab, ...location } = contextual;
+    return { ...location, ...(url.params && { params: url.params }), ...(url.tab && { tab: url.tab }) };
   }
-  const parent = contextual.parent && locationWithUrlParams(contextual.parent, page, params);
+  const parent = contextual.parent && locationWithUrlState(contextual.parent, page, url);
   return parent ? { ...contextual, parent } : undefined;
 };
 /** Adds each page's route under its extension's previous ID, so links written before a rename still open. */
@@ -78,9 +78,9 @@ export const createPageUrlResolver =
     const direct = normalizeDirectWorkbenchPageLocation({ ...parsed, pages, resources: input.resources });
     if (!isPageHistoryState(entry.state) || entry.state.projectId !== projectId || !entry.state.location) return direct;
     const sourcePage = pages.find((page) => page.id === parsed.pageId)!;
-    const withParams = locationWithUrlParams(entry.state.location, sourcePage.ref, parsed.params);
-    if (!withParams) return direct;
-    const contextual = input.normalize(withParams);
+    const current = locationWithUrlState(entry.state.location, sourcePage.ref, parsed);
+    if (!current) return direct;
+    const contextual = input.normalize(current);
     const directKey = workbenchPageLocationRouteKey(direct.location, input.resources, pages);
     const contextualKey = workbenchPageLocationRouteKey(contextual.location, input.resources, pages);
     const storedKey = workbenchPageLocationRouteKey(entry.state.location, input.resources, pages);

@@ -3,6 +3,7 @@ import type { NormalizedExtension } from "../../types/runtime";
 import type { LoadedExtensionSource } from "../loader";
 import type { Accumulator, RegistryIndex } from "./accumulator";
 import { registerPrivateHandler } from "./private-handlers";
+import { normalizeContributionRef } from "./references";
 
 const handler = (input: {
   ext: NormalizedExtension;
@@ -43,6 +44,8 @@ export const normalizeViewBody = (input: {
 }) => {
   const body = input.body as ViewBody & Record<string, unknown>;
   if (body.kind === "webview") return body;
+  if (body.kind === "tabs")
+    return { ...body, tabs: body.tabs.map((tab) => ({ ...tab, view: normalizeContributionRef(input.ext, tab.view) })) };
   if (body.kind === "actionBar") {
     return {
       ...body,

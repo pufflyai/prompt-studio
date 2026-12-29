@@ -95,6 +95,8 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
   const [renameTarget, setRenameTarget] = useState<CollectionSavedView<TSettings>>();
   const [draggedId, setDraggedId] = useState<string>();
   const [drop, setDrop] = useState<{ id: string; edge: "before" | "after" }>();
+  // One view leaves nothing to choose between.
+  const showTabs = views.length > 1;
   const reorderable = Boolean(viewsSource?.onReorderViews && !busy && views.length > 1);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -161,7 +163,7 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
                   label: "Delete view",
                   destructive: true,
                   icon: <Icon as={Trash2} boxSize="0.875rem" />,
-                  isDisabled: views.length === 1 || busy,
+                  isDisabled: busy,
                   separatorBefore: true,
                   onClick: () => run(() => viewsSource.onDeleteView(view.id)),
                 },
@@ -171,53 +173,55 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
 
   return (
     <>
-      <Tabs.Root
-        value={activeViewId}
-        size="sm"
-        variant="pill"
-        minW="0"
-        overflow="hidden"
-        onValueChange={(details) => {
-          const view = views.find((entry) => entry.id === details.value);
-          if (view) onActivate(view);
-        }}
-      >
-        <DndContext
-          sensors={sensors}
-          modifiers={horizontalDrag}
-          collisionDetection={nearestTab}
-          onDragStart={({ active }) => setDraggedId(String(active.id))}
-          onDragOver={(event) => setDrop(resolveDrop(event))}
-          onDragMove={(event) => setDrop(resolveDrop(event))}
-          onDragCancel={finishDrag}
-          onDragEnd={(event) => {
-            const target = resolveDrop(event);
-            finishDrag();
-            if (target) reorder(String(event.active.id), target.id, target.edge);
+      {showTabs ? (
+        <Tabs.Root
+          value={activeViewId}
+          size="sm"
+          variant="pill"
+          minW="0"
+          overflow="hidden"
+          onValueChange={(details) => {
+            const view = views.find((entry) => entry.id === details.value);
+            if (view) onActivate(view);
           }}
         >
-          <ReorderSettle />
-          <ScrollArea height="auto" showHorizontalScrollbar showVerticalScrollbar={false}>
-            <Tabs.List width="max-content">
-              {views.map((view, index) => (
-                <CollectionViewTab
-                  key={view.id}
-                  id={view.id}
-                  title={view.title}
-                  actions={actionsFor(view)}
-                  dirty={dirty && view.id === activeViewId}
-                  reorderable={reorderable}
-                  shift={shift(index)}
-                  onMove={(direction) => {
-                    const neighbor = views[index + (direction === "previous" ? -1 : 1)];
-                    if (neighbor) reorder(view.id, neighbor.id, direction === "previous" ? "before" : "after");
-                  }}
-                />
-              ))}
-            </Tabs.List>
-          </ScrollArea>
-        </DndContext>
-      </Tabs.Root>
+          <DndContext
+            sensors={sensors}
+            modifiers={horizontalDrag}
+            collisionDetection={nearestTab}
+            onDragStart={({ active }) => setDraggedId(String(active.id))}
+            onDragOver={(event) => setDrop(resolveDrop(event))}
+            onDragMove={(event) => setDrop(resolveDrop(event))}
+            onDragCancel={finishDrag}
+            onDragEnd={(event) => {
+              const target = resolveDrop(event);
+              finishDrag();
+              if (target) reorder(String(event.active.id), target.id, target.edge);
+            }}
+          >
+            <ReorderSettle />
+            <ScrollArea height="auto" showHorizontalScrollbar showVerticalScrollbar={false}>
+              <Tabs.List width="max-content">
+                {views.map((view, index) => (
+                  <CollectionViewTab
+                    key={view.id}
+                    id={view.id}
+                    title={view.title}
+                    actions={actionsFor(view)}
+                    dirty={dirty && view.id === activeViewId}
+                    reorderable={reorderable}
+                    shift={shift(index)}
+                    onMove={(direction) => {
+                      const neighbor = views[index + (direction === "previous" ? -1 : 1)];
+                      if (neighbor) reorder(view.id, neighbor.id, direction === "previous" ? "before" : "after");
+                    }}
+                  />
+                ))}
+              </Tabs.List>
+            </ScrollArea>
+          </DndContext>
+        </Tabs.Root>
+      ) : null}
       <Tooltip content="Add view">
         <IconButton
           aria-label="Add view"

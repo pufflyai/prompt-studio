@@ -77,6 +77,7 @@ export const stubEnvironment = (
       listActivity: queuedRequestsRequireHost,
       removeQueuedFollowUp: queuedRequestsRequireHost,
       moveQueuedFollowUp: queuedRequestsRequireHost,
+      generateText: queuedRequestsRequireHost,
       getDraftHarnessCommands: queuedRequestsRequireHost,
       getHarnessCommands: queuedRequestsRequireHost,
       invokeHarnessOperation: queuedRequestsRequireHost,

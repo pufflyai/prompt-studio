@@ -148,6 +148,21 @@ export const tabsSlotRecipe = defineSlotRecipe({
           "& [data-tab-label]": { layerStyle: "none", top: "0" },
         },
       },
+      // Sections of one page. The selected tab is open at the bottom, so it joins the section below it.
+      outline: {
+        list: { alignItems: "flex-end", _horizontal: { _before: { borderBottomWidth: "0" } } },
+        trigger: {
+          // Nearly the height of the row, so labels line up with the buttons beside them.
+          h: "2.25rem",
+          px: "sm",
+          borderRadius: "0",
+          borderTopRadius: "var(--tabs-trigger-radius)",
+          borderWidth: "1px 1px 0",
+          borderColor: "transparent",
+          _horizontal: { marginBottom: "0", marginEnd: { _notLast: "0" }, _selected: { borderColor: "border.subtle" } },
+          _selected: { bg: "bg", color: "fg", borderColor: "border.subtle", _hover: { bg: "bg" } },
+        },
+      },
       subtle: {
         trigger: {
           borderRadius: "var(--tabs-trigger-radius)",

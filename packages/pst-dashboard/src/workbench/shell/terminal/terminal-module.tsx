@@ -139,7 +139,6 @@ export const createWorkbenchTerminalModule = (): WorkbenchModuleContribution => 
               kind: "view",
               id: WORKBENCH_TERMINAL_WIDGET_ID,
             },
-            cardinality: "many",
             add: { kind: "command", target: { command: { kind: "command", id: WORKBENCH_TERMINAL_OPEN_COMMAND_ID } } },
           },
         },

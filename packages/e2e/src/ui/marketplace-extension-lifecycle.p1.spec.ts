@@ -130,7 +130,8 @@ test("configures a tool connection from Settings and returns to the extension", 
   await openExtensions(page, project.id);
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
   const detail = page.getByTestId("extension-detail");
-  await detail.getByRole("button", { name: "Configure" }).click();
+  await detail.getByTestId("extension-manage").click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   const reports = page.getByRole("group", { name: "Reports", exact: true });
   const form = page.getByRole("form", { name: "Reports", exact: true });
   const options = reports.getByRole("button", { name: "Reports options" });
@@ -178,7 +179,8 @@ test("tests a new credential itself and keeps the form open when the service ref
   });
   await openExtensions(page, project.id);
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-  await page.getByTestId("extension-detail").getByRole("button", { name: "Configure" }).click();
+  await page.getByTestId("extension-detail").getByTestId("extension-manage").click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   const archive = page.getByRole("group", { name: "Archive", exact: true });
   const form = page.getByRole("form", { name: "Archive", exact: true });
   await archive.getByRole("button", { name: "Connect", exact: true }).click();
@@ -226,8 +228,10 @@ test("signs in with a device code and disconnects from the menu", async ({ page,
   });
   await openExtensions(page, project.id);
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-  const configure = page.getByTestId("extension-detail").getByRole("button", { name: "Configure" });
-  await configure.focus();
+  const manage = page.getByTestId("extension-detail").getByTestId("extension-manage");
+  await manage.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Configure" })).toHaveAttribute("data-highlighted", "");
   await page.keyboard.press("Enter");
   const device = page.getByRole("group", { name: "Device", exact: true });
   const connect = device.getByRole("button", { name: "Connect", exact: true });
@@ -246,7 +250,7 @@ test("signs in with a device code and disconnects from the menu", async ({ page,
   await expect(connect).toBeEnabled();
   expect(status).toBe("disconnected");
   await page.keyboard.press("Escape");
-  await expect(configure).toBeFocused();
+  await expect(manage).toBeFocused();
 });
 
 // Critical risk: people must be able to remove access without running a disabled extension.
@@ -264,8 +268,9 @@ test("a disabled extension keeps saved sign-in removal in Settings", async ({ pa
   await page.keyboard.press("Space");
   await expect(toggle).not.toBeChecked();
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
-  const configure = page.getByTestId("extension-detail").getByRole("button", { name: "Configure" });
-  await configure.click();
+  const manage = page.getByTestId("extension-detail").getByTestId("extension-manage");
+  await manage.click();
+  await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
   const archive = page.getByRole("button", { name: "Archive options" });
   await archive.click();
   await expect(page.getByRole("menuitem", { name: "Reconnect" })).toHaveCount(0);
@@ -283,7 +288,7 @@ test("a disabled extension keeps saved sign-in removal in Settings", async ({ pa
   expect((await disconnected).ok()).toBe(true);
   await expect(page.getByRole("button", { name: "Device options" })).toBeHidden();
   await page.keyboard.press("Escape");
-  await expect(configure).toBeFocused();
+  await expect(manage).toBeFocused();
   await expect(toggle).not.toBeChecked();
 });
 
@@ -371,4 +376,68 @@ test("automation settings keep keyboard focus, queue the latest choice and recov
   await expect(group.getByRole("alert")).toContainText("Could not save this schedule");
   await expect(heartbeat).toBeChecked();
   await expect(heartbeat).toBeFocused();
+});
+
+// Critical risk: returning to a detail must not present an unconfirmed cached release after PSX goes offline.
+test("rechecks registry dates when reopening installed and available details", async ({ page, request }) => {
+  const project = await createProject(request);
+  const url = `${apiBase}/v1/projects/${project.id}/extensions`;
+  const inventory = await (await request.get(url)).json();
+  const installed = inventory.extensions.find(
+    (entry: { displayName: string }) => entry.displayName === "Automation fixture",
+  );
+  const publishedAt = "2026-12-03T10:00:00.000Z";
+  const catalog = {
+    installName: "alice.notes",
+    extensionId: "alice.notes",
+    displayName: "Notes fixture",
+    publisher: "alice",
+    description: "Notes",
+    installed: false,
+    origin: { kind: "registry", url: "https://registry.example", ref: "psx:https://registry.example", path: "" },
+    registry: { url: "https://registry.example", extensionId: "alice.notes" },
+  };
+  Object.assign(installed, { visibility: "public", version: "1.0.0" });
+  inventory.marketplace.push(catalog);
+  await page.route(`${url}*`, (route) => route.fulfill({ json: inventory }));
+  const metadata = await (await request.get(`${url}/${installed.id}/contributions`)).json();
+  await openExtensions(page, project.id);
+  for (const [row, name, path, result] of [
+    ["extension-entry", installed.displayName, "**/extensions/*/release", { version: installed.version, publishedAt }],
+    [
+      "marketplace-extension-entry",
+      catalog.displayName,
+      "**/marketplace/*/contributions",
+      {
+        ...metadata,
+        publishedAt,
+        extensions: [
+          {
+            id: catalog.extensionId,
+            name: "notes",
+            displayName: catalog.displayName,
+            version: "1.1.0",
+            sourcePath: "",
+          },
+        ],
+      },
+    ],
+  ] as const) {
+    let offline = false;
+    await page.route(path, (route) =>
+      route.fulfill(offline ? { status: 503, json: { error: "PSX unavailable" } } : { json: result }),
+    );
+    const entry = page.getByTestId(row).filter({ hasText: name });
+    const back = page.getByRole("button", { name: "Back to Extensions" });
+    await entry.click();
+    const date = page.getByTestId("extension-released");
+    await expect(date).toHaveAttribute("datetime", publishedAt);
+    await back.click();
+    offline = true;
+    const failed = page.waitForResponse((response) => response.status() === 503 && response.url().includes(project.id));
+    await entry.click();
+    await failed;
+    await expect(date).toHaveCount(0);
+    await back.click();
+  }
 });

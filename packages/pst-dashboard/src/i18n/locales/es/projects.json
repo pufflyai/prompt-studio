@@ -171,6 +171,9 @@
       "detail": {
         "back": "Extensiones",
         "sourcePath": "Carpeta de origen",
+        "author": "Autor",
+        "enabledFor": "Activada para",
+        "released": "Publicación",
         "configure": "Configurar",
         "noContributions": "Esta extensión no declara ninguna contribución.",
         "noSettings": "Esta extensión no declara ninguna configuración.",

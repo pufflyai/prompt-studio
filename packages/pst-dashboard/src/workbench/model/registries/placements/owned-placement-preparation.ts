@@ -1,12 +1,7 @@
-import type {
-  PageLocation,
-  PageOpenIntent,
-  PlacementIdentity,
-  ResourceRef,
-  ViewLocation,
-} from "@pstdio/sdk/extensions";
+import type { PageLocation, PageOpenIntent, ResourceRef } from "@pstdio/sdk/extensions";
 import type { Disposable } from "../../shared/disposable";
-import type { WorkbenchRegion, WorkbenchWidgetPlacement } from "../layout/layout-types";
+import type { PanelLocation, WorkbenchRegion, WorkbenchWidgetPlacement } from "../layout/layout-types";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { PlacementDestination, ResolvedOwnedPlacement } from "../layout/placement-reconciliation";
 import {
   type OwnedPlacementState,
@@ -22,7 +17,7 @@ export interface OwnedPlacementOpenInput {
   title?: string;
   relatedSource?: string;
   region?: WorkbenchRegion;
-  location?: ViewLocation;
+  location?: PanelLocation;
 }
 export interface OwnedPlacementLocationContext {
   modeId: string;

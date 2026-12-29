@@ -26,7 +26,6 @@ for (const region of ["side", "secondary"] as const) {
           binding: {
             view: { kind: "view", id: "document" },
             kinds: [{ kind: "resource-kind", id: "terminal" }],
-            cardinality: "many",
           },
         },
       });
@@ -87,7 +86,6 @@ test("manual related-panel closures after saved-route boot are remembered", asyn
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });
@@ -157,7 +155,6 @@ test("a session chosen during lookup returns without taking selection from anoth
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "session" }],
-        cardinality: "many",
       },
     },
   });

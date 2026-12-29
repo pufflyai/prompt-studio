@@ -166,6 +166,9 @@
       "detail": {
         "back": "扩展",
         "sourcePath": "源文件夹",
+        "author": "作者",
+        "enabledFor": "启用范围",
+        "released": "发布日期",
         "configure": "配置",
         "noContributions": "此扩展未声明任何贡献。",
         "noSettings": "此扩展未声明任何设置。",

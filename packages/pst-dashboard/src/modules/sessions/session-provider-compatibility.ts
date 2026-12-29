@@ -55,7 +55,6 @@ export const registerSessionProviderCompatibility = (ctx: WorkbenchModuleContext
                 { kind: "resource-kind", extensionId: "pstdio", id: "session-draft" },
               ],
               view: sessionBrowser.views.conversation,
-              cardinality: "many",
             },
           },
         }),

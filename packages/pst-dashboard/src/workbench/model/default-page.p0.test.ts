@@ -12,8 +12,6 @@ const register = (w: ReturnType<typeof createWorkbench>, ref: PageRef, resource 
     path: `arbitrary-${ref.id}`,
     modeId: "project",
     ...(resource ? { resource: { kinds: [{ kind: "resource-kind" as const, id: "document" }] } } : {}),
-    main: { kind: "panels" },
-    slots: [],
   });
 
 test("the configured default can be any ordinary resource-free page and changes between projects", () => {

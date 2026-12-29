@@ -6,6 +6,8 @@ Choosing **New session** opens its composer. Opening a ticket or workspace previ
 
 Press Enter to send a message or Shift+Enter to start a new line. While the agent is working, press Enter to guide its current response. The message uses the settings for that response. If the agent can’t accept live input, Enter queues your message for the next turn.
 
+To reply to part of the conversation, select its text and choose **Quote**. The quote goes into your message, and you can type your reply below it.
+
 To save a message for the next turn, click **Queue message** or press Command+Enter on macOS or Ctrl+Enter on other platforms.
 
 ## Reference a project resource
@@ -55,6 +57,6 @@ Archive and delete close only that session's views. Removing the session on the 
 
 Opening a saved session shows its linked resources in navigation. Links appear from either end: a ticket that links a session also appears beside that session. Empty link groups stay hidden. Tickets show Parent, Depends on, and Required by alongside their other resources.
 
-Drag a resource from navigation or a side tab onto a tabless Main panel, such as Tickets, to open its resource page.
+Drag a resource from navigation or a side tab onto Main to open its page.
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

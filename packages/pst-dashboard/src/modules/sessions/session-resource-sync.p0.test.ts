@@ -23,8 +23,7 @@ test.each(
     ref: page,
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "session" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "session" },
   });
   w.pageLocations.setProject(projectId);
   w.pageLocations.navigate({ kind: "page", page });
@@ -36,7 +35,6 @@ test.each(
       binding: {
         view: { kind: "view", id: "session" },
         kinds: [{ kind: "resource-kind", id: "session" }],
-        cardinality: "many",
       },
     },
   });

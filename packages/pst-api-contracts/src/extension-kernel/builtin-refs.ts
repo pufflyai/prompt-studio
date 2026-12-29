@@ -120,7 +120,6 @@ export const workbenchPanelDefinitions = {
   projectSession: {
     ref: workbenchPanels.projectSession,
     mode: workbenchModes.project,
-    cardinality: "many",
     resourceKinds: ["session", "session-draft"],
   },
 } as const;

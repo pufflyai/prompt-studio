@@ -14,9 +14,15 @@ test("the cancellation area follows the actual grab point", () => {
   expect(resolvePanelDropTarget(pointer, { x: 1190, y: 400 }, [left])).toBe("left");
 });
 
+test("a short drag selects a distant destination", () => {
+  const origin = { x: 1100, y: 400 };
+  expect(resolvePanelDropTarget({ x: 1030, y: 400 }, origin, [left])).toBeUndefined();
+  expect(resolvePanelDropTarget({ x: 1020, y: 400 }, origin, [left])).toBe("left");
+});
+
 test("approaching a destination selects it and returning toward the start clears it", () => {
   const origin = { x: 1100, y: 750 };
   expect(resolvePanelDropTarget({ x: 240, y: 400 }, origin, [left, top])).toBe("left");
   expect(resolvePanelDropTarget({ x: 600, y: 100 }, origin, [left, top])).toBe("top");
-  expect(resolvePanelDropTarget({ x: 1000, y: 700 }, origin, [left, top])).toBeUndefined();
+  expect(resolvePanelDropTarget({ x: 1060, y: 710 }, origin, [left, top])).toBeUndefined();
 });

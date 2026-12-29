@@ -1,18 +1,12 @@
 import type {
-  DockedWorkbenchRegion,
   FileRendererSectionTarget,
   FileSourcePosition,
   Localizable,
-  PageContribution,
   PageDocumentDeclaration,
   PageLocation,
-  PageMain,
-  PageOpenIntent,
   PageParamDefinition,
   PageRef,
-  PageSlot,
-  PageSlotRole,
-  PlacementIdentity,
+  PlacementRef,
   ResourceConstraint,
   ResourceRef,
   ViewLocation,
@@ -20,26 +14,13 @@ import type {
 } from "@pstdio/sdk/extensions";
 import type { WorkbenchStore } from "../../shared/store/workbench-store";
 import type { WorkbenchTabSnapshot } from "../layout/layout-types";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { OwnedPlacementReconciliation, ResolvedOwnedPlacement } from "../layout/placement-reconciliation";
 import type { WorkbenchPlacementPresentation } from "../views/view-placement";
-
-export interface WorkbenchPageSlot extends Omit<PageSlot, "tab"> {
-  readonly isAvailable?: (resource: ResourceRef | undefined) => boolean;
-  readonly tab?: WorkbenchPlacementPresentation["tab"];
-}
 
 export type WorkbenchPagePlaceholder =
   | ViewRef
   | { readonly view: ViewRef; readonly breadcrumb?: Pick<WorkbenchTabSnapshot, "label" | "icon" | "menu"> };
-
-export type WorkbenchPageMain = PageMain extends infer Main
-  ? Main extends PageMain
-    ? Omit<Main, "tab" | "empty"> & {
-        readonly tab?: WorkbenchPlacementPresentation["tab"];
-        readonly empty?: WorkbenchPagePlaceholder;
-      }
-    : never
-  : never;
 
 export interface WorkbenchPageContribution {
   id: string;
@@ -52,10 +33,18 @@ export interface WorkbenchPageContribution {
   resource?: ResourceConstraint;
   document?: PageDocumentDeclaration;
   params?: Readonly<Record<string, PageParamDefinition>>;
-  regionSettings?: PageContribution["regionSettings"];
-  main: WorkbenchPageMain;
-  panelView?: PageContribution["panelView"];
-  slots: readonly WorkbenchPageSlot[];
+  /** The page's content. Main stays empty on a page without one. */
+  view?: ViewRef;
+  /** Makes the page a group of the pages below it: opening it opens this one. */
+  defaultPage?: PageRef;
+  /** A live name and icon, such as the title of the open session. */
+  tab?: WorkbenchPlacementPresentation["tab"];
+  /** Shown while a resource page has no resource. */
+  empty?: WorkbenchPagePlaceholder;
+  /** Keep the view open and pass it the next resource, instead of loading it again for each one. */
+  reuseViewForResources?: boolean;
+  /** The panel that shows the same content beside other pages. */
+  panelView?: PlacementRef;
 }
 
 export interface WorkbenchPageResourceCodec {
@@ -64,59 +53,31 @@ export interface WorkbenchPageResourceCodec {
   fromUri(uri: string): ResourceRef | undefined;
 }
 
-export interface WorkbenchPagePlacementInput {
-  pageOwnerLocation?: PageLocation;
-  pageContext?: ViewLocation["pageContext"];
-  identity: PlacementIdentity;
-  pageId: string;
-  slotId: string;
-  role: PageSlotRole;
-  viewId: string;
+/** What a page last showed for one resource or document. */
+export interface WorkbenchPageContentState extends ViewLocation {
+  instanceKey: string;
   resource?: ResourceRef;
-  section?: FileRendererSectionTarget;
-  position?: FileSourcePosition;
-  open?: PageOpenIntent;
-  closable: boolean;
+}
+
+export interface WorkbenchPagePlacementInput extends WorkbenchPageContentState {
+  identity: PlacementIdentity;
+  page: WorkbenchPageContribution;
+  viewId: string;
+  pageOwnerLocation?: PageLocation;
 }
 
 export interface WorkbenchPageOpenInput {
-  pageContext?: ViewLocation["pageContext"];
   pageId: string;
   resource?: ResourceRef;
   section?: FileRendererSectionTarget;
   position?: FileSourcePosition;
-  open?: PageOpenIntent;
-}
-
-export interface WorkbenchPageSlotOpenInput extends ViewLocation {
-  pageId: string;
-  slotId: string;
-  resource?: ResourceRef;
-  open?: PageOpenIntent;
-  /** Explicit destination for this open. Omit to keep an existing tab's placement. */
-  region?: DockedWorkbenchRegion;
-}
-
-export interface WorkbenchPageSlotInstance {
-  pageContext?: ViewLocation["pageContext"];
-  instanceKey: string;
-  resource: ResourceRef;
-  section?: FileRendererSectionTarget;
-  position?: FileSourcePosition;
-  open?: PageOpenIntent;
-}
-
-export interface WorkbenchPageRuntimeState {
-  openStaticSlotIds: readonly string[];
-  resourceInstances: Readonly<Record<string, readonly WorkbenchPageSlotInstance[]>>;
-  activePrimaryInstanceKey?: string;
 }
 
 export interface WorkbenchPageRegistryStoreState<Value> {
   /** The runtime's committed result; consumers must not infer mode restoration from page caches. */
   layoutActivation?: "open-page" | "restore-mode";
   pages: Readonly<Record<string, WorkbenchPageContribution>>;
-  pageStates: Readonly<Record<string, WorkbenchPageRuntimeState>>;
+  pageStates: Readonly<Record<string, WorkbenchPageContentState>>;
   projectId?: string;
   location?: PageLocation;
   /** Sidenav scope: undefined follows Main; null shows the mode's root navigation. */
@@ -129,11 +90,6 @@ export interface WorkbenchPageRegistryStoreState<Value> {
 
 export interface CreateWorkbenchPageRegistryInput<Value> {
   validateMode?(modeId: string): void;
-  restorePageState?(
-    page: WorkbenchPageContribution,
-    location: PageLocation,
-    projectId: string,
-  ): WorkbenchPageRuntimeState | undefined;
   resolveShellPlacements(context?: {
     modeId: string;
     pageId?: string;
@@ -146,11 +102,6 @@ export interface CreateWorkbenchPageRegistryInput<Value> {
     projectId?: string,
     pageId?: string,
   ): readonly ResolvedOwnedPlacement<Value>[];
-  resolveLanding?(
-    page: WorkbenchPageContribution,
-    context: { projectId: string; location: PageLocation; open?: PageOpenIntent },
-  ): { placements: readonly ResolvedOwnedPlacement<Value>[]; identity: PlacementIdentity } | undefined;
-  validateLanding?(state: WorkbenchPageRegistryStoreState<Value>, identity: PlacementIdentity): void;
   resolvePagePlacement(input: WorkbenchPagePlacementInput): Value;
   resources: WorkbenchPageResourceCodec;
   valuesEqual(current: Value, desired: Value): boolean;
@@ -167,7 +118,4 @@ export interface WorkbenchPageRegistry<Value> {
   listPages(): WorkbenchPageContribution[];
   resourceReferenceKey(resource: ResourceRef, context?: ResourceConstraint): string;
   refreshResource(resource: ResourceRef): void;
-  refreshPlacement(identity: PlacementIdentity, reference: { resource: ResourceRef } & ViewLocation): void;
-  pinPlacement(identity: PlacementIdentity, open?: PageOpenIntent): void;
-  openSlot(input: WorkbenchPageSlotOpenInput): void;
 }

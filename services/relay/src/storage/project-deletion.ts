@@ -8,11 +8,13 @@ import { projectRetirements, syncBlobs, syncObjectDeletions, syncProjects } from
 import { sweepUntrackedLegacyPayloads } from "./legacy-payloads";
 import { cleanupPayloads } from "./payload-cleanup";
 import type { PayloadObjects } from "./payloads";
-import { projectAdvisoryKey } from "./project-access";
+import { claimProject, whenClaimed } from "./project-access";
+import { findProjectHome } from "./project-homes";
 import { projectRetiredChannel } from "./project-notices";
 
 type Connection = ReturnType<typeof connectRelay>;
 const batchSize = 200;
+const claimWaitMs = 10_000;
 
 const purgeDocumentRows = async (connection: Connection, key: string, signal: AbortSignal) => {
   for (const table of ["relay_sync_updates", "relay_sync_states"]) {
@@ -80,21 +82,30 @@ const purgeBlobs = async (
   }
 };
 
-interface DeletionOwners {
+export interface DeletionOwners {
   connection: Connection;
-  control: Connection;
+  /** One connection for the transactions of moves and deletions, which can wait or take long. */
+  background: Connection;
   payloads: PayloadObjects;
   assets: ReturnType<typeof createRelayAssets>;
 }
 
-export const createProjectDeletion =
-  ({ connection, control, payloads, assets }: DeletionOwners) =>
-  async (job: ProjectDeletionJob, signal: AbortSignal) => {
-    const key = projectKey(job.accountId, job.workbenchId);
-    const operation = await control.run(
+/**
+ * Closes a project key for good and removes everything stored under it. An interrupted purge continues on the next
+ * call. Returns false, with nothing closed or removed, while requests keep using the project for longer than `waitMs`.
+ */
+export const createProjectPurge =
+  ({ connection, background, payloads, assets }: DeletionOwners) =>
+  async (
+    job: { key: string; accountId: string; operationId: string },
+    waitMs: number,
+    signal: AbortSignal,
+  ): Promise<boolean> => {
+    const { key } = job;
+    const closing = background.run(
       (db) =>
         db.transaction(async (tx) => {
-          await tx.execute(sql`SELECT pg_advisory_xact_lock(${projectAdvisoryKey(key)})`);
+          await claimProject(tx, key, waitMs);
           await lockAccount(tx, job.accountId);
           await tx
             .insert(projectRetirements)
@@ -108,11 +119,13 @@ export const createProjectDeletion =
         }),
       signal,
     );
-    if (operation.completedAt) return;
+    const operation = await whenClaimed(closing);
+    if (!operation) return false;
+    if (operation.completedAt) return true;
 
     // The barrier commits before any external delete. A crash leaves the scope closed
     // and its remaining work in the object queue and blob ownership rows.
-    await control.run(
+    await background.run(
       (db) =>
         db.transaction(async (tx) => {
           await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`relay-project-purge:${key}`}, 0))`);
@@ -135,4 +148,19 @@ export const createProjectDeletion =
         }),
       signal,
     );
+    return true;
   };
+
+export const createProjectDeletion = (owners: DeletionOwners) => {
+  const purge = createProjectPurge(owners);
+  return async (job: ProjectDeletionJob, signal: AbortSignal) => {
+    const key = await owners.background.run(
+      (db) => findProjectHome(db, projectKey(job.accountId, job.workbenchId)),
+      signal,
+    );
+    // The project moved away, so this place holds nothing.
+    if (!key) return;
+    // Its devices already lost access, so the project comes to rest. Another job can run between two attempts.
+    while (!(await purge({ ...job, key }, claimWaitMs, signal))) signal.throwIfAborted();
+  };
+};

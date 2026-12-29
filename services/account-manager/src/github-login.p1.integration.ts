@@ -89,6 +89,11 @@ test("GitHub-only sign-in requires active membership and binds device enrollment
     const response = await login();
     const redirect = new URL(response.headers.get("location")!);
     expect(redirect.pathname).toBe("/v1/native-callback");
+    const preview = await get(
+      new URL(`/v1/preview/${crypto.randomUUID()}/app/1000000000000/${"a".repeat(43)}`, config.origin),
+      oauthBrowserCookie(response),
+    );
+    expect(await preview.text()).toContain("tester@example.net (GitHub)");
     const completed = await get(redirect, oauthBrowserCookie(response));
     const code = new URL(completed.headers.get("location")!).searchParams.get("code");
     expect(code).toBeTruthy();

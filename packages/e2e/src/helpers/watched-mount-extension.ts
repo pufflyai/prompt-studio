@@ -30,7 +30,7 @@ const save = defineCommand({ id: "save", title: "Save board", async run(ctx) {
   await ctx.artifacts.mount(boards.id).writeText("saved.json", "{}");
 } });
 const view = defineView({ id: "boards", title: "Board fixture", body: { kind: "webview", entry: packageAsset("./view.ts", import.meta.url), capabilities: ["commands.execute"] } });
-const page = definePage({ id: "boards", title: "Boards", path: "boards", mode: workbenchModes.project, main: { kind: "view", view: view.ref, cardinality: "one" }, slots: [] });
+const page = definePage({ id: "boards", title: "Boards", path: "boards", mode: workbenchModes.project, view: view.ref });
 export default defineExtension({ artifactMounts: [boards], commands: [list, save], views: [view], pages: [page] });
 `,
   );

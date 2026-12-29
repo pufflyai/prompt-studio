@@ -1,5 +1,5 @@
-import { Box, Flex, Text, useSlotRecipe } from "@chakra-ui/react";
-import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "react";
+import { Box, Flex, useSlotRecipe } from "@chakra-ui/react";
+import { type MouseEvent, type ReactNode, type Ref, useContext, useImperativeHandle, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { type PromptCommand, PromptEditor } from "../../rich-text";
@@ -13,7 +13,10 @@ import {
   resolveChatInputKeyboardAction,
 } from "./chat-input-actions";
 import { createAttachmentEventHandlers, DEFAULT_TEXT_ATTACHMENT_PASTE_LINE_THRESHOLD } from "./chat-input-attachments";
+import { ChatInputPlaceholder } from "./chat-input-placeholder";
 import type { ChatInputQuestionPrompt, ChatInputQuestionResponse } from "./chat-input-question-prompt";
+import { suggestedReplyInput } from "./chat-input-suggestion";
+import type { ChatQuoteTarget } from "./chat-quote";
 import { COMPOSER_CONTROL_HEIGHT } from "./composer-constants";
 import { type ComposerDecision, submitComposerResponse } from "./composer-decision";
 import { ComposerTakeover } from "./composer-takeover";
@@ -32,6 +35,8 @@ export interface ChatInputProps {
   recentUserMessages?: string[];
   /** Shown while the input is empty. Pass a node to show keys as key chips, such as `<PaletteShortcut binding="Enter" />`. */
   placeholder?: ReactNode;
+  /** A likely reply, shown dimmed while the input is empty. Space fills it in; it is never sent by itself. */
+  suggestedReply?: string;
   onSubmit?: (
     text: string,
     attachments: string[],
@@ -76,26 +81,6 @@ export interface ChatInputProps {
   commands?: PromptCommand[];
 }
 
-const ChatInputPlaceholder = (props: { placeholder?: ReactNode }) => {
-  const { placeholder } = props;
-  if (!placeholder) return null;
-
-  return (
-    <Text
-      // Match the editor's text so typing replaces the placeholder in place.
-      textStyle="document/body"
-      color="fg.subtle"
-      pointerEvents="none"
-      position="absolute"
-      // Paint shortcut chips behind the caret in the editor's isolated stacking context.
-      zIndex="hide"
-      top="0"
-    >
-      {placeholder}
-    </Text>
-  );
-};
-
 const directSubmission = (
   streaming: boolean,
   send: ChatInputProps["onSubmitNow"],
@@ -106,6 +91,7 @@ interface EditorProps extends ChatInputProps {
   // A host can replace an unreported local edit with the same seed the editor mounted with.
   replaceDraft?: boolean;
   ariaDescription?: string;
+  quoteRef?: Ref<ChatQuoteTarget>;
 }
 
 export const ChatInput = (props: ChatInputProps) => <ChatInputEditor {...props} />;
@@ -172,6 +158,13 @@ export const ChatInputEditor = (props: EditorProps) => {
     onChange,
   });
 
+  const { editorRef } = history;
+  useImperativeHandle(
+    props.quoteRef,
+    () => ({ enabled: !editingDisabled, quote: (text) => editorRef.current?.appendQuote(text) }),
+    [editingDisabled, editorRef],
+  );
+
   const handleContainerClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target;
     // Portaled controls bubble through React, but own their focus outside this box.
@@ -200,6 +193,13 @@ export const ChatInputEditor = (props: EditorProps) => {
     isDisabled: isDisabled || submitting,
     streaming,
     text: draft.read(),
+  });
+  const suggestion = suggestedReplyInput({
+    text: props.suggestedReply,
+    blocked: streaming || editingDisabled,
+    ariaDescription: props.ariaDescription,
+    readDraft: draft.read,
+    editorRef: history.editorRef,
   });
   const messageTitle = streaming ? "Queue message" : "Send message";
   const submitMessage = async (send = onSubmit) => {
@@ -280,8 +280,9 @@ export const ChatInputEditor = (props: EditorProps) => {
                 isEditable={!editingDisabled}
                 focusRequested={focus.requested}
                 onFocusRequestComplete={focus.complete}
-                ariaDescription={props.ariaDescription}
-                placeholder={<ChatInputPlaceholder placeholder={placeholder} />}
+                onAcceptSuggestion={suggestion.accept}
+                ariaDescription={suggestion.ariaDescription}
+                placeholder={<ChatInputPlaceholder placeholder={placeholder} suggestedReply={suggestion.text} />}
                 onChange={(nextText, state) => {
                   const serialized = JSON.stringify(state);
                   // Only user edits drop picks. The pre-submit clear must retain their identities until send.

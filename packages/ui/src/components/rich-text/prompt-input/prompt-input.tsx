@@ -47,6 +47,8 @@ export interface PromptEditorProps {
   onSubmitNow?: () => void;
   onRecallPrevious?: () => boolean;
   onRecallNext?: () => boolean;
+  /** Runs for Space. Return false to type a space. */
+  onAcceptSuggestion?: () => boolean;
   /** Native command suggestions shown in the slash popover. Selection inserts plain text. */
   commands?: PromptCommand[];
 }
@@ -142,6 +144,7 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
           onSubmitNow={props.onSubmitNow}
           onRecallPrevious={onRecallPrevious}
           onRecallNext={onRecallNext}
+          onAcceptSuggestion={props.onAcceptSuggestion}
         />
         <CommandMenuPlugin key={commands.map((command) => command.name).join("\n")} commands={commands} />
         {debug ? <TreeViewPlugin /> : ""}

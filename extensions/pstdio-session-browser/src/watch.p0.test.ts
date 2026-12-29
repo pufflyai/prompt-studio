@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { nativeSubmissionIndex } from "./native-submission";
-import { approvalSnapshot, watchConversation } from "./watch";
+import { watchConversation } from "./watch";
+import { approvalSnapshot } from "./watch-frames";
 
 const session = {
   id: "s",

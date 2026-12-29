@@ -11,8 +11,7 @@ const fixture = (projectOnNavigation = false) => {
       ref: { kind: "page", extensionId: "test", id: modeId },
       path: modeId,
       modeId,
-      main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "document" },
     });
   }
   w.shellPlacements.registerPlacement({
@@ -23,7 +22,6 @@ const fixture = (projectOnNavigation = false) => {
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });

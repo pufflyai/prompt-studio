@@ -33,6 +33,7 @@ const pageLinkTarget = (workbench: PageLinkWorkbench, url: URL) => {
     page: page.ref,
     resource,
     section: destination.section,
+    tab: destination.tab,
     position: destination.position,
     params: destination.params,
   };

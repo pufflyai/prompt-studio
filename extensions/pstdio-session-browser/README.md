@@ -36,6 +36,14 @@ Drag a session into the **Pinned** section or onto a pinned session to keep it a
 
 Session history loads the next bounded page as the person scrolls toward its end, including within an expanded workspace group. Stable date headings join pages at the same level. This requires a published SDK and host supporting `view.tree.pages.v1`; updating the SDK alone does not update the running host.
 
+## Chat input suggestions
+
+Turn on **Settings → Sessions → Suggest replies** and choose a **Suggestion model**. The setting is off by default and saved on this device. When the agent finishes, the chosen model reads your last message and the agent's reply, then writes one likely answer. It appears dimmed in the empty chat input. Press Space to fill it in and edit it. It is never sent for you. Typing anything else replaces it.
+
+Each finished message costs one short model call on the chosen account. Open windows share it. Nothing is generated while the agent works, for approvals and decisions, with messages in the queue, for failed turns or for sessions on another device. A failed call leaves the chat unchanged; the reason appears under **Suggestion model**.
+
+Claude Code and Codex can write suggestions. Other harnesses need `HarnessProvider.generateText`.
+
 ## Local development and release
 
 Follow `extensions/AGENTS.md`: use CLI `extensions dev`, then production-like `extensions add --force`, without skipping installation. Local built SDK/UI packages can qualify this stacked implementation. An independent install must use fresh package-local Bun dependencies from built tarballs rather than symlinks or copied installed dependencies.

@@ -6,7 +6,6 @@ import { normalizeContributionRef } from "./references";
 export const normalizeResourceBinding = (ext: NormalizedExtension, binding: ResourceBinding) => ({
   kinds: binding.kinds.map((kind) => normalizeContributionRef(ext, kind)),
   view: normalizeContributionRef(ext, binding.view),
-  cardinality: binding.cardinality,
   ...(binding.add ? { add: normalizeNavigationAction(ext, binding.add) } : {}),
 });
 

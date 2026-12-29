@@ -55,8 +55,7 @@ const home = definePage({
   title: "Removal home",
   path: "removal-home",
   mode: mode.ref,
-  main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: view.ref,
 });
 const document = definePage({
   id: "document",
@@ -65,8 +64,7 @@ const document = definePage({
   parent: home.ref,
   mode: mode.ref,
   resource: { kinds: [kind.ref] },
-  main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: view.ref,
 });
 export default defineExtension({
   modes: [mode],

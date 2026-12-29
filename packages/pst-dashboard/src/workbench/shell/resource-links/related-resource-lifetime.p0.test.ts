@@ -12,7 +12,6 @@ const registerTray = (s: ReturnType<typeof setup>, region: "side" | "secondary" 
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });
@@ -39,11 +38,10 @@ test("new related tabs keep the selected shell tab and global focus", async () =
   registerTray(s);
   s.workbench.shellPlacements.openPlacement({ placementId: "manual", resource: ref("document", "kept"), open: "pin" });
   s.workbench.shell.setRegionOpen("side", true);
-  s.workbench.layout.activateWidget(s.workbench.layout.listPanelInstances("main")[0]!.instanceId);
-  const active = s.workbench.layout.getLayout().activeWidgetId;
+  s.workbench.focus.setActiveRegion("main");
   await s.controller.open(s.source);
   expect(s.workbench.layout.getActivePanel("side")?.resource?.id).toBe("kept");
-  expect(s.workbench.layout.getLayout().activeWidgetId).toBe(active);
+  expect(s.workbench.getActiveResource()?.id).toBe(s.source.id);
   expect(s.workbench.layout.listPanelInstances("side").map((p) => p.resource?.id)).toEqual(["related", "kept"]);
   s.controller.dispose();
 });
@@ -58,7 +56,7 @@ test("an already open related target keeps the selected tab in its actual tray",
   });
   s.workbench.shellPlacements.openPlacement({ placementId: "manual", resource: ref("document", "kept"), open: "pin" });
   s.workbench.shell.setRegionOpen("secondary", true);
-  s.workbench.layout.activateWidget(s.workbench.layout.listPanelInstances("main")[0]!.instanceId);
+  s.workbench.focus.setActiveRegion("main");
   await s.controller.open(s.source);
   expect(s.workbench.layout.getActivePanel("secondary")?.resource?.id).toBe("kept");
   expect(s.workbench.layout.listPanelInstances("side")).toEqual([]);
@@ -115,7 +113,7 @@ test("leaving the source page retains a related preview the user pinned", async 
   s.controller.dispose();
 });
 
-test("leaving the source page closes a manually opened related preview", async () => {
+test("leaving the source page keeps a related preview that a person opened", async () => {
   const s = setup([opening("related")]);
   leavePage(s);
   registerTray(s);
@@ -127,14 +125,14 @@ test("leaving the source page closes a manually opened related preview", async (
   s.workbench.pageLocations.navigate(s.target(s.source));
   await s.controller.open(s.source);
   leavePage(s);
-  expect(s.workbench.layout.listPanelInstances("side")).toEqual([]);
+  expect(s.workbench.layout.listPanelInstances("side").map((p) => p.resource?.id)).toEqual(["related"]);
   s.controller.dispose();
 });
 
 test.each([
   "shell",
   "mode",
-] as const)("replacing an automatic %s preview still closes it on page leave", async (kind) => {
+] as const)("an automatic %s preview that a person replaced stays on page leave", async (kind) => {
   const s = setup([opening("related")]);
   const binding = {
     view: { kind: "view", id: "document" },
@@ -167,7 +165,7 @@ test.each([
   else s.workbench.modePlacements.updatePlacement(identity, update);
   expect(s.workbench.layout.listPanelInstances("side")[0]?.instanceId).toBe(before.instanceId);
   leavePage(s);
-  expect(s.workbench.layout.listPanelInstances("side")).toEqual([]);
+  expect(s.workbench.layout.listPanelInstances("side").map((p) => p.resource?.id)).toEqual(["manual-replacement"]);
   s.controller.dispose();
 });
 
@@ -190,7 +188,7 @@ test("refreshing an automatic target's metadata keeps its page lifetime", async 
   s.controller.dispose();
 });
 
-test("a manually reopened preview closes on page leave", async () => {
+test("a manually reopened preview stays on page leave", async () => {
   const s = setup([opening("related")]);
   await s.controller.open(s.source);
   const panel = s.workbench.layout.listPanelInstances("side")[0]!;
@@ -203,7 +201,7 @@ test("a manually reopened preview closes on page leave", async () => {
     open: "preview",
   });
   leavePage(s);
-  expect(s.workbench.layout.listPanelInstances("side")).toEqual([]);
+  expect(s.workbench.layout.listPanelInstances("side").map((p) => p.resource?.id)).toEqual(["related"]);
   s.controller.dispose();
 });
 

@@ -6,6 +6,7 @@ import {
   defineCommand,
   defineExtension,
   definePage,
+  definePlacement,
   defineView,
   type JsonObject,
   type SessionMessage,
@@ -246,7 +247,12 @@ const page = definePage({
   title: "Native conversation",
   path: "chat",
   mode: workbenchModes.project,
-  main: { kind: "view", view: conversation.ref, cardinality: "one", presentation: "page" },
-  slots: [{ id: "side", region: "side", item: { kind: "view", view: conversation.ref, presence: "open" } }],
+  view: conversation.ref,
 });
-export default defineExtension({ commands: [watch], views: [conversation], pages: [page] });
+const sidePanel = definePlacement({
+  id: "side",
+  mode: workbenchModes.project,
+  region: "side",
+  item: { kind: "view", view: conversation.ref, presence: "open" },
+});
+export default defineExtension({ commands: [watch], views: [conversation], pages: [page], placements: [sidePanel] });

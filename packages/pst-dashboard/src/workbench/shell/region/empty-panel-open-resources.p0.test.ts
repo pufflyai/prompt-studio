@@ -53,7 +53,6 @@ test("opening a search result uses its placement and later navigation reuses the
       binding: {
         view: { kind: "view", id: "editor" },
         kinds: [{ kind: "resource-kind", id: "session" }],
-        cardinality: "many",
         add: { kind: "command", target: { command: { kind: "command", id: "new-session" } } },
       },
     },

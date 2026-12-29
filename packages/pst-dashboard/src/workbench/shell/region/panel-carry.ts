@@ -1,4 +1,5 @@
 import type { WorkbenchPositionedRegion } from "../../model/registries/layout/panel-positions";
+import { PANEL_DROP_DISTANCE } from "./panel-drop-collision";
 import type { PanelLane } from "./panel-lanes";
 
 const GLIDE_MS = 320;
@@ -13,14 +14,15 @@ interface Point {
 }
 
 /**
- * How many neighbors a panel has passed after traveling this far. It passes one
- * halfway across, and the way back needs a clear change of mind.
+ * How many neighbors a panel has passed after traveling this far. It passes one after a
+ * short drag, or halfway across a small one. The way back needs a clear change of mind.
  */
 export const passedNeighbors = (steps: number[], distance: number, passed: number) => {
   let traveled = 0;
   let count = 0;
   for (const [index, step] of steps.entries()) {
-    if (distance <= traveled + step * (index < passed ? 0.33 : 0.5)) break;
+    const reach = Math.min(step / 2, PANEL_DROP_DISTANCE);
+    if (distance <= traveled + (index < passed ? (reach * 2) / 3 : reach)) break;
     traveled += step;
     count = index + 1;
   }

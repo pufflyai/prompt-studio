@@ -27,11 +27,10 @@ for (const transition of [
         ref: page(id),
         path: id,
         modeId: "project",
-        slots: [],
         ...(id === "inspect"
           ? { parentId: "desk", resource: { kinds: [{ kind: "resource-kind" as const, id: "workspace" }] } }
           : {}),
-        main: { kind: "view", view: { kind: "view", id: "reader" }, cardinality: "one" },
+        view: { kind: "view", id: "reader" },
       });
     selectDashboardProject(w, { id: projectId, name: "Navigation" });
     w.pageLocations.boot(projectId);
@@ -77,8 +76,8 @@ for (const transition of [
       } else w.pageLocations.replay(structuredClone(w.pages.store.getState().location!));
       release.resolve();
       await first;
-      if (transition === "metadata replay") expect(w.layout.getActivePanel("main")?.resource?.id).toBe("one");
-      else if (transition === "newer opening") expect(w.layout.getActivePanel("main")?.resource?.id).toBe("two");
+      if (transition === "metadata replay") expect(w.pages.getContent()?.resource?.id).toBe("one");
+      else if (transition === "newer opening") expect(w.pages.getContent()?.resource?.id).toBe("two");
       else if (transition === "unavailable default" || transition === "already unavailable default")
         expect(w.pages.store.getState().location).toBeUndefined();
       else expect(w.pages.store.getState().location?.page).toEqual(page("desk"));

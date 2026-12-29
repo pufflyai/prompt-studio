@@ -47,6 +47,7 @@ export const controlParamSchema = z.discriminatedUnion("type", [
     lockIdentity: z.boolean().optional(),
     preserveSettings: z.boolean().optional(),
     settingsMode: z.enum(["overrides", "resolved"]).optional(),
+    requires: z.literal("text-generation").optional(),
   }),
   z.strictObject({
     ...base,

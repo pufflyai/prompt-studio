@@ -24,7 +24,6 @@ test.each(["event", "reset"])("an extension updates its resource icons after %s"
       binding: {
         kinds: [{ kind: "resource-kind", id: "document" }],
         view: { kind: "view", id: "document" },
-        cardinality: "many",
       },
     },
   });
@@ -34,8 +33,7 @@ test.each(["event", "reset"])("an extension updates its resource icons after %s"
     path: "document",
     modeId: "project",
     resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
-    main: { kind: "panels", empty: { kind: "view", id: "document" } },
-    slots: [],
+    empty: { kind: "view", id: "document" },
   });
   let icon = "file-pen";
   const subscription = watchOpenExtensionResource(workbench, {

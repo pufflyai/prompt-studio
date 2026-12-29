@@ -18,15 +18,12 @@ export const viewerResource = (id: string, type = "record"): ResourceRef => ({
 });
 export const createResourceViewerFixture = (
   options: {
-    tabs?: boolean;
     homePage?: boolean;
-    viewerCardinality?: "one" | "many";
     landing?: boolean;
     document?: boolean;
     saved?: Map<string | undefined, WorkbenchLayout>;
     locations?: Map<string, PersistedWorkbenchPageLocation>;
     sideCanOpen?: boolean;
-    collection?: boolean;
     browser?: WorkbenchPageLocationBrowser;
     boot?: boolean;
     registerPages?: (core: ReturnType<typeof createWorkbench>) => void;
@@ -62,10 +59,10 @@ export const createResourceViewerFixture = (
     id: "reader",
     ref: viewerPanel,
     modeId: "project",
-    region: options.collection ? "main" : "side",
+    region: "side",
     item: {
       kind: "binding",
-      binding: { kinds, view: { kind: "view", id: "reader" }, cardinality: options.viewerCardinality ?? "many" },
+      binding: { kinds, view: { kind: "view", id: "reader" } },
     },
   });
   w.pages.registerPage({
@@ -74,10 +71,7 @@ export const createResourceViewerFixture = (
     title: "Home",
     path: "home",
     modeId: "project",
-    main: options.homePage
-      ? { kind: "view", view: { kind: "view", id: "browser" }, cardinality: "one", presentation: "page" }
-      : { kind: "panels" },
-    slots: [],
+    ...(options.homePage ? { view: { kind: "view" as const, id: "browser" } } : {}),
   });
   w.pages.registerPage({
     id: "reader",
@@ -89,24 +83,15 @@ export const createResourceViewerFixture = (
     resource: { kinds },
     ...(options.document ? { document: { metadataKey: "document" } } : {}),
     panelView: viewerPanel,
-    main: options.collection
-      ? { kind: "panels", landing: viewerPanel }
-      : {
-          kind: "view",
-          presentation: options.tabs ? "tabs" : "page",
-          cardinality: "many",
-          view: { kind: "view", id: "reader" },
-          ...(options.landing !== false ? { empty: { kind: "view" as const, id: "landing" } } : {}),
-        },
-    slots: [],
+    view: { kind: "view", id: "reader" },
+    ...(options.landing !== false ? { empty: { kind: "view" as const, id: "landing" } } : {}),
   });
   w.pages.registerPage({
     id: "other",
     ref: viewerPage("other"),
     path: "other",
     modeId: "project",
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "browser" } },
-    slots: [],
+    view: { kind: "view", id: "browser" },
   });
   options.registerPages?.(w);
   w.pageLocations.setProject("project");

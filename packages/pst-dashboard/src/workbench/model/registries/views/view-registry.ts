@@ -37,7 +37,15 @@ export interface WorkbenchTerminalViewBody extends Omit<WorkbenchReactViewBody, 
   kind: "terminal";
 }
 
+/** Fixed sections, each with a view of its own. */
+export interface WorkbenchTabsViewBody {
+  kind: "tabs";
+  tabs: readonly { id: string; title: string; icon?: string; viewId: string }[];
+  default?: string;
+}
+
 export type WorkbenchViewBody =
+  | WorkbenchTabsViewBody
   | WorkbenchReactViewBody
   | WorkbenchWebviewBody
   | WorkbenchTerminalViewBody

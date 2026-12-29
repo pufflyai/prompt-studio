@@ -1,16 +1,19 @@
-import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
 import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { Fragment } from "react";
+import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type PlannerChange, rowKey, type ThreadRow, threadRows } from "./activity-feed";
 import { Files } from "./activity-files";
-import type { ActivityTurn, ActivityViewProps } from "./activity-view";
+import { CollapseIcon, ExpandIcon, MessageText } from "./activity-message";
+import { ThreadResources } from "./activity-thread-resources";
+import type { ActivityTurn, ActivityViewProps, ThreadView } from "./activity-view";
 import { MessageComposer } from "./message-composer";
-import type { Translate } from "./shared";
 import { activityStatus, isTyping } from "./status";
 
 /** A message the agent wrote during the run. */
 export interface RunMessage {
   id: string;
   text: string;
+  truncated?: boolean;
   createdAt?: number;
   /** Where the message was delivered. Activity posts show only here; Slack posts are mirrored with their channel. */
   sentTo?: { kind: "activity" } | { kind: "slack"; channel: string };
@@ -43,11 +46,10 @@ function Stamp({ at }: { at: string | number }) {
   );
 }
 
-function Events({ turns, t }: { turns: ActivityTurn[]; t: Translate }) {
-  const actions = turns.flatMap((turn) => turn.actions);
-  if (!actions.length) return null;
+export function Events({ actions, view }: { actions: PlannerChange[]; view: ActivityViewProps }) {
+  const { t, linkHandler } = view;
   return (
-    <Activity.Timeline gap="xs">
+    <Activity.Timeline gap="0">
       {actions.map((action) => (
         <Activity.Event
           key={action.id}
@@ -56,161 +58,190 @@ function Events({ turns, t }: { turns: ActivityTurn[]; t: Translate }) {
           actor={{ name: t("agents.plannerActivity", "Planner") }}
           timestamp={<Stamp at={action.createdAt} />}
         >
-          {action.summary}
+          {action.href && linkHandler ? (
+            <Button
+              variant="plain"
+              size="2xs"
+              p="0"
+              h="auto"
+              whiteSpace="normal"
+              textAlign="start"
+              onClick={() => linkHandler.open({ source: action.href!, origin: "markdown" })}
+            >
+              {action.summary}
+            </Button>
+          ) : (
+            action.summary
+          )}
         </Activity.Event>
       ))}
     </Activity.Timeline>
   );
 }
 
-function RunPost({
-  turnId,
-  post,
-  view,
-  divider,
-}: {
-  turnId: string;
-  post: RunMessage;
-  view: ActivityViewProps;
-  divider: boolean;
-}) {
-  const slack = post.sentTo?.kind === "slack" ? post.sentTo.channel : undefined;
-  return (
-    <Activity.Reply
-      data-activity-item={turnId}
-      data-activity-part={post.sentTo ? `post-${post.id}` : "opening"}
-      actor={{ name: view.name }}
-      borderTopWidth={divider ? "1px" : "0"}
-      borderColor="border.subtle"
-      timestamp={post.createdAt && <Stamp at={post.createdAt} />}
-    >
-      {slack && (
-        <HStack gap="2xs" color="fg.muted" mb="2xs">
-          {SendIcon && <SendIcon size="0.9em" />}
-          <Text textStyle="label/XS/regular">
-            {view.t("agents.sentToSlack", "Sent to Slack · {{channel}}").replace("{{channel}}", slack)}
-          </Text>
+function RunStatus({ item, view }: { item: ActivityTurn; view: ActivityViewProps }) {
+  const { t, name, enabled, onAction, onRetrySend, onEditSend } = view;
+  const { sendKey, unsent } = item;
+  if (sendKey && unsent)
+    return (
+      <HStack px="md" py="sm" gap="sm" flexWrap="wrap">
+        <Text role="alert" textStyle="label/S/regular" color="fg.error">
+          {t("agents.notSent", "Not sent. {{reason}}", { reason: unsent })}
+        </Text>
+        <HStack gap="2xs">
+          <Button size="2xs" variant="ghost" disabled={!enabled} onClick={() => onRetrySend?.(sendKey)}>
+            {t("agents.retry", "Retry")}
+          </Button>
+          {item.canEdit && (
+            <Button size="2xs" variant="ghost" disabled={!enabled} onClick={() => onEditSend?.(sendKey)}>
+              {t("agents.editMessage", "Edit")}
+            </Button>
+          )}
         </HStack>
-      )}
-      <LazyRichMessage key={post.text} defaultState={post.text} linkHandler={view.linkHandler} fullWidth />
-    </Activity.Reply>
-  );
-}
-
-/** The opening message and posts, in the order the agent wrote them. The root may already show the opening. */
-function RunPosts({
-  item,
-  view,
-  divider,
-  inRoot,
-}: {
-  item: ActivityTurn;
-  view: ActivityViewProps;
-  divider?: boolean;
-  inRoot?: boolean;
-}) {
-  const posts = [...(item.opening && !inRoot ? [item.opening] : []), ...(item.posts ?? [])];
-  return posts.map((post, index) => (
-    <RunPost turnId={item.id} key={post.id} post={post} view={view} divider={!!divider || index > 0} />
-  ));
-}
-
-function Response({
-  item,
-  view,
-  divider,
-  root,
-  inRoot,
-}: {
-  item: ActivityTurn;
-  view: ActivityViewProps;
-  divider?: boolean;
-  root?: boolean;
-  /** The thread's root already shows this turn's first message. */
-  inRoot?: boolean;
-}) {
-  const { t, name, onAction } = view;
-  const message = item.answer && (
-    <>
-      <LazyRichMessage
-        key={item.answer.text}
-        defaultState={item.answer.text}
-        linkHandler={view.linkHandler}
-        fullWidth
-      />
-      {item.answer.truncated && item.canOpen && (
-        <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
-          {t("agents.fullAnswer", "Read full answer ↗")}
+      </HStack>
+    );
+  return (
+    <HStack px="md" py="sm">
+      <HStack role="status" gap="xs" color="fg.muted">
+        {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
+        <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
+      </HStack>
+      {item.needsResolution && (
+        <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
+          {t("agents.reviewActivity", "Review task")}
         </Button>
       )}
-    </>
-  );
-  // An automated run starts its thread with the opening message; the final message follows as a reply.
-  if (root && item.opening) {
-    return <LazyRichMessage defaultState={item.opening.text} linkHandler={view.linkHandler} fullWidth />;
-  }
-  if (root && message && !item.posts?.length) return message;
-  if (root && item.posts?.length) return <Text>{name}</Text>;
-  const posts = (item.opening && !inRoot ? 1 : 0) + (item.posts?.length ?? 0);
-  // A run with one message shows it once: it is both the first and the last.
-  const answer = item.answer;
-  return (
-    <>
-      <RunPosts item={item} view={view} divider={divider} inRoot={inRoot} />
-      {answer && (
-        <Activity.Reply
-          data-activity-item={item.id}
-          data-activity-part="answer"
-          actor={{ name }}
-          borderTopWidth={divider || posts ? "1px" : "0"}
-          borderColor="border.subtle"
-          timestamp={answer.createdAt && <Stamp at={answer.createdAt} />}
-        >
-          {message}
-        </Activity.Reply>
-      )}
-      {(!item.answer || item.status !== "completed") && (
-        <HStack px="md" py="sm">
-          <HStack role="status" gap="xs" color="fg.muted">
-            {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
-            <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
-          </HStack>
-          {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
-            <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
-              {t("agents.fullAnswer", "Read full answer ↗")}
-            </Button>
-          )}
-          {item.needsResolution && (
-            <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
-              {t("agents.reviewActivity", "Review task")}
-            </Button>
-          )}
-        </HStack>
-      )}
-    </>
+    </HStack>
   );
 }
 
-export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityViewProps }) {
-  const { t, onThread, onAction } = view;
-  const [first, ...rest] = turns;
+const unsavedReply: NonNullable<ActivityTurn["answer"]> = { text: "", truncated: true };
+
+function Message({
+  row,
+  view,
+  root = false,
+  divider = false,
+}: {
+  row: ThreadRow;
+  view: ThreadView;
+  root?: boolean;
+  divider?: boolean;
+}) {
+  const { item, post, part } = row;
+  const { name, t } = view;
+  if (part === "status") return <RunStatus item={item} view={view} />;
+  if (part === "header") return <Text>{name}</Text>;
+  const answer = part === "answer" ? (item.answer ?? unsavedReply) : null;
+  const message = post ?? answer;
+  const at = part === "prompt" ? item.createdAt : (post?.createdAt ?? answer?.createdAt);
+  const slack = post?.sentTo?.kind === "slack" ? post.sentTo.channel : undefined;
+  const hasLinks = !!view.resources?.get(item.threadId)?.length;
+  const place = (content: ReactNode, toggle?: ReactNode) => {
+    if (root)
+      return (
+        <>
+          {content}
+          {/* Reach the edges of the card, past the padding of its body. Linked resources sit below the button. */}
+          {toggle && (
+            <Box mt="sm" mx="-md" mb={hasLinks ? "0" : "-md"}>
+              {toggle}
+            </Box>
+          )}
+        </>
+      );
+    return (
+      <>
+        <Activity.Reply
+          data-activity-item={item.id}
+          data-activity-part={part}
+          actor={part === "prompt" ? item.actor : { name }}
+          borderTopWidth={divider ? "1px" : "0"}
+          borderColor="border.subtle"
+          timestamp={at && <Stamp at={at} />}
+        >
+          {slack && (
+            <HStack gap="2xs" color="fg.muted" mb="2xs">
+              {SendIcon && <SendIcon size="0.9em" />}
+              <Text textStyle="label/XS/regular">
+                {view.t("agents.sentToSlack", "Sent to Slack · {{channel}}").replace("{{channel}}", slack)}
+              </Text>
+            </HStack>
+          )}
+          {content}
+        </Activity.Reply>
+        {toggle}
+      </>
+    );
+  };
+  if (message)
+    return (
+      <MessageText message={message} part={answer ? "answer" : "opening"} turn={item} view={view}>
+        {place}
+      </MessageText>
+    );
+  return place(
+    <>
+      <LazyRichMessage key={item.markdown} defaultState={item.markdown} linkHandler={view.linkHandler} fullWidth />
+      <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
+    </>,
+  );
+}
+
+export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ThreadView }) {
+  const { t, onThread, onAction, onExpand } = view;
+  const [first] = turns;
+  const [expansion, setExpansion] = useState<boolean>();
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const { rows, expanded, additionalCount } = threadRows(turns, expansion, view.focus, opened);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const toggleMessages = (event: MouseEvent<HTMLButtonElement>) => {
+    if (expanded) {
+      // Collapsing folds the middle. An opened message that stays visible keeps its place from then on.
+      const visible = new Set(threadRows(turns, false).rows.map(rowKey));
+      setOpened(new Set([...opened].filter((key) => visible.has(key))));
+    } else onExpand();
+    setExpansion(!expanded);
+    // The control moves between the replies and the header. Keep keyboard focus on it.
+    if (event.detail === 0) requestAnimationFrame(() => toggle.current?.focus());
+  };
+  const header = first.isAutomated && !first.opening && first.posts?.length;
+  const root = header ? { item: first, part: "header" } : rows[0];
+  const replies = header ? rows : rows.slice(1);
   const id = first.threadId;
   const canReply = view.enabled && turns.some((item) => item.canReply);
   const session = turns.find((item) => item.startsSession || (item.canOpen && !item.needsResolution));
   const openLabel = t("agents.sessionLink", "Open in Sessions");
+  const collapseLabel = t("agents.collapseMessages", "Collapse messages");
   return (
-    <>
-      <Activity.Comment
-        data-activity-item={first.id}
-        data-activity-part={rootPart(first)}
-        bg="bg.subtle"
-        shadow="xs"
-        actor={first.isAutomated ? { name: view.name } : first.actor}
-        timestamp={
-          <Stamp at={(first.isAutomated && (first.opening?.createdAt ?? first.answer?.createdAt)) || first.createdAt} />
-        }
-        actions={
-          session && (
+    <Activity.Comment
+      data-activity-item={first.id}
+      data-activity-part={root.part}
+      bg="bg.subtle"
+      shadow="xs"
+      actor={first.isAutomated ? { name: view.name } : first.actor}
+      timestamp={
+        <Stamp at={(first.isAutomated && (first.opening?.createdAt ?? first.answer?.createdAt)) || first.createdAt} />
+      }
+      actions={
+        <HStack gap="2xs">
+          {expanded && (
+            <Tooltip content={collapseLabel}>
+              <IconButton
+                ref={toggle}
+                type="button"
+                size="xs"
+                variant="ghost"
+                color="fg.muted"
+                aria-label={collapseLabel}
+                aria-expanded={true}
+                onClick={toggleMessages}
+              >
+                {CollapseIcon && <CollapseIcon />}
+              </IconButton>
+            </Tooltip>
+          )}
+          {session && (
             <Tooltip content={openLabel}>
               <IconButton
                 type="button"
@@ -223,61 +254,49 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
                 {SessionIcon && <SessionIcon />}
               </IconButton>
             </Tooltip>
-          )
-        }
-        composer={canReply && <MessageComposer view={view} threadId={id} />}
-        replies={
-          <>
-            {(!first.isAutomated || first.opening || first.posts?.length) && (
-              <Response item={first} view={view} inRoot={first.isAutomated} />
-            )}
-            {rest.map((item) => (
-              <Fragment key={item.id}>
-                {!item.isAutomated && (
-                  <Activity.Reply
-                    data-activity-item={item.id}
-                    data-activity-part="prompt"
-                    actor={item.actor}
-                    timestamp={<Stamp at={item.createdAt} />}
-                    borderTopWidth="1px"
-                    borderColor="border.subtle"
-                  >
-                    <LazyRichMessage
-                      key={item.id}
-                      defaultState={item.markdown}
-                      linkHandler={view.linkHandler}
-                      fullWidth
-                    />
-                    <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
-                  </Activity.Reply>
-                )}
-                <Response item={item} view={view} divider />
-              </Fragment>
-            ))}
-          </>
-        }
-      >
-        {first.id !== id && !view.queryThread && (
-          <Button size="xs" type="button" variant="ghost" color="fg.muted" onClick={() => onThread(id)}>
-            {t("agents.earlier", "Earlier messages")}
+          )}
+        </HStack>
+      }
+      resources={<ThreadResources view={view} threadId={id} />}
+      composer={canReply && <MessageComposer view={view} threadId={id} />}
+      replies={replies.map((row, index) =>
+        row.part === "expand" ? (
+          <Button
+            key="expand"
+            ref={toggle}
+            size="xs"
+            width="full"
+            variant="ghost"
+            type="button"
+            aria-expanded={false}
+            data-activity-expand=""
+            onClick={toggleMessages}
+          >
+            {ExpandIcon && <ExpandIcon />}
+            {t("agents.additionalMessages", "Show {{count}} additional messages", { count: additionalCount })}
           </Button>
-        )}
-        {first.isAutomated ? (
-          <Response item={first} view={view} root />
         ) : (
-          <>
-            <LazyRichMessage key={first.id} defaultState={first.markdown} linkHandler={view.linkHandler} fullWidth />
-            <Files files={first.attachments} runId={first.id} readImage={view.readImage} t={t} />
-          </>
-        )}
-      </Activity.Comment>
-      <Events turns={turns} t={t} />
-    </>
+          <Message
+            key={rowKey(row)}
+            row={row}
+            view={{
+              ...view,
+              onExpand: () => {
+                onExpand();
+                setOpened((current) => new Set(current).add(rowKey(row)));
+              },
+            }}
+            divider={index > 0 || row.item !== first}
+          />
+        ),
+      )}
+    >
+      {first.id !== id && !view.queryThread && (
+        <Button size="xs" type="button" variant="ghost" color="fg.muted" onClick={() => onThread(id)}>
+          {t("agents.earlier", "Earlier messages")}
+        </Button>
+      )}
+      <Message row={root} view={view} root />
+    </Activity.Comment>
   );
-}
-
-function rootPart(first: ActivityTurn) {
-  if (!first.isAutomated) return "prompt";
-  if (first.opening) return "opening";
-  return first.posts?.length ? "header" : "answer";
 }

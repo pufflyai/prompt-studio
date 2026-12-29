@@ -12,6 +12,9 @@ export async function hash(input: string) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** A run's ID follows from its request key, so Activity knows it before the request is accepted. */
+export const wakeRunId = (agentId: string, key: string) => hash(JSON.stringify([agentId, key]));
+
 export const agentKey = (id: string) => `agent:${id}`;
 export const identityKey = (id: string) => `identity:${id}`;
 export const memoryKey = (id: string) => `memory:${id}`;

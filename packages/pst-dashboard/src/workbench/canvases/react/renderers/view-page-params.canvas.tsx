@@ -15,8 +15,6 @@ const IndependentViewerQuery = () => {
       path: "records",
       modeId: "project",
       params: { filter: { type: "string", default: "all" }, limit: { type: "number", default: 10 } },
-      main: { kind: "panels" },
-      slots: [],
     });
     const panel = { kind: "placement", extensionId: "example", id: "reader" } as const;
     workbench.modePlacements.registerPlacement({
@@ -28,7 +26,6 @@ const IndependentViewerQuery = () => {
         kind: "binding",
         binding: {
           kinds: [{ kind: "resource-kind", id: "record" }],
-          cardinality: "many",
           view: { kind: "view", id: "reader" },
         },
       },

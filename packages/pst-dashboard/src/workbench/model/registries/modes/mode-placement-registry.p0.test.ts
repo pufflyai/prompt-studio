@@ -20,15 +20,10 @@ const createSessionPlacementWorkbench = () => {
     ref: { extensionId: "pstdio", kind: "page", id: "start" },
     modeId: "project",
     path: "",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "start",
-      },
-      cardinality: "one",
+      id: "start",
     },
-    slots: [],
   });
   workbench.modePlacements.registerPlacement({
     id: "project.session",
@@ -51,7 +46,6 @@ const createSessionPlacementWorkbench = () => {
           kind: "view",
           id: "session",
         },
-        cardinality: "many",
       },
     },
     region: "side",
@@ -113,15 +107,10 @@ describe("mode placement registry", () => {
       ref: { extensionId: "test", kind: "page", id: "lab" },
       modeId: "lab",
       path: "lab",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "overview",
-        },
-        cardinality: "one",
+        id: "overview",
       },
-      slots: [],
     });
     workbench.modePlacements.registerPlacement({
       id: "lab.artifacts",
@@ -135,7 +124,7 @@ describe("mode placement registry", () => {
           id: "artifacts",
         },
       },
-      region: "main",
+      region: "side",
     });
     workbench.modes.onDidChangeActive(() => {
       if (workbench.modes.getActiveModeId() !== "lab") return;
@@ -143,12 +132,8 @@ describe("mode placement registry", () => {
     });
     workbench.pageLocations.setProject("project-1");
     workbench.pageLocations.navigate({ kind: "page", page: { extensionId: "test", kind: "page", id: "lab" } });
-    const layout = workbench.layout.getLayout();
-    expect(layout.regions.main.activeWidgetId).toBe(layout.activeLocationWidgetId);
-    expect(
-      layout.regions.main.widgets.find((widget) => widget.widgetId === layout.activeLocationWidgetId)?.viewId,
-    ).toBe("overview");
-    expect(workbench.layout.getLayout().regions["main-right-menu"].widgets).toEqual([
+    expect(workbench.pages.getContent()?.viewId).toBe("overview");
+    expect(workbench.layout.getLayout().regions["side-right-menu"].widgets).toEqual([
       expect.objectContaining({
         viewId: "artifact-create",
         role: "panel-menu",

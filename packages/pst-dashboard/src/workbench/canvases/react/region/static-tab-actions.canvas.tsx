@@ -24,28 +24,31 @@ const StaticTabActions = ({ desktop = false, standalone = false }: { desktop?: b
       body: { kind: "react", render: () => <Text p="md">Tool content</Text> },
     });
     const page = { kind: "page", extensionId: "example", id: "tools" } as const;
+    instance.modePlacements.registerPlacement({
+      id: "tool",
+      ref: { kind: "placement", extensionId: "example", id: "tool" },
+      modeId: "project",
+      region: "side",
+      item: { kind: "view", view: { kind: "view", id: "tool" }, presence: "open" },
+    });
     instance.pages.registerPage({
       id: "tools",
       ref: page,
       path: "tools",
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [
-        { id: "tool", region: "main", item: { kind: "view", view: { kind: "view", id: "tool" }, presence: "open" } },
-      ],
     });
     instance.pageLocations.setProject("example");
     instance.pageLocations.navigate({ kind: "page", page });
     return instance;
   });
-  const placement = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.main.widgets[0]!);
+  const placement = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.side.widgets[0]!);
   if (standalone) {
     return (
       <Box h="320px" w="560px">
         <Workbench
           workbench={workbench}
           titleBar={<WindowTitleBar platform="darwin">Tool</WindowTitleBar>}
-          singleTab={{ region: "main", widgetId: placement.widgetId }}
+          singleTab={{ region: "side", widgetId: placement.widgetId }}
         />
       </Box>
     );

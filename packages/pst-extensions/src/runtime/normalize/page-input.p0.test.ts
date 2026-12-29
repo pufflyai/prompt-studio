@@ -1,14 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import {
-  defineMode,
-  definePage,
-  definePlacement,
-  defineResourceKind,
-  packageAsset,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { defineMode, definePlacement, defineResourceKind, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import { defineExtension, defineView } from "../../test-utils/host-format";
+import { defineExtension, definePage, defineView } from "../../test-utils/host-format";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
 
@@ -34,13 +27,13 @@ const pageView = defineView({
 const diagnosticsFor = (definition: LoadedExtensionSource["definition"]) =>
   normalizeExtensionSources([source(definition)]).diagnostics;
 
-test.each(["many", "one"] as const)("resource collection landing validates %s viewer cardinality", (cardinality) => {
+test("a page can land on a Main viewer for its resources", () => {
   const kind = defineResourceKind({ id: "record" });
   const viewer = definePlacement({
     id: "record-viewer",
     mode: workbenchModes.project,
     region: "main",
-    item: { kind: "binding", binding: { kinds: [kind.ref], view: pageView.ref, cardinality } },
+    item: { kind: "binding", binding: { kinds: [kind.ref], view: pageView.ref } },
   });
   const page = definePage({
     id: "record",
@@ -54,12 +47,10 @@ test.each(["many", "one"] as const)("resource collection landing validates %s vi
   const diagnostics = diagnosticsFor(
     defineExtension({ resourceKinds: [kind], views: [pageView], placements: [viewer], pages: [page] }),
   );
-  expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_panel_invalid")).toHaveLength(
-    cardinality === "many" ? 0 : 1,
-  );
+  expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_panel_invalid")).toEqual([]);
 });
 
-test("extension pages preserve explicit page presentation through normalization", () => {
+test("extension pages keep their panel version through normalization", () => {
   const browser = definePlacement({
     id: "reader-browser",
     mode: workbenchModes.project,
@@ -79,7 +70,6 @@ test("extension pages preserve explicit page presentation through normalization"
     source(defineExtension({ views: [pageView], pages: [page], placements: [browser] })),
   ]);
   expect(runtime.diagnostics).toEqual([]);
-  expect(runtime.pages[0]?.contribution.main).toMatchObject({ presentation: "page" });
   const panel = { extensionId: "pstdio.lab", kind: "placement" as const, id: "reader-browser" };
   expect(runtime.pages[0]?.contribution.panelView).toEqual(panel);
   expect(runtime.placements.find((placement) => placement.localId === "reader-browser")?.contribution).toMatchObject({
@@ -89,18 +79,18 @@ test("extension pages preserve explicit page presentation through normalization"
   });
 });
 
-test("a page panel version and independent landing must name a placement in the page's mode", () => {
+test("a page panel version must name a placement in the page's mode", () => {
   const page = definePage({
     id: "library",
     title: "Library",
     path: "library",
     mode: workbenchModes.project,
     panelView: { kind: "placement", id: "missing" },
-    main: { kind: "panels", landing: { kind: "placement", id: "missing" } },
+    main: { kind: "panels" },
     slots: [],
   });
   const diagnostics = diagnosticsFor(defineExtension({ pages: [page] }));
-  expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_panel_invalid")).toHaveLength(2);
+  expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_panel_invalid")).toHaveLength(1);
 });
 describe("page input validation", () => {
   test("rejects malformed mode theme and chrome references", () => {
@@ -132,49 +122,6 @@ describe("page input validation", () => {
     const runtime = normalizeExtensionSources([source(definition)]);
     expect(runtime.modes).toEqual([]);
     expect(runtime.diagnostics.map((diagnostic) => diagnostic.code)).toContain("invalid_mode");
-  });
-  test("requires declared regions on extension modes used by pages", () => {
-    const mode = defineMode({ id: "review", label: "Review", regions: ["main"] });
-    const page = definePage({
-      id: "review",
-      title: "Review",
-      path: "review",
-      mode: mode.ref,
-      main: {
-        kind: "view",
-        view: pageView.ref,
-        cardinality: "one",
-      },
-      slots: [
-        {
-          id: "tools",
-          region: "side",
-          item: {
-            kind: "view",
-            view: pageView.ref,
-            presence: "open",
-          },
-        },
-      ],
-    });
-    const diagnostics = diagnosticsFor(defineExtension({ modes: [mode], views: [pageView], pages: [page] }));
-    expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_region_invalid")).toHaveLength(1);
-  });
-  test("rejects invalid slot ids with the shared contribution id grammar", () => {
-    const page = definePage({
-      id: "bad-slot-id",
-      title: "Bad slot id",
-      path: "bad-slot-id",
-      mode: workbenchModes.project,
-      main: {
-        kind: "view",
-        view: pageView.ref,
-        cardinality: "one",
-      },
-      slots: [{ id: "badSlotId", region: "side", item: { kind: "view", view: pageView.ref, presence: "open" } }],
-    });
-    const diagnostics = diagnosticsFor(defineExtension({ views: [pageView], pages: [page] }));
-    expect(diagnostics.filter((diagnostic) => diagnostic.code === "extension_page_slot_id_invalid")).toHaveLength(1);
   });
   test("reports a malformed page instead of throwing during normalization", () => {
     const definition = defineExtension({

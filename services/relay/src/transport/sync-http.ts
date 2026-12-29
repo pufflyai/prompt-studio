@@ -123,22 +123,23 @@ export const handleSyncRequest = async (
     return syncFailure(403, "forbidden");
   if (!owners.allow(relayDeviceKey(identity.accountId, identity.userId, identity.environmentId)))
     return syncFailure(429, "rate-limited", { "retry-after": "1" });
-  const key = projectKey(identity.accountId, route.projectId);
+  const place = projectKey(identity.accountId, route.projectId);
   const caller: SyncCaller = { accountId: identity.accountId, deviceId: identity.environmentId };
   const remaining = Date.parse(identity.expiresAt) - Date.now();
   if (!(remaining > 0)) return denied();
   const expiry = route.kind !== "live" && userId !== identity.accountId ? AbortSignal.timeout(remaining) : undefined;
   const signal = expiry ? AbortSignal.any([request.signal, expiry]) : request.signal;
+  const { projectAccess, projectNotices } = owners.sync;
   try {
     if (route.kind === "live") {
-      await owners.sync.projectNotices.ready();
-      return await owners.sync.projectAccess.response(key, request.signal, async () =>
-        upgradeLive(owners, upgrade, request, { ...caller, userId, projectKey: key, expiresAt: identity.expiresAt }),
+      await projectNotices.ready();
+      return await projectAccess.response(place, request.signal, async (projectKey) =>
+        upgradeLive(owners, upgrade, request, { ...caller, userId, projectKey, expiresAt: identity.expiresAt }),
       );
     }
-    const handle = () => handleSyncOperation(owners, route, caller, request, signal);
-    if (isWrite(route)) return await handle();
-    return await owners.sync.projectAccess.response(key, signal, handle);
+    const handle = (key: string) => handleSyncOperation(owners, route, { ...caller, key, place }, request, signal);
+    if (isWrite(route)) return await handle(await projectAccess.locate(place, signal));
+    return await projectAccess.response(place, signal, handle);
   } catch (error) {
     return transportFailure(route, report, signal, expiry, error);
   }

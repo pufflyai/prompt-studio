@@ -32,15 +32,14 @@ export const movePageContent = (
         panel: ref,
         region: destination,
         resource: source.resource,
-        ...(declaration.item.kind === "binding" && declaration.item.binding.cardinality === "many"
-          ? { open: "pin" as const }
-          : {}),
+        ...(declaration.item.kind === "binding" ? { open: "pin" as const } : {}),
       },
     ],
     {
       location: {
         section: source.section,
         position: source.position,
+        viewTab: state.location!.tab,
         pageContext: source.pageContext ?? {
           page: state.location!.page,
           parent: state.location!.parent,

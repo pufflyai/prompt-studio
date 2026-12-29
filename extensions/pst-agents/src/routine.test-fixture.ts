@@ -104,3 +104,28 @@ export async function routineFixture() {
     },
   };
 }
+
+export function plannerActivity(sessionId: string) {
+  return {
+    items: [
+      {
+        id: "change",
+        projectId: "test-project",
+        resourceType: "session",
+        resourceId: sessionId,
+        sourceExtensionId: "pstdio.planner",
+        eventType: "extension.command",
+        actorType: "system" as const,
+        actorId: null,
+        source: "api" as const,
+        createdAt: "2026-12-13T10:00:00Z",
+        summary: "Updated PS-148 · Tags",
+        payloadJson: {
+          metadata: { kind: "planner.ticket-change" },
+          related: [{ projectId: "test-project", extensionId: "pstdio.planner", type: "ticket", id: "ticket-id" }],
+        },
+      },
+    ],
+    nextCursor: null,
+  };
+}

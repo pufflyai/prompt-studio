@@ -94,10 +94,7 @@ const NoteBreadcrumb = (props: { optimistic?: boolean }) => {
         execute: (args) =>
           run("remove", args, async () => {
             await waitForSave();
-            const placement = instance.layout
-              .getLayout()
-              .regions.main.widgets.find((widget) => widget.resource?.id === resource.id);
-            if (placement?.placementIdentity) instance.closePlacement(placement.placementIdentity);
+            instance.resources.removed(resource);
             setResult(
               `Deleted ${
                 (
@@ -117,67 +114,61 @@ const NoteBreadcrumb = (props: { optimistic?: boolean }) => {
       icon: "notebook-pen",
       path: "notes",
       modeId: "project",
-      main: { kind: "panels", empty: { kind: "view", id: "editor" } },
-      slots: [
-        {
-          id: "note",
-          region: "main",
-          item: {
-            kind: "binding",
-            binding: {
-              kinds: [{ kind: "resource-kind", id: "note" }],
-              view: { kind: "view", id: "editor" },
-              cardinality: "many",
-            },
-          },
-          tab: {
-            subscribe: (listener) => {
-              listeners.add(listener);
-              return () => listeners.delete(listener);
-            },
-            getSnapshot: () => ({
-              label: title,
-              menu: [
+      view: { kind: "view", id: "editor" },
+    });
+    instance.pages.registerPage({
+      id: "note",
+      ref: { ...page, id: "note" },
+      path: "note",
+      modeId: "project",
+      parentId: page.id,
+      resource: { kinds: [{ kind: "resource-kind", extensionId: "preview", id: "note" }] },
+      view: { kind: "view", id: "editor" },
+      tab: {
+        subscribe: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        getSnapshot: () => ({
+          label: title,
+          menu: [
+            {
+              id: "note",
+              rows: [
                 {
-                  id: "note",
-                  rows: [
-                    {
-                      id: "rename",
-                      label: "Rename note",
-                      icon: "pencil",
-                      action: {
-                        kind: "navigation",
-                        target: {
-                          kind: "command",
-                          commandId: "rename",
-                          args: { noteId: resource.id, title },
-                        },
-                      },
+                  id: "rename",
+                  label: "Rename note",
+                  icon: "pencil",
+                  action: {
+                    kind: "navigation",
+                    target: {
+                      kind: "command",
+                      commandId: "rename",
+                      args: { noteId: resource.id, title },
                     },
-                    {
-                      id: "delete",
-                      label: "Delete",
-                      icon: "trash",
-                      action: {
-                        kind: "navigation",
-                        target: {
-                          kind: "command",
-                          commandId: "delete",
-                          args: { noteId: resource.id },
-                        },
-                      },
+                  },
+                },
+                {
+                  id: "delete",
+                  label: "Delete",
+                  icon: "trash",
+                  action: {
+                    kind: "navigation",
+                    target: {
+                      kind: "command",
+                      commandId: "delete",
+                      args: { noteId: resource.id },
                     },
-                  ],
+                  },
                 },
               ],
-            }),
-          },
-        },
-      ],
+            },
+          ],
+        }),
+      },
     });
     instance.pageLocations.setProject("preview-notes");
-    instance.pageLocations.navigate({ kind: "page", page });
-    instance.pages.openSlot({ pageId: page.id, slotId: "note", resource });
+    instance.pageLocations.navigate({ kind: "page", page: { ...page, id: "note" }, resource });
     return instance;
   });
   return (

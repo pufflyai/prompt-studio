@@ -50,7 +50,6 @@ const setupPage = (region: "side" | "secondary") => {
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "session" }],
-        cardinality: "many",
       },
     },
   });
@@ -135,7 +134,6 @@ test.each([
         binding: {
           view: { kind: "view", id: "target" },
           kinds: [{ kind: "resource-kind", id: "document" }],
-          cardinality: "many",
         },
       },
     });
@@ -145,8 +143,7 @@ test.each([
     ref: { kind: "page", id: "target", extensionId: "example" },
     modeId: "project",
     path: "target",
-    main: { kind: "view", view: { kind: "view", id: "target" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "target" },
   });
   s.service.resolve = async (resources) =>
     resources.map((resource) => ({

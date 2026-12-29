@@ -36,7 +36,6 @@ for (const addedTool of ["healthy", "broken"] as const) {
             binding: {
               kinds: [{ kind: "resource-kind", extensionId, id: "issue" }],
               view: { kind: "view", extensionId, id: "issueFiles" },
-              cardinality: "many",
             },
           },
         },

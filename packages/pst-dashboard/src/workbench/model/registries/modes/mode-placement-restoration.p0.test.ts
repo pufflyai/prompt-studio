@@ -26,8 +26,7 @@ test("restores mode bindings registered after batched page replay", async () => 
       ref: page,
       path: "notes",
       modeId: "notes",
-      main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "editor" },
     });
   };
   const registerPanel = (w: ReturnType<typeof create>) =>
@@ -41,7 +40,6 @@ test("restores mode bindings registered after batched page replay", async () => 
         binding: {
           kinds: [{ kind: "resource-kind", id: "file" }],
           view: { kind: "view", id: "editor" },
-          cardinality: "many",
         },
       },
     });

@@ -13,8 +13,7 @@ const fixture = () => {
     parentId: "home",
     resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
     document: { metadataKey: "file" },
-    main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "document" },
   });
   s.workbench.shellPlacements.registerPlacement({
     id: "manual",
@@ -24,7 +23,6 @@ const fixture = () => {
       binding: {
         kinds: [{ kind: "resource-kind", id: "document" }],
         view: { kind: "view", id: "document" },
-        cardinality: "many",
       },
     },
   });

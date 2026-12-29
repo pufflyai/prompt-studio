@@ -4,6 +4,7 @@ import { authenticateCodex, getCodexAuthentication } from "./authentication";
 import { createCodexRuntime } from "./codex-runtime";
 import { codexCommandState, prepareCodexOperation } from "./commands";
 import { detectCodex } from "./detection";
+import { type GenerateTextInput, generateCodexText } from "./generate-text";
 import { snapshotCodexMessageImages } from "./image-items";
 import { discoverCodexModels } from "./models";
 import { recoverNativeHistory } from "./native-history";
@@ -22,6 +23,7 @@ const sessionEnv = (
 type CodexDeps = {
   detect: NonNullable<HarnessProvider["detect"]>;
   listModels: (ctx: HarnessContext) => Promise<AgentModel[]>;
+  generateText: typeof generateCodexText;
   now: () => number;
   runtime: ReturnType<typeof createCodexRuntime>;
 };
@@ -29,6 +31,7 @@ type CodexDeps = {
 const defaultDeps: Omit<CodexDeps, "runtime"> = {
   detect: detectCodex,
   listModels: discoverCodexModels,
+  generateText: generateCodexText,
   now: Date.now,
 };
 
@@ -160,6 +163,14 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
         input.cwd,
       ),
     recoverMessages: (_ctx, input) => recoverNativeHistory(input),
+    // TODO(SDK): drop the spread once the released SDK types `generateText`.
+    ...{
+      generateText: async (ctx: HarnessContext, input: GenerateTextInput) => {
+        const detected = await deps.detect(ctx);
+        if (!detected.available) throw new Error(detected.reason ?? "Codex is not available.");
+        return deps.generateText(input);
+      },
+    },
     releaseSession: (ctx, input) => deps.runtime.releaseSession(ctx.projectId, input.sessionId),
     dispose: (ctx) => deps.runtime.disposeScope(ctx.projectId),
   };

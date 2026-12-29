@@ -59,6 +59,7 @@ export const getMarketplaceExtensionContributionsHandler = (
       return c.json(
         {
           preview,
+          ...(release.publishedAt && { publishedAt: release.publishedAt }),
           extensions: [
             {
               id: entry.extensionId,

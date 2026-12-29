@@ -1,9 +1,9 @@
 import { expect, setSystemTime, test } from "bun:test";
 import type { AutomationRun, CommandContext } from "@pstdio/sdk/extensions";
+import extension from "../extension";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit } from "./agent-ui";
 import { runsReconcile, runsRetry } from "./commands";
-import { editorViews } from "./editors";
 import { runsStop } from "./history-commands";
 import {
   agentIndex,
@@ -19,7 +19,7 @@ import {
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { configureAgent, createAgent, loadAgent, profileGeneration } from "./profiles";
 import { deleteAgent } from "./retention";
-import { routineFixture } from "./routine.test-fixture";
+import { plannerActivity, routineFixture } from "./routine.test-fixture";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { readRun, refreshRun, runKind } from "./runs";
 import { scheduledWakeCompletionHook } from "./scheduled-wake-replies";
@@ -393,7 +393,7 @@ test("a confirmed admission refusal needs a new key instead of another dispatch 
   };
   await activityOpen.run(f.ctx, { itemId: wakeId, agentId: f.agent.id });
   expect(opened).toEqual([wakeId]);
-  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  const editor = extension.views.find(({ id }) => id === "run-reconciliation")?.body;
   if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
   const review = await editor.query(f.ctx, {
     renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },
@@ -499,7 +499,7 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   };
   await activityOpen.run(f.ctx, { itemId: wakeId, agentId: f.agent.id });
   expect(opened).toEqual([wakeId]);
-  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  const editor = extension.views.find(({ id }) => id === "run-reconciliation")?.body;
   if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
   const review = await editor.query(f.ctx, {
     renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },
@@ -784,7 +784,7 @@ test("retrying a saved wake through Activity publishes the final refusal", async
     activityUpdates.push((await readRun(f.ctx.storage, wakeId)).status);
     return { delivered: 1 };
   };
-  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  const editor = extension.views.find(({ id }) => id === "run-reconciliation")?.body;
   if (editor?.kind !== "controls" || !editor.onApply) throw new Error("Task reconciliation view is missing");
   f.ctx.commands.execute = async (command, input) => {
     if (command.id !== runsRetry.id) throw new Error("Unexpected command");
@@ -941,7 +941,7 @@ test("Activity still offers dismissal when it cannot read the saved wake task", 
   f.ctx.storage.assets.read = async () => {
     throw new Error("Missing task asset");
   };
-  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  const editor = extension.views.find(({ id }) => id === "run-reconciliation")?.body;
   if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
   const review = await editor.query(f.ctx, {
     renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },
@@ -1484,6 +1484,7 @@ test("Activity shows a scheduled reply and its accepted request survives loss of
   expect(await retryScheduledWake.run(f.ctx, { wakeId: run.id })).toMatchObject(expected);
   expect(await scheduleWake.run(f.ctx, f.task)).toMatchObject(expected);
   expect(f.enqueued).toHaveLength(1);
+  f.ctx.sessions.listActivity = async (id) => plannerActivity(id);
   const reply = "**Which release should I prepare?**";
   const receipt = f.receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
@@ -1493,7 +1494,13 @@ test("Activity shows a scheduled reply and its accepted request survives loss of
     messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: reply }] }],
   });
   expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
-    { actor: { name: f.agent.name }, isAutomated: true, markdown: "", answer: { text: reply } },
+    {
+      actions: [{ id: "change" }],
+      actor: { name: f.agent.name },
+      isAutomated: true,
+      markdown: "",
+      answer: { text: reply },
+    },
   ]);
 });
 

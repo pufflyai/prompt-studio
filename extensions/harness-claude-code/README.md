@@ -56,6 +56,10 @@ Prompt Studio confirms delivery after Claude acknowledges the message. Each subm
 
 If the run has already stopped accepting input, delivery is rejected. If the connection fails after a possible send, delivery remains uncertain and is never resent automatically. A run completes after its pending input and background work finish.
 
+## Short answers
+
+Features such as chat input suggestions can ask Claude Code for one short text. It runs `claude --print` once in the temporary folder with no tools, MCP servers, settings files or saved session. Sign-in works as usual, but credentials or providers set only in a Claude settings file are not read.
+
 ## Account quotas
 
 Run `pst harness-claude-code quotas` to inspect the native account quota snapshot, including model-specific windows. It sends only `initialize` and `get_usage` control requests in a temporary process, with no prompt, MCP servers, or saved session. It requests that local transcript analysis be skipped; CLI releases that ignore that request may still scan local usage history. Startup and the quota request share a 12-second deadline. Cleanup has a separate second to stop the process tree and close its pipes. Claude Code may return no account quota snapshot for the current sign-in; the command then reports `unavailable` rather than estimating a balance from session tokens.

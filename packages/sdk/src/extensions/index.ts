@@ -100,7 +100,6 @@ export {
   defineMode,
   defineNavigationItem,
   defineNavigationTree,
-  definePage,
   definePlacement,
   defineResourceHierarchyProvider,
   defineResourceKind,
@@ -124,6 +123,7 @@ export {
   type PropsStore,
   type WebviewFilesClient,
 } from "./define-extension-view";
+export { definePage, type PageDefinition } from "./define-page";
 export { defineTextSource } from "./define-text-source";
 export {
   type ComposedViewBody,
@@ -155,6 +155,7 @@ export { artifactChanged, commandEvent, commandRef, contractRef, contractRefId, 
 export { requireResourceAccess } from "./resource-access";
 export { extendResourceKind, type ResourceKindExtension } from "./resource-actions";
 export { resourceKey } from "./resource-key";
+export { openResourceLive } from "./resource-live";
 export { applySessionMessagePatch, type SessionMessagePatch } from "./session-message-patch";
 export type { WebviewAccountClient } from "./webview-account-client";
 export { type ArtifactMountKey, artifactMountId, artifactsRead, commandsDiscover } from "./webview-capabilities";

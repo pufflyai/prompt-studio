@@ -15,6 +15,8 @@ export interface NavigationTargetPage {
   /** Present this resource in a panel in its current mode. Cross-mode pages enter their owning mode. Omit for Main. */
   region?: "main" | "side" | "secondary";
   params?: PageParams;
+  /** Open this section of a page whose view has tabs. */
+  tab?: string;
   parent?: NavigationTargetPage;
   /** Return to this page's remembered Main location, falling back to its landing when that resource is shown elsewhere. */
   intent?: "open" | "restore";

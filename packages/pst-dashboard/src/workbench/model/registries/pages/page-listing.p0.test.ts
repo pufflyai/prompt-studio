@@ -3,7 +3,7 @@ import { createRegistry, registerPage } from "./page-registry-test-helpers";
 
 test("page lists remain independent snapshots and follow registration changes", () => {
   const registry = createRegistry();
-  const add = (id: string) => registerPage(registry, { id, modeId: "project", main: { kind: "panels" }, slots: [] });
+  const add = (id: string) => registerPage(registry, { id, modeId: "project" });
   const zulu = add("zulu");
   add("alpha");
   const first = registry.listPages();

@@ -99,8 +99,7 @@ export const createBreadcrumbWorkbench = () => {
       path: page.path,
       modeId: "review",
       parentId: page.parentId,
-      main: { kind: "view", view: { kind: "view", id: viewId }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: viewId },
     });
   }
 

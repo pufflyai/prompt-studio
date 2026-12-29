@@ -58,7 +58,23 @@ export type ViewBody =
   | ControlsViewBody
   | KanbanViewBody
   | ResourceListViewBody
-  | DataTableViewBody;
+  | DataTableViewBody
+  | TabsViewBody;
+
+/** One section of a view. The host shows its view while the section is selected. */
+export interface ViewTab {
+  readonly id: string;
+  readonly title: Localizable<string>;
+  readonly icon?: string;
+  readonly view: ViewRef;
+}
+/** Fixed sections, of which one shows at a time. */
+export interface TabsViewBody {
+  readonly kind: "tabs";
+  readonly tabs: readonly ViewTab[];
+  /** The section that opens first. Defaults to the first one. */
+  readonly default?: string;
+}
 
 export type ViewChild =
   | { kind: "body" }
@@ -95,8 +111,9 @@ export type ViewChild =
       /**
        * A floating action lies over the top right corner of the body, or the bottom one when declared after it.
        * A page action joins the page's buttons when the view has a toolbar of its own.
+       * A menu action has no button where the view's page or tab has a menu.
        */
-      placement?: "header" | "floating" | "page";
+      placement?: "header" | "floating" | "page" | "menu";
       layout: import("../view-presentation").ViewNode[];
       when?: { metadata: Record<string, string | number | boolean | null> };
       disabledWhen?: { metadata: Record<string, string | number | boolean | null> };

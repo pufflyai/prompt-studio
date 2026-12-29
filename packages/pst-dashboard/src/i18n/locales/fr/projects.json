@@ -171,6 +171,9 @@
       "detail": {
         "back": "Extensions",
         "sourcePath": "Dossier source",
+        "author": "Auteur",
+        "enabledFor": "Activée pour",
+        "released": "Publication",
         "configure": "Configurer",
         "noContributions": "Cette extension ne déclare aucune contribution.",
         "noSettings": "Cette extension ne déclare aucun paramètre.",

@@ -12,7 +12,8 @@ export const retainUnavailableModePlacements = (
   registered: ReadonlySet<string>,
   activatedWidgetId?: string,
 ) => {
-  if (!previous) return current;
+  const knownPlacements = [...new Set([...(previous?.knownPlacements ?? []), ...registered])];
+  if (!previous) return { ...current, knownPlacements };
   const regions = { ...current.regions };
   for (const id of workbenchRegions) {
     if (id === "main") continue;
@@ -49,5 +50,5 @@ export const retainUnavailableModePlacements = (
           widgets.find((widget) => widget.widgetId === previous.regions[id].activeWidgetId)?.widgetId),
     };
   }
-  return { ...current, regions };
+  return { ...current, knownPlacements, regions };
 };

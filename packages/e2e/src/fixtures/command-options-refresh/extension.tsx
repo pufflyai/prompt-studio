@@ -41,7 +41,6 @@ const page = definePage({
   title: "Locales",
   path: "locales",
   mode: workbenchModes.project,
-  main: { kind: "view", view: view.ref, cardinality: "one" },
-  slots: [],
+  view: view.ref,
 });
 export default defineExtension({ commands: [choices, choose], views: [view], pages: [page] });

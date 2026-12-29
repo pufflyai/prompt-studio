@@ -85,7 +85,8 @@ for (const detected of [false, true]) {
       if (detected) {
         await page.getByRole("option", { name: "Extensions", exact: true }).click();
         await page.getByTestId("extension-entry").filter({ hasText: "Onboarding" }).first().click();
-        await page.getByTestId("extension-detail").getByRole("button", { name: "Configure" }).click();
+        await page.getByTestId("extension-detail").getByTestId("extension-manage").click();
+        await page.getByRole("menuitem", { name: "Configure", exact: true }).click();
         await page.getByRole("button", { name: "Open project setup" }).click();
       } else {
         await page.keyboard.press("Alt+Shift+K");

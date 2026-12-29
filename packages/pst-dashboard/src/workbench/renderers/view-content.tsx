@@ -1,6 +1,7 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { LoadingState, ViewComposition } from "@pstdio/ui";
-import { createContext, type ReactNode, Suspense, useContext, useLayoutEffect } from "react";
+import { SettingsContentSkeleton, ViewComposition } from "@pstdio/ui";
+import { KanbanRendererSkeleton } from "@pstdio/ui/kanban-skeleton";
+import { createContext, type ReactNode, Suspense, useContext, useEffect, useLayoutEffect } from "react";
 import {
   getWorkbenchRenderers,
   rendererReadKey,
@@ -11,11 +12,12 @@ import {
 import { getWorkbenchQueries } from "../model/workbench-queries";
 import type { CommandParamFieldRenderer } from "../shell/command-palette/command-params-dialog";
 import type { SidenavContextActionsChange } from "../shell/shared/sidenav-context-actions";
-import { WorkbenchDataTableView } from "./data-table/lazy-data-table-view";
+import { preloadDataTable, WorkbenchDataTableView } from "./data-table/lazy-data-table-view";
 import { getFileContentCache } from "./file/file-renderer-load-state";
 import { WorkbenchFileRendererView } from "./file/file-renderer-view";
 import { createLazyPanel } from "./lazy-panel";
 import { RichView } from "./rich-view";
+import { type RenderChildView, ViewTabs } from "./tabs/view-tabs";
 import { WorkbenchTreeView } from "./tree/tree-view";
 
 const WorkbenchControlsView = createLazyPanel(async () => ({
@@ -45,6 +47,15 @@ export const ViewEnvironment = (props: ViewOptions & { workbench: WorkbenchCore;
     });
     return () => subscription.dispose();
   }, [workbench]);
+  // Startup leaves out the built-in views' code. Load it once the app is idle, so their first page opens at once.
+  useEffect(() => {
+    const preload = () => {
+      for (const load of [Board.preload, ResourceList.preload, WorkbenchControlsView.preload, preloadDataTable])
+        void load();
+    };
+    const timer = setTimeout(preload, 500);
+    return () => clearTimeout(timer);
+  }, []);
   return <ViewContext value={{ renderParamField, onSidenavContextActionsChange }}>{children}</ViewContext>;
 };
 
@@ -94,7 +105,7 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
     case "controls": {
       const contribution = sources.getControlsRenderer(binding.id);
       return contribution ? (
-        <Suspense fallback={<LoadingState />}>
+        <Suspense fallback={<SettingsContentSkeleton />}>
           <WorkbenchControlsView {...common} contribution={contribution} />
         </Suspense>
       ) : null;
@@ -107,9 +118,11 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
     case "resourceList": {
       const contribution = sources.getKanbanRenderer(binding.id);
       if (!contribution) return null;
-      const Collection = binding.component === "resourceList" ? ResourceList : Board;
+      const isList = binding.component === "resourceList";
+      const Collection = isList ? ResourceList : Board;
+      const viewMode = isList ? "list" : (contribution.defaultSettings?.viewMode ?? "board");
       return (
-        <Suspense fallback={<LoadingState />}>
+        <Suspense fallback={<KanbanRendererSkeleton viewMode={viewMode} />}>
           <Collection {...common} contribution={contribution} />
         </Suspense>
       );
@@ -119,26 +132,26 @@ export const BoundView = (props: ViewProps & ViewOptions) => {
 
 export const ViewContent = (props: ViewProps & { parents?: readonly string[] }): ReactNode => {
   const options = useContext(ViewContext);
+  const parents = props.parents ?? [];
+  const renderChild: RenderChildView = (binding, input) => (
+    <ViewContent binding={binding} input={input} parents={[...parents, props.binding.id]} />
+  );
   const renderBody = (binding: WorkbenchRendererRegistration, input: WorkbenchPanelRenderInput) => (
     <ViewComposition value={input.workbench.views.getView(binding.id)?.presentation}>
-      <BoundView binding={binding} input={input} {...options} />
+      {binding.component === "tabs" ? (
+        <ViewTabs input={input} viewId={binding.id} renderChild={renderChild} />
+      ) : (
+        <BoundView binding={binding} input={input} {...options} />
+      )}
     </ViewComposition>
   );
-  const parents = props.parents ?? [];
   if (parents.includes(props.binding.id)) return null;
   const { instance, panel } = props.input;
   // Another view's header and a status bar item have room for the body only.
   if ((instance.viewId && instance.viewId !== props.binding.id) || panel.region === "status")
     return renderBody(props.binding, props.input);
   return (
-    <RichView
-      input={props.input}
-      viewId={props.binding.id}
-      parents={parents}
-      renderChild={(binding, input) => (
-        <ViewContent binding={binding} input={input} parents={[...parents, props.binding.id]} />
-      )}
-    >
+    <RichView input={props.input} viewId={props.binding.id} parents={parents} renderChild={renderChild}>
       {renderBody(props.binding, props.input)}
     </RichView>
   );

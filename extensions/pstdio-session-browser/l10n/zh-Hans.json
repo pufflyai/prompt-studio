@@ -30,7 +30,6 @@
   "commands.pin": "固定会话",
   "commands.unpin": "取消固定会话",
   "sessions.pinnedEmpty": "没有已固定的会话",
-  "sessions.actions": "会话操作",
   "sessions.unpinnedEmpty": "没有其他会话",
   "sessions.pinned": "已固定",
   "links.title": "已链接的资源",
@@ -42,5 +41,8 @@
   "quotas.read": "读取智能体配额",
   "quotas.history": "读取会话中保存的配额历史记录",
   "quota.restart.title": "配额重置后重新启动",
-  "quota.availability.title": "读取智能体运行环境的可用配额"
+  "quota.availability.title": "读取智能体运行环境的可用配额",
+  "suggestions.title": "聊天输入建议",
+  "suggestions.enabled": "建议回复",
+  "suggestions.model": "建议模型"
 }

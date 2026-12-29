@@ -617,3 +617,16 @@ it("reports a failed instance stop without waiting for a sign-in that still need
     await disposal;
   }
 });
+
+it("answers a prompt outside a session only when the harness supports it", async () => {
+  const input = { prompt: "Ship it?", model: "small" };
+  const generateText = mock(async () => ({ text: "Yes" }));
+  const registry = createHarnessRegistry([record({ generateText }), record({}, "other")], buildContext);
+  const supported = registry.get("pstdio.pstdio-fake.harness.fake")!;
+  const unsupported = registry.get("pstdio.pstdio-other.harness.other")!;
+
+  expect(supported.supportsTextGeneration).toBe(true);
+  expect(await supported.generateText(input)).toEqual({ text: "Yes" });
+  expect(unsupported.supportsTextGeneration).toBe(false);
+  await expect(unsupported.generateText(input)).rejects.toThrow("cannot answer a prompt outside a session");
+});

@@ -54,15 +54,10 @@ describe("extension webview command adapters", () => {
       title: "Tickets",
       path: "tickets",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "tickets",
-        },
-        cardinality: "one",
+        id: "tickets",
       },
-      slots: [],
     });
     workbench.pageLocations.setProject("project-1");
     const capabilities = createCapabilities({

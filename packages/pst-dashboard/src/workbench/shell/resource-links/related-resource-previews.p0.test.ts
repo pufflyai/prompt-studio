@@ -11,13 +11,12 @@ test("opens only explicitly opted-in resources in their requested trays without 
     { resource: ref("document", "omitted"), region: "main" },
   ]);
   const location = s.workbench.pages.store.getState().location;
-  const active = s.workbench.layout.getLayout().activeWidgetId;
   await s.controller.open(s.source);
   expect(s.resolved).toEqual(["side", "bottom"]);
   expect(s.workbench.layout.listPanelInstances("side").map((p) => p.resource?.id)).toEqual(["side"]);
   expect(s.workbench.layout.listPanelInstances("secondary").map((p) => p.resource?.id)).toEqual(["bottom"]);
   expect(s.workbench.pages.store.getState().location).toEqual(location);
-  expect(s.workbench.layout.getLayout().activeWidgetId).toBe(active);
+  expect(s.workbench.getActiveResource()?.id).toBe(s.source.id);
   expect(s.reads()).toBe(1);
   s.controller.dispose();
 });
@@ -63,15 +62,6 @@ test("multiple previews replace in result order and leave one leftmost preview p
   await s.controller.open(s.source);
   expect(s.workbench.layout.listPanelInstances("side").map((p) => p.resource?.id)).toEqual(["last", "pinned"]);
   expect(s.workbench.layout.listPanelInstances("side").map((p) => p.tabRetention)).toEqual(["preview", "persistent"]);
-  s.controller.dispose();
-});
-
-test("an owner can request Main without navigating away from the source", async () => {
-  const s = setup([opening("main", "main")]);
-  const location = s.workbench.pages.store.getState().location;
-  await s.controller.open(s.source);
-  expect(s.workbench.layout.listPanelInstances("main").some((p) => p.resource?.id === "main")).toBe(true);
-  expect(s.workbench.pages.store.getState().location).toEqual(location);
   s.controller.dispose();
 });
 
@@ -139,7 +129,6 @@ test("related openings never evict their initiating preview", async () => {
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });
@@ -162,13 +151,11 @@ test("opens a related resource behind the selected mode tab while retaining sour
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });
   s.workbench.modePlacements.openPlacement({ panel, resource: ref("document", "old"), open: "pin" });
   s.workbench.shell.setRegionOpen("side", true);
-  const active = s.workbench.layout.getLayout().activeWidgetId;
   s.service.resolve = async (resources) =>
     resources.map((resource) => ({
       resource,
@@ -177,7 +164,7 @@ test("opens a related resource behind the selected mode tab while retaining sour
   await s.controller.open(s.source);
   expect(s.workbench.layout.getActivePanel("side")?.resource?.id).toBe("old");
   expect(s.workbench.layout.listPanelInstances("side").map((p) => p.resource?.id)).toEqual(["new", "old"]);
-  expect(s.workbench.layout.getLayout().activeWidgetId).toBe(active);
+  expect(s.workbench.getActiveResource()?.id).toBe(s.source.id);
   s.controller.dispose();
 });
 
@@ -191,7 +178,6 @@ test("closing a related tab does not reopen it when focus falls back to its sour
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });
@@ -219,7 +205,6 @@ test("restoring a snapshot keeps its closed related tabs closed", async () => {
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });
@@ -289,12 +274,11 @@ test("automatic openings reveal their trays while retaining source focus", async
   const s = setup([opening("side"), opening("bottom", "secondary")]);
   s.workbench.layout.setRegionVisible("side", false);
   s.workbench.layout.setRegionVisible("secondary", false);
-  const active = s.workbench.layout.getLayout().activeWidgetId;
   await s.controller.open(s.source);
   expect(s.workbench.layout.getLayout().regions.side.visible).toBe(true);
   expect(s.workbench.sidePanel.getMode()).toBe("attached");
   expect(s.workbench.layout.getLayout().regions.secondary.visible).toBe(true);
-  expect(s.workbench.layout.getLayout().activeWidgetId).toBe(active);
+  expect(s.workbench.getActiveResource()?.id).toBe(s.source.id);
   s.controller.dispose();
 });
 

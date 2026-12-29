@@ -10,7 +10,7 @@ const topics = [
   {
     id: "pages",
     title: "Pages",
-    content: "A page owns the main content and its panels. Opening another page replaces the current page's content.",
+    content: "A page fills Main with one view. Opening another page replaces it.",
   },
   {
     id: "views",
@@ -37,8 +37,7 @@ const pages = views.map((view) =>
     title: view.title,
     path: view.id,
     mode: workbenchModes.project,
-    main: { kind: "view", view: view.ref, cardinality: "one" },
-    slots: [],
+    view: view.ref,
   }),
 );
 export const guidePage = pages[0]!;

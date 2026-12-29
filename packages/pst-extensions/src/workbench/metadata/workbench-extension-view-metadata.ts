@@ -48,8 +48,8 @@ const workbenchQueryMode = (mode: "paged" | "static" | undefined) => (mode === "
 
 const toNativeViewBody = (
   view: ExtensionRuntime["views"][number],
-): Exclude<WorkbenchExtensionViewBody, { kind: "webview" }> => {
-  const body = view.contribution.body as Exclude<ViewBody, { kind: "webview" }>;
+): Exclude<WorkbenchExtensionViewBody, { kind: "webview" | "tabs" }> => {
+  const body = view.contribution.body as Exclude<ViewBody, { kind: "webview" | "tabs" }>;
   const handlers = body as typeof body & Record<string, unknown>;
   if (body.kind === "actionBar") {
     return {
@@ -211,6 +211,16 @@ const toNativeViewBody = (
   };
 };
 
+const toViewBody = (view: ExtensionRuntime["views"][number]) => {
+  const { body } = view.contribution;
+  if (body.kind !== "tabs") return toNativeViewBody(view);
+  return {
+    kind: "tabs" as const,
+    default: body.default,
+    tabs: body.tabs.map((tab) => ({ ...tab, view: normalizedRef(tab.view, view.extensionId) })),
+  };
+};
+
 export const toViewRecord = (
   input: ViewMetadataInput,
   view: ExtensionRuntime["views"][number],
@@ -234,9 +244,11 @@ export const toViewRecord = (
     }),
     ...(view.contribution.content && { content: view.contribution.content }),
     ...(view.contribution.presentation && { presentation: view.contribution.presentation }),
-    body: webview ? { kind: "webview", webview } : toNativeViewBody(view),
+    body: webview ? { kind: "webview", webview } : toViewBody(view),
   };
 };
 
-const normalizedResourceKind = (body: Exclude<ViewBody, { kind: "webview" | "actionBar" }>, extensionId: string) =>
-  body.resourceKind ? normalizedRef(body.resourceKind, extensionId) : undefined;
+const normalizedResourceKind = (
+  body: Exclude<ViewBody, { kind: "webview" | "actionBar" | "tabs" }>,
+  extensionId: string,
+) => (body.resourceKind ? normalizedRef(body.resourceKind, extensionId) : undefined);

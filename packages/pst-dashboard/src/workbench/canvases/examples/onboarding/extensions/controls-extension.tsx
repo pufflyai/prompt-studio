@@ -57,12 +57,7 @@ export const deploymentSettingsPage = definePage({
   title: "Deployment settings",
   path: "deployment-settings",
   mode: workbenchModes.project,
-  main: {
-    kind: "view",
-    view: deploymentSettings.ref,
-    cardinality: "one",
-  },
-  slots: [],
+  view: deploymentSettings.ref,
 });
 export default defineExtension({
   views: [deploymentSettings],

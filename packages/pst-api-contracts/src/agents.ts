@@ -62,6 +62,8 @@ export const agentInfoSchema = z.object({
   capabilities: z.array(z.enum(AGENT_CAPABILITIES)),
   /** The harness offers a model choice. A harness without one, such as a remote machine, picks its own model. */
   supportsModels: z.boolean(),
+  /** The harness can answer a prompt without a session. Older hosts omit it. */
+  supportsTextGeneration: z.boolean().optional(),
 });
 
 export const agentModelSchema = z.object({

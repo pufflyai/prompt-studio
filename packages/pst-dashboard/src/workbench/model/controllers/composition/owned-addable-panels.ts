@@ -1,4 +1,4 @@
-import type { NavigationTarget, PlacementIdentity, PlacementRef } from "@pstdio/sdk/extensions";
+import type { NavigationTarget } from "@pstdio/sdk/extensions";
 import { contributionRefId } from "@pstdio/sdk/extensions";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
@@ -6,16 +6,18 @@ import type {
   WorkbenchPanelRegion,
   WorkbenchWidgetPlacement,
 } from "../../registries/layout/layout-model";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
-import type { NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
-import { pageSlots, type ResolvedPageSlot } from "../../registries/pages/page-main";
+import type {
+  NavigationTargetPanel,
+  NavigationTarget as WorkbenchNavigationTarget,
+} from "../../registries/navigation/navigation-registry";
 import type { WorkbenchOwnedPlacementItem } from "../../registries/placements/owned-placement-lifecycle";
 import { shellPlacementContributionId } from "../../registries/placements/shell-placement-registry";
 import type { ResourceRef } from "../../registries/resources/resource-registry";
-import { modePlacementContributionId, pagePlacementContributionId } from "../../registries/views/view-placement";
+import { modePlacementContributionId } from "../../registries/views/view-placement";
 import { runUserAction } from "../../shared/run-user-action";
 import type { WorkbenchCore } from "../../workbench-core";
-import { collectionMainOwner } from "../page-runtime/collection-main-owner";
 import type { WorkbenchCompositionAddablePanel } from "./composition-controller";
 import { panelDestinations } from "./panel-destinations";
 
@@ -40,8 +42,6 @@ export const activateModePlacementInstance = (core: WorkbenchCore, identity: Pla
 };
 interface AddablePanelInput {
   layout: WorkbenchLayout;
-  /** Main of a tabbed page offers only that page's own tabs and panels. */
-  pageTabsOnly?: boolean;
   modeId?: string;
   region: WorkbenchPanelRegion;
   resource?: ResourceRef;
@@ -53,20 +53,6 @@ type AddPanel = (
   target: NavigationTargetPanel,
 ) => void;
 
-const offersPageMain = (core: WorkbenchCore, ref: PlacementRef, ownedOnly = false) => {
-  const pages = core.pages.listPages();
-  const matches = (candidate: PlacementRef | undefined) =>
-    candidate && contributionRefId(candidate) === contributionRefId(ref);
-  const owners = pages.filter(
-    (page) =>
-      matches(page.panelView) ||
-      (page.main.kind === "panels" && typeof page.main.landing === "object" && matches(page.main.landing)),
-  );
-  if (!owners.length) return !ownedOnly;
-  const active = core.pages.getPage(core.pages.store.getState().activePageId ?? "");
-  const collection = collectionMainOwner(active, pages);
-  return owners.some((page) => collectionMainOwner(page, pages)?.id === collection?.id);
-};
 const openPlacementAddTarget = async (
   core: WorkbenchCore,
   target: NavigationTarget,
@@ -79,18 +65,14 @@ const openPlacementAddTarget = async (
       region,
       ...(resource ? { resource } : {}),
     });
-  } else {
-    if (target.kind === "panel") {
-      await core.navigation.openTarget({ ...target, region });
-      return;
-    }
-    await core.navigation.openTarget(
-      target.kind === "compound" && region !== "main"
-        ? { ...target, targets: target.targets.map((item) => (item.kind === "panel" ? { ...item, region } : item)) }
-        : target,
-      region === "main" ? { trayAction: "panel-add", trayRegion: region } : undefined,
-    );
+    return;
   }
+  // Loading the extension has already turned a tab of a page into a section of it.
+  const opening = target as Exclude<WorkbenchNavigationTarget, { kind: "command" }>;
+  const inRegion = <Item extends { kind: string }>(item: Item) => (item.kind === "panel" ? { ...item, region } : item);
+  await core.navigation.openTarget(
+    opening.kind === "compound" ? { ...opening, targets: opening.targets.map(inRegion) } : inRegion(opening),
+  );
 };
 const canAddItem = (core: WorkbenchCore, item: WorkbenchOwnedPlacementItem) => {
   if (item.kind !== "binding") return true;
@@ -107,7 +89,7 @@ const canAddItem = (core: WorkbenchCore, item: WorkbenchOwnedPlacementItem) => {
 const addShellPanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPanel) => {
   for (const placement of core.shellPlacements.listPlacements()) {
     if (!panelDestinations(core, shellPlacementContributionId(placement.id)).includes(input.region)) continue;
-    const multiple = placement.item.kind === "binding" && placement.item.binding.cardinality === "many";
+    const multiple = placement.item.kind === "binding";
     const isOpen = ownsPlacement(
       input.layout,
       (identity) => identity.kind === "shell" && identity.placementId === placement.id,
@@ -131,19 +113,14 @@ const addShellPanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddP
   }
 };
 const addModePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPanel) => {
+  const { region } = input;
   // Navigation opens a mode panel only in its own mode, so offer none before a mode is active.
-  if (!input.modeId) return;
+  if (!input.modeId || region === "main") return;
   for (const placement of core.modePlacements.listPlacements(input.modeId)) {
-    if (
-      input.region === "main" &&
-      (placement.item.kind === "view" || input.pageTabsOnly) &&
-      !offersPageMain(core, placement.ref, input.pageTabsOnly)
-    )
-      continue;
     const addableIn = placement.addableIn ?? placement.movableTo;
-    if (addableIn && !addableIn.includes(input.region)) continue;
-    if (!panelDestinations(core, modePlacementContributionId(placement.id)).includes(input.region)) continue;
-    const multiple = placement.item.kind === "binding" && placement.item.binding.cardinality === "many";
+    if (addableIn && !addableIn.includes(region)) continue;
+    if (!panelDestinations(core, modePlacementContributionId(placement.id)).includes(region)) continue;
+    const multiple = placement.item.kind === "binding";
     const isOpen = ownsPlacement(
       input.layout,
       (identity) => identity.kind === "mode" && identity.placementId === placement.id,
@@ -153,11 +130,11 @@ const addModePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPa
       modePlacementContributionId(placement.id),
       (resource) => {
         if (placement.item.kind === "binding" && placement.item.binding.add) {
-          return openPlacementAddTarget(core, placement.item.binding.add, input.region, resource ?? input.resource);
+          return openPlacementAddTarget(core, placement.item.binding.add, region, resource ?? input.resource);
         }
         const identity = core.modePlacements.openPlacement({
           panel: placement.ref,
-          region: input.region,
+          region,
         });
         activateModePlacementInstance(core, identity);
       },
@@ -166,64 +143,7 @@ const addModePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPa
     );
   }
 };
-const pageSlotAvailable = (core: WorkbenchCore, pageId: string, slot: ResolvedPageSlot, input: AddablePanelInput) => {
-  const addableIn = slot.addableIn ?? slot.movableTo;
-  if (addableIn && !addableIn.includes(input.region)) return false;
-  if (slot.role === "primary" && input.region !== "main") return false;
-  if (slot.isAvailable && !slot.isAvailable(input.resource)) return false;
-  return panelDestinations(core, pagePlacementContributionId(pageId, slot.id)).includes(input.region);
-};
-const addPagePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPanel) => {
-  const pageState = core.pages.store.getState();
-  const page = pageState.activePageId ? core.pages.getPage(pageState.activePageId) : undefined;
-  if (!page) return;
-  for (const slot of pageSlots(page)) {
-    if (!pageSlotAvailable(core, page.id, slot, input)) continue;
-    const many = slot.item.kind === "binding" && slot.item.binding.cardinality === "many";
-    const multiple = slot.role !== "primary" && many;
-    const defaultResource = slot.role === "primary" ? pageState.location?.resource : input.resource;
-    const isOpen = ownsPlacement(
-      input.layout,
-      (identity, placement) =>
-        identity.kind === "page" &&
-        identity.pageId === page.id &&
-        identity.slotId === slot.id &&
-        (slot.role !== "primary" ||
-          !defaultResource ||
-          (placement.resource &&
-            core.pages.resourceReferenceKey(placement.resource) ===
-              core.pages.resourceReferenceKey(defaultResource))) === true,
-    );
-    if ((!multiple && isOpen) || !canAddItem(core, slot.item)) continue;
-    add(
-      pagePlacementContributionId(page.id, slot.id),
-      (resource) => {
-        if (slot.item.kind === "binding" && slot.item.binding.add) {
-          return openPlacementAddTarget(core, slot.item.binding.add, input.region, resource ?? defaultResource);
-        }
-        core.pages.openSlot({
-          pageId: page.id,
-          slotId: slot.id,
-          region: input.region,
-        });
-        const opened = Object.values(core.layout.getLayout().regions)
-          .flatMap((region) => region.widgets)
-          .find(
-            (p) =>
-              p.widgetId === core.layout.getLayout().activeWidgetId &&
-              p.contributionId === pagePlacementContributionId(page.id, slot.id),
-          );
-        if (opened?.placementIdentity) activateModePlacementInstance(core, opened.placementIdentity);
-      },
-      slot.item,
-      { kind: "panel", panel: { kind: "page-slot", page: page.ref, id: slot.id } },
-    );
-  }
-};
-export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePanelInput) =>
-  ownedPanelChoices(core, input).panels;
-
-export const ownedPanelChoices = (core: WorkbenchCore, input: AddablePanelInput) => {
+export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePanelInput) => {
   const addable: WorkbenchCompositionAddablePanel[] = [];
   const add: AddPanel = (panelId, open, item, target) => {
     const contribution = core.layout.getWidget(panelId);
@@ -233,7 +153,7 @@ export const ownedPanelChoices = (core: WorkbenchCore, input: AddablePanelInput)
         ? core.commands.getCommand(contributionRefId(addTarget.target.command))?.command
         : undefined;
     const openResource =
-      item.kind === "binding" && item.binding.cardinality === "many"
+      item.kind === "binding"
         ? (resource: ResourceRef) =>
             runUserAction(core, workbenchText("openResource"), () =>
               core.navigation.openTarget({ ...target, region: input.region, resource, open: "pin" }),
@@ -250,12 +170,7 @@ export const ownedPanelChoices = (core: WorkbenchCore, input: AddablePanelInput)
         openResource,
       });
   };
-  const activePageId = core.pages.store.getState().activePageId;
-  const page = activePageId ? core.pages.getPage(activePageId) : undefined;
-  // Other panels can still be dropped into a tabbed page; Add offers only the page's own.
-  const pageTabsOnly = input.region === "main" && page?.main.kind === "panels";
-  if (!pageTabsOnly) addShellPanels(core, input, add);
-  addModePanels(core, { ...input, pageTabsOnly }, add);
-  addPagePanels(core, input, add);
-  return { panels: addable, pageTabsOnly };
+  addShellPanels(core, input, add);
+  addModePanels(core, input, add);
+  return addable;
 };

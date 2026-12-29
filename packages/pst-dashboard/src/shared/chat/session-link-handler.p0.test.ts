@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { type ResourceRef, sessionBrowser } from "@pstdio/sdk/extensions";
-import { parsePageUrl } from "pst-api-contracts";
+import { defaultPageResourceCodec, parsePageUrl, serializeWorkbenchPageUrl } from "pst-api-contracts";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { registerSessionProvider } from "@/modules/sessions/session-provider.fixture";
 import { createWorkspacesModule } from "@/modules/workspaces/module";
@@ -369,10 +369,11 @@ for (const kind of ["panel", "compound"] as const) {
     });
     runtime.__PSTDIO_CONFIG__ = { apiBaseUrl: server.url.origin };
     const workbench = projectWorkbench();
+    const workspaceResource = { type: "workspace", id: "workspace-a" };
     workbench.pageLocations.navigate({
       kind: "page",
       page: workspacePages.workspace,
-      resource: { type: "workspace", id: "workspace-a" },
+      resource: workspaceResource,
     });
     const errors: string[] = [];
     const handler = createSessionLinkHandler({
@@ -387,9 +388,10 @@ for (const kind of ["panel", "compound"] as const) {
       expect(await handler.resolveResource!(candidate)).toEqual({ href: null });
       await handler.open(candidate);
       expect(errors).toEqual([]);
-      expect(workbench.layout.getActivePanel("main")?.placementIdentity).toMatchObject({
-        kind: "page",
-        slotId: "files",
+      expect(workbench.pages.store.getState().location).toMatchObject({
+        page: workspacePages.workspace,
+        resource: workspaceResource,
+        tab: "files",
       });
     } finally {
       workbench.dispose();
@@ -555,6 +557,29 @@ test("a chat link offers explicit Main navigation when Side rejects its preview"
     runtime.__PSTDIO_CONFIG__ = previous;
     await server.stop(true);
   }
+});
+
+test("a chat link to a section of a page opens that section", async () => {
+  const workbench = projectWorkbench();
+  const errors: string[] = [];
+  const handler = createSessionLinkHandler({
+    workbench,
+    projectId,
+    origin: "http://local",
+    onError: (message) => errors.push(message),
+  });
+  const href = `${serializeWorkbenchPageUrl({
+    projectId,
+    location: { page: workspacePages.list },
+    pages: workbench.pages.listPages(),
+    resources: defaultPageResourceCodec,
+  })}?tab=archived`;
+  const candidate = { source: href, origin: "markdown" as const };
+  expect(handler.resolveHref(candidate)).toBe(href);
+  await handler.open(candidate);
+  expect(errors).toEqual([]);
+  expect(workbench.pages.store.getState().location).toMatchObject({ page: workspacePages.list, tab: "archived" });
+  await workbench.dispose();
 });
 
 test("web link icons come from the runtime once per site", async () => {

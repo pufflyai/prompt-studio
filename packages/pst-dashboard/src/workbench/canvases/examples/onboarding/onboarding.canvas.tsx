@@ -93,9 +93,9 @@ export const PageReplacement: Story = {
 };
 export const ResourceReuse: Story = {
   id: "pstdio-workbench-guides-onboarding--resource-reuse",
-  name: "10. Resource cardinality: one and many",
-  description: "Compare one replaceable inspector with several pinned and preview document tabs.",
-  render: () => <ResourceTabsExample showCardinalityComparison />,
+  name: "10. Resource tabs",
+  description: "Pin documents to keep them, or let the next preview replace the unpinned tab.",
+  render: () => <ResourceTabsExample />,
 };
 export const Breadcrumbs: Story = {
   id: "pstdio-workbench-guides-onboarding--breadcrumbs",

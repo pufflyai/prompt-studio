@@ -21,7 +21,7 @@ const setup = async (
 ) => {
   const w = createWorkbench({ defaultPage: homePage, pageLocationBrowser: createMemoryWorkbenchPageLocationBrowser() });
   w.modes.registerMode({ id: "project", activate() {} });
-  w.pages.registerPage({ id: "home", ref: homePage, path: "", modeId: "project", main: { kind: "panels" }, slots: [] });
+  w.pages.registerPage({ id: "home", ref: homePage, path: "", modeId: "project" });
   for (const [ref, path, kind] of [
     [ticketPage, "tickets", "ticket"],
     [canvasPage, "canvases/design", "canvas"],
@@ -35,8 +35,7 @@ const setup = async (
       modeId: "project",
       resource: { kinds: [{ kind: "resource-kind", extensionId: ref.extensionId, id: kind }] },
       params: { comparison: { type: "string", default: "base" } },
-      main: { kind: "view", view: { kind: "view", id: ref.id }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id: ref.id },
     });
   }
   registerBefore?.(w);
@@ -175,6 +174,14 @@ test("a link written before its extension was renamed still opens", async () => 
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(w.pages.store.getState().location?.resource).toMatchObject({ id: "PS-9", extensionId: "pstdio.planner" });
   expect(w.notifications.listNotifications()).toEqual([]);
+  await w.dispose();
+});
+
+test("a link to a section of a page opens that section", async () => {
+  const { w, href } = await setup();
+  expect(openWorkbenchPageLink(w, `${href}&tab=layers`, origin)).toBe(true);
+  await settle();
+  expect(w.pages.store.getState().location).toMatchObject({ page: canvasPage, tab: "layers" });
   await w.dispose();
 });
 

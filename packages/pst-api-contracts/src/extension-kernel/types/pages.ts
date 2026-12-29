@@ -2,7 +2,7 @@ import type { Localizable } from "../l10n";
 import type { ExtensionPanelRegion } from "./composition";
 import type { ContributionDefinition, ModeRef, PageRef, PlacementRef, ViewRef } from "./contribution-identity";
 import type { FileRendererSectionTarget } from "./file-renderer";
-import type { ResourceConstraint } from "./resource-binding";
+import type { ResourceBinding, ResourceConstraint } from "./resource-binding";
 import type { ResourceRef } from "./resources";
 import type { PlacementItem, PlacementPresentation, PlacementTabSnapshot } from "./views";
 
@@ -59,6 +59,13 @@ export interface PageMainGroup {
 
 export type PageMain = PageMainView | PageMainPanels | PageMainGroup;
 
+export type PageSlotItem =
+  | Extract<PlacementItem, { kind: "view" }>
+  | {
+      readonly kind: "binding";
+      readonly binding: ResourceBinding & { readonly cardinality: PageSlotCardinality };
+    };
+
 /** A page-owned panel. Main presentation and routed context belong to the page. */
 export interface PageSlot extends PlacementPresentation {
   readonly id: string;
@@ -68,7 +75,7 @@ export interface PageSlot extends PlacementPresentation {
   /** @deprecated Use addableIn. This legacy value scopes Add choices, never tab movement. */
   readonly movableTo?: readonly ExtensionPanelRegion[];
   readonly order?: number;
-  readonly item: PlacementItem;
+  readonly item: PageSlotItem;
   readonly openOn?: "page-resource";
 }
 
@@ -130,5 +137,7 @@ export interface PageLocation extends Pick<ViewLocation, "section" | "position">
   readonly resource?: ResourceRef;
   /** Overrides that differ from declared defaults. */
   readonly params?: PageParams;
+  /** The selected section of a page whose view has tabs. Omitted for the default one. */
+  readonly tab?: string;
   readonly parent?: PageLocation;
 }

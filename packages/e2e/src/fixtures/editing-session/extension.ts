@@ -3,6 +3,7 @@ import {
   defineCommand,
   defineExtension,
   definePage,
+  definePlacement,
   defineView,
   l10n,
   packageAsset,
@@ -49,8 +50,18 @@ export const editingPage = definePage({
   title: l10n("pages.editing", "Editing sessions"),
   path: "editing",
   mode: workbenchModes.project,
-  main: { kind: "view", view: editingViews[0].ref, cardinality: "one" },
-  slots: [{ id: "inspector", region: "side", item: { kind: "view", view: editingViews[1].ref, presence: "fixed" } }],
+  view: editingViews[0].ref,
+});
+const inspectorPanel = definePlacement({
+  id: "inspector",
+  mode: workbenchModes.project,
+  region: "side",
+  item: { kind: "view", view: editingViews[1].ref, presence: "open" },
 });
 
-export default defineExtension({ commands: Object.values(editingCommands), views: editingViews, pages: [editingPage] });
+export default defineExtension({
+  commands: Object.values(editingCommands),
+  views: editingViews,
+  pages: [editingPage],
+  placements: [inspectorPanel],
+});

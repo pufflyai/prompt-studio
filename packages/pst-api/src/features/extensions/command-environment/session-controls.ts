@@ -14,7 +14,7 @@ import { createRemoteSessionAccess } from "./session-remote";
 
 type Controls = Omit<
   ExtensionSessionControlsApi,
-  "getDraftHarnessCommands" | "uploadAttachment" | "readAttachment" | "deleteAttachment"
+  "generateText" | "getDraftHarnessCommands" | "uploadAttachment" | "readAttachment" | "deleteAttachment"
 >;
 
 export const createSessionControls = (deps: ExtensionsRouteDeps, input: SessionApiScope) => {

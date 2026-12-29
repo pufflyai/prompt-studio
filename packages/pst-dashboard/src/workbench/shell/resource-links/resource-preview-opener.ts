@@ -2,10 +2,8 @@ import {
   contributionRefId,
   type PageLocation,
   type PageRef,
-  pagePlaceholderView,
   type RelatedResourceOpening,
   resourceKey,
-  type ViewLocation,
 } from "@pstdio/sdk/extensions";
 import {
   type NavigationTarget,
@@ -16,34 +14,19 @@ import {
   workbenchPanelRegions,
 } from "../../model";
 import { getPageLocationPreparation } from "../../model/controllers/page-location/page-location-preparation";
+import type { PanelLocation } from "../../model/registries/layout/layout-types";
 import { isWorkbenchModePanelAvailable } from "../../model/registries/modes/mode-layout";
-import { replacedPageSlot } from "../../model/registries/modes/placement-replacement";
-import { resourceMatchesConstraint } from "../../model/shared/contributions/reference-id";
+import { placementItemViewId } from "../../model/registries/placements/owned-placement-lifecycle";
 import { createRelatedPanelLifetime } from "./related-panel-lifetime";
 import { relatedResourcePageKey } from "./related-resource-page-key";
 
 const findPage = (ctx: WorkbenchModuleContext, ref: PageRef) =>
   ctx.pages.listPages().find((page) => page.ref.id === ref.id && page.ref.extensionId === ref.extensionId);
-const resolvePanelReference = (ctx: WorkbenchModuleContext, panel: NavigationTargetPanel["panel"]) =>
-  panel.kind === "page-slot" ? (replacedPageSlot(ctx.modePlacements, panel)?.ref ?? panel) : panel;
 const findOpenResource = (ctx: WorkbenchModuleContext, resource: ResourceRef) =>
   workbenchPanelRegions
     .map((region) => ctx.layout.getLayout().regions[region])
     .flatMap((region) => region.widgets.map((panel) => ({ region: region.id, panel })))
     .find(({ panel }) => panel.resource && resourceKey(panel.resource) === resourceKey(resource));
-const pagePreviewView = (ctx: WorkbenchModuleContext, pageRef: PageRef, resource: ResourceRef) => {
-  const page = findPage(ctx, pageRef);
-  if (!page) return;
-  if (page.main.kind === "view") return contributionRefId(page.main.view);
-  const slot = page.slots.find(
-    (slot) =>
-      slot.region === "main" && slot.item.kind === "binding" && resourceMatchesConstraint(slot.item.binding, resource),
-  );
-  if (slot?.item.kind === "binding") return contributionRefId(slot.item.binding.view);
-  const empty = pagePlaceholderView(page.main.empty);
-  if (empty) return contributionRefId(empty);
-};
-
 // Owner views render related resources without changing the routed parent page.
 export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
   const panels = createRelatedPanelLifetime(ctx);
@@ -65,7 +48,7 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
     resource: ResourceRef,
     source: ResourceRef,
     options: RelatedResourceOpening,
-    location?: ViewLocation,
+    location?: PanelLocation,
   ) => {
     const { region, open = "preview" } = options;
     if (!ctx.views.getView(viewId) || (open === "preview" && replacesSource(region, source))) return false;
@@ -79,7 +62,6 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
           binding: {
             kinds: [{ kind: "resource-kind", id: resource.type, extensionId: resource.extensionId }],
             view: { kind: "view", id: viewId },
-            cardinality: "many",
           },
         },
       });
@@ -101,17 +83,10 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
     resource: ResourceRef,
     source: ResourceRef,
     options: RelatedResourceOpening,
-    location?: ViewLocation,
+    location?: PanelLocation,
   ) => {
-    const panel = resolvePanelReference(ctx, target.panel);
+    const { panel } = target;
     const { region, open = "preview" } = options;
-    if (panel.kind === "page-slot") {
-      const slot = findPage(ctx, panel.page)?.slots.find((slot) => slot.id === panel.id);
-      return (
-        slot?.item.kind === "binding" &&
-        openView(contributionRefId(slot.item.binding.view), resource, source, options, location)
-      );
-    }
     const placement =
       panel.kind === "shell-placement"
         ? ctx.shellPlacements.getPlacement(panel.id)
@@ -120,7 +95,6 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
     const inActiveMode = !("modeId" in placement) || placement.modeId === ctx.modes.getActiveModeId();
     if (!inActiveMode) return false;
     if (open === "preview" && replacesSource(region, source)) return false;
-    const openIntent = placement.item.binding.cardinality === "many" ? open : undefined;
     const relatedSource = open === "pin" ? undefined : relatedResourcePageKey(ctx);
     if (panel.kind === "shell-placement")
       ctx.shellPlacements.openPlacement({
@@ -128,7 +102,7 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
         region,
         resource,
         location,
-        open: openIntent,
+        open,
         title: resource.label,
         activate: false,
         relatedSource,
@@ -139,7 +113,7 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
         region,
         resource,
         location,
-        open: openIntent,
+        open,
         relatedSource,
       });
     return true;
@@ -159,14 +133,17 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
     } catch {
       return false;
     }
-    const viewLocation: ViewLocation = {
+    const viewId = page.view && contributionRefId(page.view);
+    const panel = page.panelView && ctx.modePlacements.getPlacement(page.panelView);
+    const viewLocation: PanelLocation = {
       section: location.section,
       position: location.position,
       pageContext: { page: location.page, parent: location.parent, params: location.params },
+      // A panel with another view has sections of its own.
+      ...(!panel || placementItemViewId(panel.item) === viewId ? { viewTab: location.tab } : {}),
     };
     if (page.panelView)
       return Boolean(openPanel({ kind: "panel", panel: page.panelView }, resource, source, options, viewLocation));
-    const viewId = pagePreviewView(ctx, target.page, resource);
     return viewId ? openView(viewId, resource, source, options, viewLocation) : false;
   };
   const updateVisibility = (region: WorkbenchRegion, show: boolean, closed: boolean, resource: ResourceRef) => {

@@ -14,8 +14,7 @@ const registerPage = (w: ReturnType<typeof createWorkbench>) => {
     ref: page,
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "home" },
   });
   w.pageLocations.setProject("project");
   w.pageLocations.navigate({ kind: "page", page });
@@ -58,7 +57,6 @@ test("saved host terminal tabs restore through the installed placement in their 
         binding: {
           kinds: [{ kind: "resource-kind", id: "terminal", extensionId: "pstdio.pstdio-terminal" }],
           view: { kind: "view", id: "terminal", extensionId: "pstdio.pstdio-terminal" },
-          cardinality: "many",
         },
       },
     });

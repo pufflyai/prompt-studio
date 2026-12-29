@@ -1,19 +1,14 @@
-import type {
-  DockedWorkbenchRegion,
-  PageOpenIntent,
-  PageSlotRef,
-  PlacementIdentity,
-  PlacementRef,
-  ViewLocation,
-} from "@pstdio/sdk/extensions";
+import type { DockedWorkbenchRegion, PageOpenIntent, PlacementRef } from "@pstdio/sdk/extensions";
 import type { Disposable } from "../../shared/disposable";
 import { createPlacement } from "../layout/layout-operations";
 import type {
+  PanelLocation,
   RegisteredWidgetContribution,
   WorkbenchLayout,
   WorkbenchRegion,
   WorkbenchWidgetPlacement,
 } from "../layout/layout-types";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { PlacementDestination, ResolvedOwnedPlacement } from "../layout/placement-reconciliation";
 import {
   clearOwnedPlacementState,
@@ -45,17 +40,19 @@ import type { WorkbenchViewRegistry } from "../views/view-registry";
 
 import { copyPlacement, placementRefKey, validatePlacement } from "./mode-placement-declarations";
 
+/** Main shows one page, so a mode's tabs live beside it. */
+export type ModePlacementRegion = Exclude<DockedWorkbenchRegion, "main">;
+
 export interface WorkbenchModePlacementContribution extends WorkbenchPlacementPresentation {
-  readonly replaces?: readonly PageSlotRef[];
   readonly id: string;
   readonly ref: PlacementRef;
   readonly modeId: string;
   readonly item: WorkbenchOwnedPlacementItem;
-  readonly region: DockedWorkbenchRegion;
+  readonly region: ModePlacementRegion;
   readonly order?: number;
-  readonly addableIn?: readonly DockedWorkbenchRegion[];
+  readonly addableIn?: readonly ModePlacementRegion[];
   /** @deprecated Use addableIn. Tab movement is independent of Add choices. */
-  readonly movableTo?: readonly DockedWorkbenchRegion[];
+  readonly movableTo?: readonly ModePlacementRegion[];
 }
 
 interface OpenModePlacementTarget {
@@ -65,7 +62,7 @@ interface OpenModePlacementTarget {
   resource?: ResourceRef;
   open?: PageOpenIntent;
   relatedSource?: string;
-  location?: ViewLocation;
+  location?: PanelLocation;
 }
 
 export interface WorkbenchModePlacementRegistry {
@@ -75,7 +72,13 @@ export interface WorkbenchModePlacementRegistry {
   openPlacement(input: OpenModePlacementTarget): PlacementIdentity;
   updatePlacement(
     identity: PlacementIdentity,
-    input: { resource?: ResourceRef; title?: string; open?: PageOpenIntent; location?: ViewLocation },
+    input: {
+      resource?: ResourceRef;
+      title?: string;
+      open?: PageOpenIntent;
+      location?: PanelLocation;
+      viewTab?: string;
+    },
   ): void;
   closePlacement(identity: PlacementIdentity): void;
   resolvePlacements(
@@ -155,7 +158,7 @@ export const createWorkbenchModePlacementRegistry = (input: {
           panel,
           {
             viewId: placementItemViewId(placement.item),
-            role: placement.region === "main" ? "location" : "sub-panel",
+            role: "sub-panel",
             closable: staticPlacementClosable(placement.item),
             ...(resource ? { resource } : {}),
             ...(title ? { title } : {}),
@@ -166,6 +169,7 @@ export const createWorkbenchModePlacementRegistry = (input: {
         section: location?.section,
         position: location?.position,
         pageContext: location?.pageContext,
+        viewTab: location?.viewTab,
       },
     };
   };
@@ -192,6 +196,7 @@ export const createWorkbenchModePlacementRegistry = (input: {
         state: current,
         declarations,
         saved: Object.values(saved.regions).flatMap((region) => region.widgets),
+        known: saved.knownPlacements,
         owns: (identity) => identity.kind === "mode" && identity.modeId === context.modeId,
       });
     },
@@ -246,17 +251,18 @@ export const createWorkbenchModePlacementRegistry = (input: {
           ...registered,
           id: modePlacementContributionId(registered.id),
           viewId: placementItemViewId(registered.item),
-          role: registered.region === "main" ? "location" : "sub-panel",
-          singleton: registered.item.kind === "view" || registered.item.binding.cardinality === "one",
+          role: "sub-panel",
+          singleton: registered.item.kind === "view",
           closable: staticPlacementClosable(registered.item),
         },
         input.viewMenus,
       );
       placements.set(registered.id, registered);
       refs.set(refKey, registered);
-      // Late bindings need their saved resources; a new static view uses its declared presence.
-      if (registered.item.kind === "binding")
-        state = preparation.restore!({ modeId: registered.modeId, projectId: input.getProjectId?.() });
+      // A late placement gets its saved tabs back. A static view the saved layout never knew uses its declared presence.
+      const context = { modeId: registered.modeId, projectId: input.getProjectId?.() };
+      if (registered.item.kind === "binding" || input.loadLayout?.(context)?.knownPlacements?.includes(registered.id))
+        state = preparation.restore!(context);
       emitChange();
       return observation.own(() => {
         if (placements.get(registered.id) !== registered) return;

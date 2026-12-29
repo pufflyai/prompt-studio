@@ -31,6 +31,10 @@ const pageRefKey = (ref: PageRef) => `${ref.extensionId ?? ""}:page:${ref.id}`;
 const pageForRef = (pages: readonly PageUrlDefinition[], ref: PageRef) =>
   pages.find((page) => pageRefKey(page.ref) === pageRefKey(ref));
 
+/** The selected tab in a query. Extensions built before `<Tabs>` can own a param with that name, which then wins. */
+const selectedTab = (page: PageUrlDefinition, tab: string | null | undefined) =>
+  tab && !Object.hasOwn(page.params ?? {}, "tab") ? { tab } : undefined;
+
 const encodePath = (path: string) =>
   path
     .split("/")
@@ -121,6 +125,8 @@ export const serializeWorkbenchPageUrl = (input: {
     }
   }
   if (input.location.section) query.set("section", serializeSection(input.location.section));
+  const selected = selectedTab(page, input.location.tab);
+  if (selected) query.set("tab", selected.tab);
   const params = normalizePageParams(page.params, input.location.params);
   for (const [name, value] of pageParamsQuery(page.params, params)) query.append(name, value);
   const encoded = query.toString();
@@ -189,6 +195,8 @@ export interface ParsedWorkbenchPageUrl {
   resource?: ResourceRef;
   section?: FileRendererSectionTarget;
   position?: FileSourcePosition;
+  /** The selected section of a page whose view has tabs. */
+  tab?: string;
 }
 
 const pageForUrl = (url: URL, projectId: string, pages: readonly PageUrlDefinition[]) => {
@@ -243,6 +251,7 @@ export const parseWorkbenchPageUrl = (input: {
     ...(resource ? { resource } : {}),
     ...(section ? { section } : {}),
     ...(position ? { position } : {}),
+    ...selectedTab(page, url.searchParams.get("tab")),
   };
 };
 
@@ -253,10 +262,18 @@ export const serializePageUrl = (input: {
   params?: PageParams;
   resource?: ResourceRef;
   position?: FileSourcePosition;
+  /** The section to open of a page whose view has tabs. */
+  tab?: string;
 }) =>
   serializeWorkbenchPageUrl({
     projectId: input.projectId,
-    location: { page: input.page.ref, resource: input.resource, position: input.position, params: input.params },
+    location: {
+      page: input.page.ref,
+      resource: input.resource,
+      position: input.position,
+      params: input.params,
+      tab: input.tab,
+    },
     pages: [input.page],
     resources: defaultPageResourceCodec,
   });

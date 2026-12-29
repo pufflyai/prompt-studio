@@ -1,12 +1,5 @@
-import {
-  defineExtension,
-  definePage,
-  defineResourceKind,
-  defineView,
-  packageAsset,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
-import { createDocumentLayoutPages } from "./document-layout";
+import { defineExtension, defineResourceKind, defineView, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
+import { createDocumentLayoutPages, definePage } from "./document-layout";
 
 const section = defineView({
   id: "section",

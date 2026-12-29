@@ -2,12 +2,14 @@ import {
   type NavigationTarget,
   type NavigationTargetPage,
   type NavigationTargetPanel,
+  type PlacementContribution,
+  type PlacementRef,
   type ResourceRef,
   workbenchPageDefinitions,
   workbenchPanelDefinitions,
 } from "@pstdio/sdk/extensions";
 import { isNavigationHref, type LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
-import type { RuntimeNavigationItemRecord, RuntimePageSlot } from "../../types/runtime";
+import type { RuntimeNavigationItemRecord } from "../../types/runtime";
 import type { Accumulator } from "./accumulator";
 import { addPageDiagnostic, normalizedRefId } from "./page-validation";
 
@@ -15,7 +17,10 @@ type NavigationOwner = Pick<RuntimeNavigationItemRecord, "id" | "localId" | "ext
 
 interface Destination {
   bindingKinds: readonly string[];
-  cardinality: "one" | "many";
+  /** Whether it opens in a tab, which can be a preview or pinned. */
+  acceptsOpenIntent: boolean;
+  /** The page has content without one, or the target names a section of the open page, which keeps its resource. */
+  resourceOptional?: boolean;
 }
 
 const validateResourceInput = (
@@ -47,7 +52,7 @@ const validateResourceInput = (
       message: `Resource kind "${resource.type}" does not match ${destination.bindingKinds.join(", ")}`,
       record,
     });
-  } else if (!resource && destination.bindingKinds.length > 0) {
+  } else if (!resource && !destination.resourceOptional && destination.bindingKinds.length > 0) {
     addPageDiagnostic(runtime, {
       code,
       fieldPath: `${fieldPath}.resource`,
@@ -56,20 +61,20 @@ const validateResourceInput = (
       record,
     });
   }
-  if (open && destination.cardinality !== "many") {
+  if (open && !destination.acceptsOpenIntent) {
     addPageDiagnostic(runtime, {
       code,
       fieldPath: `${fieldPath}.open`,
       failedReference: open,
-      message: `Open intent applies only to a many-cardinality ${targetKind} destination`,
+      message: `The ${targetKind} destination does not open each resource in its own tab, so it accepts no open intent`,
       record,
     });
   }
 };
 
-const slotDestination = (slot: Pick<RuntimePageSlot, "item">): Destination => ({
-  bindingKinds: slot.item.kind === "binding" ? slot.item.binding.kinds.map((kind) => kind.id) : [],
-  cardinality: slot.item.kind === "binding" ? slot.item.binding.cardinality : "one",
+const placementDestination = ({ item }: Pick<PlacementContribution, "item">): Destination => ({
+  bindingKinds: item.kind === "binding" ? item.binding.kinds.map((kind) => kind.id) : [],
+  acceptsOpenIntent: item.kind === "binding",
 });
 
 const hostPages = new Map(Object.values(workbenchPageDefinitions).map((definition) => [definition.ref.id, definition]));
@@ -95,7 +100,8 @@ const resolvePageDestination = (
     }
     return {
       bindingKinds: definition.primary.resourceKinds,
-      cardinality: definition.primary.cardinality,
+      // Main ignores the choice between a preview and a pinned tab. A page opened in a panel uses it.
+      acceptsOpenIntent: true,
     } satisfies Destination;
   }
   if (owner !== record.extensionId) return undefined;
@@ -110,17 +116,11 @@ const resolvePageDestination = (
     });
     return undefined;
   }
-  const main = page.contribution.main;
-  let cardinality: Destination["cardinality"] = "one";
-  if (main.kind === "view") cardinality = main.cardinality;
-  else if (main.kind === "panels" && main.landing && typeof main.landing !== "string") {
-    const id = normalizedRefId(main.landing, page.extensionId);
-    const item = runtime.placements.find((placement) => placement.id === id)?.contribution.item;
-    if (item?.kind === "binding") cardinality = item.binding.cardinality;
-  }
+  const { main } = page.contribution;
   return {
     bindingKinds: page.contribution.resource?.kinds.map((kind) => kind.id) ?? [],
-    cardinality,
+    acceptsOpenIntent: true,
+    resourceOptional: Boolean(target.tab) || (main.kind === "view" && Boolean(main.empty)),
   } satisfies Destination;
 };
 
@@ -166,75 +166,38 @@ const resolvePlacementDestination = (
   target: NavigationTargetPanel,
   fieldPath: string,
 ) => {
-  if (target.panel.kind === "page-slot") {
-    const panel = target.panel;
-    const owner = panel.page.extensionId ?? record.extensionId;
-    if (owner !== record.extensionId) return undefined;
-    const replacement = runtime.placements.find(
-      (placement) =>
-        placement.extensionId === record.extensionId &&
-        placement.contribution.replaces?.some(
-          (previous) =>
-            previous.id === panel.id &&
-            normalizedRefId(previous.page, placement.extensionId) === normalizedRefId(panel.page, record.extensionId),
-        ),
-    );
-    if (replacement) return slotDestination(replacement.contribution);
-    const page = runtime.pages.find((candidate) => candidate.id === normalizedRefId(panel.page, record.extensionId));
-    const slot = page?.contribution.slots.find((candidate) => candidate.id === panel.id);
-    if (!slot) {
-      addPageDiagnostic(runtime, {
-        code: "extension_panel_target_invalid",
-        fieldPath: `${fieldPath}.panel`,
-        failedReference: panel.id,
-        message: `Unknown auxiliary page slot "${panel.id}"`,
-        record,
-      });
-      return undefined;
-    }
-    return slotDestination(slot);
-  }
-
-  const owner = target.panel.extensionId ?? record.extensionId;
+  const panel = target.panel as PlacementRef;
+  const owner = panel.extensionId ?? record.extensionId;
   if (owner === "pstdio") {
-    const definition = hostPanels.get(target.panel.id);
+    const definition = hostPanels.get(panel.id);
     if (!definition) {
       addPageDiagnostic(runtime, {
         code: "extension_panel_target_invalid",
         fieldPath: `${fieldPath}.panel`,
-        failedReference: target.panel.id,
-        message: `Unknown host panel "${target.panel.id}"`,
+        failedReference: panel.id,
+        message: `Unknown host panel "${panel.id}"`,
         record,
       });
       return undefined;
     }
     return {
       bindingKinds: definition.resourceKinds,
-      cardinality: definition.cardinality,
+      acceptsOpenIntent: true,
     } satisfies Destination;
   }
   if (owner !== record.extensionId) return undefined;
-  const placement = runtime.placements.find(
-    (candidate) => candidate.id === normalizedRefId(target.panel, record.extensionId),
-  );
+  const placement = runtime.placements.find((candidate) => candidate.id === normalizedRefId(panel, record.extensionId));
   if (!placement) {
     addPageDiagnostic(runtime, {
       code: "extension_panel_target_invalid",
       fieldPath: `${fieldPath}.panel`,
-      failedReference: target.panel.id,
-      message: `Unknown mode placement "${target.panel.id}"`,
+      failedReference: panel.id,
+      message: `Unknown mode placement "${panel.id}"`,
       record,
     });
     return undefined;
   }
-  if (placement.contribution.item.kind === "view") {
-    return { bindingKinds: [], cardinality: "one" } satisfies Destination;
-  }
-  const resourceKinds = placement.contribution.item.binding.kinds;
-  return {
-    bindingKinds: resourceKinds.map((kind) => kind.id),
-    cardinality: placement.contribution.item.binding.cardinality ?? "one",
-  } satisfies Destination;
+  return placementDestination(placement.contribution);
 };
 
 const validatePanelTarget = (
@@ -293,9 +256,7 @@ export const isRuntimeNavigationTargetAvailable = (runtime: Accumulator, target:
   if (target.kind === "compound")
     return target.targets.every((item) => isRuntimeNavigationTargetAvailable(runtime, item));
   if (target.kind !== "page" && target.kind !== "panel") return false;
-  let extensionId: string | undefined;
-  if (target.kind === "page") extensionId = target.page.extensionId;
-  else extensionId = target.panel.kind === "placement" ? target.panel.extensionId : target.panel.page.extensionId;
+  const { extensionId } = target.kind === "page" ? target.page : (target.panel as PlacementRef);
   if (!extensionId) return false;
   const checking = { ...runtime, diagnostics: [] };
   const record = { id: "resource-resolution", localId: "resource-resolution", extensionId, sourcePath: "" };

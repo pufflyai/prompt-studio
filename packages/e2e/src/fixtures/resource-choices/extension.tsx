@@ -44,8 +44,7 @@ const home = definePage({
   title: "Instances",
   path: "resource-choices-home",
   mode: workbenchModes.project,
-  main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: view.ref,
 });
 const page = definePage({
   id: "instance",
@@ -54,8 +53,7 @@ const page = definePage({
   mode: workbenchModes.project,
   parent: home.ref,
   resource: { kinds: [kind.ref] },
-  main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: view.ref,
 });
 export default defineExtension({
   commands: [choices, run],

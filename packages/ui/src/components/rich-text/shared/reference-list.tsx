@@ -12,6 +12,7 @@ import { useTypeaheadScope } from "./use-typeahead-scope";
 
 interface ReferenceListProps {
   anchor: RefObject<HTMLElement | null>;
+  pickRef: RefObject<"hidden" | (() => void) | undefined>;
   options: ReferenceOption[];
   pending: boolean;
   more?: () => void;
@@ -21,7 +22,7 @@ interface ReferenceListProps {
 }
 
 export const ReferenceList = (props: ReferenceListProps) => {
-  const { anchor, options, pending, more, selectedIndex, onSelect, onHighlight } = props;
+  const { anchor, pickRef, options, pending, more, selectedIndex, onSelect, onHighlight } = props;
   const [editor] = useLexicalComposerContext();
   const menu = useComposerMenuPosition();
   const active = useTypeaheadScope(anchor);
@@ -47,6 +48,15 @@ export const ReferenceList = (props: ReferenceListProps) => {
   }, [anchor]);
 
   const highlighted = options[selectedIndex ?? -1];
+  useLayoutEffect(() => {
+    pickRef.current = highlighted && !pending ? () => onSelect(highlighted) : undefined;
+  }, [highlighted, onSelect, pending, pickRef]);
+  useLayoutEffect(
+    () => () => {
+      pickRef.current = "hidden";
+    },
+    [pickRef],
+  );
   const last = useRef<{ options: ReferenceOption[]; highlighted?: ReferenceOption }>(undefined);
   useLayoutEffect(() => {
     // Another page may insert rows before a highlighted result in a later group.

@@ -1,23 +1,12 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
-import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import { folderProjectInput } from "../helpers/folder-project";
-import { uiOrigin } from "../ui-server";
+import { createFixtureProject } from "./helpers/fixture-project";
 
-const repoRoot = resolve(import.meta.dirname, "../../../..");
-let cleanup: { sourcePath: string; projectId?: string } | undefined;
+let project: Awaited<ReturnType<typeof createFixtureProject>> | undefined;
 
-test.afterEach(async ({ request }) => {
-  const owned = cleanup;
-  cleanup = undefined;
-  if (!owned) return;
-  try {
-    if (owned.projectId) expect((await request.delete(`${uiOrigin}/v1/projects/${owned.projectId}`)).ok()).toBe(true);
-  } finally {
-    rmSync(owned.sourcePath, { force: true, recursive: true });
-  }
+test.afterEach(async () => {
+  const owned = project;
+  project = undefined;
+  await owned?.remove();
 });
 
 // Risk: a composed view loses a control, or a popover opens without its title and actions.
@@ -25,63 +14,12 @@ test("a composed view shows its toolbar, page button, panel, resource action and
   page,
   request,
 }, testInfo) => {
-  const parent = join(repoRoot, "__test-tmp__");
-  mkdirSync(parent, { recursive: true });
-  const sourcePath = mkdtempSync(join(parent, "composed-views-"));
-  cleanup = { sourcePath };
-  execFileSync("bun", [
-    "build",
-    join(import.meta.dirname, "../fixtures/composed-views/extension.tsx"),
-    "--target=bun",
-    "--outfile",
-    join(sourcePath, "extension.ts"),
-  ]);
-  writeFileSync(
-    join(sourcePath, "package.json"),
-    JSON.stringify({
-      name: "composed-views",
-      publisher: "e2e",
-      version: "0.1.0",
-      main: "extension.ts",
-      type: "module",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
-    }),
-  );
-  const projectPath = join(sourcePath, "project");
-  mkdirSync(projectPath);
-  const project = await request.post(`${uiOrigin}/v1/projects`, {
-    data: folderProjectInput({ name: "Composed views" }, projectPath),
-  });
-  expect(project.ok(), await project.text()).toBe(true);
-  const projectId = (await project.json()).id as string;
-  cleanup.projectId = projectId;
-  const enabled = await request.post(
-    `${uiOrigin}/v1/projects/${projectId}/extensions/installed/composed-views/enable`,
-    {
-      data: {
-        displayName: "Composed views",
-        extensionId: "e2e.composed-views",
-        manifest: { id: "e2e.composed-views", name: "composed-views" },
-        name: "composed-views",
-        sourceHash: "composed-views",
-        sourceKind: "local_path",
-        sourcePath,
-        sourceRef: null,
-        version: "0.1.0",
-      },
-    },
-  );
-  expect(enabled.ok(), await enabled.text()).toBe(true);
-  await page.addInitScript((id) => {
-    localStorage.setItem("onboarding-complete", "true");
-    localStorage.setItem("dashboard-wb2:selected-project:global", id);
-  }, projectId);
-
+  project = await createFixtureProject(page, request, "composed-views");
   const ran = (command: string) =>
     page.waitForResponse((response) =>
       new URL(response.url()).pathname.endsWith(`/e2e.composed-views.command.${command}/execute`),
     );
-  await page.goto(`/projects/${projectId}/extensions/e2e.composed-views/parcels`);
+  await page.goto(`${project.extensionPath}/parcels`);
   const row = page.getByText("Blue parcel", { exact: true });
   await expect(row).toBeVisible();
   const added = ran("add");

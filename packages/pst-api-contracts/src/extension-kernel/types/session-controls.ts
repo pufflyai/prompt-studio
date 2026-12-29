@@ -75,6 +75,17 @@ export interface ExtensionSessionControlsApi {
     harness: ExtensionHarnessInput;
     workspaceId?: string;
   }): Promise<HarnessCommandState & { harnessId: string }>;
+  /**
+   * Ask a model for a short text without creating a session. The model has no tools or project files.
+   * Rejects when the harness cannot do this; pickers can require it with `requires: "text-generation"`.
+   */
+  generateText(input: {
+    harness: ExtensionHarnessInput;
+    system?: string;
+    prompt: string;
+    /** Default 60 seconds, at most 5 minutes. */
+    timeoutMs?: number;
+  }): Promise<{ text: string }>;
   getHarnessCommands(sessionId: string): Promise<HarnessCommandState & { harnessId: string }>;
   invokeHarnessOperation(
     sessionId: string,

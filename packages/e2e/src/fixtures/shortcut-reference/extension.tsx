@@ -4,6 +4,7 @@ import {
   defineKeybinding,
   defineNavigationItem,
   definePage,
+  definePlacement,
   defineView,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
@@ -47,13 +48,19 @@ const page = definePage({
   title: "Shortcut reference page",
   path: "reference",
   mode: workbenchModes.project,
-  main: { kind: "view", view: view.ref, cardinality: "one" },
-  slots: [{ id: "inspector", region: "side", item: { kind: "view", view: inspector.ref, presence: "closed" } }],
+  view: view.ref,
+});
+const inspectorPanel = definePlacement({
+  id: "inspector",
+  mode: workbenchModes.project,
+  region: "side",
+  item: { kind: "view", view: inspector.ref, presence: "closed" },
 });
 export default defineExtension({
   commands: [command, unassigned, archive],
   views: [view, inspector, board],
   pages: [page],
+  placements: [inspectorPanel],
   navigationItems: [
     defineNavigationItem({
       id: "reference",
@@ -70,7 +77,7 @@ export default defineExtension({
       action: { kind: "command", target: { command: command.ref } },
     }),
     defineKeybinding({ id: "page", key: "alt+shift+j", action: { kind: "page", page: page.ref } }),
-    defineKeybinding({ id: "panel", key: "alt+shift+q", action: { kind: "panel", panel: page.panels.inspector! } }),
+    defineKeybinding({ id: "panel", key: "alt+shift+q", action: { kind: "panel", panel: inspectorPanel.ref } }),
     defineKeybinding({
       id: "compound",
       key: "alt+shift+y",
@@ -78,7 +85,7 @@ export default defineExtension({
         kind: "compound",
         targets: [
           { kind: "page", page: page.ref },
-          { kind: "panel", panel: page.panels.inspector! },
+          { kind: "panel", panel: inspectorPanel.ref },
         ],
       },
     }),

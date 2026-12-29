@@ -4,7 +4,7 @@ import { navigationTargetSchema } from "./navigation-target-metadata";
 import { pageParamDefinitionsSchema } from "./page-params-schema";
 import { createPagePlaceholderBreadcrumbSchema } from "./page-placeholder-schema";
 import { workbenchPlacementPresentationSchema } from "./placement-metadata";
-import { placementItemSchema, resourceConstraintSchema } from "./resource-binding-metadata";
+import { pageSlotItemSchema, resourceConstraintSchema } from "./resource-binding-metadata";
 import { modeRefSchema, pageRefSchema, placementRefSchema, viewRefSchema } from "./workbench-refs-metadata";
 
 export { pageRefSchema, pageSlotRefSchema, panelRefSchema, placementRefSchema } from "./workbench-refs-metadata";
@@ -47,7 +47,7 @@ const slotSchema = workbenchPlacementPresentationSchema
     addableIn: z.array(z.enum(["main", "secondary", "side"])).optional(),
     movableTo: z.array(z.enum(["main", "secondary", "side"])).optional(),
     order: z.number().optional(),
-    item: placementItemSchema,
+    item: pageSlotItemSchema,
     openOn: z.literal("page-resource").optional(),
   })
   .strict();

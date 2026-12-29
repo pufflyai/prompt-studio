@@ -1,5 +1,5 @@
 import { Action, Controls, File, Table } from "./components";
-import { defineMode, definePage } from "./define-contribution";
+import { defineMode, definePlacement } from "./define-contribution";
 import type { GuestHost } from "./define-extension-view";
 import { defineView } from "./define-view";
 
@@ -23,21 +23,13 @@ defineView({
   body: { kind: "kanban", query: () => ({ rows: [] }) },
 });
 
-definePage({
+definePlacement({
   id: "typo",
-  title: "Typo",
-  path: "typo",
   mode: { kind: "mode", id: "review" },
-  main: { kind: "panels", empty: { kind: "view", id: "empty" } },
-  slots: [
-    {
-      id: "inspector",
-      region: "side",
-      item: { kind: "view", view: { kind: "view", id: "inspector" }, presence: "open" },
-      // @ts-expect-error The supported option is mountStrategy.
-      mountStrategyy: "keep-alive",
-    },
-  ],
+  region: "side",
+  item: { kind: "view", view: { kind: "view", id: "inspector" }, presence: "open" },
+  // @ts-expect-error The supported option is mountStrategy.
+  mountStrategyy: "keep-alive",
 });
 
 defineMode({

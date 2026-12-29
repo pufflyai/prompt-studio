@@ -40,8 +40,7 @@ const recipesPage = definePage({
   title: "Recipes",
   path: "recipes",
   mode: workbenchModes.project,
-  main: { kind: "panels", empty: recipeView.ref },
-  slots: [],
+  view: recipeView.ref,
 });
 
 // A child page keeps the Recipes level open through its declared parent.
@@ -52,8 +51,7 @@ const recipePage = definePage({
   mode: workbenchModes.project,
   parent: recipesPage.ref,
   resource: { kinds: [recipe.ref] },
-  main: { kind: "view", view: recipeView.ref, cardinality: "one" },
-  slots: [],
+  view: recipeView.ref,
 });
 
 const recipeList = defineView({

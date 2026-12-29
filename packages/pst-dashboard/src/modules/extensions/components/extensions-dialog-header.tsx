@@ -16,7 +16,9 @@ export const ExtensionsDialogHeader = ({ children }: { children: ReactNode }) =>
 
 // Settings and Keyboard shortcuts temporarily unmount the detail. A new
 // selection has a fresh resource, so it starts on Back again.
-export const DetailContext = createContext<{ link?: string; returnToShortcuts?: boolean }>({});
+export const DetailContext = createContext<{ link?: string; rememberManage?: () => void; returnToShortcuts?: boolean }>(
+  {},
+);
 const returnActions = new WeakMap<ResourceRef, string>();
 
 export const ExtensionsDetailLayout = ({
@@ -64,7 +66,13 @@ export const ExtensionsDetailLayout = ({
       </HStack>
       <Box flex="1" minH="0">
         <DetailContext.Provider
-          value={{ link, returnToShortcuts: !!resource && returnActions.get(resource) === "shortcuts" }}
+          value={{
+            link,
+            rememberManage: () => {
+              if (resource) returnActions.set(resource, "manage");
+            },
+            returnToShortcuts: !!resource && returnActions.get(resource) === "shortcuts",
+          }}
         >
           {children}
         </DetailContext.Provider>

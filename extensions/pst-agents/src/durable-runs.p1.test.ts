@@ -5,7 +5,7 @@ import { activityList, activityOpen, activitySubmit } from "./agent-ui";
 import { runsStop } from "./history-commands";
 import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
-import { routineFixture } from "./routine.test-fixture";
+import { plannerActivity, routineFixture } from "./routine.test-fixture";
 import { routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, reconcileRoutine } from "./routines";
 import { replyTarget } from "./run-thread";
@@ -192,7 +192,7 @@ test("Activity replies reuse the thread session and workspace", async () => {
   await expect(activitySubmit.run(f.ctx, { ...input, threadId: "other-thread" })).rejects.toThrow();
 });
 
-test("Activity shows only the final answer and actions for that request", async () => {
+test("Activity shows the final answer and all Planner changes for the session", async () => {
   const f = await routineFixture();
   await f.ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(f.ctx, {
@@ -241,7 +241,7 @@ test("Activity shows only the final answer and actions for that request", async 
   const { items } = await activityList.run(f.ctx, { agentId: f.agent.id });
   expect(items[0]).toMatchObject({
     answer: { text: "The ticket is active." },
-    actions: [{ id: "actual", summary: "Moved PS-148 from Todo to Active" }],
+    actions: [{ id: "other" }, { id: "actual", summary: "Moved PS-148 from Todo to Active" }],
   });
 });
 
@@ -497,7 +497,9 @@ test.each([
   receipt!.assistantMessageIds.push("answer");
   expect((await reconcileRoutine(ctx, routine.id, true)).active).toBe(false);
   ctx.sessions.getConversation = async () => ({ session, messages: [] });
+  ctx.sessions.listActivity = async (id) => plannerActivity(id);
   expect(await read()).toMatchObject({
+    actions: [{ id: "change" }],
     isAutomated: true,
     markdown: "",
     opening: { text: "Checking…" },
@@ -778,7 +780,6 @@ test("Activity shares a long checkpoint across turns and refreshes until the ses
       const id = receipt.assistantMessageIds[0]!;
       expect(items.find((item) => item.id === (receipt === a ? first.id : second.id))).toMatchObject({
         answer: { text: id + version, truncated: receipt === b },
-        actions: [{ id: receipt.requestId }],
       });
     }
   };
@@ -790,7 +791,7 @@ test("Activity shares a long checkpoint across turns and refreshes until the ses
     deferAnswers: true,
   });
   expect(scoped.items.map((item) => item.id)).toEqual([second.id]);
-  expect(fast.items.map((item) => item.actions.length)).toEqual([1, 1]);
+  expect(fast.items.flatMap((item) => item.actions.map((action) => action.id))).toEqual([a.requestId, b.requestId]);
   expect(fast.items.every((item) => item.answerPending)).toBe(true);
   expect([starts, conversations]).toEqual([0, 0]);
   const replies = await activityAnswers.run(ctx, { agentId: agent.id, ids: [first.id, second.id] });

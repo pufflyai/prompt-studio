@@ -1,7 +1,6 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
 import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { AlertMessage } from "@pstdio/ui";
-import { SlidersHorizontal } from "lucide-react";
 import type { AgentInfo } from "pst-api-contracts";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +15,7 @@ import { ExtensionDetailControls } from "./extension-detail-controls";
 import { ExtensionDetailHeader } from "./extension-detail-header";
 import { ExtensionDetailHealth } from "./extension-detail-health";
 import { ExtensionHealthPopover } from "./extension-health-popover";
+import { ExtensionInfo } from "./extension-info";
 import { ExtensionManagementNotice } from "./extension-management-notice";
 import { ProjectAccess, SourceDetails } from "./extension-source";
 import { InstallationMenu } from "./installation-menu";
@@ -25,6 +25,7 @@ export interface ExtensionDetailProps {
   projectId?: string;
   workbench?: WorkbenchCore;
   extension: ProjectExtensionInstance;
+  releasedAt?: string | null;
   metadata: DashboardExtensionMetadata | undefined;
   diagnostics: ExtensionDiagnostic[];
   unavailableHarnesses?: AgentInfo[];
@@ -51,6 +52,7 @@ export interface ExtensionDetailProps {
 export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const {
     extension,
+    releasedAt,
     projectId,
     metadata,
     diagnostics,
@@ -97,18 +99,6 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
               onUpgrade={onUpgrade}
             />
           )}
-          {onConfigure && !failed && (
-            <Button
-              data-extension-action="configure"
-              size="sm"
-              variant="outline"
-              onClick={onConfigure}
-              disabled={changingSource}
-            >
-              <SlidersHorizontal size={12} />
-              {t("projectSettings.extensionsPanel.detail.configure")}
-            </Button>
-          )}
           <ExtensionDetailControls
             extension={extension}
             upgradeAction={upgradeAction}
@@ -123,6 +113,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
             showReload={showReload}
           />
           <InstallationMenu
+            onConfigure={failed ? undefined : onConfigure}
             disabled={changingSource}
             restricted={Boolean(extension.sourceRestriction)}
             exporting={props.exporting}
@@ -170,6 +161,13 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
             </AlertMessage>
           )}
         </Stack>
+        <ExtensionInfo
+          author={extension.author}
+          linkedFolder={extension.linkedFolder}
+          scope={extension.scope}
+          enabled={extension.enabled}
+          releasedAt={extension.visibility === "public" && extension.version ? releasedAt : undefined}
+        />
         <ProjectAccess
           metadata={metadata}
           extensionId={extension.extensionId}
@@ -184,7 +182,6 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
 
         <SourceDetails
           extensionId={extension.extensionId}
-          scope={extension.scope}
           registry={extension.visibility === "public" ? props.registry : undefined}
           linkedFolder={extension.linkedFolder}
           folder={extension.sourcePath}

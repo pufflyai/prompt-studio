@@ -62,6 +62,15 @@ export const getProjectExtensionQueries = (projectId: string | undefined, input:
         dependency,
         read: (signal) => client.contributions(projectId!, instanceId!, { signal }),
       }),
+    // The version keys the read, so an upgrade or reload never shows the previous release's date.
+    release: (instanceId?: string, version?: string | null) =>
+      queries.query({
+        id: "extensions.release",
+        params: [instanceId ?? null, version ?? null],
+        dependsOn,
+        dependency,
+        read: (signal) => client.release(projectId!, instanceId!, { signal }),
+      }),
     marketplace: (installName?: string) =>
       queries.query({
         id: "extensions.marketplace",

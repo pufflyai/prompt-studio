@@ -18,7 +18,6 @@ const registerReader = (w: ReturnType<typeof createWorkbench>, id = "reader") =>
       binding: {
         view: { kind: "view", id: "reader" },
         kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "record" }],
-        cardinality: "many",
       },
     },
   });
@@ -51,8 +50,7 @@ const fixture = async (second = false) => {
     ref: viewerPage("other"),
     path: "other",
     modeId: "project",
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "browser" } },
-    slots: [],
+    view: { kind: "view", id: "browser" },
   });
   w.pageLocations.setProject("project");
   w.pageLocations.navigate({ kind: "page", page: viewerPage("other") });

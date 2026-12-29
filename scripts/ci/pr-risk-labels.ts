@@ -20,7 +20,7 @@ export interface PullRequestFile {
 }
 
 interface PolicyApi {
-  setLargeChange: (enabled: boolean) => Promise<unknown>;
+  setLabel: (name: string, enabled: boolean) => Promise<unknown>;
   readPull: () => Promise<PullRequest>;
   publish: (sha: string, status: Status) => Promise<unknown>;
   readChangedFiles: () => Promise<PullRequestFile[]>;
@@ -149,7 +149,9 @@ export async function finish(
       throw new Error("Missing or invalid PR additions");
     const large = current.additions >= 8000;
     const sizeChanged = large !== currentLabels.has("large-change");
-    if (sizeChanged) await api.setLargeChange(large);
+    if (sizeChanged) await api.setLabel("large-change", large);
+    // The labeler knows only file paths. A fix does not wait for a person to look at it.
+    if (currentLabels.has("bug") && labels.delete("visual-change")) await api.setLabel("visual-change", false);
 
     status = { state: "success", description: "SDK and extension changes are separate" };
     const mixed = labels.has("sdk") && labels.has("extensions");
@@ -201,10 +203,10 @@ export function createApi(options: ApiOptions) {
     return response.json();
   }
   return {
-    setLargeChange: (enabled: boolean) =>
+    setLabel: (name: string, enabled: boolean) =>
       enabled
-        ? request(`issues/${pullNumber}/labels`, { labels: ["large-change"] })
-        : request(`issues/${pullNumber}/labels/large-change`, undefined, "DELETE"),
+        ? request(`issues/${pullNumber}/labels`, { labels: [name] })
+        : request(`issues/${pullNumber}/labels/${name}`, undefined, "DELETE"),
     readPull: async () => (await request(`pulls/${pullNumber}`)) as PullRequest,
     readMergeBase: async (base: string, head: string) => {
       const comparison = await request(`compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);

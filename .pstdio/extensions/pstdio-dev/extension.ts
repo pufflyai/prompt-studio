@@ -5,9 +5,11 @@ import {
   defineSchedule,
   defineSkill,
   defineTheme,
+  extendResourceKind,
   l10n,
   packageAsset,
   params,
+  workbenchResourceKinds,
 } from "@pstdio/sdk/extensions";
 import { repairRemovedCommand, repairRemovedSchedule } from "./merge-queue-repair";
 import { repairDryRunCommand, repairDryRunSchedule } from "./release-dry-run-repair";
@@ -32,6 +34,7 @@ import {
   isolatedPreviewResourceView,
 } from "./src/preview-resource-view";
 import { healthSync, releaseCommands } from "./src/releases/commands";
+import { reviewCommands } from "./src/reviews/commands";
 import { tourCommand } from "./src/tour/commands";
 
 const hasTour = Boolean(process.env.PSTDIO_PREVIEW_TOUR);
@@ -105,13 +108,24 @@ export default defineExtension({
     ...Object.values(benchmarkCommands),
     ...Object.values(releaseCommands),
     ...Object.values(diagnosticsCommands),
+    ...Object.values(reviewCommands),
     ...insightsCommands,
     ...(hasTour ? [tourCommand] : []),
     repairRemovedCommand,
     repairDryRunCommand,
   ],
-  resourceKinds: [isolatedPreviewResource],
-  views: [...views(openInVscodeCommand.ref), isolatedPreviewResourceView],
+  resourceKinds: [
+    isolatedPreviewResource,
+    extendResourceKind({
+      kind: workbenchResourceKinds.workspace,
+      actions: [
+        { command: openInVscodeCommand.ref, label: "Open in VS Code", icon: "code" },
+        { command: openInIsolationCommand.ref, label: "Open in isolation", icon: "container" },
+        { command: stopIsolationCommand.ref, label: "Stop isolation", icon: "square" },
+      ],
+    }),
+  ],
+  views: [...views, isolatedPreviewResourceView],
   pages: [...pages, isolatedPreviewResourcePage],
   statusBarItems,
   hooks: [cleanupDeletedPreview, cleanupRemovedPreview, recoverPreviewCleanup],
@@ -191,6 +205,11 @@ export default defineExtension({
       id: "analyze-agent-sessions",
       title: "Analyze agent sessions",
       source: packageAsset("./skills/analyze-agent-sessions", import.meta.url),
+    }),
+    defineSkill({
+      id: "hand-off-review",
+      title: "Hand off a review",
+      source: packageAsset("./skills/hand-off-review", import.meta.url),
     }),
     defineSkill({
       id: "restore-repository",

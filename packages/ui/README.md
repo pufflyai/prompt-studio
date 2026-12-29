@@ -38,7 +38,9 @@ Import `LazyMarkdownEditor` from `@pstdio/ui/lazy-markdown-editor` when a host r
 an editor before opening a document. This entry loads the editor when mounted; the
 `./rich-text` entry also exports the eager editor and its supporting tools. Import
 `ChatSkeleton` from `@pstdio/ui/chat-skeleton` to show a session loading state
-without loading the conversation and editor implementation. Hosts that register
+without loading the conversation and editor implementation. `DataTableSkeleton` from
+`@pstdio/ui/data-table-skeleton` and `KanbanRendererSkeleton` from
+`@pstdio/ui/kanban-skeleton` do the same for tables, boards and lists. Hosts that register
 link handlers at startup can import `parseChatLink` and `isGuessedChatLink` from
 `@pstdio/ui/chat-links` before mounting a conversation.
 

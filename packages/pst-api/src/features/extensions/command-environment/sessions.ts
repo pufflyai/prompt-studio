@@ -12,6 +12,7 @@ import { type CommandRunnerEnvironment, createReadBoundary } from "pst-extension
 import { readSessionExit } from "../../../services/session-exit";
 import { getDraftHarnessCommands } from "../../sessions/draft-harness-commands";
 import { toExtensionSessionDetails } from "../../sessions/extension-session";
+import { generateText } from "../../sessions/generate-text";
 import { pendingQueuedRequests } from "../../sessions/pending-queued-requests";
 import { queryExtensionSessions } from "../../sessions/query-sessions";
 import { combineQueuedRequests, updateQueuedRequest } from "../../sessions/queued-request-operations";
@@ -55,6 +56,7 @@ export const createSessionsApi = (
         }),
       );
     },
+    generateText: (request) => read(() => generateText(deps, input.projectId, request, input.signal)),
     stop: async (id) => {
       input.signal?.throwIfAborted();
       if (await remote(id, { type: "session.interrupt", id }, sessionDetailsSchema)) return;

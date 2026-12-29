@@ -3,7 +3,6 @@ import type {
   NavigationTarget,
   NavigationTargetPage,
   PageContribution,
-  PlacementItem,
   PlacementPresentation,
 } from "@pstdio/sdk/extensions";
 import type { LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
@@ -51,18 +50,6 @@ export const previewNavigationTarget = (target: NavigationTarget): MetadataTarge
     ),
   };
 };
-const previewItem = (item: PlacementItem): MetadataPage["slots"][number]["item"] =>
-  item.kind === "view"
-    ? { ...item, view: previewRef(item.view) }
-    : {
-        kind: "binding",
-        binding: {
-          ...item.binding,
-          kinds: item.binding.kinds.map(previewRef),
-          view: previewRef(item.binding.view),
-          add: item.binding.add ? previewNavigationTarget(item.binding.add) : undefined,
-        },
-      };
 const previewEmpty = (empty: LegacyPagePlaceholder | undefined) => {
   if (!empty) return undefined;
   if (!("view" in empty)) return previewRef(empty);
@@ -93,19 +80,12 @@ export const previewPage = (
   title: page.title,
   icon: page.icon,
   path: page.path,
-  regionSettings: page.regionSettings,
   mode: previewRef(page.mode),
   parent: page.parent ? previewRef(page.parent) : undefined,
   resource: page.resource ? { kinds: page.resource.kinds.map(previewRef) } : undefined,
   panelView: page.panelView ? previewRef(page.panelView) : undefined,
   main: previewMain(page.main, tab, page.id),
-  slots: page.slots.map((slot) => ({
-    ...slot,
-    addableIn: slot.addableIn ? [...slot.addableIn] : undefined,
-    movableTo: slot.movableTo ? [...slot.movableTo] : undefined,
-    item: previewItem(slot.item),
-    tab: tab(`${page.id}.${slot.id}`, slot.tab),
-  })),
+  slots: [],
 });
 const previewMain = (
   main: PageContribution["main"],
@@ -113,16 +93,11 @@ const previewMain = (
   pageId: string,
 ) => {
   if (main.kind === "group") return { ...main, default: previewRef(main.default) };
-  return main.kind === "panels"
-    ? {
-        ...main,
-        empty: previewEmpty(main.empty),
-        landing: main.landing && typeof main.landing !== "string" ? previewRef(main.landing) : main.landing,
-      }
-    : {
-        ...main,
-        view: previewRef(main.view),
-        empty: previewEmpty(main.empty),
-        tab: tab(`${pageId}.$main`, main.tab),
-      };
+  if (main.kind === "panels") throw new Error("Previews show pages with a view");
+  return {
+    ...main,
+    view: previewRef(main.view),
+    empty: previewEmpty(main.empty),
+    tab: tab(`${pageId}.$main`, main.tab),
+  };
 };

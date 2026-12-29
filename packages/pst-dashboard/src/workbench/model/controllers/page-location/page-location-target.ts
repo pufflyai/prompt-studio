@@ -7,5 +7,6 @@ export const pageLocationTarget = (location: PageLocation): NavigationTargetPage
   ...(location.section ? { section: location.section } : {}),
   ...(location.position ? { position: location.position } : {}),
   ...(location.params ? { params: location.params } : {}),
+  ...(location.tab ? { tab: location.tab } : {}),
   ...(location.parent ? { parent: pageLocationTarget(location.parent) } : {}),
 });

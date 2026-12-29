@@ -141,7 +141,6 @@ test("webview command results replace the captured caller and return the success
     item: {
       kind: "binding",
       binding: {
-        cardinality: "one",
         view: { kind: "view", id: "record" },
         kinds: [{ kind: "resource-kind", extensionId: owner, id: "record" }],
       },
@@ -153,8 +152,6 @@ test("webview command results replace the captured caller and return the success
     ref: page,
     path: "",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page });
@@ -285,8 +282,7 @@ test("a retained webview can read in the background without starting a write or 
       title: id,
       path: id,
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "notes" }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id: "notes" },
     });
   const navigate = (id: string) => workbench.pageLocations.navigate({ kind: "page", page: page(id) });
   const projectId = "project";

@@ -6,7 +6,7 @@ import { blobOwner } from "./blobs";
 import type { connectRelay } from "./database";
 import { projectRetirements, syncBlobs, syncProjects } from "./document-schema";
 
-import { tryLockProject } from "./project-access";
+import { createProjectPace, tryLockProject } from "./project-access";
 
 const batchSize = 500;
 
@@ -17,6 +17,7 @@ const markProjectBlobs = async (
   cutoff: Date,
   signal?: AbortSignal,
 ) => {
+  const pace = createProjectPace();
   while (true) {
     let progress = 0;
     let after = { projectKey, blobId: "" };
@@ -41,6 +42,7 @@ const markProjectBlobs = async (
       );
       if (!page) return;
       progress += page.filter((row) => row.retire).length;
+      await pace();
       if (page.length < batchSize) break;
       after = page.at(-1)!;
     }
@@ -112,6 +114,7 @@ const dropRetiredBlobs = async (
   assets: ReturnType<typeof createRelayAssets>,
   signal?: AbortSignal,
 ) => {
+  const pace = createProjectPace();
   let projectKey = "";
   let blobId = "";
   while (true) {
@@ -153,6 +156,7 @@ const dropRetiredBlobs = async (
       );
       projectKey = blob.projectKey;
       blobId = blob.blobId;
+      await pace();
     }
     if (deleting.length < batchSize) return;
   }

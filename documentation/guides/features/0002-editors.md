@@ -6,13 +6,13 @@ An editor lets a tool open and change files or documents your way, such as a sto
 
 Prompt Studio has built-in editors for common files. A tool can reuse them for its own documents, or draw a custom editor for a format that needs one. Either way, the tool decides where the content is loaded from and where it is saved.
 
-Editors open as tabs. A tool can also keep a whole collection of open files, like a code editor: files open as tabs in Main, with tools such as a file tree in Side or Secondary.
+An editor opens in Main as a page. A tool can add panels beside its editor, such as a file tree.
 
 ## Use editors in Prompt Studio
 
 **Files** in the sidebar opens the project folder in the shared tree and editor. You can create, rename, move, and delete files and folders there, and save text with the editor's Save action or shortcut. This needs the Workspaces extension, which new projects turn on by default.
 
-Tools bring their own editors. Notes, for example, opens each note in a Markdown editor. A tool's editor follows the same tab rules as any other view: you can drag its tab to another panel, and reopening the same document reuses its open tab.
+Tools bring their own editors. Notes, for example, opens each note in a Markdown editor. You can move an open document to Side or Secondary to keep it beside your pages. Opening the same document again selects its open tab.
 
 ## Add an editor to your tool
 
@@ -28,7 +28,7 @@ When several views show the same Markdown text, a text source declared with `def
 
 For a format the built-in editors do not cover, such as a storyboard or a review screen, use a webview view (`kind: "webview"`) and draw the editor yourself.
 
-To build a workspace-style editor, give the page `main: { kind: "panels", empty: emptyView.ref }`. Put resource-bound editor slots in Main and tools in Side or Secondary. The empty view shows only while no editor is open.
+To build a workspace-style editor, give the page a file as its `resource` and show it with a `File` component. Put the file tree in a `Panel` beside it.
 
 Keep the tool's operations in commands, too, so that agents can change the same content without opening the editor.
 

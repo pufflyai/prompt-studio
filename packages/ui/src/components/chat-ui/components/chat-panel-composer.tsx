@@ -4,6 +4,7 @@ import type { PromptCommand } from "@/components/rich-text";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { ChatInputQuestionPrompt } from "./chat-input-question-prompt";
+import type { ChatQuoteTarget } from "./chat-quote";
 import type { ComposerDecision } from "./composer-decision";
 import type { QueuedFollowUp } from "./message-types";
 import { QueuedComposerInput } from "./queued-composer-input";
@@ -25,6 +26,7 @@ export interface ChatPanelComposerProps {
   attachmentList?: ReactNode;
   chatInputAutoFocus: boolean;
   chatInputPlaceholder: string;
+  suggestedReply?: string;
   chatInputQuestionPrompt?: ChatInputQuestionPrompt;
   keepDraftVisibleForQuestion?: boolean;
   questionSubmitDisabled?: boolean;
@@ -62,6 +64,8 @@ export interface ChatPanelComposerProps {
   streaming: boolean;
   workspaceHub?: ReactNode;
   workspaceActivityRef?: Ref<HTMLDivElement>;
+  /** Receives access to add quoted text to the draft. */
+  quoteRef?: Ref<ChatQuoteTarget>;
 }
 
 export interface ChatInputDraftSource {

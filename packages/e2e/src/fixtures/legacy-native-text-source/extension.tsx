@@ -62,8 +62,7 @@ const page = (target: typeof native) =>
     title: target.title,
     path: target.id,
     mode: workbenchModes.project,
-    main: { kind: "view", view: target.ref, cardinality: "one" },
-    slots: [],
+    view: target.ref,
   });
 
 export default defineExtension({

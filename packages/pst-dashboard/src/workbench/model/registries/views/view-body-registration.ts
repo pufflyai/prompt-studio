@@ -31,6 +31,11 @@ export const createWorkbenchViewBodyRegistration =
         registries.refreshRenderer(view.id, event),
       );
     }
+    if (body.kind === "tabs") {
+      return refreshable(registries.registerRenderer({ id: view.id, component: "tabs" }), (event) =>
+        registries.refreshRenderer(view.id, event),
+      );
+    }
     if (body.kind === "tree") {
       const { kind: _kind, ...definition } = body;
       return refreshable(

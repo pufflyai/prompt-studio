@@ -149,6 +149,7 @@ const openPageInProject = async (workbench: WorkbenchCore, url: URL, projectId: 
     page: page.ref,
     resource: destination.resource,
     section: destination.section,
+    tab: destination.tab,
     position: destination.position,
     params: destination.params,
   });
