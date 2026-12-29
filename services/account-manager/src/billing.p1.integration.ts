@@ -190,7 +190,7 @@ test("amounts come from the provider, and a new price does not change what a sub
   try {
     const alex = await person();
     const terms = { currency: "eur", interval: "month", taxIncluded: true } as const;
-    const lines = [{ kind: "seat", count: 1, amount: 700, total: 700 }];
+    const lines = [{ kind: "seat" as const, count: 1, amount: 700, total: 700 }];
     expect(await alex.status()).toEqual({ ...terms, state: "none", lines, total: 700 });
     await subscribe(alex);
     expect(await alex.status()).toEqual({
