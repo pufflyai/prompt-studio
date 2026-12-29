@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { restoreArtifactProjectionAdmission } from "../artifact-projection-admission";
 import { deserializeDatabaseError } from "../database-worker/protocol";
 import { attachConnection } from "./open";
 import type { Request, Response } from "./requests";
@@ -88,6 +89,8 @@ export async function openSqliteWorker(options: {
       { send: <T extends Request>(request: T) => call(request) as Promise<Response<T>> },
       dispose,
     );
+    await restoreArtifactProjectionAdmission(connection.db, path);
+    if (failure) throw failure;
     ready = true;
     return connection;
   } catch (error) {

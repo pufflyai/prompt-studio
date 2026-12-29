@@ -1,6 +1,6 @@
 export { and, eq, sql } from "drizzle-orm";
 export type { DbClient } from "./db/client";
-export type { DbOpenPhase } from "./db/connection.pglite";
+export type DbOpenPhase = "database_locked" | "database_opened";
 export { resolveDbPath } from "./db/paths";
 export { bundledSchemaVersion } from "./db/schema-version";
 export * from "./db/schemas.pg";

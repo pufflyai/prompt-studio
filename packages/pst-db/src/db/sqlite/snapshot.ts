@@ -86,8 +86,8 @@ async function transfer(tx: Transaction, db: Database, table: string) {
 }
 
 async function sequences(tx: Transaction, db: Database) {
-  const { rows } = await tx.query<{ relation: string; field: string; position: string | null }>(`
- SELECT c.relname AS relation,a.attname AS field,s.last_value::text AS position
+  const { rows } = await tx.query<{ relation: string; field: string; sequence: string }>(`
+ SELECT c.relname AS relation,a.attname AS field,s.sequencename AS sequence
  FROM pg_class c JOIN pg_attribute a ON c.oid=a.attrelid
  JOIN pg_sequences s ON pg_get_serial_sequence(quote_ident(c.relname),a.attname)='public.'||quote_ident(s.sequencename)
  WHERE c.relnamespace='public'::regnamespace AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped AND s.schemaname='public'`);
@@ -97,7 +97,14 @@ async function sequences(tx: Transaction, db: Database) {
     .flat();
   if (!isDeepStrictEqual(rows.map((row) => row.relation).sort(), expected.sort())) throw Error("Missing sequence");
   for (const row of rows) {
-    const next = row.position === null ? 0 : integer(row.position);
+    const {
+      rows: [state],
+    } = await tx.query<{ value: string; called: boolean }>(
+      `SELECT last_value::text AS value,is_called AS called FROM public.${quote(row.sequence)}`,
+    );
+    if (!state) throw Error("Missing sequence state");
+    const next = integer(state.value) - Number(!state.called);
+    if (next < 0) throw Error("Invalid sequence position");
     const largest = db.query(`SELECT max(${quote(row.field)}) FROM ${quote(row.relation)}`).values()[0]![0];
     if (largest !== null && next < Number(largest)) throw Error("Unsafe sequence position");
     db.run("DELETE FROM sqlite_sequence WHERE name=?", [row.relation]);

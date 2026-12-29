@@ -21,16 +21,10 @@ test("startup logs each step at the default level with the database worker", asy
     .map((line) => JSON.parse(line) as { event?: string; phase?: string; elapsedMs?: number })
     .filter((entry) => entry.event === "runtime.startup.phase");
 
-  expect(phases.slice(0, 5).map((entry) => entry.phase)).toEqual([
-    "database_locked",
-    "database_engine_loaded",
-    "database_opened",
-    "database_index_nodes",
-    "database_migrated",
-  ]);
+  expect(phases.slice(0, 2).map((entry) => entry.phase)).toEqual(["database_locked", "database_opened"]);
   expect(
     phases
-      .slice(5)
+      .slice(2)
       .map((entry) => entry.phase)
       .sort(),
   ).toEqual(["app_ready", "extensions_ready"]);

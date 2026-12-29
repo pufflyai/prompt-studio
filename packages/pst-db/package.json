@@ -45,6 +45,7 @@
     "pg": "^8.20.0",
     "pglite-previous": "npm:@electric-sql/pglite@0.3.16",
     "pst-benchmarks": "workspace:*",
+    "pst-storage": "workspace:*",
     "storage-scale-fixture": "workspace:*",
     "typescript": "6.0.2"
   },

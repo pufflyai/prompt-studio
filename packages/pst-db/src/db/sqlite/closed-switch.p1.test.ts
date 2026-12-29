@@ -5,6 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
+import { createFilesStorageService, resolveFileStoragePath } from "pst-storage";
 import { createDocumentStorageDBService } from "../../services/extension-storage/document-storage";
 import { createDb, type DbClient } from "../connection.pglite";
 import { openPglite } from "../open-pglite";
@@ -52,7 +53,7 @@ async function seed(path: string) {
  SELECT id,'laptop','sessions','s','{"title":"keep"}' FROM owners WHERE extension_id='example.records';
  INSERT INTO records(owner_id,record_id,deleted,value,revision)
  SELECT o.id,'row-'||i,false,to_jsonb('123'::text),'revision' FROM owners o CROSS JOIN generate_series(1,151) i WHERE extension_id='example.records';
- SELECT setval('owners_id_seq',500);`);
+ SELECT setval('owners_id_seq',501,false);`);
     const service = createDocumentStorageDBService(source.db);
     const records = service.open({ owner }).records;
     await records.commit(unsent);
@@ -192,6 +193,18 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     const file = (home: string) => join(home, "pstdio.db");
     await mkdir(source);
     await seed(file(source));
+    const uploads = createFilesStorageService(join(source, "storage"));
+    const data = Buffer.from("source");
+    const original = uploads.writeFile("p", "upload", data);
+    const before = await createDb({ path: file(source) });
+    try {
+      await before.pglite.query(
+        "INSERT INTO files(id,project_id,file_name,file_kind,storage_path,size_bytes,hash,created_at,updated_at) VALUES ('upload','p','saved.txt','text',$1,$2,$3,now(),now())",
+        [original, data.length, uploads.computeHash(data)],
+      );
+    } finally {
+      await before.close();
+    }
     await writeFile(join(source, "local-file"), "original");
     const out = join(root, "migration");
     const next = await migrateBackup("upgrade", source, out);
@@ -199,6 +212,14 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     const connection = await openWorker({ path: file(next) });
     try {
       await retry(connection.db);
+      const upload = (
+        await connection.db.execute<{ storage_path: string }>(sql`SELECT storage_path FROM files WHERE id='upload'`)
+      ).rows[0]!;
+      expect(upload.storage_path).toBe(resolveFileStoragePath(join(next, "storage"), "p", "upload"));
+      const updated = Buffer.from("edited");
+      uploads.writeFileAtPath(upload.storage_path, updated);
+      await connection.db.execute(sql`UPDATE files SET hash=${uploads.computeHash(updated)} WHERE id='upload'`);
+      expect(await readFile(original, "utf8")).toBe("source");
       await connection.db.execute(sql`UPDATE projects SET name='After'`);
       await connection.db.execute(sql`INSERT INTO owners(project_id,extension_id) VALUES('p','example.new')`);
       await rejects(migrateBackup("rollback", next, join(root, "active")), /Close/);
@@ -212,6 +233,11 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     const restored = await createDb({ path: file(legacy) });
     try {
       await retry(restored.db);
+      const path = (
+        await restored.pglite.query<{ storage_path: string }>("SELECT storage_path FROM files WHERE id='upload'")
+      ).rows[0]!.storage_path;
+      expect(path).toBe(resolveFileStoragePath(join(legacy, "storage"), "p", "upload"));
+      expect(await readFile(path, "utf8")).toBe("edited");
       expect((await restored.pglite.query("SELECT name FROM projects")).rows).toEqual([{ name: "After" }]);
       expect(
         (

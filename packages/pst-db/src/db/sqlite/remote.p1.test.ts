@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
+import { createArtifactFileProjectionsDBService } from "../../services/extension-storage/artifact-file-projections";
 import { createDocumentStorageDBService } from "../../services/extension-storage/document-storage";
 import { populateExtensionStorageFixture } from "../../services/extension-storage/extension-storage.fixture";
 import { createDb, openSqliteWorker } from "./remote";
@@ -138,5 +139,29 @@ test("repeated counts and empty pages reflect edits, other owners and rolled-bac
     await service.flushStatistics();
   } finally {
     await f.close();
+  }
+}, 30000);
+
+test("an unresolved archived mirror stays unavailable after SQLite startup", async () => {
+  const root = mkdtempSync(join(tmpdir(), "worker-"));
+  const path = join(root, "pstdio.db");
+  try {
+    const first = await createDb({ path });
+    await first.close();
+    const archive = `${path}-migration-exports`;
+    mkdirSync(archive);
+    writeFileSync(join(archive, "artifact_file_projection_roots.jsonl"), '{"projection_key":"unresolved"}\n');
+    const second = await createDb({ path });
+    try {
+      const mirrors = createArtifactFileProjectionsDBService(second.db);
+      await rejects(
+        async () => mirrors.open("unresolved", { workbenchId: "p", extensionId: "example.catalog" }).read(),
+        /owner needs repair/,
+      );
+    } finally {
+      await second.close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 }, 30000);

@@ -12,9 +12,9 @@ import { openFile } from "./open";
 import { restoreLegacy } from "./restore-legacy";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
-import { verifyReferences } from "./verify-references";
+import { relocateUploads, verifyReferences } from "./verify-references";
 
-async function upgrade(source: string, destination: string) {
+async function upgrade(source: string, destination: string, ready: string) {
   const legacy = await openPglite(source, pgliteIdentity);
   try {
     await legacy.waitReady;
@@ -24,6 +24,7 @@ async function upgrade(source: string, destination: string) {
       initialize(target);
       await copySnapshot(legacy, target);
       await verifyReferences(target, destination);
+      await relocateUploads(target, dirname(destination), ready);
     } finally {
       target.close(true);
     }
@@ -32,7 +33,7 @@ async function upgrade(source: string, destination: string) {
   }
 }
 
-async function rollback(source: string, destination: string) {
+async function rollback(source: string, destination: string, ready: string) {
   const { sqlite, dispose } = openFile({ path: source });
   try {
     if (
@@ -41,6 +42,7 @@ async function rollback(source: string, destination: string) {
     )
       throw Error("Invalid SQLite backup");
     await verifyReferences(sqlite, destination);
+    await relocateUploads(sqlite, dirname(destination), ready);
     const legacy = await openLegacy({ path: destination, deferCleanup: true });
     try {
       await restoreLegacy(sqlite, legacy.pglite);
@@ -65,6 +67,7 @@ export async function migrateBackup(direction: "upgrade" | "rollback", input: st
   const release = await lockBackup(backup);
   try {
     await mkdir(destination, { mode: 0o700 });
+    const ready = join(destination, "ready");
     const stage = join(destination, "staging");
     await mkdir(stage, { mode: 0o700 });
     const original = await inventory(backup, stage);
@@ -75,8 +78,8 @@ export async function migrateBackup(direction: "upgrade" | "rollback", input: st
     await rename(file, previous);
     for (const suffix of ["-wal", "-shm"])
       if (original.has(`pstdio.db${suffix}`)) await rename(file + suffix, previous + suffix);
-    if (direction === "upgrade") await upgrade(previous, file);
-    else await rollback(previous, file);
+    if (direction === "upgrade") await upgrade(previous, file, ready);
+    else await rollback(previous, file, ready);
     const check = await inventory(backup);
     if (!isDeepStrictEqual(original, check)) throw Error("Backup changed during migration");
     // The converter may create a lock, but must never edit other home files.
@@ -91,7 +94,7 @@ export async function migrateBackup(direction: "upgrade" | "rollback", input: st
       }
     }
     await flushDirectory(stage);
-    const ready = join(destination, "ready");
+
     await rename(stage, ready);
     await flushDirectory(destination);
     await flushDirectory(parent);
