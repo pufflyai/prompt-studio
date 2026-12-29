@@ -1,11 +1,12 @@
 import {
-  type ProjectClearJob,
   type ProjectDeletionAcknowledgement,
   type ProjectDeletionJob,
-  projectClearJobsSchema,
-  projectClearServicePath,
+  type ProjectMoveJob,
   projectDeletionJobsSchema,
   projectDeletionServicePath,
+  projectMoveJobsSchema,
+  projectMoveServicePath,
+  projectMoveStepResultSchema,
 } from "pst-sync-contracts";
 
 interface ManagerConfig {
@@ -33,26 +34,32 @@ const requireSuccess = async (response: Response) => {
   throw new Error("Project deletion handoff unavailable");
 };
 
-/** Empties the places that projects moved away from. A failed clear stays with the manager for the next run. */
-export const createProjectClearWorker = (
-  config: ManagerConfig & { clearProject: (job: ProjectClearJob, signal: AbortSignal) => Promise<void> },
+/** Moves projects between accounts. A move that fails stays with the manager for the next run. */
+export const createProjectMoveWorker = (
+  config: ManagerConfig & { moveProject: (job: ProjectMoveJob, signal: AbortSignal) => Promise<void> },
 ) => {
-  const send = createManagerRequest(config, projectClearServicePath);
+  const send = createManagerRequest(config, projectMoveServicePath);
   return async (signal: AbortSignal) => {
     const response = await send({ signal });
     // An older account manager cannot move projects.
     if (response.status === 404) return void (await response.body?.cancel());
+    const jobs = projectMoveJobsSchema.parse(await (await requireSuccess(response)).json());
+    const report = async (operationId: string, step: "start" | "finish") => {
+      const answer = await send({ method: "POST", body: JSON.stringify({ operationId, step }), signal });
+      return projectMoveStepResultSchema.parse(await (await requireSuccess(answer)).json()).accepted;
+    };
     const failures: unknown[] = [];
-    for (const job of projectClearJobsSchema.parse(await (await requireSuccess(response)).json())) {
+    for (const job of jobs) {
       try {
-        await config.clearProject(job, signal);
-        await (await requireSuccess(await send({ method: "POST", body: JSON.stringify(job), signal }))).body?.cancel();
+        if (!(await report(job.operationId, "start"))) continue;
+        await config.moveProject(job, signal);
+        await report(job.operationId, "finish");
       } catch (error) {
         signal.throwIfAborted();
         failures.push(error);
       }
     }
-    if (failures.length) throw new AggregateError(failures, "Some moved projects are not cleared yet");
+    if (failures.length) throw new AggregateError(failures, "Some projects have not moved yet");
   };
 };
 

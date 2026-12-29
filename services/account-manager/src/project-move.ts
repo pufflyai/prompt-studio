@@ -1,17 +1,22 @@
-import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
-import { identitySchema, type ProjectClearJob, type ProjectMove } from "pst-sync-contracts";
-import { requireRelay } from "./account-features";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { identitySchema, type ProjectMove, type ProjectMoveJob } from "pst-sync-contracts";
+import { AccountFeatureDenied, requireRelay } from "./account-features";
 import type { WorkbenchInput } from "./contracts";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
-import { assertProjectCanSync, ProjectRefused } from "./project-deletion";
-import { projectClears, spaceKeys, teamMembers, workbenches } from "./schema";
+import {
+  assertProjectCanSync,
+  assertProjectNotMoved,
+  cancelProjectMove,
+  ProjectRefused,
+  ProjectRetired,
+} from "./project-deletion";
+import { projectMoves, spaceKeys, teamMembers, workbenches } from "./schema";
 import { rotateProjectSharedKeys } from "./space-keys";
 import { grantNewTeamProject } from "./team-project-access";
 import { TeamMembershipDenied } from "./teams";
 import { lockAccount, withAccountTransaction } from "./transactions";
 
-const clearOf = (input: WorkbenchInput) =>
-  and(eq(projectClears.accountId, input.accountId), eq(projectClears.workbenchId, input.workbenchId));
+type Move = typeof projectMoves.$inferSelect;
 
 /** A person's own account and the teams they own, locked in the order that device removal uses. */
 const lockOwnedAccounts = async (transaction: ManagerTransaction, userId: string) => {
@@ -27,7 +32,7 @@ const lockOwnedAccounts = async (transaction: ManagerTransaction, userId: string
 /** Where a project syncs, and where its keys are when it does not sync now. Its keys are in one account only. */
 const findProject = async (transaction: ManagerTransaction, accountIds: string[], workbenchId: string) => {
   const synced = await transaction
-    .select({ accountId: workbenches.accountId, movedFrom: workbenches.movedFrom })
+    .select({ accountId: workbenches.accountId })
     .from(workbenches)
     .where(and(inArray(workbenches.accountId, accountIds), eq(workbenches.id, workbenchId)));
   const keys = await transaction
@@ -40,7 +45,7 @@ const findProject = async (transaction: ManagerTransaction, accountIds: string[]
         eq(spaceKeys.space, "project"),
       ),
     );
-  return { synced, keys: keys.map(({ accountId }) => accountId) };
+  return { synced: synced.map(({ accountId }) => accountId), keys: keys.map(({ accountId }) => accountId) };
 };
 
 // A device reads its saved history with the keys that sealed it, so they move with the project. A personal
@@ -58,82 +63,139 @@ const moveKeys = async (transaction: ManagerTransaction, from: string, to: Workb
   await rotateProjectSharedKeys(transaction, to.accountId, [to.workbenchId]);
 };
 
+const addProject = async (
+  transaction: ManagerTransaction,
+  { accountId, workbenchId }: WorkbenchInput,
+  userId: string,
+) => {
+  await transaction.insert(workbenches).values({ accountId, id: workbenchId }).onConflictDoNothing();
+  if (accountId !== userId) await grantNewTeamProject(transaction, { accountId, workbenchId }, userId);
+};
+
 /**
- * Puts a project in another place: the person's own devices or a team they own. It commits as a whole, so the
- * project always syncs in exactly one place. Every device keeps its copy, and any of them fills the new place.
+ * Puts a project in another place: the person's own devices or a team they own. A project that Cloud already stores
+ * keeps syncing where it is until the relay has moved its data, and then changes place in one transaction.
  */
 export const moveProject = async (
   transaction: ManagerTransaction,
   userId: string,
   to: WorkbenchInput,
-  canClear: boolean,
+  relayMoves: boolean,
 ): Promise<ProjectMove> => {
   const accountId = identitySchema.parse(to.accountId);
   const workbenchId = identitySchema.parse(to.workbenchId);
   const owned = await lockOwnedAccounts(transaction, userId);
   if (!owned.includes(accountId)) throw new TeamMembershipDenied("Only the team owner can add a project to the team");
   await requireRelay(transaction, accountId);
+  const [active] = await transaction
+    .select()
+    .from(projectMoves)
+    .where(
+      and(
+        inArray(projectMoves.fromAccountId, owned),
+        eq(projectMoves.workbenchId, workbenchId),
+        ne(projectMoves.state, "finished"),
+      ),
+    );
+  if (active?.state === "started" || active?.toAccountId === accountId) return { state: "moving" };
+  if (active) await cancelProjectMove(transaction, { accountId: active.fromAccountId, workbenchId });
+
   const { synced, keys } = await findProject(transaction, owned, workbenchId);
-  if (synced.some((place) => place.accountId === accountId)) return { state: "moved" };
+  if (synced.includes(accountId)) return { state: "moved" };
   await assertProjectCanSync(transaction, to);
-
-  const current = synced[0];
   // A project that was only paused here still belongs here.
-  const from = current?.accountId ?? (keys.includes(accountId) ? undefined : keys[0]);
-  const [old] = await transaction.select().from(projectClears).where(clearOf(to));
-  if (old || (from && keys.includes(accountId))) {
-    if (!canClear)
-      throw new ProjectRefused("This Cloud service still holds an older copy of the project and cannot clear it", 503);
-    await transaction
-      .insert(projectClears)
-      .values({ ...to, operationId: crypto.randomUUID(), dueAt: sql`clock_timestamp()` })
-      .onConflictDoUpdate({
-        target: [projectClears.accountId, projectClears.workbenchId],
-        set: { dueAt: sql`least(${projectClears.dueAt}, clock_timestamp())` },
-      });
-    return { state: "preparing" };
+  const from = synced[0] ?? (keys.includes(accountId) ? undefined : keys[0]);
+  if (!from) {
+    await assertProjectNotMoved(transaction, to);
+    await addProject(transaction, to, userId);
+    return { state: "moved" };
   }
-
-  const movedFrom = [...new Set([...(current?.movedFrom ?? []), ...(from ? [from] : [])])].filter(
-    (id) => id !== accountId,
-  );
-  await transaction.insert(workbenches).values({ accountId, id: workbenchId, movedFrom });
-  if (from) {
-    await transaction.delete(workbenches).where(and(eq(workbenches.accountId, from), eq(workbenches.id, workbenchId)));
-    await moveKeys(transaction, from, to, userId);
-    // Until then the old copy is a safety net while devices fill the new place.
-    await transaction.insert(projectClears).values({
-      accountId: from,
-      workbenchId,
-      operationId: crypto.randomUUID(),
-      dueAt: sql`clock_timestamp() + interval '7 days'`,
-    });
-  }
-  if (accountId !== userId) await grantNewTeamProject(transaction, to, userId);
-  return { state: "moved" };
+  if (!relayMoves) throw new ProjectRefused("This Cloud service cannot move projects that it already stores", 503);
+  await transaction.insert(projectMoves).values({
+    fromAccountId: from,
+    workbenchId,
+    toAccountId: accountId,
+    operationId: crypto.randomUUID(),
+    requestedBy: userId,
+    state: "requested",
+  });
+  return { state: "moving" };
 };
 
-export const listProjectClearJobs = (db: ManagerDatabase): Promise<ProjectClearJob[]> =>
+export const listProjectMoveJobs = (db: ManagerDatabase): Promise<ProjectMoveJob[]> =>
   db
     .select({
-      accountId: projectClears.accountId,
-      workbenchId: projectClears.workbenchId,
-      operationId: projectClears.operationId,
+      operationId: projectMoves.operationId,
+      workbenchId: projectMoves.workbenchId,
+      fromAccountId: projectMoves.fromAccountId,
+      toAccountId: projectMoves.toAccountId,
     })
-    .from(projectClears)
-    .where(lte(projectClears.dueAt, sql`clock_timestamp()`))
-    .orderBy(asc(projectClears.dueAt))
+    .from(projectMoves)
+    .where(ne(projectMoves.state, "finished"))
+    .orderBy(asc(projectMoves.requestedAt), asc(projectMoves.operationId))
     .limit(50);
 
-export const acknowledgeProjectClear = (db: ManagerDatabase, job: ProjectClearJob) =>
-  withAccountTransaction(db, job.accountId, async (transaction) => {
-    const [cleared] = await transaction
-      .delete(projectClears)
-      .where(and(clearOf(job), eq(projectClears.operationId, job.operationId)))
-      .returning({ workbenchId: projectClears.workbenchId });
-    if (!cleared) return;
-    // Nothing on the relay is sealed with keys that stayed behind.
+const readMove = async (db: Pick<ManagerDatabase, "select">, operationId: string) =>
+  (await db.select().from(projectMoves).where(eq(projectMoves.operationId, operationId)))[0];
+
+const stillAllowed = async (transaction: ManagerTransaction, move: Move, owned: string[]) => {
+  if (!owned.includes(move.fromAccountId) || !owned.includes(move.toAccountId)) return false;
+  try {
+    await requireRelay(transaction, move.toAccountId);
+    await assertProjectCanSync(transaction, { accountId: move.toAccountId, workbenchId: move.workbenchId });
+    return true;
+  } catch (error) {
+    if (error instanceof AccountFeatureDenied || error instanceof ProjectRetired) return false;
+    throw error;
+  }
+};
+
+/** The last moment at which a move can be refused. After this, the relay moves the data. */
+export const startProjectMove = async (db: ManagerDatabase, operationId: string) => {
+  const requested = await readMove(db, operationId);
+  if (!requested) return false;
+  return withAccountTransaction(db, requested.requestedBy, async (transaction) => {
+    const owned = await lockOwnedAccounts(transaction, requested.requestedBy);
+    const move = await readMove(transaction, operationId);
+    if (move?.state !== "requested") return move?.state === "started";
+    if (!(await stillAllowed(transaction, move, owned))) {
+      await transaction.delete(projectMoves).where(eq(projectMoves.operationId, operationId));
+      return false;
+    }
+    await transaction.update(projectMoves).set({ state: "started" }).where(eq(projectMoves.operationId, operationId));
+    return true;
+  });
+};
+
+/** The relay has moved the data. The project, its keys and its members change place together. */
+export const finishProjectMove = async (db: ManagerDatabase, operationId: string) => {
+  const started = await readMove(db, operationId);
+  if (!started) return false;
+  const { requestedBy: userId, workbenchId, fromAccountId, toAccountId } = started;
+  return withAccountTransaction(db, userId, async (transaction) => {
+    for (const id of [fromAccountId, toAccountId].filter((id) => id !== userId).sort())
+      await lockAccount(transaction, id);
+    const move = await readMove(transaction, operationId);
+    if (move?.state !== "started") return move?.state === "finished";
+    const to = { accountId: toAccountId, workbenchId };
+    const at = (accountId: string) => and(eq(workbenches.accountId, accountId), eq(workbenches.id, workbenchId));
+    await transaction.delete(workbenches).where(at(fromAccountId));
+    // The relay dropped an unrelated older copy in the new place, so nothing uses these keys.
     await transaction
       .delete(spaceKeys)
-      .where(and(eq(spaceKeys.accountId, job.accountId), eq(spaceKeys.workbenchId, job.workbenchId)));
+      .where(and(eq(spaceKeys.accountId, toAccountId), eq(spaceKeys.workbenchId, workbenchId)));
+    await moveKeys(transaction, fromAccountId, to, userId);
+    await addProject(transaction, to, userId);
+
+    await transaction
+      .delete(projectMoves)
+      .where(and(eq(projectMoves.fromAccountId, toAccountId), eq(projectMoves.workbenchId, workbenchId)));
+    // Every earlier place points at the new one, however often the project moves.
+    await transaction
+      .update(projectMoves)
+      .set({ toAccountId })
+      .where(and(eq(projectMoves.toAccountId, fromAccountId), eq(projectMoves.workbenchId, workbenchId)));
+    await transaction.update(projectMoves).set({ state: "finished" }).where(eq(projectMoves.operationId, operationId));
+    return true;
   });
+};

@@ -146,8 +146,6 @@ export const workbenches = pgTable(
       .notNull()
       .references(() => accounts.id),
     id: text().notNull(),
-    // Accounts that held this project before, so a device that knows it there can follow it here.
-    movedFrom: text().array().notNull().default(sql`'{}'::text[]`),
   },
   (table) => [primaryKey({ columns: [table.accountId, table.id] })],
 );
@@ -193,21 +191,27 @@ export const projectDeletions = pgTable(
       .where(sql`${table.state} = 'deleting'`),
   ],
 );
-// The relay still holds a copy where a moved project used to be. It is cleared when it is due, or before the project
-// comes back.
-export const projectClears = pgTable(
-  "manager_project_clears",
+// One row for each account that a project moved away from, or is about to. A finished row points at the account that has
+// the project now, so a device that knows it in the old place can follow it.
+export const projectMoves = pgTable(
+  "manager_project_moves",
   {
-    accountId: text()
+    fromAccountId: text()
       .notNull()
       .references(() => accounts.id),
     workbenchId: text().notNull(),
-    operationId: text().notNull(),
-    dueAt: timestamp({ withTimezone: true }).notNull(),
+    toAccountId: text()
+      .notNull()
+      .references(() => accounts.id),
+    operationId: text().notNull().unique(),
+    requestedBy: text().notNull(),
+    // A requested move can still be cancelled. A started one always finishes, because the relay can have moved the data.
+    state: text({ enum: ["requested", "started", "finished"] }).notNull(),
+    requestedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    primaryKey({ columns: [table.accountId, table.workbenchId] }),
-    index("manager_project_clears_due").on(table.dueAt),
+    primaryKey({ columns: [table.fromAccountId, table.workbenchId] }),
+    index("manager_project_moves_destination").on(table.toAccountId, table.workbenchId),
   ],
 );
 // Encryption keys for a cloud project's shared space and the owner's personal space. A new generation

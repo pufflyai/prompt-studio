@@ -86,22 +86,28 @@ in `relay_sync_object_deletions` and `relay_sync_blobs` identify work the worker
 still owns. Handoff failures emit the fixed `project_deletion_handoff_failed`
 diagnostic. Keep tokens, content and object keys out of logs.
 
-## Clear the old copy of a moved project
+## Move a project to another account
 
 A project can [move between a person's own devices and a team](0007-account-manager.md#move-a-project-between-places).
-The relay copies nothing: devices fill the new place from their own copy. The old
-copy stays for seven days as a safety net. The relay reads due clears at
-`/internal/v1/project-clears` with the same service credential as deletions, and
-an account manager without this route has nothing to clear.
+The relay copies and rewrites nothing. `relay_project_homes` says which project key
+holds the data for an account and project. A place without a row uses its own key,
+and a place that a project left answers `410 project-retired`. Encrypted history,
+sequence numbers, logs and files stay valid, so devices continue where they were.
 
-A clear uses the same barrier and purge as a deletion. It then removes the barrier
-in the transaction that records the operation in `relay_project_clears`, so the
-project can come back to an empty place. The record stops a slow replica from
-repeating the clear on data written after that. A failed clear keeps the barrier
-and runs again two seconds later.
+The relay reads open moves at `/internal/v1/project-moves` with the same service
+credential as deletions. An account manager without this route has nothing to move.
+For each move, the relay:
 
-Update the relay before the account manager. An older relay never clears the old
-copy, so a project could not move back.
+1. Asks the account manager to start. A cancelled move ends here.
+2. Removes an unrelated older copy in the new place, if there is one.
+3. Changes both places in one transaction, gives the storage quota to the new
+   account and closes the project's live connections.
+4. Reports that it finished. The account manager then changes the project's account.
+
+`relay_project_moves` records finished moves, so a slow replica never repeats one.
+Every step can run again after a crash. The project syncs in its old place until
+step 3. If a long download holds the project, the relay tries again two seconds
+later. Failures emit the fixed `project_move_handoff_failed` diagnostic.
 
 ## Build and validation
 

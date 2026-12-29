@@ -19,14 +19,24 @@ export const projectDeletionAcknowledgementSchema = z.discriminatedUnion("result
 ]);
 export type ProjectDeletionAcknowledgement = z.infer<typeof projectDeletionAcknowledgementSchema>;
 
-// A clear empties the relay's old copy of a project that moved. Unlike a deletion, the project can come back later.
-export const projectClearServicePath = "/internal/v1/project-clears";
-export const projectClearJobSchema = projectDeletionIdentitySchema;
-export const projectClearJobsSchema = z.array(projectClearJobSchema);
-export type ProjectClearJob = z.infer<typeof projectClearJobSchema>;
+// The relay keeps a moved project's data and only changes which account it belongs to.
+export const projectMoveServicePath = "/internal/v1/project-moves";
+export const projectMoveJobSchema = z.strictObject({
+  operationId: identitySchema,
+  workbenchId: identitySchema,
+  fromAccountId: identitySchema,
+  toAccountId: identitySchema,
+});
+export const projectMoveJobsSchema = z.array(projectMoveJobSchema);
+export type ProjectMoveJob = z.infer<typeof projectMoveJobSchema>;
 
-/** `preparing`: the new place still holds an older copy of this project. Ask again once the relay has cleared it. */
-export const projectMoveSchema = z.strictObject({ state: z.enum(["moved", "preparing"]) });
+/** The relay asks before it moves the data, and reports when it has. */
+export const projectMoveStepSchema = z.strictObject({ operationId: identitySchema, step: z.enum(["start", "finish"]) });
+/** Not accepted: the move was cancelled or is no longer allowed, so the data stays where it is. */
+export const projectMoveStepResultSchema = z.strictObject({ accepted: z.boolean() });
+
+/** `moving`: the project still syncs in its old place. Ask again until the relay has moved it. */
+export const projectMoveSchema = z.strictObject({ state: z.enum(["moved", "moving"]) });
 export type ProjectMove = z.infer<typeof projectMoveSchema>;
 
 export const startProjectDeletionSchema = z.strictObject({ confirm: z.literal(true) });

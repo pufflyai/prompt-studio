@@ -8,7 +8,7 @@ import {
   syncProtocolVersion,
   syncRoute,
 } from "pst-sync-contracts";
-import { projectKey, type SyncCaller, SyncRejection } from "../storage/accounts";
+import { projectKey, rejection, type SyncCaller, SyncRejection } from "../storage/accounts";
 import { relayDeviceKey, verifyBearer } from "./authorization";
 import type { RelayOwners } from "./owners";
 import { relayResponse } from "./responses";
@@ -123,22 +123,32 @@ export const handleSyncRequest = async (
     return syncFailure(403, "forbidden");
   if (!owners.allow(relayDeviceKey(identity.accountId, identity.userId, identity.environmentId)))
     return syncFailure(429, "rate-limited", { "retry-after": "1" });
-  const key = projectKey(identity.accountId, route.projectId);
+  const place = projectKey(identity.accountId, route.projectId);
   const caller: SyncCaller = { accountId: identity.accountId, deviceId: identity.environmentId };
   const remaining = Date.parse(identity.expiresAt) - Date.now();
   if (!(remaining > 0)) return denied();
   const expiry = route.kind !== "live" && userId !== identity.accountId ? AbortSignal.timeout(remaining) : undefined;
   const signal = expiry ? AbortSignal.any([request.signal, expiry]) : request.signal;
+  const { projectAccess, projectNotices } = owners.sync;
   try {
     if (route.kind === "live") {
-      await owners.sync.projectNotices.ready();
-      return await owners.sync.projectAccess.response(key, request.signal, async () =>
-        upgradeLive(owners, upgrade, request, { ...caller, userId, projectKey: key, expiresAt: identity.expiresAt }),
-      );
+      await projectNotices.ready();
+      const key = await projectAccess.locate(place, signal);
+      return await projectAccess.response(key, request.signal, async () => {
+        // A move that finished meanwhile already closed this project's other connections.
+        if ((await projectAccess.locate(place, signal)) !== key) throw rejection(410, "project-retired");
+        return upgradeLive(owners, upgrade, request, {
+          ...caller,
+          userId,
+          projectKey: key,
+          expiresAt: identity.expiresAt,
+        });
+      });
     }
-    const handle = () => handleSyncOperation(owners, route, caller, request, signal);
+    const key = await projectAccess.locate(place, signal);
+    const handle = () => handleSyncOperation(owners, route, { ...caller, key }, request, signal);
     if (isWrite(route)) return await handle();
-    return await owners.sync.projectAccess.response(key, signal, handle);
+    return await projectAccess.response(key, signal, handle);
   } catch (error) {
     return transportFailure(route, report, signal, expiry, error);
   }

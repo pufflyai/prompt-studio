@@ -213,17 +213,19 @@ Pausing a team project ends its active grants and rotates the shared key. An own
 
 A project syncs in one place: on its owner's own devices, or in a team they own. `POST /v1/workbenches/:id/move?accountId=<team>` moves it there, and without `accountId` it moves back to the owner's devices. A project that never synced is added to that place. Only the owner of both places can move a project, and the destination needs Cloud access.
 
-One transaction changes the project's account, moves its encryption keys, adds a new shared key and grants access in the new place. The old keys travel with it because each device reads its saved history with the keys that sealed it. The new key keeps later changes from people who could open the project in the old place. `movedFrom` in `GET /v1/workbenches` lists the earlier accounts, so every device can follow the project and fill the new place from its own copy.
-
 - `200 {"state":"moved"}`: the project syncs in the new place.
-- `202 {"state":"preparing"}`: that place still holds an old copy. The relay [clears it first](0006-relay.md#clear-the-old-copy-of-a-moved-project). Send the request again until it returns `200`.
-- `503`: that place holds an old copy, and `PROJECT_DELETION_RELAY_TOKEN` is not set, so nothing can clear it.
+- `202 {"state":"moving"}`: the project still syncs in its old place, and the [relay will move its data](0006-relay.md#move-a-project-to-another-account). Send the request again until it returns `200`.
+- `503`: Cloud already stores this project, and `PROJECT_DELETION_RELAY_TOKEN` is not set, so the relay cannot receive the move.
 
-Starting sync at a place that a project left returns `409`, so a device that missed the move cannot split the project. Deleting a moved project permanently also clears its old copies at once.
+Until the relay starts, a request for another place replaces the move, and a request for the current place, pausing sync or permanent deletion cancels it. After that the move always finishes, and permanent deletion returns `409` until it has.
+
+When the relay reports that it finished, one transaction changes the project's account, moves its encryption keys, adds a new shared key and grants access in the new place. The old keys travel with it because they open its history. The new key keeps later changes from people who could open the project in the old place. `movedFrom` in `GET /v1/workbenches` lists the earlier accounts, so every device can follow the project.
+
+Starting sync at a place that a project left returns `409`. Deleting a moved project permanently also ends its identity in every earlier place.
 
 Create a team with `"membersOpenAllProjects": true` to let every member open every project in it. Members get access when they join and when a project is added, and the per-person access routes refuse changes. Teams created without it keep an access list for each project.
 
-Snapshots hold pending clears, `movedFrom` and the team setting.
+Snapshots hold finished and started moves and the team setting. The relay keeps the current place of each project, so restoring an older snapshot into an empty database can point at a place that a project left. Move the project again to repair it.
 
 ## Ownership consent and recovery
 

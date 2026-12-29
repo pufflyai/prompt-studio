@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { assertProjectActive } from "./accounts";
 import type { connectRelay, RelayTransaction } from "./database";
+import { requireProjectHome } from "./project-homes";
 
 export const projectAdvisoryKey = (key: string) => sql`hashtextextended(${`relay-project:${key}`}, 0)`;
 
@@ -58,6 +59,9 @@ export const createProjectAccess = (connection: ReturnType<typeof connectRelay>)
     await assertProjectActive(tx, key);
   };
   return {
+    /** The key that holds the data of the project a request names. */
+    locate: (placeKey: string, signal?: AbortSignal) =>
+      connection.run((db) => requireProjectHome(db, placeKey), signal),
     write: <T>(key: string, handle: () => Promise<T>, signal?: AbortSignal) =>
       connection.run(
         (db) =>

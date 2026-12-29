@@ -128,9 +128,16 @@ export const payloadMaintenance = pgTable("relay_payload_maintenance", {
   completedAt: timestamp({ withTimezone: true }).notNull(),
 });
 
-// A clear that finished must never run again: by then the project can be back with new content.
-export const projectClears = pgTable("relay_project_clears", {
+// Where the data of a moved project is. A place without a row uses its own key.
+export const projectHomes = pgTable("relay_project_homes", {
+  // The hash of the account and project IDs that a request names.
+  placeKey: text().primaryKey(),
+  // The project key that holds the data, or null when the project moved away from this place.
+  projectKey: text(),
+});
+
+// A finished move must never run again: by then the project can be somewhere else.
+export const projectMoves = pgTable("relay_project_moves", {
   operationId: text().primaryKey(),
-  projectKey: text().notNull(),
   completedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });

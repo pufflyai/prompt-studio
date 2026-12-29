@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import type { ProjectMoveJob } from "pst-sync-contracts";
 import { connectDevice, createAuthorityFixture, deviceProfile, provisionAccount } from "./authority.fixture";
 import * as implementation from "./index";
 import { authenticationConfig } from "./manager-authentication.fixture";
@@ -6,7 +7,7 @@ import { authenticationConfig } from "./manager-authentication.fixture";
 const fixture = createAuthorityFixture(implementation);
 const relayToken = "disposable-relay-deletion-credential-fixture";
 const config = () => ({ ...authenticationConfig(fixture.databaseUrl), projectDeletionRelayToken: relayToken });
-const clears = "/internal/v1/project-clears";
+const moves = "/internal/v1/project-moves";
 
 beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
@@ -25,8 +26,23 @@ const open = () => {
     );
     return { status: response.status, body: await response.json() };
   };
-  const move = (token: string, project: string, place?: string) =>
+  const ask = (token: string, project: string, place?: string) =>
     send(`/v1/workbenches/${project}/move${place ? `?accountId=${place}` : ""}`, token, {});
+  const job = async (project: string) => {
+    const jobs: ProjectMoveJob[] = (await send(moves, relayToken)).body;
+    return jobs.find(({ workbenchId }) => workbenchId === project);
+  };
+  const step = async (operationId: string, name: "start" | "finish") =>
+    (await send(moves, relayToken, { operationId, step: name })).body.accepted;
+  /** Asks for a move and does the relay's part of it. */
+  const move = async (token: string, project: string, place?: string) => {
+    const answer = await ask(token, project, place);
+    if (answer.status !== 202) return answer;
+    const { operationId } = (await job(project))!;
+    expect(await step(operationId, "start")).toBe(true);
+    expect(await step(operationId, "finish")).toBe(true);
+    return ask(token, project, place);
+  };
   const createTeam = async (token: string, membersOpenAllProjects = true) => {
     const { accountId } = (await send("/v1/teams", token, { name: "Studio", membersOpenAllProjects })).body;
     await owner.setFeature({ accountId, feature: "relay", enabled: true });
@@ -39,7 +55,18 @@ const open = () => {
     await manager.devices.acceptInvitation(device.token, code);
     return { ...device, accountId: personal };
   };
-  return { owner, manager, send, move, createTeam, join, close: () => Promise.all([owner.close(), manager.close()]) };
+  return {
+    owner,
+    manager,
+    send,
+    ask,
+    job,
+    step,
+    move,
+    createTeam,
+    join,
+    close: () => Promise.all([owner.close(), manager.close()]),
+  };
 };
 
 test("a personal project moves to a team with its history, and every member can open it", async () => {
@@ -77,28 +104,39 @@ test("a personal project moves to a team with its history, and every member can 
   }
 });
 
-test("a project comes back only after its old copy is cleared, and members lose the new key", async () => {
-  const { owner, manager, send, move, createTeam, join, close } = open();
+test("a project keeps syncing in its old place until the relay has moved it, and can come back", async () => {
+  const { owner, manager, send, ask, job, step, move, createTeam, join, close } = open();
   try {
     const accountId = await provisionAccount(owner);
     const device = await connectDevice(owner, accountId, "plans");
     const before = (await manager.devices.keys(device.token, "plans"))!;
     const team = await createTeam(device.token);
     const member = await join(device.token, team);
-    await move(device.token, "plans", team);
-    expect((await send(clears, relayToken)).body).toEqual([]);
-    // Sync cannot start again beside the old copy.
+
+    expect(await ask(device.token, "plans", team)).toEqual({ status: 202, body: { state: "moving" } });
+    expect((await ask(device.token, "plans", team)).status).toBe(202);
+    const requested = (await job("plans"))!;
+    expect(requested).toEqual({
+      operationId: expect.any(String),
+      workbenchId: "plans",
+      fromAccountId: accountId,
+      toAccountId: team,
+    });
+    expect((await send(moves, device.token)).status).toBe(401);
+    expect(await step(requested.operationId, "finish")).toBe(false);
+    expect(await step(requested.operationId, "start")).toBe(true);
+    await manager.renew(device.token, "plans");
+    expect(await manager.devices.workbenches(device.token, team)).toEqual([]);
+    // The relay can have moved the data by now, so nothing may remove the project here.
+    expect((await send("/v1/workbenches/plans/deletion", device.token, { confirm: true })).status).toBe(409);
+
+    // A lost answer makes the relay report the same steps again.
+    for (const name of ["start", "finish", "finish"] as const)
+      expect(await step(requested.operationId, name)).toBe(true);
+    expect(await job("plans")).toBeUndefined();
+    expect((await ask(device.token, "plans", team)).body).toEqual({ state: "moved" });
     expect((await send("/v1/workbenches/plans", device.token, {})).status).toBe(409);
 
-    expect(await move(device.token, "plans")).toEqual({ status: 202, body: { state: "preparing" } });
-    expect(await manager.devices.workbenches(device.token, team)).toHaveLength(1);
-    const { body: jobs } = await send(clears, relayToken);
-    expect(jobs).toEqual([{ accountId, workbenchId: "plans", operationId: expect.any(String) }]);
-    expect((await send(clears, device.token)).status).toBe(401);
-    expect((await send(clears, relayToken, { ...jobs[0], operationId: "another" })).status).toBe(200);
-    expect((await move(device.token, "plans")).status).toBe(202);
-
-    expect((await send(clears, relayToken, jobs[0])).status).toBe(200);
     expect(await move(device.token, "plans")).toEqual({ status: 200, body: { state: "moved" } });
     expect(await manager.devices.workbenches(device.token)).toEqual([{ workbenchId: "plans", movedFrom: [team] }]);
     const after = (await manager.devices.keys(device.token, "plans"))!;
@@ -111,19 +149,54 @@ test("a project comes back only after its old copy is cleared, and members lose 
   }
 });
 
-test("deleting a moved project permanently also removes its old copy now", async () => {
+test("a move that did not start can be changed or cancelled", async () => {
+  const { owner, manager, send, ask, job, step, move, createTeam, close } = open();
+  try {
+    const accountId = await provisionAccount(owner);
+    const device = await connectDevice(owner, accountId, "choice");
+    await manager.devices.keys(device.token, "choice");
+    const [first, second] = [await createTeam(device.token), await createTeam(device.token)];
+    await ask(device.token, "choice", first);
+    const dropped = (await job("choice"))!;
+    await ask(device.token, "choice", second);
+    expect(await step(dropped.operationId, "start")).toBe(false);
+    expect(await job("choice")).toMatchObject({ toAccountId: second });
+    expect(await ask(device.token, "choice")).toEqual({ status: 200, body: { state: "moved" } });
+    expect(await job("choice")).toBeUndefined();
+
+    await ask(device.token, "choice", first);
+    await owner.setFeature({ accountId: first, feature: "relay", enabled: false });
+    expect(await step((await job("choice"))!.operationId, "start")).toBe(false);
+    expect((await ask(device.token, "choice", first)).status).toBe(403);
+
+    await ask(device.token, "choice", second);
+    expect((await send("/v1/workbenches/choice/remove", device.token, {})).status).toBe(200);
+    expect(await job("choice")).toBeUndefined();
+    // A paused project moves too, and every earlier place leads to the current one.
+    await move(device.token, "choice", second);
+    await owner.setFeature({ accountId: first, feature: "relay", enabled: true });
+    await move(device.token, "choice", first);
+    const [project] = await manager.devices.workbenches(device.token, first);
+    expect(project!.movedFrom!.sort()).toEqual([accountId, second].sort());
+  } finally {
+    await close();
+  }
+});
+
+test("deleting a moved project permanently ends its identity in every place", async () => {
   const { owner, send, move, createTeam, close } = open();
   try {
     const accountId = await provisionAccount(owner);
     const device = await connectDevice(owner, accountId, "drafts");
+    await owner.setFeature({ accountId, feature: "relay", enabled: true });
     const team = await createTeam(device.token);
     await move(device.token, "drafts", team);
-    expect((await send(clears, relayToken)).body).not.toContainEqual(expect.objectContaining({ accountId }));
     const deleted = await send(`/v1/workbenches/drafts/deletion?accountId=${team}`, device.token, { confirm: true });
     expect(deleted.status).toBe(202);
-    expect((await send(clears, relayToken)).body).toContainEqual(
-      expect.objectContaining({ accountId, workbenchId: "drafts" }),
-    );
+    const jobs = (await send("/internal/v1/project-deletions", relayToken)).body;
+    for (const place of [accountId, team])
+      expect(jobs).toContainEqual(expect.objectContaining({ accountId: place, workbenchId: "drafts" }));
+    expect((await send("/v1/workbenches/drafts", device.token, {})).status).toBe(410);
   } finally {
     await close();
   }
@@ -189,8 +262,10 @@ test("a restored snapshot keeps where a project moved, and an older one cannot m
     const older = await owner.snapshot();
     await move(device.token, "restored", team);
     const snapshot = await owner.snapshot();
-    expect(snapshot.workbenches).toContainEqual({ accountId: team, id: "restored", movedFrom: [accountId] });
-    expect(snapshot.projectClears).toContainEqual(expect.objectContaining({ accountId, workbenchId: "restored" }));
+    expect(snapshot.workbenches).toContainEqual({ accountId: team, id: "restored" });
+    expect(snapshot.projectMoves).toContainEqual(
+      expect.objectContaining({ fromAccountId: accountId, toAccountId: team, workbenchId: "restored" }),
+    );
     expect(snapshot.teams).toContainEqual({ accountId: team, name: "Studio", membersOpenAllProjects: true });
 
     await owner.restore("older-snapshot", older);

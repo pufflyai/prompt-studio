@@ -2,7 +2,7 @@ import { createEnvironmentAccessVerifier } from "pst-account-manager/access";
 import type { ReportFailure, ServiceMonitoring } from "pst-service-telemetry";
 import { createRelayAssets } from "./assets/assets";
 import { readRelayLimits } from "./limits";
-import { createProjectClearWorker, createProjectDeletionWorker } from "./project-deletion-worker";
+import { createProjectDeletionWorker, createProjectMoveWorker } from "./project-deletion-worker";
 import { readRuntimeSecrets } from "./runtime-secrets";
 import { scheduleSyncCleanup } from "./storage/cleanup";
 import { createSyncOwners } from "./transport/owners";
@@ -53,9 +53,9 @@ export const createRelayRuntime = (
           () => report("project_deletion_handoff_failed"),
         )
       : undefined;
-    const stopClears = manager
-      ? scheduleSyncCleanup(createProjectClearWorker({ ...manager, clearProject: sync.sync.clearProject }), 2_000, () =>
-          report("project_deletion_handoff_failed"),
+    const stopMoves = manager
+      ? scheduleSyncCleanup(createProjectMoveWorker({ ...manager, moveProject: sync.sync.moveProject }), 2_000, () =>
+          report("project_move_handoff_failed"),
         )
       : undefined;
     return {
@@ -63,7 +63,7 @@ export const createRelayRuntime = (
       assets,
       ...sync,
       async close() {
-        await Promise.all([stopCleanup(), stopDeletion?.(), stopClears?.()]);
+        await Promise.all([stopCleanup(), stopDeletion?.(), stopMoves?.()]);
         const results = await Promise.allSettled([sync.sync.close(), assets.close()]);
         if (results.some((result) => result.status === "rejected")) throw new Error("Relay storage shutdown failed");
       },

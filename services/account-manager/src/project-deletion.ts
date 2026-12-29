@@ -1,9 +1,9 @@
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import type { ProjectDeletionAcknowledgement, ProjectDeletionStatus } from "pst-sync-contracts";
 import { requireRelay } from "./account-features";
 import type { WorkbenchInput } from "./contracts";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
-import { projectClears, projectDeletions, spaceKeys, workbenches } from "./schema";
+import { projectDeletions, projectMoves, spaceKeys, workbenches } from "./schema";
 import { withAccountTransaction } from "./transactions";
 
 type Deletion = typeof projectDeletions.$inferSelect;
@@ -46,14 +46,19 @@ export const assertProjectCanSync = async (transaction: ManagerTransaction, inpu
   if (await find(transaction, input)) throw new ProjectRetired();
 };
 
-/** A place that a project left still has its old copy, so only a move can bring the project back. */
+const moveFrom = (input: WorkbenchInput) =>
+  and(eq(projectMoves.fromAccountId, input.accountId), eq(projectMoves.workbenchId, input.workbenchId));
+
+/** The relay keeps a moved project's data for its new place, so only another move can bring it back. */
 export const assertProjectNotMoved = async (transaction: ManagerTransaction, input: WorkbenchInput) => {
-  const [moved] = await transaction
-    .select({ id: projectClears.operationId })
-    .from(projectClears)
-    .where(and(eq(projectClears.accountId, input.accountId), eq(projectClears.workbenchId, input.workbenchId)));
-  if (moved) throw new ProjectRefused("This project moved to another place. Move it back to sync it here", 409);
+  const [move] = await transaction.select({ state: projectMoves.state }).from(projectMoves).where(moveFrom(input));
+  if (move?.state === "finished")
+    throw new ProjectRefused("This project moved to another place. Move it back to sync it here", 409);
 };
+
+/** A person changed their mind before the relay started. */
+export const cancelProjectMove = (transaction: ManagerTransaction, input: WorkbenchInput) =>
+  transaction.delete(projectMoves).where(and(moveFrom(input), eq(projectMoves.state, "requested")));
 
 export const readProjectDeletion = async (
   transaction: ManagerTransaction,
@@ -100,19 +105,33 @@ export const startProjectDeletion = async (
   if (existing) return status(existing);
 
   await requireRelay(transaction, input.accountId);
+  await cancelProjectMove(transaction, input);
+  const [move] = await transaction.select({ state: projectMoves.state }).from(projectMoves).where(moveFrom(input));
+  if (move?.state === "started") throw new ProjectRefused("This project is moving. Try again in a moment", 409);
   // Membership is the single gate for discovery, access renewal and issuance of space keys.
   const removed = await transaction
     .delete(workbenches)
     .where(and(eq(workbenches.accountId, input.accountId), eq(workbenches.id, input.workbenchId)))
-    .returning({ movedFrom: workbenches.movedFrom });
+    .returning({ id: workbenches.id });
   if (!removed.length) return null;
-  // The safety copies in earlier places go too, without waiting for their date.
-  await transaction
-    .update(projectClears)
-    .set({ dueAt: sql`least(${projectClears.dueAt}, clock_timestamp())` })
-    .where(
-      and(inArray(projectClears.accountId, removed[0]!.movedFrom), eq(projectClears.workbenchId, input.workbenchId)),
-    );
+  // Devices still know the project in its earlier places. Its identity ends there too.
+  const earlier = await transaction
+    .delete(projectMoves)
+    .where(and(eq(projectMoves.toAccountId, input.accountId), eq(projectMoves.workbenchId, input.workbenchId)))
+    .returning({ accountId: projectMoves.fromAccountId });
+  if (earlier.length)
+    await transaction
+      .insert(projectDeletions)
+      .values(
+        earlier.map(({ accountId }) => ({
+          accountId,
+          workbenchId: input.workbenchId,
+          requestedBy,
+          operationId: crypto.randomUUID(),
+          state: "deleting" as const,
+        })),
+      )
+      .onConflictDoNothing();
   const [row] = await transaction
     .insert(projectDeletions)
     .values({ ...input, requestedBy, operationId: crypto.randomUUID(), state: "deleting" })

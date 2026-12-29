@@ -7,7 +7,8 @@ import { connectRelay } from "./database";
 import { createSyncDocuments, type DocumentChange } from "./documents";
 import { createPayloadObjects } from "./payloads";
 import { createProjectAccess } from "./project-access";
-import { createProjectClear, createProjectDeletion } from "./project-deletion";
+import { createProjectDeletion } from "./project-deletion";
+import { createProjectMove } from "./project-move";
 import { createProjectNotices } from "./project-notices";
 
 export interface RelaySyncConfig extends ObjectConfig {
@@ -52,7 +53,7 @@ export const createRelaySync = ({ databaseUrl, bucket, s3, assets, limits, poolM
     projectAccess,
     projectNotices,
     deleteProject: createProjectDeletion({ connection, control, payloads, assets }),
-    clearProject: createProjectClear({ connection, control, payloads, assets }),
+    moveProject: createProjectMove({ connection, control, payloads, assets }),
     watchRetirement(onRetired: (key: string) => void, onDisconnected: () => void) {
       retired.add(onRetired);
       disconnected.add(onDisconnected);

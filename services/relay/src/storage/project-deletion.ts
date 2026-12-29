@@ -1,14 +1,15 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { ProjectClearJob } from "pst-sync-contracts";
+import type { ProjectDeletionJob } from "pst-sync-contracts";
 import type { createRelayAssets } from "../assets/assets";
 import { lockAccount, projectKey } from "./accounts";
 import { blobOwner } from "./blobs";
 import type { connectRelay } from "./database";
-import { projectClears, projectRetirements, syncBlobs, syncObjectDeletions, syncProjects } from "./document-schema";
+import { projectRetirements, syncBlobs, syncObjectDeletions, syncProjects } from "./document-schema";
 import { sweepUntrackedLegacyPayloads } from "./legacy-payloads";
 import { cleanupPayloads } from "./payload-cleanup";
 import type { PayloadObjects } from "./payloads";
 import { projectAdvisoryKey } from "./project-access";
+import { findProjectHome } from "./project-homes";
 import { projectRetiredChannel } from "./project-notices";
 
 type Connection = ReturnType<typeof connectRelay>;
@@ -80,28 +81,23 @@ const purgeBlobs = async (
   }
 };
 
-interface DeletionOwners {
+export interface DeletionOwners {
   connection: Connection;
   control: Connection;
   payloads: PayloadObjects;
   assets: ReturnType<typeof createRelayAssets>;
 }
 
-/**
- * Removes everything the relay holds for one project behind a write barrier. A deletion keeps the barrier for good.
- * A clear lifts it with the last row, so a project that moved away can come back to an empty place.
- */
-const createProjectPurge =
-  ({ connection, control, payloads, assets }: DeletionOwners, after: "retire" | "reopen") =>
-  async (job: ProjectClearJob, signal: AbortSignal) => {
-    const key = projectKey(job.accountId, job.workbenchId);
+/** Closes a project key for good and removes everything stored under it. An interrupted purge continues on the next call. */
+export const createProjectPurge =
+  ({ connection, control, payloads, assets }: DeletionOwners) =>
+  async (job: { key: string; accountId: string; operationId: string }, signal: AbortSignal) => {
+    const { key } = job;
     const operation = await control.run(
       (db) =>
         db.transaction(async (tx) => {
           await tx.execute(sql`SELECT pg_advisory_xact_lock(${projectAdvisoryKey(key)})`);
           await lockAccount(tx, job.accountId);
-          const [cleared] = await tx.select().from(projectClears).where(eq(projectClears.operationId, job.operationId));
-          if (cleared) return;
           await tx
             .insert(projectRetirements)
             .values({ projectKey: key, operationId: job.operationId })
@@ -114,7 +110,7 @@ const createProjectPurge =
         }),
       signal,
     );
-    if (!operation || operation.completedAt) return;
+    if (operation.completedAt) return;
 
     // The barrier commits before any external delete. A crash leaves the scope closed
     // and its remaining work in the object queue and blob ownership rows.
@@ -123,8 +119,7 @@ const createProjectPurge =
         db.transaction(async (tx) => {
           await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`relay-project-purge:${key}`}, 0))`);
           const [row] = await tx.select().from(projectRetirements).where(eq(projectRetirements.projectKey, key));
-          // Another relay replica finished while this one waited.
-          if (row?.operationId !== job.operationId || row.completedAt) return;
+          if (row?.completedAt) return;
           await sweepUntrackedLegacyPayloads(connection, payloads, signal);
           await purgeDocumentRows(connection, key, signal);
           // Older clear operations could queue keys after dropping the only lookup for
@@ -135,15 +130,23 @@ const createProjectPurge =
           await tx
             .delete(syncProjects)
             .where(and(eq(syncProjects.projectKey, key), eq(syncProjects.accountId, job.accountId)));
-          const barrier = eq(projectRetirements.projectKey, key);
-          if (after === "reopen") {
-            await tx.insert(projectClears).values({ operationId: job.operationId, projectKey: key });
-            await tx.delete(projectRetirements).where(barrier);
-          } else await tx.update(projectRetirements).set({ completedAt: sql`clock_timestamp()` }).where(barrier);
+          await tx
+            .update(projectRetirements)
+            .set({ completedAt: sql`clock_timestamp()` })
+            .where(eq(projectRetirements.projectKey, key));
         }),
       signal,
     );
   };
 
-export const createProjectDeletion = (owners: DeletionOwners) => createProjectPurge(owners, "retire");
-export const createProjectClear = (owners: DeletionOwners) => createProjectPurge(owners, "reopen");
+export const createProjectDeletion = (owners: DeletionOwners) => {
+  const purge = createProjectPurge(owners);
+  return async (job: ProjectDeletionJob, signal: AbortSignal) => {
+    const key = await owners.control.run(
+      (db) => findProjectHome(db, projectKey(job.accountId, job.workbenchId)),
+      signal,
+    );
+    // The project moved away, so this place holds nothing.
+    if (key) await purge({ ...job, key }, signal);
+  };
+};
