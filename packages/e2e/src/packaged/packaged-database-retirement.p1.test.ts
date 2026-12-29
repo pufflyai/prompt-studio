@@ -6,6 +6,7 @@ import { createLegacyDb } from "pst-db/tools";
 import { folderProjectInput } from "../helpers/folder-project";
 import { migrateBackup } from "./offline-conversion";
 import { buildBinary } from "./packaged-helpers";
+import { prepareBackupHome } from "./packaged-package-cache";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import { prepareReleasedStorageHost } from "./released-storage-host";
@@ -37,7 +38,7 @@ test(
     const root = await mkdtemp(join(tmpdir(), "packaged-database-retirement-"));
     const source = join(root, "source");
     const backupHome = join(root, "released");
-    await mkdir(backupHome);
+    prepareBackupHome(backupHome);
     const path = join(backupHome, "pstdio.db");
     let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
     try {

@@ -1,10 +1,11 @@
 import { beforeAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import { migrateBackup } from "./offline-conversion";
 import { buildBinary } from "./packaged-helpers";
+import { prepareBackupHome } from "./packaged-package-cache";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import { preparePublishedNightlyHost } from "./published-nightly-host";
@@ -54,7 +55,7 @@ test(
     try {
       if (!nightly) return;
       const source = join(root, "source");
-      await mkdir(source);
+      prepareBackupHome(source);
       const database = join(source, "pstdio.db");
       let projectId: string;
       let marker: string;
