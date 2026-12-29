@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
+import { defineResourceKind, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import { EXTENSION_API_VERSION, type LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
 import type { LoadedExtensionSource } from "../../runtime/loader";
@@ -7,7 +7,17 @@ import { normalizeExtensionSources } from "../../runtime/normalize";
 import { defineExtension, definePage, defineView } from "../../test-utils/host-format";
 import { createWorkbenchExtensionMetadata } from "./workbench-extension-metadata";
 
-test("page header defaults and empty views survive normalization and metadata serialization", () => {
+const note = defineResourceKind({ id: "note", label: "Note" });
+const home = definePage({
+  id: "notes",
+  title: "Notes",
+  path: "notes",
+  mode: workbenchModes.project,
+  main: { kind: "panels" },
+  slots: [],
+});
+
+test("empty views survive normalization and metadata serialization", () => {
   const view = defineView({
     id: "editor",
     title: "Editor",
@@ -18,7 +28,8 @@ test("page header defaults and empty views survive normalization and metadata se
     title: "Editor",
     path: "editor",
     mode: workbenchModes.project,
-    regionSettings: { main: { showHeader: false }, side: { showHeader: true } },
+    resource: { kinds: [note.ref] },
+    parent: home.ref,
     main: {
       kind: "view",
       view: view.ref,
@@ -52,14 +63,13 @@ test("page header defaults and empty views survive normalization and metadata se
       main: "./extension.ts",
       enginesPstdio: "^0.2.0",
     },
-    definition: defineExtension({ views: [view], pages: [page] }),
+    definition: defineExtension({ resourceKinds: [note], views: [view], pages: [page, home] }),
   };
   const runtime = normalizeExtensionSources([source]);
   expect(runtime.diagnostics).toEqual([]);
   const metadata = workbenchExtensionMetadataSchema.parse(
     JSON.parse(JSON.stringify(createWorkbenchExtensionMetadata({ runtime }))),
   );
-  expect(metadata.pages[0].regionSettings).toEqual(page.regionSettings);
   const main = metadata.pages[0].main;
   expect(main.kind === "view" && main.empty).toMatchObject({
     view: { extensionId: "example.lab", kind: "view", id: "editor" },
@@ -122,38 +132,6 @@ test("extension page groups preserve their default child through metadata serial
   );
 });
 
-test("a collection can use the host placeholder without declaring an empty view", () => {
-  const page = definePage({
-    id: "collection",
-    title: "Collection",
-    path: "collection",
-    mode: workbenchModes.project,
-    main: { kind: "panels" },
-    slots: [],
-  });
-  const runtime = normalizeExtensionSources([
-    {
-      packagePath: "/fake/lab",
-      sourcePath: "/fake/lab/extension.ts",
-      sourceKind: "local_path",
-      manifest: {
-        id: "example.lab",
-        name: "lab",
-        publisher: "example",
-        version: "1.0.0",
-        main: "./extension.ts",
-        enginesPstdio: "^0.2.0",
-      },
-      definition: defineExtension({ pages: [page] }),
-    },
-  ]);
-  expect(runtime.diagnostics).toEqual([]);
-  const metadata = workbenchExtensionMetadataSchema.parse(
-    JSON.parse(JSON.stringify(createWorkbenchExtensionMetadata({ runtime }))),
-  );
-  expect(metadata.pages[0].main).toEqual({ kind: "panels" });
-});
-
 test("placeholder breadcrumb targets are validated against page declarations", () => {
   const view = defineView({
     id: "empty",
@@ -165,6 +143,7 @@ test("placeholder breadcrumb targets are validated against page declarations", (
     title: "Collection",
     path: "collection",
     mode: workbenchModes.project,
+    resource: { kinds: [note.ref] },
     main: {
       kind: "panels",
       empty: {
@@ -194,7 +173,7 @@ test("placeholder breadcrumb targets are validated against page declarations", (
         main: "./extension.ts",
         enginesPstdio: "^0.2.0",
       },
-      definition: defineExtension({ views: [view], pages: [page] }),
+      definition: defineExtension({ resourceKinds: [note], views: [view], pages: [page, home] }),
     },
   ]);
   expect(runtime.diagnostics).toContainEqual(expect.objectContaining({ code: "extension_page_missing" }));

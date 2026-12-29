@@ -43,7 +43,7 @@ describe("registerDashboardActivityRail", () => {
           id: "artifacts-view",
         },
       },
-      region: "main",
+      region: "side",
     });
     const labPage = { extensionId: "pstdio.extension-lab", kind: "page" as const, id: "lab-mode" };
     workbench.pages.registerPage({
@@ -52,15 +52,10 @@ describe("registerDashboardActivityRail", () => {
       title: "Lab mode",
       path: "lab-mode",
       modeId,
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "lab-view",
-        },
-        cardinality: "one",
+        id: "lab-view",
       },
-      slots: [],
     });
     const activityRail = registerDashboardActivityRail(workbench, () => metadata);
     workbench.pageLocations.setProject("project-1");
@@ -69,7 +64,7 @@ describe("registerDashboardActivityRail", () => {
     expect(workbench.layout.getLayout().regions.activity.widgets).toEqual([
       expect.objectContaining({ viewId: "dashboard-workbench.activity-rail" }),
     ]);
-    expect(workbench.layout.getActivePanel("main")?.viewId).toBe("lab-view");
+    expect(workbench.pages.getContent()?.viewId).toBe("lab-view");
     expect(workbench.getPrimaryResource()).toBeUndefined();
     activityRail.dispose();
   });

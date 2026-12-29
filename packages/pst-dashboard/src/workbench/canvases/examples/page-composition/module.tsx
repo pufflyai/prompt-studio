@@ -104,7 +104,7 @@ const AuxiliaryContent = (props: { detail: string; owner: string; title: string 
       <Text textStyle="heading/S/semibold">{title}</Text>
       <Text>{detail}</Text>
       <Text color="fg.muted" textStyle="paragraph/XS/regular">
-        Owned by {owner}. It leaves with this page.
+        Owned by the {owner} mode. It leaves with this mode.
       </Text>
     </Stack>
   );
@@ -126,7 +126,7 @@ const registerPage = (workbench: WorkbenchCore, page: PageExample, showNavigatio
     title: page.sidenav.title,
     body: {
       kind: "react",
-      render: () => <AuxiliaryContent {...page.sidenav} owner={page.title} />,
+      render: () => <AuxiliaryContent {...page.sidenav} owner={page.modeId} />,
     },
   });
   workbench.views.registerView({
@@ -134,7 +134,7 @@ const registerPage = (workbench: WorkbenchCore, page: PageExample, showNavigatio
     title: page.auxiliary.title,
     body: {
       kind: "react",
-      render: () => <AuxiliaryContent {...page.auxiliary} owner={page.title} />,
+      render: () => <AuxiliaryContent {...page.auxiliary} owner={page.modeId} />,
     },
   });
   workbench.pages.registerPage({
@@ -143,40 +143,25 @@ const registerPage = (workbench: WorkbenchCore, page: PageExample, showNavigatio
     title: page.title,
     path: page.path,
     modeId: page.modeId,
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: mainViewId,
-      },
-      cardinality: "one",
+      id: mainViewId,
     },
-    slots: [
-      {
-        id: "context",
-        region: page.auxiliary.region === "side" ? "secondary" : "side",
-        item: {
-          kind: "view",
-          view: {
-            kind: "view",
-            id: sidenavViewId,
-          },
-          presence: "fixed",
-        },
-      },
-      {
-        id: page.auxiliary.region === "side" ? "inspector" : "output",
-        region: page.auxiliary.region,
-        item: {
-          kind: "view",
-          view: {
-            kind: "view",
-            id: auxiliaryViewId,
-          },
-          presence: "open",
-        },
-      },
-    ],
+  });
+  const { region } = page.auxiliary;
+  workbench.modePlacements.registerPlacement({
+    id: sidenavViewId,
+    ref: { kind: "placement", extensionId: "pstdio.preview", id: sidenavViewId },
+    modeId: page.modeId,
+    region: region === "side" ? "secondary" : "side",
+    item: { kind: "view", view: { kind: "view", id: sidenavViewId }, presence: "fixed" },
+  });
+  workbench.modePlacements.registerPlacement({
+    id: auxiliaryViewId,
+    ref: { kind: "placement", extensionId: "pstdio.preview", id: auxiliaryViewId },
+    modeId: page.modeId,
+    region,
+    item: { kind: "view", view: { kind: "view", id: auxiliaryViewId }, presence: "open" },
   });
 };
 interface PageCompositionWorkbenchOptions {

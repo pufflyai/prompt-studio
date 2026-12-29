@@ -5,9 +5,11 @@ import {
   defineSchedule,
   defineSkill,
   defineTheme,
+  extendResourceKind,
   l10n,
   packageAsset,
   params,
+  workbenchResourceKinds,
 } from "@pstdio/sdk/extensions";
 import { repairRemovedCommand, repairRemovedSchedule } from "./merge-queue-repair";
 import { repairDryRunCommand, repairDryRunSchedule } from "./release-dry-run-repair";
@@ -112,8 +114,18 @@ export default defineExtension({
     repairRemovedCommand,
     repairDryRunCommand,
   ],
-  resourceKinds: [isolatedPreviewResource],
-  views: [...views(openInVscodeCommand.ref), isolatedPreviewResourceView],
+  resourceKinds: [
+    isolatedPreviewResource,
+    extendResourceKind({
+      kind: workbenchResourceKinds.workspace,
+      actions: [
+        { command: openInVscodeCommand.ref, label: "Open in VS Code", icon: "code" },
+        { command: openInIsolationCommand.ref, label: "Open in isolation", icon: "container" },
+        { command: stopIsolationCommand.ref, label: "Stop isolation", icon: "square" },
+      ],
+    }),
+  ],
+  views: [...views, isolatedPreviewResourceView],
   pages: [...pages, isolatedPreviewResourcePage],
   statusBarItems,
   hooks: [cleanupDeletedPreview, cleanupRemovedPreview, recoverPreviewCleanup],

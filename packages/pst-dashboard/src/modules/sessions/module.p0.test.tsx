@@ -39,7 +39,7 @@ test("session history returns to the composer and forward to its canonical conve
   openSessionsPage(workbench, createDashboardSessionResource("saved", "Saved", "project-1"));
   workbench.pageLocations.goBack();
   await Promise.resolve();
-  expect(workbench.pages.store.getState().location?.page).toEqual(sessionBrowser.pages.compose);
+  expect(workbench.pages.store.getState().location?.page).toEqual(sessionBrowser.pages.sessions);
   expect(workbench.pages.getContent()?.resource).toBeUndefined();
   workbench.pageLocations.goForward();
   await Promise.resolve();
@@ -52,7 +52,7 @@ test("global Sessions navigation establishes the selected project before opening
   workbench.pageLocations.clearProject();
   await workbench.commands.executeCommand(dashboardCommandIds.openSessions);
   expect(workbench.pages.store.getState().projectId).toBe("project-1");
-  expect(workbench.pages.store.getState().location?.page).toEqual(sessionBrowser.pages.compose);
+  expect(workbench.pages.store.getState().location?.page).toEqual(sessionBrowser.pages.sessions);
   workbench.dispose();
 });
 test("legacy create enters the provider draft page and keeps Side independent", async () => {
@@ -77,6 +77,6 @@ test("the deprecated Sessions destination stays discoverable in the command pale
     keybinding: "Mod+Alt+S",
   });
   await workbench.commands.executeCommand(dashboardCommandIds.openSessions);
-  expect(workbench.pages.store.getState().location?.page).toEqual(sessionBrowser.pages.compose);
+  expect(workbench.pages.store.getState().location?.page).toEqual(sessionBrowser.pages.sessions);
   await workbench.dispose();
 });

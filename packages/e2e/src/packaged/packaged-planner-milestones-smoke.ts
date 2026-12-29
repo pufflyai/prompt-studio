@@ -159,7 +159,7 @@ async function expectReviewRequests(execute: Execute) {
       label: "1",
       icon: "message-circle-warning",
       color: "orange",
-      action: { kind: "panel", panel: { kind: "page-slot", page: { id: "tickets" }, id: "needs-attention" } },
+      action: { kind: "panel", panel: { kind: "placement", id: "needs-attention" } },
     },
   ]);
   const tree = await execute("ticket-files.tree.body", {

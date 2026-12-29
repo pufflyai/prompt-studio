@@ -90,7 +90,7 @@ Tab placement, tab selection and panel visibility are separate. These rules appl
 2. Each tray has one replaceable unpinned tab, always leftmost. Replacing its content also replaces its selected content when that preview was selected. Pins remain open.
 3. An open populated panel keeps its selected tab and keyboard focus. A newly revealed or empty panel selects the related tab. Remembering a resource chooses which related tab to place; it does not override another selected tab.
 4. Closing the last tab closes its panel. Manually closing the last tab also remembers that panel as closed for this resource page.
-5. Side and Bottom visibility, sizes, selection and kept tabs are shared only within the current project and mode. Each mode has its own saved state. Page-owned panels are the following temporary overrides.
+5. Side and Bottom visibility, sizes, selection and kept tabs are shared only within the current project and mode. Each mode has its own saved state. A page overrides visibility only for the related tabs it opened itself, as follows.
 
 | Event | Visibility |
 | --- | --- |

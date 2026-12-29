@@ -1,9 +1,10 @@
-import type { ChatAttachment, ControlValueMap, PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { ChatAttachment, ControlValueMap } from "@pstdio/sdk/extensions";
 import type { ChatLinkHandler, ChatPanel, SessionMessage } from "@pstdio/ui/chat-ui";
 import type { QueuedSteeringResult } from "pst-api-contracts";
 import type { ComponentProps, ReactNode } from "react";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { WorkbenchPanelRegion } from "../../model";
+import type { PlacementIdentity } from "../../model/registries/layout/placement-identity";
 
 /** Trusted host UI; account replies never cross an extension command boundary. */
 export interface NativeChatHostServices {

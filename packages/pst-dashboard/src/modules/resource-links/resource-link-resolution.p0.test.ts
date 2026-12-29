@@ -31,8 +31,6 @@ test("bare links resolve once and preview in Side without leaving their source p
       ref: { kind: "page", extensionId: "example.viewer", id: "collection" },
       path: "collection",
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [],
     });
     ctx.pages.registerPage({
       id: "inspect",
@@ -41,8 +39,7 @@ test("bare links resolve once and preview in Side without leaving their source p
       modeId: "project",
       parentId: "collection",
       resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
-      main: { kind: "view", view: { kind: "view", id: "reader" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "reader" },
     });
     ctx.pageLocations.setProject("project");
     selectDashboardProject(ctx, { id: "project", name: "Project" });

@@ -19,7 +19,7 @@ test("native auth checking stays quiet and sign-in replaces only empty conversat
     await route.fulfill({ json: { status: "signed_out", providers: [] } });
   });
   try {
-    await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations/compose`);
+    await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations`);
     const main = page.locator('[data-workbench-region="main"]');
     const editor = main.locator('[data-testid="content-editable"][contenteditable="true"]');
     await expect.poll(() => entered).toBe(true);

@@ -121,12 +121,7 @@ export const createTreeResourceActionsWorkbench = (region: "sidenav" | "main") =
     title: "Tree actions",
     modeId: "tree-actions",
     path: `tree-actions-${region}`,
-    main: {
-      kind: "view",
-      view: { kind: "view", id: region === "main" ? "tree-resource-actions" : "tree-actions-guide" },
-      cardinality: "one",
-    },
-    slots: [],
+    view: { kind: "view", id: region === "main" ? "tree-resource-actions" : "tree-actions-guide" },
   });
   workbench.pages.registerPage({
     id: ticketPage.id,
@@ -136,8 +131,7 @@ export const createTreeResourceActionsWorkbench = (region: "sidenav" | "main") =
     path: "ticket",
     parentId: "tree-actions",
     resource: { kinds: [{ kind: "resource-kind", id: "ticket" }] },
-    main: { kind: "view", view: { kind: "view", id: "tree-actions-guide" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "tree-actions-guide" },
   });
   if (region === "sidenav") {
     workbench.modePlacements.registerPlacement({

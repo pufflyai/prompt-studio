@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { TreeNode } from "@pstdio/sdk/extensions";
 import extension from "../extension";
-import { canvasPage, canvasPanel, canvasView, homePage } from "./navigation";
+import { canvasPage, canvasPanel, canvasResource, canvasView, homePage } from "./navigation";
 import { resolveCanvasCommand } from "./resource";
 import { testContext, testManifest } from "./test-build";
 
@@ -17,7 +17,10 @@ test("design links open a standalone page and retain resource-specific panel pla
     cardinality: "one",
   });
   expect(canvasPage).toMatchObject({ panelView: canvasPanel.ref });
-  expect(canvasPanel.item).toMatchObject({ kind: "binding", binding: { cardinality: "many" } });
+  expect(canvasPanel.item).toMatchObject({
+    kind: "binding",
+    binding: { kinds: [canvasResource.ref], view: canvasView.ref },
+  });
 });
 
 test("the canvas navigation panel exposes each grouped resource on overview and detail pages", async () => {
@@ -27,7 +30,7 @@ test("the canvas navigation panel exposes each grouped resource on overview and 
     expect(navigation).toBeDefined();
     const view = extension.views.find((view) => view.ref.id === navigation!.view.id)!;
     if (view.body.kind !== "tree") throw new Error("Canvas selection must use the navigation tree");
-    const sections = await view.body.body(ctx);
+    const sections = await view.body.body(ctx, { renderer: { rendererId: view.id } });
     expect(sections[0].nodes.map((node) => node.label)).toEqual(["Components", "Design System"]);
     const resources = sections.flatMap((section) => leaves(section.nodes));
     expect(resources.map((node) => node.resource!.id).sort()).toEqual(

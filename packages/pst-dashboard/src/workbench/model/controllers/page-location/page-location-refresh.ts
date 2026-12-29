@@ -1,26 +1,13 @@
-import type { WorkbenchPageRuntimeState } from "../../registries/pages/page-registry";
+import type { WorkbenchPageContentState } from "../../registries/pages/page-registry";
 
-// Metadata hydration refreshes existing views. Only navigation opens resources.
+// Metadata hydration refreshes the open page. Only navigation opens resources.
 export const refreshOpenPageInstances = (
-  current: Readonly<Record<string, WorkbenchPageRuntimeState>>,
-  refreshed: Readonly<Record<string, WorkbenchPageRuntimeState>>,
+  current: Readonly<Record<string, WorkbenchPageContentState>>,
+  refreshed: Readonly<Record<string, WorkbenchPageContentState>>,
 ) =>
   Object.fromEntries(
-    Object.entries(current).map(([key, state]) => [
+    Object.entries(current).map(([key, content]) => [
       key,
-      {
-        ...state,
-        resourceInstances: Object.fromEntries(
-          Object.entries(state.resourceInstances).map(([slot, instances]) => [
-            slot,
-            instances.map(
-              (instance) =>
-                refreshed[key]?.resourceInstances[slot]?.find(
-                  (candidate) => candidate.instanceKey === instance.instanceKey,
-                ) ?? instance,
-            ),
-          ]),
-        ),
-      },
+      refreshed[key]?.instanceKey === content.instanceKey ? refreshed[key] : content,
     ]),
   );

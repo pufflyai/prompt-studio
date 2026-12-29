@@ -82,7 +82,7 @@ describe("loadExtensionRuntime", () => {
     expect(runtime.diagnostics.map((d) => d.code)).toContain("extension_manifest_invalid_value");
   });
 
-  test("accepts views with separate docked placements", async () => {
+  test("opens views placed in Main beside it instead", async () => {
     const root = createTempDir();
     mkdirSync(join(root, "lab"));
     writePackage(join(root, "lab"), "lab");
@@ -107,6 +107,6 @@ describe("loadExtensionRuntime", () => {
 
     expect(runtime.diagnostics).toEqual([]);
     expect(runtime.views.map((view) => view.localId)).toEqual(["content", "tickets"]);
-    expect(runtime.placements.map((placement) => placement.contribution.region)).toEqual(["main", "main"]);
+    expect(runtime.placements.map((placement) => placement.contribution.region)).toEqual(["side", "side"]);
   });
 });

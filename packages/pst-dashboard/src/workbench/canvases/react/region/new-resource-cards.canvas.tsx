@@ -5,8 +5,9 @@ import { createWorkbench } from "../../../model/index";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const createNotesWorkbench = () => {
-  const workbench = createWorkbench();
+  const workbench = createWorkbench({ initialSidePanelMode: "attached" });
   const page = { kind: "page", extensionId: "example", id: "notes" } as const;
+  const panel = { kind: "placement", extensionId: "example", id: "note" } as const;
   workbench.modes.registerMode({ id: "project", activate() {} });
   workbench.views.registerView({
     id: "note",
@@ -26,38 +27,30 @@ const createNotesWorkbench = () => {
     {
       execute: () => {
         nextNote += 1;
-        workbench.pages.openSlot({
-          pageId: "notes",
-          slotId: "note",
+        workbench.modePlacements.openPlacement({
+          panel,
           resource: { type: "note", id: String(nextNote), label: `Note ${nextNote}` },
           open: "pin",
         });
       },
     },
   );
-  workbench.pages.registerPage({
-    id: "notes",
-    ref: page,
-    path: "notes",
+  workbench.modePlacements.registerPlacement({
+    id: "note",
+    ref: panel,
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [
-      {
-        id: "note",
-        region: "main",
-        addableIn: ["main"],
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [{ kind: "resource-kind", id: "note" }],
-            view: { kind: "view", id: "note" },
-            cardinality: "many",
-            add: { kind: "command", target: { command: { kind: "command", id: "create-note" } } },
-          },
-        },
+    region: "side",
+    addableIn: ["side"],
+    item: {
+      kind: "binding",
+      binding: {
+        kinds: [{ kind: "resource-kind", id: "note" }],
+        view: { kind: "view", id: "note" },
+        add: { kind: "command", target: { command: { kind: "command", id: "create-note" } } },
       },
-    ],
+    },
   });
+  workbench.pages.registerPage({ id: "notes", ref: page, path: "notes", modeId: "project" });
   workbench.pageLocations.setProject("preview-notes");
   workbench.pageLocations.navigate({ kind: "page", page });
   return workbench;

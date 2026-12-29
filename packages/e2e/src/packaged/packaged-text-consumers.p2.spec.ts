@@ -1,10 +1,11 @@
-import { type ChildProcess, execFileSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createClient, type TextEditingConnection } from "@pstdio/sdk/client";
 import { createTextEditingClient, type TextEditingSession } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../helpers/folder-project";
+import { installBuiltSdk } from "../helpers/installed-sdk";
 import { verifyNativePublicTextEditor } from "../helpers/verify-public-text-editor";
 import { registerPendingTestProcess, stopPendingTestProcesses } from "../scripts/pending-test-processes";
 import { type Browser, test as base, chromium, expect } from "../scripts/playwright-test";
@@ -69,7 +70,7 @@ test.beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
 });
 
-/** Notes and Planner run with the SDK they pin until PS-1683 moves them to the next one. */
+/** Local adoption qualification uses packed output; it cannot qualify unpublished dependency ranges. */
 const consumerSources = (root: string) =>
   ["pstdio-notes", "pstdio-planner"].map((name) => {
     const source = join(root, name);
@@ -77,7 +78,7 @@ const consumerSources = (root: string) =>
       recursive: true,
       filter: (path) => !path.split(/[\\/]/).some((part) => ["node_modules", "dist", ".canvas"].includes(part)),
     });
-    execFileSync("bun", ["install", "--frozen-lockfile", "--ignore-scripts"], { cwd: source, stdio: "pipe" });
+    installBuiltSdk(source);
     return { source, installName: name };
   });
 

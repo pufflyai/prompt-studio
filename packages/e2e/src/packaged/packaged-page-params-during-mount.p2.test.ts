@@ -52,12 +52,7 @@ test("page params changed during async guest mount reach the initialized view", 
     await page.goto(`${started.baseUrl}${path}`);
     const view = page.frameLocator('iframe[title="Page params"]');
     await expectBrowser(view.locator("#mounted")).toHaveText("pending");
-    // The native side view can already be visible while the guest is still mounting.
-    const show = page.getByRole("button", { name: "Show Side Panel", exact: true });
-    const hide = page.getByRole("button", { name: "Hide Side Panel", exact: true });
-    await expectBrowser(show.or(hide)).toBeVisible();
-    if (await show.isVisible()) await show.click();
-    await expectBrowser(hide).toBeVisible();
+    // The native panel can already be visible while the guest is still mounting.
     await expectBrowser(page).toHaveURL(/range=now-24h/);
     await expectBrowser(page.getByText("now-24h", { exact: true })).toBeVisible();
     // This fixture latch completes initialization; it does not model a user action.

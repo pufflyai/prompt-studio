@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import type { NavigationTarget } from "@pstdio/sdk/extensions";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
+import extension from "../../extension";
 import { makeCommandArgs, makeCommandContext } from "../commands/command-context.fixture";
 import { createTicketCommand } from "../commands/create-ticket";
-import { createPlannerUi } from "../ui-contributions";
 import { runTicketsQuery } from "./query.fixture";
 import { reviewRequestsCollection } from "./review-request-storage";
 import { ticketContext } from "./ticket-context.fixture";
@@ -55,7 +55,7 @@ test("ticket activation navigates synchronously while review storage is unavaila
       },
     },
   });
-  const board = createPlannerUi(import.meta.url).views.find((view) => view.id === "tickets");
+  const board = extension.views.find((view) => view.id === "tickets");
   if (board?.body.kind !== "kanban") throw new Error("Tickets board missing");
   const resource = { type: "ticket", id: "ticket-1" };
   board.body.onRowActivate?.(ctx, {

@@ -115,7 +115,7 @@ export const nativeTextFixture = () => {
   const workbench = harness();
   workbench.navigation.openTarget(navigate("workspace"));
   workbench.navigation.openTarget(openFile("document"));
-  const placement = workbench.layout.getActivePanel("main")!;
+  const placement = workbench.layout.getActivePanel("side")!;
   const connect = () =>
     createNativeTextPresentation({
       workbench,

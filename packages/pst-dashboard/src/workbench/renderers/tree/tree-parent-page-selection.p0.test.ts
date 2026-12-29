@@ -15,8 +15,7 @@ test.each([
     ref: home,
     path: "home",
     modeId: "project",
-    slots: [],
-    main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one", presentation: "page" },
+    view: { kind: "view", id: "home" },
   });
   w.pageLocations.setProject("project");
   const selection = () =>
@@ -125,8 +124,6 @@ test("Files stays selected when the workspace opens a document", () => {
     path: "files",
     resource: { kinds: [{ kind: "resource-kind", id: "workspace", extensionId: "pstdio" }] },
     document: { metadataKey: "workspaceFilePath" },
-    main: { kind: "panels" },
-    slots: [],
   });
   const workspace = { type: "workspace", id: "project-folder", extensionId: "pstdio" };
   const active = { ...workspace, metadata: { workspaceFilePath: "README.md" } };
@@ -168,4 +165,25 @@ test("Files stays selected when the workspace opens a document", () => {
       activeLocation: { ...input.activeLocation, resource: other },
     }),
   ).toBe("workspaces");
+});
+
+test("only the row for the open section is selected", () => {
+  const page = { kind: "page", extensionId: "example.parcels", id: "depot" } as const;
+  const row = (id: string, tab?: string) => ({ id, label: id, target: { kind: "page" as const, page, tab } });
+  const selection = (tab: string | undefined, nodes: ReturnType<typeof row>[], selectedNodeId?: string) =>
+    resolveTreeListSelection({
+      sections: [{ id: "pages", nodes }],
+      childrenByNodeId: {},
+      selectedNodeId,
+      activeLocation: { page, tab },
+    });
+  const sections = [row("parcels", "parcels"), row("routes", "routes")];
+  expect(selection("routes", sections)).toBe("routes");
+  // The tabs of the page can change the section after a row was chosen.
+  expect(selection("parcels", sections, "routes")).toBe("parcels");
+  expect(selection("routes", [row("depot"), ...sections])).toBe("routes");
+  // Also when the row for the whole page was chosen before.
+  expect(selection("routes", [row("depot"), ...sections], "depot")).toBe("routes");
+  expect(selection("map", [row("depot"), ...sections])).toBe("depot");
+  expect(selection("map", [row("depot"), ...sections], "depot")).toBe("depot");
 });

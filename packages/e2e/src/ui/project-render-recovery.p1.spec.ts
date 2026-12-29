@@ -77,8 +77,7 @@ test.describe("project tab recovery", () => {
         ref,
         path: "unstable",
         modeId: "project",
-        main: { kind: "view", view: { kind: "view", id: "unstable" }, cardinality: "one" },
-        slots: [],
+        view: { kind: "view", id: "unstable" },
       });
       const result = core.pageLocations.navigate({ kind: "page", page: ref });
       if (!result.ok) throw new Error(result.diagnostic.message);
