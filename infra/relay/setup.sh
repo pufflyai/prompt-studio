@@ -39,20 +39,23 @@ for provider in GOOGLE MICROSOFT GITHUB; do
   done
 done
 
-for service in relay account-manager; do
-  name=RELAY_IMAGE
-  [ "$service" = relay ] || name=MANAGER_IMAGE
-  if [ -z "$version" ]; then
-    missing "$name" || continue
-    echo "Pass the release version to install, for example ./setup.sh 0.54.0" >&2
-    exit 1
-  fi
-  image="ghcr.io/pufflyai/prompt-studio/$service"
-  docker pull --quiet "$image:$version" > /dev/null
-  pinned="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$version" | grep "^$image@" | head -n 1)"
-  [ -n "$pinned" ] || { echo "Could not read the digest of $image:$version." >&2; exit 1; }
-  save "$name" "$pinned"
-done
+if [ -z "$version" ] && { missing RELAY_IMAGE || missing MANAGER_IMAGE; }; then
+  echo "Pass the release version to install, for example ./setup.sh 0.54.0" >&2
+  exit 1
+fi
+pin() {
+  image="ghcr.io/pufflyai/prompt-studio/$1"
+  docker pull --quiet "$image:$version" > /dev/null || return 1
+  docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$version" | grep "^$image@" | head -n 1
+}
+if [ -n "$version" ]; then
+  # Both images come from one release, so save neither until both are here.
+  relay="$(pin relay)"
+  manager="$(pin account-manager)"
+  [ -n "$relay" ] && [ -n "$manager" ] || { echo "Could not read the image digests of $version." >&2; exit 1; }
+  save RELAY_IMAGE "$relay"
+  save MANAGER_IMAGE "$manager"
+fi
 
 for name in RELAY_DB_PASSWORD MANAGER_DB_PASSWORD S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY BETTER_AUTH_SECRET PROJECT_DELETION_RELAY_TOKEN; do
   if missing "$name"; then save "$name" "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"; fi

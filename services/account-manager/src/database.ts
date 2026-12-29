@@ -13,12 +13,12 @@ export const readCloudAccess = (value: string | undefined) => {
 };
 export const cloudAccessSetting = "pstdio.cloud_access";
 
-// Options in the URL replace options given to the pool, so both have to travel in the URL.
+// Options in the address replace options given to the pool, so they have to travel in the address.
+// It is edited as text because pg accepts addresses that URL refuses.
 const withCloudAccess = (databaseUrl: string, access: CloudAccess) => {
-  const url = new URL(databaseUrl);
-  const options = [url.searchParams.get("options"), `-c ${cloudAccessSetting}=${access}`].filter(Boolean);
-  url.searchParams.set("options", options.join(" "));
-  return url.href;
+  const own = databaseUrl.match(/[?&]options=([^&]*)/)?.[1];
+  const options = `${own ? `${own}+` : ""}-c+${cloudAccessSetting}=${access}`;
+  return `${databaseUrl}${databaseUrl.includes("?") ? "&" : "?"}options=${options}`;
 };
 
 // The manager shares the database server with the relay; a small pool queues bursts instead of
