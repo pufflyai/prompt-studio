@@ -62,6 +62,32 @@ const actionable = async (page: Page, rows: Locator) => {
   await afterPaint(page);
 };
 
+const counters = async (runtime: { baseUrl: string; headers: HeadersInit }) => {
+  const response = await fetch(`${runtime.baseUrl}/runtime/benchmark-counters`, { headers: runtime.headers });
+  if (response.status === 501) {
+    assert.deepEqual(await response.json(), {
+      error: "SQLite cannot supply the frozen records scan and index counters.",
+    });
+    return null;
+  }
+  assert(response.ok, "Native Planner storage counters unavailable");
+  const value = (await response.json()) as { sequentialRows: number; indexEntries: number; writes: number };
+  assert([value.sequentialRows, value.indexEntries, value.writes].every(Number.isFinite));
+  return value;
+};
+
+const unavailable = "Unavailable on SQLite (PostgreSQL pg_stat counters)";
+type Counters = Awaited<ReturnType<typeof counters>>;
+const counterDelta = (before: Counters, after: Counters) => {
+  assert.equal(before === null, after === null, "Counter availability changed during the workload");
+  if (!before || !after) return { rowsScanned: unavailable, writes: unavailable, sequentialRows: unavailable };
+  return {
+    rowsScanned: after.sequentialRows + after.indexEntries - before.sequentialRows - before.indexEntries,
+    writes: after.writes - before.writes,
+    sequentialRows: after.sequentialRows - before.sequentialRows,
+  };
+};
+
 await runScenario("B6", async (capture) => {
   const home = await mkdtemp(join(tmpdir(), "critical-planner-"));
   try {
@@ -82,14 +108,8 @@ await runScenario("B6", async (capture) => {
         ).observe({ type: "longtask", buffered: true });
       });
       const { requests, drain, responseErrors } = observeQueries(page);
-      const counters = async () => {
-        const response = await fetch(`${runtime.baseUrl}/runtime/benchmark-counters`, { headers: runtime.headers });
-        assert(response.ok, "Native Planner storage counters unavailable");
-        const value = (await response.json()) as { sequentialRows: number; indexEntries: number; writes: number };
-        assert(Object.values(value).every(Number.isFinite));
-        return value;
-      };
-      const before = await counters();
+      const before = await counters(runtime);
+      if (!before) capture.detail("native-counter-support", { reason: unavailable });
       const url = `${runtime.baseUrl}/projects/${fixture.projectId}/extensions/pstdio.pstdio-planner/tickets`;
       const rows = page.getByRole("option").filter({ has: page.getByTestId("row-status-icon") });
       const cold = performance.now();
@@ -203,18 +223,15 @@ await runScenario("B6", async (capture) => {
       await drain();
       capture.detail("query-response-errors", responseErrors.map(String));
       capture.check("complete-query-response-evidence", responseErrors.length === 0);
-      const after = await counters();
+      const after = await counters(runtime);
       const stalls = [...firstStalls, ...(await page.evaluate(() => Reflect.get(window, "plannerStalls") as number[]))];
       capture.detail("native-counters", { before, after, requests, firstIds, secondIds, stalls });
-      const scanned = after.sequentialRows + after.indexEntries - before.sequentialRows - before.indexEntries;
       capture.record("longest-stall", stalls.length ? Math.max(...stalls) : 0);
       capture.detail("query-diagnostics", {
-        rowsScanned: scanned,
+        ...counterDelta(before, after),
         rowsReturned: requests.reduce((sum, result) => sum + result.rows.length, 0),
         transferredBytes: requests.reduce((sum, result) => sum + result.bytes, 0),
         mountedRows: mounted,
-        writes: after.writes - before.writes,
-        sequentialRows: after.sequentialRows - before.sequentialRows,
       });
       // Complete the journey before reporting scale failures; an unbounded scroll cannot qualify as paging.
       capture.check("bounded-search-page", Boolean(initial?.page?.cursor && initial.request?.limit === 50));

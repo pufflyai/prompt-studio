@@ -1,19 +1,73 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { resolveAppConfig } from "./app-config";
+import { type AppConfig, resolveAppConfig } from "./app-config";
+
+const withTrialHome = (check: (input: { HOME: string; run: (path: string) => AppConfig }) => void) => {
+  const HOME = mkdtempSync(resolve(tmpdir(), "pst-home-"));
+  const run = (PSTDIO_HOME: string) => resolveAppConfig({ env: { HOME, PSTDIO_HOME, PSTDIO_DB_ENGINE: "sqlite" } });
+  try {
+    check({ HOME, run });
+  } finally {
+    rmSync(HOME, { recursive: true, force: true });
+  }
+};
 
 describe("resolveAppConfig", () => {
   test("SQLite requires a private home without inherited database or storage overrides", () => {
-    const env = { HOME: resolve("/home/tester"), PSTDIO_DB_ENGINE: "sqlite" };
-    const run = (overrides: Record<string, string>) => resolveAppConfig({ env: { ...env, ...overrides } });
-    expect(() => run({})).toThrow("isolated");
-    expect(() => run({ PSTDIO_HOME: resolve(env.HOME, ".pstdio") })).toThrow("isolated");
-    const PSTDIO_HOME = resolve(env.HOME, "trial");
-    expect(() => run({ PSTDIO_HOME, PSTDIO_DB_PATH: "other" })).toThrow("paths");
-    expect(() => run({ PSTDIO_HOME, PSTDIO_STORAGE_PATH: "other" })).toThrow("paths");
-    expect(() => run({ PSTDIO_HOME, PSTDIO_ACCOUNT_FILE: "other" })).toThrow("paths");
-    expect(run({ PSTDIO_HOME }).database).toEqual({ engine: "sqlite", path: resolve(PSTDIO_HOME, "pstdio.db") });
+    withTrialHome(({ HOME }) => {
+      const run = (overrides: Record<string, string>) =>
+        resolveAppConfig({ env: { HOME, PSTDIO_DB_ENGINE: "sqlite", ...overrides } });
+      expect(() => run({})).toThrow("isolated");
+      expect(() => run({ PSTDIO_HOME: resolve(HOME, ".pstdio") })).toThrow("isolated");
+      const PSTDIO_HOME = resolve(HOME, "trial");
+      mkdirSync(PSTDIO_HOME);
+      mkdirSync(resolve(HOME, ".pstdio"));
+      expect(() => run({ PSTDIO_HOME, PSTDIO_DB_PATH: "other" })).toThrow("paths");
+      expect(() => run({ PSTDIO_HOME, PSTDIO_STORAGE_PATH: "other" })).toThrow("paths");
+      expect(() => run({ PSTDIO_HOME, PSTDIO_ACCOUNT_FILE: "other" })).toThrow("paths");
+      expect(run({ PSTDIO_HOME }).database).toEqual({ engine: "sqlite", path: resolve(PSTDIO_HOME, "pstdio.db") });
+    });
   });
+
+  test("SQLite rejects a directory link to the installed home", () => {
+    withTrialHome(({ HOME, run }) => {
+      const installed = resolve(HOME, ".pstdio");
+      mkdirSync(installed);
+      const alias = resolve(HOME, "trial");
+      symlinkSync(installed, alias, "junction");
+      expect(() => run(alias)).toThrow("isolated");
+    });
+  });
+
+  test("SQLite rejects alternate casing of an installed home on case-insensitive volumes", () => {
+    withTrialHome(({ HOME, run }) => {
+      mkdirSync(resolve(HOME, ".pstdio"));
+      const alias = resolve(HOME, ".PSTDIO");
+      if (existsSync(alias)) expect(() => run(alias)).toThrow("isolated");
+      else expect(run(alias).database.path).toBe(resolve(alias, "pstdio.db"));
+    });
+  });
+
+  test("SQLite checks physical parents before creating a new home", () => {
+    withTrialHome(({ HOME, run }) => {
+      const alias = resolve(HOME, "alias");
+      symlinkSync(HOME, alias, "junction");
+      expect(() => run(resolve(alias, ".pstdio"))).toThrow("isolated");
+      expect(run(resolve(alias, "trial")).database.path).toBe(resolve(alias, "trial/pstdio.db"));
+      expect(existsSync(resolve(HOME, ".pstdio"))).toBe(false);
+    });
+  });
+
+  test("SQLite refuses a dangling trial link", () => {
+    withTrialHome(({ HOME, run }) => {
+      const alias = resolve(HOME, "alias");
+      symlinkSync(resolve(HOME, ".pstdio"), alias, "junction");
+      expect(() => run(alias)).toThrow();
+    });
+  });
+
   test("standalone hosts default to the public registry", () => {
     expect(resolveAppConfig({ env: {} }).extensions.release).toEqual({
       source: "registry",

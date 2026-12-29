@@ -1,3 +1,5 @@
+import { lstatSync, statSync } from "node:fs";
+import { dirname, relative } from "node:path";
 import { expandHomePath, isPackagedRuntime, resolvePstDbPath, resolvePstHome, resolvePstStoragePath } from "pst-paths";
 
 export const DEFAULT_REGISTRY_REF = "psx:https://base.prompt.studio/psx";
@@ -63,13 +65,32 @@ const resolveRelease = (input: ResolveAppConfigInput): ExtensionRelease | null =
   return { source: "registry", ref: DEFAULT_REGISTRY_REF };
 };
 
+// A first run can name a directory that does not exist yet. Follow links on the
+// nearest existing ancestor, but let stat fail on dangling or inaccessible links.
+const homeIdentity = (home: string) => {
+  let ancestor = home;
+  while (!lstatSync(ancestor, { throwIfNoEntry: false })) {
+    const parent = dirname(ancestor);
+    if (parent === ancestor) throw Error("Cannot verify isolated PSTDIO_HOME");
+    ancestor = parent;
+  }
+  const stat = statSync(ancestor, { bigint: true });
+  if (!stat.isDirectory()) throw Error("Cannot verify isolated PSTDIO_HOME");
+  return { dev: stat.dev, ino: stat.ino, missing: relative(ancestor, home).toLowerCase() };
+};
+
+const isInstalledHome = (env: ResolveAppConfigInput["env"]) => {
+  const trial = homeIdentity(resolvePstHome({ env }));
+  const installed = homeIdentity(resolvePstHome({ env: { HOME: env.HOME } }));
+  return trial.dev === installed.dev && trial.ino === installed.ino && trial.missing === installed.missing;
+};
+
 export const resolveAppConfig = (input: ResolveAppConfigInput): AppConfig => {
   const engine = input.env.PSTDIO_DB_ENGINE?.trim();
   if (engine && engine !== "sqlite") throw Error("Unknown PSTDIO_DB_ENGINE");
   if (engine === "sqlite") {
     const env = input.env;
-    if (!env.PSTDIO_HOME?.trim() || resolvePstHome({ env }) === resolvePstHome({ env: { HOME: env.HOME } }))
-      throw Error("SQLite requires an isolated PSTDIO_HOME");
+    if (!env.PSTDIO_HOME?.trim() || isInstalledHome(env)) throw Error("SQLite requires an isolated PSTDIO_HOME");
     if (env.PSTDIO_DB_PATH || env.PSTDIO_STORAGE_PATH || env.PSTDIO_ACCOUNT_FILE)
       throw Error("SQLite requires database, account and storage paths derived from PSTDIO_HOME");
   }

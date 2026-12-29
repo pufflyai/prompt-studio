@@ -143,9 +143,7 @@ async function prepareLegacy(file: string, stage: string, storage: HomeStorage) 
       path: file,
       deferCleanup: true,
       storageRoot: join(stage, "storage"),
-      onLegacyConversionError: ({ error }) => {
-        throw error;
-      },
+      onLegacyConversionError: "abort",
     });
     await released.close();
   }

@@ -11,7 +11,12 @@ import { createDb } from "../../db/connection.pglite";
 import { documents, file_projections } from "../../db/schemas.pg";
 import { sqliteRead } from "../../db/sqlite/driver";
 import { createSqliteDb } from "../../db/sqlite/open";
-import { readFileDocumentHead } from "./document-file-persistence";
+import {
+  readFileDocumentHead,
+  readFileDocumentState,
+  saveFileDocumentState,
+  saveLocalFileDocumentStates,
+} from "./document-file-persistence";
 import { pruneDocumentFiles } from "./document-file-retention";
 import { documentFilesFor } from "./document-files";
 import { nativeDocumentId, roomDocumentId } from "./document-kind";
@@ -21,6 +26,37 @@ import { ensureStorageOwner } from "./storage-owner-key";
 
 const folder = (path: string, project: string, id: number) =>
   join(`${path}-documents`, `p-${Buffer.from(project).toString("hex")}`, String(id));
+
+test("concurrent SQLite document saves in one transaction keep distinct IDs and file histories", async () => {
+  const f = await populateExtensionStorageFixture(createSqliteDb({ path: ":memory:" }));
+  const owner = { workbenchId: f.projectAId, extensionId: "ext.example" };
+  const state = (key: string) => new TextEncoder().encode(key);
+  try {
+    const ids = await f.db.transaction((tx) =>
+      Promise.all(["a", "b"].map((key) => saveFileDocumentState(tx, owner, key, state(key)))),
+    );
+    expect(new Set(ids).size).toBe(2);
+    await f.db.transaction((tx) =>
+      Promise.all([
+        saveLocalFileDocumentStates(
+          tx,
+          owner,
+          new Map([
+            ["c", state("c")],
+            ["d", state("d")],
+          ]),
+        ),
+        saveFileDocumentState(tx, owner, "e", state("e")),
+      ]),
+    );
+    const rows = await f.db.select().from(documents).orderBy(documents.key);
+    expect(rows.map((row) => row.key)).toEqual(["a", "b", "c", "d", "e"]);
+    const files = documentFilesFor(f.db);
+    for (const row of rows) expect(await readFileDocumentState(files, owner.workbenchId, row)).toEqual(state(row.key));
+  } finally {
+    await f.close();
+  }
+});
 
 test.each([
   "pglite",

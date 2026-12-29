@@ -47,10 +47,7 @@ async function convert(path: string, target: string, options: UpgradeOptions) {
   const source = await openLockedDatabase(path, () => {}, {
     ...options,
     deferCleanup: true,
-
-    onLegacyConversionError: ({ error }) => {
-      throw error;
-    },
+    onLegacyConversionError: "abort",
   });
   try {
     const db = new Database(target, { create: true, readwrite: true, strict: true });

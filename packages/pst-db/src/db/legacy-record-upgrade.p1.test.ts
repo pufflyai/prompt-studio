@@ -15,12 +15,14 @@ import { createRecoveryPoints } from "../services/extension-storage/recovery-poi
 import { ensureStorageOwner } from "../services/extension-storage/storage-owner-key";
 import { createExtensionUserDataDBService } from "../services/extension-user-data/extension-user-data";
 import { createInstalledExtensionSourcesDBService } from "../services/installed-extension-sources/installed-extension-sources";
-import { createDb } from "./connection.pglite";
+import { createDb, resolvePgliteOptions } from "./connection.pglite";
 import { createResourceRecords } from "./legacy-records/resource-records";
 import { createUnadmittedLegacyFixture } from "./legacy-records/unadmitted.fixture";
 import { storage_record_outbox, storage_record_sync } from "./legacy-records-schema";
 import { createTextLogOwnerFixture } from "./log-owner-upgrade.fixture";
+import { openPglite } from "./open-pglite";
 import { projects } from "./schemas.pg";
+import { createDb as openInstalled } from "./sqlite/remote";
 
 const seed = async (connection: Awaited<ReturnType<typeof createDb>>, corruptId = "example.corrupt") => {
   const now = new Date().toISOString();
@@ -70,6 +72,47 @@ const files = async (folder: string): Promise<string[]> => {
   }
   return result;
 };
+
+test("installed SQLite retries retain a corrupt owner's pending edits in the source and recovery file", async () => {
+  const root = await mkdtemp(join(tmpdir(), "legacy-sqlite-retry-"));
+  const path = join(root, "pstdio.db");
+  try {
+    const source = await createUnadmittedLegacyFixture(path);
+    const original = await (async () => {
+      try {
+        await seed(source);
+        return (await rows(source, "storage_record_outbox")).filter((row) => row.extension_id === "example.corrupt");
+      } finally {
+        await source.close();
+      }
+    })();
+    expect(original.length).toBeGreaterThan(0);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const failure = await openInstalled({ path }).then(
+        async (db) => {
+          await db.close();
+          return "";
+        },
+        (error) => String(error),
+      );
+      const pg = await openPglite(path, await resolvePgliteOptions());
+      try {
+        await pg.waitReady;
+        const result = await pg.query<{ row: unknown }>(
+          "SELECT row_to_json(t) AS row FROM storage_record_outbox t WHERE extension_id='example.corrupt' ORDER BY row_to_json(t)::text",
+        );
+        expect(result.rows.map(({ row }) => row)).toEqual(original);
+      } finally {
+        await pg.close();
+      }
+      expect(failure).toContain("example.corrupt");
+      const recovery = failure.split("Recovery file: ")[1]!;
+      expect(JSON.parse(await readFile(recovery, "utf8")).tables.storage_record_outbox).toEqual(original);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60000);
 
 test("opening an upgraded database converts unsent records and durably isolates a corrupt owner", async () => {
   const root = await mkdtemp(join(tmpdir(), "legacy-record-upgrade-"));

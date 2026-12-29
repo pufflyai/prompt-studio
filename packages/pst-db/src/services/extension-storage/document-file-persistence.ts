@@ -194,12 +194,17 @@ const prepareFileDocument = async (tx: Transaction, files: Files, input: FileDoc
 /** Allocate and publish one bounded restore batch without per-document SQL round trips. */
 export const insertFileDocuments = async (tx: Transaction, files: Files, inputs: FileDocumentInput[]) => {
   if (!inputs.length) return [];
-  // The SQLite writer owns the sequence until this batch is inserted. Files
-  // are content addressed and only the committed row publishes their head.
+  // Sibling saves in this transaction can overlap during file preparation.
+  // Reserve the entire range first. sqlite_sequence has no unique index on name.
   const allocated = isSqlite(tx)
     ? await tx
-        .execute<{ seq: number }>(sql`SELECT seq FROM sqlite_sequence WHERE name='documents'`)
-        .then(({ rows }) => inputs.map((_, index) => ({ id: (rows[0]?.seq ?? 0) + index + 1 })))
+        .execute<{ seq: number }>(sql`
+          INSERT INTO sqlite_sequence(rowid, name, seq)
+          VALUES ((SELECT rowid FROM sqlite_sequence WHERE name='documents'), 'documents', ${inputs.length})
+          ON CONFLICT(rowid) DO UPDATE SET seq = seq + excluded.seq
+          RETURNING seq
+        `)
+        .then(({ rows }) => inputs.map((_, index) => ({ id: rows[0]!.seq - inputs.length + index + 1 })))
     : (
         await tx.execute<{ id: string }>(
           sql`SELECT nextval(pg_get_serial_sequence('documents','id'))::text AS id FROM generate_series(1,${inputs.length})`,

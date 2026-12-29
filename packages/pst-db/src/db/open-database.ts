@@ -10,7 +10,7 @@ export interface DbOpenOptions {
   /** Folder for encrypted index nodes; defaults to a sibling of the database folder. */
   indexNodesPath?: string;
   storageRoot?: string;
-  onLegacyConversionError?: (failure: LegacyConversionFailure) => void;
+  onLegacyConversionError?: "abort" | ((failure: LegacyConversionFailure) => void);
   /** The runtime vacuums in the background and schedules deletion of retired rows. */
   deferCleanup?: boolean;
 }

@@ -11,7 +11,8 @@ import {
 } from "pst-sync/records";
 import { fingerprint } from "pst-sync-contracts";
 import { createRow, owners, scaleStorageIndexes, seedOwner, type Workload, workload } from "storage-scale-fixture";
-import { createDb, type DbClient } from "../../db/connection.pglite";
+import type { DbClient } from "../../db/client";
+import { createDb as openPglite } from "../../db/open-database";
 import { projects, owners as recordOwners, storage_ordered_operations } from "../../db/schemas.pg";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createOrderedJournal } from "./ordered-journal";
@@ -138,8 +139,9 @@ export const prepareDatabaseFixture = async (
   root: string,
   churn: boolean,
   emit: (event: object) => void,
+  open: (options: { path: string }) => Promise<{ db: DbClient; close: () => Promise<void> }> = openPglite,
 ) => {
-  const opened = await createDb({ path: join(root, "database") });
+  const opened = await open({ path: join(root, "database") });
   const service = createDocumentStorageDBService(opened.db);
   try {
     await opened.db.insert(projects).values({

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { runScenario, scenarioById } from "pst-benchmarks/writer";
 import { compareRows, createRow, scaleScopePredicate, scaleViewFields } from "storage-scale-fixture";
-import { createDb } from "../../db/connection.pglite";
+import { createDb } from "../../db/sqlite/remote";
 import { databaseFixtureOwner, prepareDatabaseFixture } from "./database-scale-fixture";
 import { createDocumentStorageDBService } from "./document-storage";
 
@@ -15,14 +15,19 @@ assert(workload.id === "B7");
 const fixture = workload.fixture;
 if (process.argv[2] === "--seed") {
   assert(process.argv[3]);
-  await prepareDatabaseFixture(fixture.kind, fixture.records, process.argv[3], false, (event) =>
-    console.log(JSON.stringify(event)),
+  await prepareDatabaseFixture(
+    fixture.kind,
+    fixture.records,
+    process.argv[3],
+    false,
+    (event) => console.log(JSON.stringify(event)),
+    createDb,
   );
 } else
   await runScenario("B7", async (capture) => {
     const root = await mkdtemp(join(tmpdir(), "critical-store-"));
     try {
-      const seed = Bun.spawn([process.execPath, import.meta.path, "--seed", root], {
+      const seed = Bun.spawn([process.execPath, "--conditions=source", import.meta.path, "--seed", root], {
         stdout: "inherit",
         stderr: "inherit",
       });
@@ -46,26 +51,10 @@ if (process.argv[2] === "--seed") {
           .sort(compareRows)
           .slice(0, fixture.pageSize)
           .map((row) => row.id);
-        const counters = async () => {
-          await db.execute(sql`select pg_stat_force_next_flush()`);
-          const table = await db.execute<{ seq_rows: string; writes: string }>(sql`
-          select seq_tup_read as seq_rows, n_tup_ins+n_tup_upd+n_tup_del as writes
-          from pg_stat_user_tables where relname='records'`);
-          const index = await db.execute<{ rows: string }>(sql`
-          select coalesce(sum(idx_tup_read),0) as rows from pg_stat_user_indexes where relname='records'`);
-          assert.equal(table.rows.length, 1);
-          return {
-            sequential: Number(table.rows[0]!.seq_rows),
-            indexed: Number(index.rows[0]!.rows),
-            writes: Number(table.rows[0]!.writes),
-          };
-        };
-        const indexedReads: { metric: string; sequentialRows: number; indexEntries: number }[] = [];
+        const unavailable = "Unavailable on SQLite (PostgreSQL pg_stat counters)";
         let returned = 0,
-          transferred = 0,
-          scanned = 0;
-        const page = async (metric: string, indexed: boolean, submitted?: Awaited<ReturnType<typeof counters>>) => {
-          const before = submitted ?? (await counters());
+          transferred = 0;
+        const page = async (metric: string) => {
           const started = performance.now();
           const result = await records.query({
             index: "scale-rows",
@@ -74,30 +63,20 @@ if (process.argv[2] === "--seed") {
             limit: fixture.pageSize,
           });
           const elapsed = performance.now() - started;
-          const after = await counters();
-          capture.detail(metric, { before, after, elapsedMs: elapsed, result });
+          capture.detail(metric, { elapsedMs: elapsed, result });
           capture.record(metric, elapsed);
           assert.deepEqual(
             result.records.map((record) => record.fields.id),
             expected,
           );
           assert.equal(result.records.length, fixture.pageSize);
-          if (indexed) {
-            indexedReads.push({
-              metric,
-              sequentialRows: after.sequential - before.sequential,
-              indexEntries: after.indexed - before.indexed,
-            });
-          }
           returned += result.records.length;
           transferred += Buffer.byteLength(JSON.stringify(result));
-          scanned += after.sequential - before.sequential + after.indexed - before.indexed;
         };
-        await page("cold-read", true);
-        await page("warm-read", true);
+        await page("cold-read");
+        await page("warm-read");
         const row = createRow(fixture.kind, 0, 0, fixture.historyEdits);
         const changed = { ...row, title: "Critical store edit" };
-        const beforeWrites = await counters();
         const started = performance.now();
         await records.commit({ operationId: "critical-edit", edits: [{ recordId: row.id, replace: changed }] });
         const editedAt = performance.now();
@@ -107,21 +86,21 @@ if (process.argv[2] === "--seed") {
           ...createRow(fixture.kind, 0, index + 1, fixture.historyEdits),
           title: `Maintenance ${index}`,
         }));
-        const contentionCounters = await counters();
         let maintenanceDone = false;
         const maintenance = (async () => {
           await records.commit({
             operationId: "critical-maintenance",
             edits: maintenanceRows.map((value) => ({ recordId: value.id, replace: value })),
           });
-          // Exercise the current PostgreSQL projection's real maintenance path, not retired legacy folding.
-          await db.execute(sql`vacuum (analyze) records`);
+          // SQLite compacts the entire file and refreshes the projection statistics separately.
+          await db.execute(sql`VACUUM`);
+          await db.execute(sql`ANALYZE records`);
           maintenanceDone = true;
         })();
         void maintenance.catch(() => {});
         assert.equal(maintenanceDone, false);
         try {
-          await page("contended-read", false, contentionCounters);
+          await page("contended-read");
         } finally {
           await maintenance;
         }
@@ -131,18 +110,17 @@ if (process.argv[2] === "--seed") {
           maintenanceRows,
         );
         await service.flushStatistics();
-        const afterWrites = await counters();
         capture.detail("maintenance", {
-          writes: afterWrites.writes - beforeWrites.writes,
+          writes: unavailable,
           submittedRecords: 1 + fixture.maintenanceRecords,
         });
         capture.detail("storage-diagnostics", {
-          rowsScanned: scanned,
+          rowsScanned: unavailable,
           rowsReturned: returned,
-          writes: afterWrites.writes - beforeWrites.writes,
+          writes: unavailable,
           transferredBytes: transferred,
           rssPeakBytes: process.resourceUsage().maxRSS * 1_024,
-          indexedReads,
+          indexedReads: unavailable,
         });
       } finally {
         await close();

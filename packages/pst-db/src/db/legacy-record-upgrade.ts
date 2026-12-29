@@ -75,7 +75,7 @@ export const upgradeLegacyRecords = async (
   database: string,
   options: {
     signal?: AbortSignal;
-    failed?: (failure: LegacyConversionFailure) => void;
+    failed?: "abort" | ((failure: LegacyConversionFailure) => void);
   } = {},
 ) => {
   const failed =
@@ -157,9 +157,20 @@ const isolateFailedOwner = async (
   owner: StorageOwner,
   id: number,
   error: unknown,
-  failed: (failure: LegacyConversionFailure) => void,
+  failed: "abort" | ((failure: LegacyConversionFailure) => void),
   legacy: boolean,
 ) => {
+  // SQLite retries admission on the same source. Never convert a cleared owner on retry.
+  if (failed === "abort") {
+    const description = "Legacy conversion failed for " + owner.workbenchId + "/" + owner.extensionId;
+    let recovery: string;
+    try {
+      recovery = await exportUnconvertedOwner(db, database, owner, id);
+    } catch (exportError) {
+      throw new AggregateError([error, exportError], description + ". Recovery export failed. Source retained.");
+    }
+    throw new Error(description + ". Source retained. Recovery file: " + recovery, { cause: error });
+  }
   let backupPath: string | undefined;
   try {
     backupPath = await exportUnconvertedOwner(db, database, owner, id);
