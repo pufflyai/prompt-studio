@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { startBillingSync } from "./billing";
 import { BillingUnavailable } from "./billing-stripe";
 
-test("a failed full read is tried again at the next turn, and seats are sent only after it worked", async () => {
+test("a failed full read is tried again at the next turn, and one unreadable customer holds up nobody", async () => {
   const calls: string[] = [];
   let down = 2;
   let failures = 0;
@@ -12,6 +12,7 @@ test("a failed full read is tried again at the next turn, and seats are sent onl
       async readAll() {
         calls.push("read");
         if (down-- > 0) throw new BillingUnavailable();
+        return 1;
       },
       async sendSeats() {
         calls.push("seats");
@@ -26,5 +27,5 @@ test("a failed full read is tried again at the next turn, and seats are sent onl
   await finished.promise;
   await stop();
   expect(calls.slice(0, 5)).toEqual(["read", "read", "read", "seats", "seats"]);
-  expect(failures).toBe(2);
+  expect(failures).toBe(3);
 });

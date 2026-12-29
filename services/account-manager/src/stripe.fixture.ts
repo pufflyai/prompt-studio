@@ -11,6 +11,8 @@ interface PretendSubscription {
   cancelAtPeriodEnd: boolean;
 }
 
+class Refused extends Error {}
+
 const eventSecret = "whsec_fixture_only";
 const product = "product-seat";
 
@@ -18,6 +20,8 @@ const product = "product-seat";
 export const pretendStripe = () => {
   const state = {
     down: false,
+    /** Customers that somebody changed by hand, so that reading them fails. */
+    unreadable: new Set<string>(),
     periodEnd: Math.floor(Date.UTC(2030, 4, 17) / 1000),
     amount: 700,
     customers: new Map<string, { email?: string; metadata: Record<string, string> }>(),
@@ -76,6 +80,7 @@ export const pretendStripe = () => {
     },
     "GET subscriptions": (query) => {
       const customer = query.get("customer");
+      if (customer && state.unreadable.has(customer)) throw new Refused("This customer cannot be read");
       const rows = state.subscriptions.filter((row) =>
         customer ? row.customer === customer : row.status !== "canceled",
       );
@@ -99,6 +104,7 @@ export const pretendStripe = () => {
     "POST checkout/sessions": (form, target) => {
       const known = state.sessions.find((row) => row.id === target);
       if (known) {
+        if (known.status !== "open") throw new Refused("Only open pages can expire");
         known.status = "expired";
         return known;
       }
@@ -126,7 +132,10 @@ export const pretendStripe = () => {
     fetch: async (request) =>
       state.down
         ? Response.json({ error: { type: "api_error", message: "Down" } }, { status: 400 })
-        : Response.json(await answer(request)),
+        : answer(request).then(Response.json, (error: unknown) => {
+            if (!(error instanceof Refused)) throw error;
+            return Response.json({ error: { type: "invalid_request_error", message: error.message } }, { status: 400 });
+          }),
   });
 
   return {
