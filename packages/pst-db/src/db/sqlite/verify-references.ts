@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { lstatSync } from "node:fs";
 import { lstat, readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
@@ -79,7 +80,7 @@ export async function verifyReferences(
     if (!row.joined) {
       const records: unknown = JSON.parse((await decompressRecoveryBytes(saved.records)).toString());
       if (!Array.isArray(records)) throw Error("Invalid recovery records");
-      await requireAssets(storage, path, row, records);
+      requireAssets(storage, path, row, records);
     }
   }
 }
@@ -160,24 +161,23 @@ function referencedAssets(value: unknown, ordered: boolean) {
 
 // Match the runtime's renamed-owner lookup. Only absence can select the old
 // location. An invalid current file must still fail integrity verification.
-async function locateAsset(storage: AssetStorage, path: string, row: Owner, sha: string) {
+function verifyAsset(storage: AssetStorage, path: string, row: Owner, sha: string, required = true, size?: number) {
   const version = (extensionId: string) =>
     storage.version(join(dirname(path), "storage"), { workbenchId: row.project_id, extensionId }, sha);
   let file = version(row.extension_id);
-  const stat = await lstat(file).catch((error) => {
+  let stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) {
     const previous = historicalExtensionId(row.extension_id);
-    if (error.code !== "ENOENT" || previous === row.extension_id) throw error;
-    file = version(previous);
-    return lstat(file);
-  });
-  return { file, stat };
+    if (previous !== row.extension_id) file = version(previous);
+    stat = required ? lstatSync(file) : lstatSync(file, { throwIfNoEntry: false });
+    if (!stat) return;
+  }
+  if (!stat.isFile() || (size !== undefined && stat.size !== size) || digest(file) !== sha)
+    throw Error("Referenced asset content mismatch");
 }
 
-async function requireAssets(storage: AssetStorage, path: string, row: Owner, value: unknown, ordered = false) {
-  for (const sha of referencedAssets(value, ordered)) {
-    const { file, stat } = await locateAsset(storage, path, row, sha);
-    if (!stat.isFile() || digest(file) !== sha) throw Error("Referenced asset content mismatch");
-  }
+function requireAssets(storage: AssetStorage, path: string, row: Owner, value: unknown, ordered = false) {
+  for (const sha of referencedAssets(value, ordered)) verifyAsset(storage, path, row, sha);
 }
 
 // Deleted records may keep their only canonical body in retained pages.
@@ -192,8 +192,8 @@ async function verifyLocalHistory(db: Database, path: string, storage: AssetStor
  (r.base IS NOT NULL OR json_extract(r.meta,'$.retained')=1 OR instr(r.value,'sha256')>0)`);
   let outstanding = 0;
   for (const row of rows.iterate()) {
-    if (row.value) await requireAssets(storage, path, row, JSON.parse(row.value));
-    if (row.base) await requireAssets(storage, path, row, decodeOrderedJson(row.base));
+    if (row.value) requireAssets(storage, path, row, JSON.parse(row.value));
+    if (row.base) requireAssets(storage, path, row, decodeOrderedJson(row.base));
     else if (row.retained === 1) outstanding++;
   }
 
@@ -211,7 +211,7 @@ async function verifyLocalHistory(db: Database, path: string, storage: AssetStor
       const pages = createRetainedPages<RetainedRecord>(tx, owner, "tombstones");
       for await (const { key, value } of pages.entries()) {
         const saved = await validateRetainedRecord(key, value);
-        await requireAssets(storage, path, row, saved.record);
+        requireAssets(storage, path, row, saved.record);
         if (outstanding && compact.get(row.id, key)) outstanding--;
       }
     });
@@ -220,7 +220,7 @@ async function verifyLocalHistory(db: Database, path: string, storage: AssetStor
 }
 
 type Asset = { project_id: string; extension_id: string; asset: string; required: number };
-async function verifyPendingAssets(db: Database, path: string, storage: AssetStorage) {
+function verifyPendingAssets(db: Database, path: string, storage: AssetStorage) {
   // A joined owner can have undownloaded remote bytes. A pending local
   // operation cannot rely on the relay to restore a missing version.
   const pending = db.query<
@@ -232,12 +232,12 @@ async function verifyPendingAssets(db: Database, path: string, storage: AssetSto
   for (const row of pending.iterate()) {
     for (const payload of [row.envelope, row.admission]) {
       if (!payload) continue;
-      await requireAssets(storage, path, row, decodeOrderedJson(payload), true);
+      requireAssets(storage, path, row, decodeOrderedJson(payload), true);
     }
   }
 }
 async function verifyAssets(db: Database, path: string, storage: AssetStorage) {
-  await verifyPendingAssets(db, path, storage);
+  verifyPendingAssets(db, path, storage);
   await verifyLocalHistory(db, path, storage);
   const versions = db.query<Asset, []>(`SELECT o.project_id,o.extension_id,r.asset,
  (NOT o.joined OR EXISTS(SELECT 1 FROM operations p,json_each(p.touches) t
@@ -249,11 +249,7 @@ async function verifyAssets(db: Database, path: string, storage: AssetStorage) {
     const { sha256, byteLength } = JSON.parse(row.asset);
     if (!/^[a-f0-9]{64}$/.test(sha256) || !Number.isSafeInteger(byteLength) || byteLength < 0)
       throw Error("Invalid asset reference");
-    const bytes = await locateAsset(storage, path, row, sha256).catch((error) => {
-      if (error.code !== "ENOENT" || row.required) throw error;
-    });
-    if (bytes && (!bytes.stat.isFile() || bytes.stat.size !== byteLength || digest(bytes.file) !== sha256))
-      throw Error("Asset content mismatch");
+    verifyAsset(storage, path, row, sha256, !!row.required, byteLength);
   }
 }
 
