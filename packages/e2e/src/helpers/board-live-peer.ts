@@ -115,11 +115,12 @@ export const exerciseBoardPeers = async (page: Page, title: string) => {
     await page.keyboard.press("Escape");
     const region = presenter.locator("[data-canvas-viewport]");
     await region.hover({ position: { x: 270, y: 170 } });
-    await expect(follower.getByText("↖ Alex")).toBeVisible();
+    await expect(follower.locator("[data-live-pointer]").filter({ hasText: "Alex" })).toBeVisible();
     const people = presenter.getByRole("button", { name: /2 people here/ });
     await people.click();
+    await expect(follower.locator("[data-live-pointer]")).toBeVisible();
     await presenter.getByRole("button", { name: "Hide my pointer" }).click();
-    await expect(follower.getByText("↖ Alex")).toHaveCount(0);
+    await expect(follower.locator("[data-live-pointer]").filter({ hasText: "Alex" })).toHaveCount(0);
     await follower.getByRole("button", { name: /2 people here/ }).click();
     await follower.getByRole("button", { name: "Follow Alex" }).click();
     await expect(follower.getByText("Following Alex")).toBeVisible();
@@ -144,6 +145,14 @@ export const exerciseBoardPeers = async (page: Page, title: string) => {
     await presenter.getByRole("button", { name: "Leave live view" }).click();
     await expect(follower.getByText("Following Alex")).toHaveCount(0);
     await expect(follower.getByRole("button", { name: /1 person here/ })).toBeVisible();
+    await presenter.getByRole("button", { name: "Join live view" }).click();
+    await expect(people).toBeVisible();
+    await expect(follower.getByRole("button", { name: /2 people here/ })).toBeVisible();
+    await expect(follower.getByText("Alex highlighted")).toHaveCount(0);
+    await presenter.getByRole("button", { name: "Share my pointer" }).click();
+    await page.keyboard.press("Escape");
+    await region.hover({ position: { x: 255, y: 170 } });
+    await expect(follower.locator("[data-live-pointer]")).toBeVisible();
   } finally {
     await other.close();
   }

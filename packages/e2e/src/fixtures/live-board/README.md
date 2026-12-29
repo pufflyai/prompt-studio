@@ -27,3 +27,5 @@ Open the resource on both devices, substituting the project ID for both occurren
 2. Share a view. Follow, pan away, return, then follow again and stop sharing. Highlight the card and reopen the other window. The highlight should not replay.
 3. Drop the card. It should stay at the drop point while Saving is visible. Confirm its saved position on both devices. Disconnect during another drag, reconnect and check that only the previous drop survived.
 4. Leave. Confirm the other person sees the count drop and can still edit.
+
+The last shared pointer stays visible when its owner opens the people menu. **Hide my pointer** clears it. Leaving removes the view. Choose **Join live view** again to rejoin. If the connection is unavailable, **Retry now** requests a fresh session. A hidden panel suspends sharing until it is visible again.

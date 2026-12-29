@@ -17,6 +17,8 @@ import { ResourceParticipants } from "./resource-participants";
 type Update = ResourceLiveUpdate<BoardState, BoardEvents>;
 
 interface LiveBoardProps {
+  /** Suspend a hidden panel without losing its explicit join choice. */
+  active?: boolean;
   viewport: RefObject<HTMLElement | null>;
   board: LiveBoardAdapter;
   open(onUpdate: (update: Update) => void): {
@@ -97,8 +99,9 @@ const useFollow = (board: LiveBoardAdapter, people: People, viewport: LiveBoardP
   };
 };
 
-export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
-  const [visible, show] = useState(false);
+export const LiveBoard = ({ board, open, viewport, active = true }: LiveBoardProps) => {
+  const [join, setJoin] = useState(0);
+  const cursor = useRef<CanvasPoint | undefined>(undefined);
   const [available, connected] = useState(false);
   const [people, roster] = useState<People>([]);
   const [highlight, pulse] = useState<Highlight>();
@@ -111,9 +114,12 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
   const displayed = useBoardMotion(people);
   const follow = useFollow(board, displayed, viewport);
   useEffect(() => {
-    if (!visible) return;
+    if (!join || !active) return;
+    announce("");
     let online = false;
+    let retired = false;
     const session = open((update) => {
+      if (retired) return;
       if (update.kind === "ready") {
         online = true;
         connected(true);
@@ -132,6 +138,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
     });
     live.current = session;
     return () => {
+      retired = true;
       live.current = undefined;
       session.close();
       connected(false);
@@ -139,7 +146,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
       pulse(undefined);
       share(false);
     };
-  }, [board, open, visible]);
+  }, [board, open, join, active]);
   useEffect(() => {
     if (!highlight) return;
     const timer = setTimeout(() => pulse(undefined), 1600);
@@ -148,7 +155,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
   useEffect(() => {
     const element = viewport.current;
     if (!available || !element) return;
-    let pointer: CanvasPoint | undefined;
+    if (!broadcast) cursor.current = undefined;
     let frame = 0;
     let last = 0;
     let sent = "";
@@ -172,7 +179,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
       frame = 0;
       if (time - last < 30) return schedule();
       last = time;
-      const value = boardState(board.read(), broadcast ? pointer : undefined, sharing && !follow.following);
+      const value = boardState(board.read(), broadcast ? cursor.current : undefined, sharing && !follow.following);
       const next = JSON.stringify(value);
       if (next !== sent) void publish(value, next);
     };
@@ -180,18 +187,18 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
       if (!frame) frame = requestAnimationFrame(update);
     };
     const move = (e: PointerEvent) => {
-      if (e.target instanceof Element && e.target.closest("[data-board-revision]")) return clear();
+      if (!broadcast || (e.target instanceof Element && e.target.closest("[data-board-revision]"))) return;
       const bounds = element.getBoundingClientRect();
-      pointer = { x: e.clientX - bounds.left, y: e.clientY - bounds.top };
+      cursor.current = { x: e.clientX - bounds.left, y: e.clientY - bounds.top };
       schedule();
     };
     const clear = () => {
-      pointer = undefined;
+      cursor.current = undefined;
       schedule();
     };
     const frameInput = board.onFrameInput?.((input) => {
-      if (input === "escape") return;
-      pointer = input === "leave" ? undefined : input;
+      if (!broadcast || input === "escape" || input === "leave") return;
+      cursor.current = input;
       schedule();
     });
     const off = board.subscribe(() => {
@@ -199,7 +206,7 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
       schedule();
     });
     element.addEventListener("pointermove", move);
-    element.addEventListener("pointerleave", clear);
+    // A user crossing into the people menu or another window is still present.
     element.addEventListener("pointercancel", clear);
     schedule();
     return () => {
@@ -209,10 +216,10 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
       off();
       cancelAnimationFrame(frame);
       element.removeEventListener("pointermove", move);
-      element.removeEventListener("pointerleave", clear);
       element.removeEventListener("pointercancel", clear);
     };
   }, [available, board, broadcast, follow.following, sharing, viewport]);
+  if (!active) return null;
   const selected = board.read().selected;
   const point = async () => {
     if (!selected) return;
@@ -233,9 +240,16 @@ export const LiveBoard = ({ board, open, viewport }: LiveBoardProps) => {
         data-board-revision={revision}
       >
         <ResourceParticipants
-          visible={visible}
+          visible={join > 0}
           available={available}
-          onVisibility={show}
+          onVisibility={(next) => {
+            if (!next) {
+              cursor.current = undefined;
+              announce("");
+            }
+            setJoin(next ? 1 : 0);
+          }}
+          onRetry={() => setJoin((g) => g + 1)}
           people={people.map((p) => ({
             ...p,
             viewCount: p.views.length,

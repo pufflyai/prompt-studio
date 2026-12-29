@@ -108,6 +108,6 @@ export const pointerPosition = (point: CanvasPoint, width: number, height: numbe
   const y = Math.max(0, Math.min(point.y, height));
   const horizontal = Math.sign(point.x - x);
   const vertical = Math.sign(point.y - y);
-  const direction = ["↖", "↑", "↗", "←", "↖", "→", "↙", "↓", "↘"][4 + horizontal + vertical * 3];
+  const direction = ["↖", "↑", "↗", "←", "", "→", "↙", "↓", "↘"][4 + horizontal + vertical * 3];
   return { x, y, direction };
 };

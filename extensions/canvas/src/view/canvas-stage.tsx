@@ -149,7 +149,7 @@ export const CanvasStage = (props: StageProps) => {
                         ))}
                       </Box>
                     </CanvasViewport>
-                    {visible && host && <LiveBoard board={runtime.board} viewport={shell} open={open} />}
+                    {host && <LiveBoard active={visible} board={runtime.board} viewport={shell} open={open} />}
                     {visible && selected !== undefined && (
                       <Flex position="absolute" top="sm" right="sm" gap="2xs" data-canvas-control>
                         {hasAnimation && !animationOpen && (

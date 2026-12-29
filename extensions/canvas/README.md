@@ -125,3 +125,5 @@ Open the same design in a shared project on both devices. Both devices need a lo
 Choose **Share my view** to present the visible area. A teammate can open the people list by keyboard and choose **Follow**. Pan, press Escape or choose **Stop following** to explore independently. **Return to my view** restores the earlier position. Sharing stops when the presenter leaves. Following does not save the presenter’s camera or share other panels.
 
 Select a frame and choose **Highlight selection** to point it out briefly. A highlight does not replay. Drag the move handle to preview a frame position. Release to save it through the normal project layout. Escape, a canceled drag or a lost live connection drops the preview. Only saved frame positions synchronize through project records.
+
+A hidden Canvas panel suspends its live session. Returning to the same panel resumes participation if you had joined. Choose **Leave live view** to stay out, or **Retry now** to request a new connection. Hiding your pointer clears it immediately. Moving into the people menu keeps your last shared position visible.

@@ -11,6 +11,7 @@ export interface ResourceParticipantsProps {
   onVisibility(visible: boolean): void;
   onFollow?(viewId?: string): void;
   onReturn?(): void;
+  onRetry?(): void;
   children?: ReactNode;
 }
 export const ResourceParticipants = (props: ResourceParticipantsProps) => {
@@ -62,6 +63,11 @@ export const ResourceParticipants = (props: ResourceParticipantsProps) => {
                     {visible ? "Leave live view" : "Join live view"}
                   </Button>
                   {visible && !available && <Text role="status">Reconnecting… You can keep editing.</Text>}
+                  {visible && !available && props.onRetry && (
+                    <Button size="xs" variant="outline" onClick={props.onRetry}>
+                      Retry now
+                    </Button>
+                  )}
                   {visible && available && (
                     <>
                       {people.map((p) => (

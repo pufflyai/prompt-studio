@@ -69,7 +69,7 @@ test("one person with another view counts once and edge pointers remain visible 
   expect(presenceSummary([{ self: true, viewCount: 2 }, { viewCount: 1 }])).toEqual({ count: 2, views: 4 });
   expect(presenceSummary([{ viewCount: 1 }])).toEqual({ count: 2, views: 2 });
   expect(pointerPosition({ x: 880, y: 180 }, 480, 340)).toMatchObject({ x: 480, y: 180, direction: "→" });
-  expect(pointerPosition({ x: 80, y: 50 }, 480, 340)).toMatchObject({ x: 80, y: 50, direction: "↖" });
+  expect(pointerPosition({ x: 80, y: 50 }, 480, 340)).toMatchObject({ x: 80, y: 50, direction: "" });
 });
 
 test("bunched relay updates keep moving through the next long gap and settle after idle", () => {
@@ -111,4 +111,33 @@ test("several bunched snapshots do not collapse motion to a single frame between
   expect(sample(motion, 260).left!).toBeGreaterThan(sample(motion, 230).left!);
   expect(sample(motion, 260).x).toBeLessThan(160);
   expect(sample(motion, 400).x).toBe(160);
+});
+
+test("playback passes through a corner instead of restarting toward the newest packet", () => {
+  let tracks: ReturnType<typeof retarget> = new Map();
+  const local = { camera: { x: 0, y: 0, zoom: 1 }, width: 800, height: 600 };
+  for (const [time, x, y] of [
+    [0, 0, 0],
+    [32, 32, 0],
+    [64, 32, 32],
+  ] as const) {
+    const state = boardState(local, { x, y }, false);
+    tracks = retarget(
+      [{ personId: "p", displayName: "Kim", views: [{ viewId: "v", deviceId: "d", state }] }],
+      tracks,
+      time,
+    );
+  }
+  const route = tracks.get("v")!;
+  const path = Array.from({ length: 80 }, (_, i) => sample(route, 64 + i));
+  expect(path.some((p) => p.x === 32 && p.y === 0)).toBe(true);
+  expect(path.every((p) => p.x === 32 || p.y === 0)).toBe(true);
+  expect(path.at(-1)).toMatchObject({ x: 32, y: 32 });
+  const hidden = boardState(local, undefined, false);
+  const cleared = retarget(
+    [{ personId: "p", displayName: "Kim", views: [{ viewId: "v", deviceId: "d", state: hidden }] }],
+    tracks,
+    70,
+  );
+  expect(sample(cleared.get("v")!, 70).x).toBeNull();
 });
