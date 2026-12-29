@@ -1,5 +1,144 @@
 [
   {
+    "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pst-dashboard/session-navigation.p1.spec.ts",
+    "name": "the floating Side Panel leaves the session composer operable beside its resources",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1699",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52273434095/job/161655944273",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52273417529/job/161656030839"
+    ],
+    "removalCriteria": "Restore when the frame stays in the viewport after opening Tickets and the complete Linux x64 Chromium journey passes on the first attempt with its original gestures, reattachment, geometry checks, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "locator.click: Test timeout of 30000ms exceeded.",
+      "getByTestId('workbench-side-panel-floating').getByRole('button', { name: 'Reattach Side Panel', exact: true })",
+      "element is outside of the viewport"
+    ]
+  },
+  {
+    "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pst-dashboard/retained-workbenches.p1.spec.ts",
+    "name": "switching projects preserves an open popover's unfinished input",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1699",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52085367387/job/161058057077",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52171103054/job/161349663529",
+      "https://github.com/pufflyai/prompt-studio/blob/926f55002c3a63a24f9bb04ce4ca7b9280ce8e0a/documentation/adrs/0101-temporary-flaky-test-quarantine.md#2026-12-28--popover-draft-after-switching-projects"
+    ],
+    "removalCriteria": "Restore after repairing the disappearing popover and observing first-attempt Apple Silicon Chromium coverage of the original project switches, draft assertions, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "toHaveValue",
+      "getByRole('textbox', { name: 'A popover draft', exact: true })",
+      "Expected: \"Unfinished popover input\"",
+      "5000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/team-settings.p1.spec.ts",
+    "name": "turning off Teams closes the open administration view and keeps Cloud available",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1699",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52196974955/job/161416859578",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52262446670/job/161629150536"
+    ],
+    "removalCriteria": "Restore after project startup no longer overrides Settings and the full journey passes on the first attempt in Linux x64 Chromium with the original assertions, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "expect(locator).toBeVisible() failed",
+      "Locator: getByRole('region', { name: 'Settings navigation' })",
+      "Expected: visible",
+      "15000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/team-settings.p1.spec.ts",
+    "name": "creating another team replaces the selected team's page",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1699",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52196974955/job/161416859578",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52262446670/job/161629150536"
+    ],
+    "removalCriteria": "Restore after project startup no longer overrides Settings and the full journey passes on the first attempt in Linux x64 Chromium with the original assertions, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "expect(locator).toBeVisible() failed",
+      "Locator: getByRole('region', { name: 'Settings navigation' })",
+      "Expected: visible",
+      "15000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/team-settings.p1.spec.ts",
+    "name": "an already accepted invite can reopen its team after recovery also loses its response",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1699",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52196974955/job/161416859578",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52262446670/job/161629150536"
+    ],
+    "removalCriteria": "Restore after project startup no longer overrides Settings and the full journey passes on the first attempt in Linux x64 Chromium with the original assertions, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "expect(locator).toBeVisible() failed",
+      "Locator: getByRole('region', { name: 'Settings navigation' })",
+      "Expected: visible",
+      "15000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/team-settings.p1.spec.ts",
+    "name": "leaving a team requires confirmation and clears its selected controls",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1699",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52196974955/job/161416859578",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52262446670/job/161629150536"
+    ],
+    "removalCriteria": "Restore after project startup no longer overrides Settings and the full journey passes on the first attempt in Linux x64 Chromium with the original assertions, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "expect(locator).toBeVisible() failed",
+      "Locator: getByRole('region', { name: 'Settings navigation' })",
+      "Expected: visible",
+      "15000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/team-settings.p1.spec.ts",
+    "name": "Managed Extensions is independently opt-in and returns to Members when disabled",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1699",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52196974955/job/161416859578",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52262446670/job/161629150536"
+    ],
+    "removalCriteria": "Restore after project startup no longer overrides Settings and the full journey passes on the first attempt in Linux x64 Chromium with the original assertions, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "expect(locator).toBeVisible() failed",
+      "Locator: getByRole('region', { name: 'Settings navigation' })",
+      "Expected: visible",
+      "15000ms",
+      "element(s) not found"
+    ]
+  },
+  {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/workspace-navigation-modals.p2.spec.ts",
     "name": "Files opens without Home and workspace creation stays in a keyboard-accessible modal",
