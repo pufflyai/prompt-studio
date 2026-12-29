@@ -19,6 +19,8 @@ export const createNativeTeams = (input: {
   call: ReturnType<typeof createNativeManagerCall>;
   copies: ReturnType<typeof createProjectCopyStore>;
   refresh: () => Promise<void>;
+  /** Whether the last refresh read every team. A refresh does not fail when Cloud is away. */
+  teamsRead: (login: DeviceLogin) => boolean;
   personalProjects: (login: DeviceLogin) => Promise<string[] | undefined>;
   projects: { get: (id: string) => Promise<Project | null> };
 }) => {
@@ -111,7 +113,10 @@ export const createNativeTeams = (input: {
       const login = await input.current();
       const teams = await read(login, signal);
       if ((await input.current()).token !== login.token) throw new AccountRequestError("The signed-in account changed");
-      if (refresh) await input.refresh();
+      if (refresh) {
+        await input.refresh();
+        if (!input.teamsRead(login)) throw new AccountRequestError("Could not get the newest projects of your teams");
+      }
       return teams;
     },
     async create(name: string, expected?: DeviceReadIdentity, options?: CreateTeamOptions) {

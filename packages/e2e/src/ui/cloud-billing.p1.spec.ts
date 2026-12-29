@@ -55,7 +55,7 @@ test("a person who closes the payment step keeps a local project and can start a
   const cloud = await pretendCloud(page, request, { signedIn: true });
   cloud.state.access = false;
   cloud.state.refuseBilling = "The payment service is not available. Try again later.";
-  const id = await cloud.openProject("Journal");
+  const id = await cloud.openProject("Paid notes");
   await showPaymentPages(page, cloud.managerOrigin);
   const widget = await openCloudWidget(page);
   await expect(widget).toContainText(cloud.state.refuseBilling);

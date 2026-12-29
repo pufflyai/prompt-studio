@@ -78,8 +78,11 @@ test("a person who joined in the browser signs in and gets the shared project", 
   await expect(dialog.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
 
   cloud.state.signedIn = true;
+  cloud.state.reachable = false;
   await cloud.changed(id);
   await expect(dialog.getByRole("status")).toContainText("Getting the project from Cloud");
+  await expect(dialog.getByRole("status")).toContainText("Prompt Studio cannot reach Cloud.", { timeout: 30_000 });
+  cloud.state.reachable = true;
   await expect(dialog.getByRole("status")).toContainText("alex@example.test cannot open this project yet.", {
     timeout: 30_000,
   });

@@ -122,6 +122,7 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     },
     "GET /teams": (_body, url) => {
       if (url.searchParams.has("refresh")) state.refreshed();
+      if (!state.reachable) return Response.json({ error: "Cloud is away" }, { status: 400 });
       return state.teams.map(teamAccount);
     },
     "POST /team-membership/write": () => {

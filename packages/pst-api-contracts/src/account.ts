@@ -62,7 +62,10 @@ export interface AccountStatus {
   teamProjects?: Record<string, string>;
   /** Ownership of local team copies persists when sync is paused or the manager is offline. */
   teamProjectOwners?: Record<string, string>;
-  /** False while this device does not know which projects each team has now. `teamProjects` can then miss some. */
+  /**
+   * False if this device has team projects, but not every team said yet which projects it has now.
+   * `teamProjects` can then miss some. Otherwise this field is missing.
+   */
   teamProjectsLoaded?: boolean;
   /** Latest device-native sign-in. Starting another closes the previous pending callback. No credential or URL is exposed. */
   loginAttempt?: { id: string } & AccountLoginProgress;
