@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { definePage, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
+import { packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
 import { workbenchExtensionMetadataSchema } from "pst-api-contracts";
 import { EXTENSION_API_VERSION, type LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
 import type { LoadedExtensionSource } from "../../runtime/loader";
 import { normalizeExtensionSources } from "../../runtime/normalize";
-import { defineExtension, defineView } from "../../test-utils/host-format";
+import { defineExtension, definePage, defineView } from "../../test-utils/host-format";
 import { createWorkbenchExtensionMetadata } from "./workbench-extension-metadata";
 
 test("page header defaults and empty views survive normalization and metadata serialization", () => {

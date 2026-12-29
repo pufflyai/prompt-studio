@@ -47,12 +47,7 @@ export const ticketsPage = definePage({
   title: "Tickets",
   path: "tickets",
   mode: workbenchModes.project,
-  main: {
-    kind: "view",
-    view: tickets.ref,
-    cardinality: "one",
-  },
-  slots: [],
+  view: tickets.ref,
 });
 export default defineExtension({
   views: [tickets],

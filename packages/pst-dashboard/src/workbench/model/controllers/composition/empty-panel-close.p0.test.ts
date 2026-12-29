@@ -13,7 +13,6 @@ test("closing the last shell tab closes its auxiliary panel", () => {
         binding: {
           view: { kind: "view", id: "notes" },
           kinds: [{ kind: "resource-kind", id: "note" }],
-          cardinality: "many",
         },
       },
     });

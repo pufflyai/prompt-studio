@@ -70,6 +70,8 @@ test.each([
   { entry: "index", exported: "ActivityComment" },
   { entry: "index", exported: "LazyRichMessage" },
   { entry: "chat-skeleton", exported: "ChatSkeleton" },
+  { entry: "data-table-skeleton", exported: "DataTableSkeleton" },
+  { entry: "kanban-skeleton", exported: "KanbanRendererSkeleton" },
   { entry: "chat-links", exported: "parseChatLink" },
   { entry: "chat-links", exported: "isGuessedChatLink" },
   { entry: "lazy-markdown-editor", exported: "LazyMarkdownEditor" },

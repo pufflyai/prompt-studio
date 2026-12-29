@@ -3,10 +3,9 @@ import type {
   NavigationTarget,
   NavigationTargetPage,
   PageContribution,
-  PlacementItem,
   PlacementPresentation,
 } from "@pstdio/sdk/extensions";
-import type { LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
+import type { LegacyPagePlaceholder, PageSlotItem } from "pst-api-contracts/extension-kernel";
 
 const extensionId = "preview.guide";
 export const previewRef = <Kind extends string>(ref: { extensionId?: string; kind: Kind; id: string }) => ({
@@ -51,7 +50,7 @@ export const previewNavigationTarget = (target: NavigationTarget): MetadataTarge
     ),
   };
 };
-const previewItem = (item: PlacementItem): MetadataPage["slots"][number]["item"] =>
+const previewItem = (item: PageSlotItem): MetadataPage["slots"][number]["item"] =>
   item.kind === "view"
     ? { ...item, view: previewRef(item.view) }
     : {

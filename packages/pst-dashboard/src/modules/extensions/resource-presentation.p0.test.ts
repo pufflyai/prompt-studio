@@ -24,7 +24,6 @@ test.each(["event", "reset"])("an extension updates its resource icons after %s"
       binding: {
         kinds: [{ kind: "resource-kind", id: "document" }],
         view: { kind: "view", id: "document" },
-        cardinality: "many",
       },
     },
   });

@@ -79,7 +79,6 @@ test.each([
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });

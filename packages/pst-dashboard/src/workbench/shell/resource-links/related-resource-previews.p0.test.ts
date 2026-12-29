@@ -139,7 +139,6 @@ test("related openings never evict their initiating preview", async () => {
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });
@@ -162,7 +161,6 @@ test("opens a related resource behind the selected mode tab while retaining sour
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });
@@ -191,7 +189,6 @@ test("closing a related tab does not reopen it when focus falls back to its sour
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });
@@ -219,7 +216,6 @@ test("restoring a snapshot keeps its closed related tabs closed", async () => {
       binding: {
         view: { kind: "view", id: "document" },
         kinds: [{ kind: "resource-kind", id: "document" }],
-        cardinality: "many",
       },
     },
   });

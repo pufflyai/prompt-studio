@@ -60,7 +60,6 @@ export const PageReturn = () => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "canvas" }],
           view: { kind: "view", id: "canvas" },
-          cardinality: "many",
         },
       },
     });

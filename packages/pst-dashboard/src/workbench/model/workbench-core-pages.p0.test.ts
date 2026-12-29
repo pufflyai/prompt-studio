@@ -322,7 +322,6 @@ describe("workbench core mode placement pages", () => {
             kind: "view",
             id: "session-view",
           },
-          cardinality: "many",
         },
       },
       region: "side",

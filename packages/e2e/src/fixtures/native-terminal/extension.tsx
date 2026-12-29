@@ -3,6 +3,7 @@ import {
   defineExtension,
   defineNavigationItem,
   definePage,
+  definePlacement,
   defineView,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
@@ -34,21 +35,20 @@ const page = definePage({
   title: "Native console",
   path: "console",
   mode: workbenchModes.project,
-  main: { kind: "view", view: landing.ref, cardinality: "one" },
-  slots: [
-    {
-      id: "shell",
-      region: "secondary",
-      item: { kind: "view", view: terminal.ref, presence: "closed" },
-      mountStrategy: "keep-mounted",
-    },
-  ],
+  view: landing.ref,
+});
+const shellPanel = definePlacement({
+  id: "shell",
+  mode: workbenchModes.project,
+  region: "secondary",
+  item: { kind: "view", view: terminal.ref, presence: "closed" },
+  mountStrategy: "keep-mounted",
 });
 const open = defineCommand({
   id: "open",
   title: "Open public shell",
   run(ctx) {
-    ctx.navigation.open({ kind: "panel", panel: page.panels.shell! });
+    ctx.navigation.open({ kind: "panel", panel: shellPanel.ref });
     return { opened: true };
   },
 });
@@ -60,6 +60,7 @@ const status = defineCommand({
 export default defineExtension({
   views: [terminal, landing],
   pages: [page],
+  placements: [shellPanel],
   commands: [open, status],
   navigationItems: [
     defineNavigationItem({

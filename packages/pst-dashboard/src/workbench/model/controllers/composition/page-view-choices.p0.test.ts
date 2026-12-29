@@ -59,7 +59,6 @@ test("a tabbed collection's Main offers no other page's resource viewers", () =>
       binding: {
         kinds: [{ kind: "resource-kind", id: "document" }],
         view: { kind: "view", id: "reader" },
-        cardinality: "many",
         add: { kind: "command", target: { command: { kind: "command", id: "new-document" } } },
       },
     },

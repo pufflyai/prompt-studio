@@ -58,7 +58,6 @@ test("saved host terminal tabs restore through the installed placement in their 
         binding: {
           kinds: [{ kind: "resource-kind", id: "terminal", extensionId: "pstdio.pstdio-terminal" }],
           view: { kind: "view", id: "terminal", extensionId: "pstdio.pstdio-terminal" },
-          cardinality: "many",
         },
       },
     });

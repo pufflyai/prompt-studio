@@ -84,8 +84,7 @@ const page = definePage({
   title: "Parcels",
   path: "parcels",
   mode: workbenchModes.project,
-  main: { kind: "view", view: parcels.ref, cardinality: "one" },
-  slots: [],
+  view: parcels.ref,
 });
 export default defineExtension({
   commands: [add, track, stamp],

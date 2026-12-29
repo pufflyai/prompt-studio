@@ -1,6 +1,6 @@
 import { useReducer } from "react";
 import type { WorkbenchCore } from "../../model";
-import { useModeChrome } from "../region/mode-chrome";
+import { useModeChrome } from "../region/use-mode-chrome";
 import { updateSidenavContextActions } from "../shared/sidenav-context-actions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 

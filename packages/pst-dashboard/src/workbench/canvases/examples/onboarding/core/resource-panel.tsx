@@ -104,7 +104,6 @@ export const createResourceWorkbench = () => {
               kind: "view",
               id: guidePlacementId,
             },
-            cardinality: "many",
             add: { kind: "command", target: { command: { kind: "command", id: openNextGuideCommandId } } },
           },
         },

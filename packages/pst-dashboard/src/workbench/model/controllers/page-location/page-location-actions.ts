@@ -179,6 +179,14 @@ export const createPageLocationControllerActions = <Value>(
       if (!result.ok) throw new Error(result.diagnostic.message);
       return result.location;
     },
+    selectTab(tab) {
+      const { projectId, location: current } = input.registry.store.getState();
+      if (!projectId || !current || current.tab === tab) return;
+      const { tab: _previous, ...location } = current;
+      const resolved = actions.normalizeStored({ ...location, ...(tab ? { tab } : {}) });
+      const result = actions.replaceParams(projectId, resolved);
+      if (!result.ok) throw new Error(result.diagnostic.message);
+    },
     replay(location) {
       const projectId = input.registry.store.getState().projectId;
       if (!projectId) return actions.fail("history", new Error("Cannot replay a page before a project is active"));

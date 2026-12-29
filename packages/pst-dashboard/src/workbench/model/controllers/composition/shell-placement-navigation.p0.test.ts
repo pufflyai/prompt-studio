@@ -11,7 +11,6 @@ test("compound navigation keeps pinned shell panels shared between pages in one 
       binding: {
         kinds: [{ kind: "resource-kind", id: "file" }],
         view: { kind: "view", id: "editor" },
-        cardinality: "many",
       },
     },
   });

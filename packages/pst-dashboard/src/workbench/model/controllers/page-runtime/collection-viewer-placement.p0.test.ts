@@ -22,7 +22,6 @@ test("collection navigation preserves an independent viewer moved to Secondary",
       binding: {
         kinds: [{ kind: "resource-kind", id: "document" }],
         view: { kind: "view", id: "document" },
-        cardinality: "many",
       },
     },
   });
