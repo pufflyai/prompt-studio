@@ -319,3 +319,9 @@ The original PS-1483 reference is archived. No active ticket owns this repair. P
 The workspace modal journey [passed in 18.6 seconds](https://github.com/pufflyai/prompt-studio/actions/runs/52085367387/job/161058057801) and [failed on Linux x64 Chromium](https://github.com/pufflyai/prompt-studio/actions/runs/52171103054/job/161349664133) with unchanged test and view actions. After navigation, Playwright matched both the inline Create workspace button and the open menu item. Presenting both controls to the original helpers reproduced the strict mode violation. The log does not establish why they appeared together.
 
 PS-1644 owns the view actions. Run the full journey once in quarantine on Linux x64. Only this two-match click failure qualifies. Restore after resolving the ambiguity and verifying the original Files navigation, view modes, cancellation, focus return, workspace creation, deadlines and cleanup on the first attempt in Linux Chromium.
+
+### 2026-12-29 — First visible terminal output in Side
+
+The [earlier dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52401283844/job/162099272043) passed in 16.5 seconds. The [next dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52487269974/job/162385397805) reached the first two-second terminal output deadline with the same test and terminal code. The report contained only the predicate timeout. Replaying it reproduced the rejection by the existing pattern mismatch entry. The log does not establish why output was late.
+
+PS-1735 owns this second signature for the same Linux x64 Chromium case. Run the journey once. Restore stable coverage after repairing the missing output and verifying both tabs, switching, panel reopening, shell checks and cleanup on the first attempt with the original deadlines.
