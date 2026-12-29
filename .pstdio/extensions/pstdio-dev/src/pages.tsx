@@ -104,13 +104,13 @@ const health = defineView({
     capabilities: ["commands.execute", "navigation.open"],
   },
 });
-const visualReviews = defineView({
-  id: "visual-reviews",
-  title: "Visual reviews",
-  icon: "images",
+const reviews = defineView({
+  id: "reviews",
+  title: "Reviews",
+  icon: "circle-check",
   body: {
     kind: "webview",
-    entry: packageAsset("./visual-reviews/main.tsx", import.meta.url),
+    entry: packageAsset("./reviews/main.tsx", import.meta.url),
     capabilities: ["commands.execute", "navigation.open"],
   },
 });
@@ -200,10 +200,10 @@ const performanceTree = defineView({
                 target: { kind: "page", page: healthPage.ref },
               },
               {
-                id: "visual-reviews",
-                label: visualReviews.title,
-                icon: visualReviews.icon,
-                target: { kind: "page", page: visualReviewsPage.ref },
+                id: "reviews",
+                label: reviews.title,
+                icon: reviews.icon,
+                target: { kind: "page", page: reviewsPage.ref },
               },
               {
                 id: "session-insights",
@@ -246,13 +246,13 @@ const healthPage = definePage({
   mode: workbenchModes.project,
   view: health.ref,
 });
-const visualReviewsPage = definePage({
-  id: "visual-reviews",
-  title: visualReviews.title,
-  icon: visualReviews.icon,
-  path: "visual-reviews",
+const reviewsPage = definePage({
+  id: "reviews",
+  title: reviews.title,
+  icon: reviews.icon,
+  path: "reviews",
   mode: workbenchModes.project,
-  view: visualReviews.ref,
+  view: reviews.ref,
 });
 const startupPage = definePage({
   id: "startup-timeline",
@@ -275,7 +275,7 @@ export const pages = [
   comparePage,
   runsPage,
   healthPage,
-  visualReviewsPage,
+  reviewsPage,
   startupPage,
   storagePage,
   insightsPage,
@@ -289,7 +289,7 @@ export const views = [
   runOptions,
   performanceTree,
   health,
-  visualReviews,
+  reviews,
   startup,
   storage,
   sessionsTable,
