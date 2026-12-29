@@ -169,7 +169,12 @@ test("provider activation replaces the old sync identity and retains stable owne
           source: { kind: "existing", id: before.id },
         },
       ]),
-    ).toThrow("UNIQUE constraint failed: preferences");
+    ).toMatchObject({
+      cause: {
+        code: "SQLITE_CONSTRAINT_PRIMARYKEY",
+        message: expect.stringContaining("UNIQUE constraint failed: preferences"),
+      },
+    });
     expect((await skill.get(project.id, retained.id, "choice"))?.enabled).toBe(true);
     expect((await skill.get(project.id, result!.instance.id, "choice"))?.enabled).toBe(false);
     expect(await instances.get(result!.instance.id)).toEqual(result!.instance);
