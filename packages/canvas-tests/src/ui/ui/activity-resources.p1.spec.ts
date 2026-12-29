@@ -38,3 +38,32 @@ test("a new link keeps the focused resource and its focus", async ({ page }) => 
   await links.getByRole("button", { name: "Show fewer" }).click();
   await expect(links.getByRole("button", { name: /^Session: / })).toHaveCount(4);
 });
+
+// Critical risk: names that differ only at their end look the same in a narrow panel.
+test("a long resource name keeps its beginning and ending when space runs out", async ({ page }) => {
+  const preview = await openCanvasPreview(page, activity, "Linked resources", 320);
+  const button = preview.getByRole("button", { name: "Ticket: PS-1718 See linked work in each thread" });
+  await button.evaluate((element) => {
+    element.parentElement!.style.width = "160px";
+  });
+  const visible = await button.evaluate((element) => {
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (text.nextNode()) nodes.push(text.currentNode as Text);
+    // A character counts as visible when no clipping ancestor inside the button cuts it off.
+    const shows = (node: Text, offset: number) => {
+      const range = document.createRange();
+      range.setStart(node, offset);
+      range.setEnd(node, offset + 1);
+      const { left, right } = range.getBoundingClientRect();
+      for (let box = node.parentElement; box; box = box === element ? null : box.parentElement) {
+        const bounds = box.getBoundingClientRect();
+        if (left < bounds.left - 1 || right > bounds.right + 1) return false;
+      }
+      return true;
+    };
+    const last = nodes.at(-1)!;
+    return { start: shows(nodes[0]!, 0), end: shows(last, last.length - 1), text: element.textContent };
+  });
+  expect(visible).toEqual({ start: true, end: true, text: "PS-1718 See linked work in each thread" });
+});
