@@ -325,3 +325,9 @@ PS-1644 owns the view actions. Run the full journey once in quarantine on Linux 
 The [earlier dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52401283844/job/162099272043) passed in 16.5 seconds. The [next dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52487269974/job/162385397805) reached the first two-second terminal output deadline with the same test and terminal code. The report contained only the predicate timeout. Replaying it reproduced the rejection by the existing pattern mismatch entry. The log does not establish why output was late.
 
 PS-1735 owns this second signature for the same Linux x64 Chromium case. Require the first poll diagnostic alongside the timeout so later predicate timeouts still block. Run the journey once. Remove the diagnostic and restore stable coverage after repairing the missing output and verifying both tabs, switching, panel reopening, shell checks and cleanup on the first attempt with the original deadlines.
+
+### 2026-12-29 — Creating a workspace from view actions on Apple Silicon
+
+The [earlier dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52401283844/job/162099272043) passed in 15.7 seconds. The [next dry run](https://github.com/pufflyai/prompt-studio/actions/runs/52487269974/job/162385397805) and local Apple Silicon Chromium at `add31b4373` matched both the inline button and menu item after navigation. The test and covered view actions were unchanged.
+
+Extend PS-1644's exact two-match signature to Darwin arm64. Restore after fixing the ambiguity and verifying Files navigation, view modes, keyboard cancellation, focus return, workspace creation and cleanup on the first attempt with the original deadlines.

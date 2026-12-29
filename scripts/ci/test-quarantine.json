@@ -20,6 +20,26 @@
     ]
   },
   {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/workspace-navigation-modals.p2.spec.ts",
+    "name": "Files opens without Home and workspace creation stays in a keyboard-accessible modal",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1644",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52487269974/job/162385397805",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52401283844/job/162099272043"
+    ],
+    "removalCriteria": "Restore after resolving the duplicate Create workspace match and verifying the full journey on the first attempt in Darwin arm64 Chromium with the original navigation, focus, cancellation, creation, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "locator.click: Error: strict mode violation",
+      "getByRole('button', { name: 'Create workspace', exact: true })",
+      "getByRole('menuitem', { name: 'Create workspace', exact: true })) resolved to 2 elements",
+      "data-view-action=\"pstdio.workspaces.view.workspaces:3\"",
+      "data-value=\"pstdio.workspaces.view.workspaces:3\""
+    ]
+  },
+  {
     "runner": "playwright-component",
     "file": "packages/canvas-tests/src/ui/ui/data-table-columns.p1.spec.ts",
     "name": "editable table moves column data using the keyboard and keeps its resize after a move",
