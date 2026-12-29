@@ -52,7 +52,7 @@ interface Project {
   rooms: Map<string, Room>;
   connect: Connect;
 }
-const snapshot = (room: Room, self: View): ResourceLiveUpdate => {
+const snapshot = (room: Room, self: View) => {
   const people = new Map<string, Extract<ResourceLiveUpdate, { kind: "snapshot" }>["people"][number]>();
   const add = (
     { personId, deviceId, displayName }: ResourceParticipant,
@@ -71,7 +71,7 @@ const snapshot = (room: Room, self: View): ResourceLiveUpdate => {
   for (const peer of room.peers.values()) add(peer.participant, peer.viewId, peer.state);
   for (const view of room.views.values())
     if (view !== self && view.shared !== undefined) add(view.participant, view.viewId, view.shared);
-  return { kind: "snapshot", people: [...people.values()] };
+  return { kind: "snapshot" as const, people: [...people.values()] };
 };
 const refresh = (room: Room, except?: View) => {
   for (const view of room.views.values())
@@ -181,11 +181,7 @@ export const createResourceLive = () => {
     if (message.kind !== "leave" && !room.views.has(viewId)) return false;
     return channel.send({ version: 1, sequence, recipients, viewId, message, at: Date.now() }).catch(() => false);
   };
-  const publishEvent = async (
-    room: Room,
-    view: View,
-    message: Extract<ResourceLiveMessage, { kind: "event" }>,
-  ): Promise<ResourceLiveResult> => {
+  const publishEvent = async (room: Room, view: View, message: Extract<ResourceLiveMessage, { kind: "event" }>) => {
     if (!takeEvent()) return "limited";
     const local = shareEvent(room, view, message);
     if (!room.peers.size && local) return "sent";
@@ -319,7 +315,7 @@ export const createResourceLive = () => {
       };
       const view: View = { participant, viewId, receive, state: null, sent: 0, dirty: true, close };
       room.views.set(viewId, view);
-      const publish = async (message: ResourceLiveMessage): Promise<ResourceLiveResult> => {
+      const publish = async (message: ResourceLiveMessage) => {
         if (!room.views.has(viewId) || !(await room.channel).available() || !room.views.has(viewId))
           return "unavailable";
         const parsed = resourceLiveMessageSchema.safeParse(message);

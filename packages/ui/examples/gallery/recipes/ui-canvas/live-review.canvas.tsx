@@ -16,9 +16,8 @@ const board: LiveBoardAdapter = {
   cancelDrag() {},
 };
 
-const preview =
-  (pointer: { x: number; y: number }): Parameters<typeof LiveBoard>[0]["open"] =>
-  (update) => {
+const preview = (pointer: { x: number; y: number }) => {
+  const connect: Parameters<typeof LiveBoard>[0]["open"] = (update) => {
     const name = "Member 72a109dc";
     const member = { personId: "person", displayName: name };
     const view = { deviceId: "device", viewId: "view" };
@@ -36,6 +35,8 @@ const preview =
       close() {},
     };
   };
+  return connect;
+};
 
 const open = preview({ x: 430, y: 280 });
 export const SharedBoard = () => {

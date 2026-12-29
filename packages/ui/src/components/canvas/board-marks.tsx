@@ -1,11 +1,19 @@
 import { Box, Icon, Text, useSlotRecipe } from "@chakra-ui/react";
 import { MousePointer2 } from "lucide-react";
-import { useMemo } from "react";
 import type { People } from "./board-motion";
 import { type LiveBoardAdapter, pointerPosition, screenPoint } from "./board-state";
 import type { CanvasPoint } from "./canvas.types";
 
 export type Highlight = { id: string; name: string };
+
+const useMarkStyles = () => {
+  const recipe = useSlotRecipe({ key: "liveBoardMarks" });
+  return {
+    styles: recipe({}),
+    drag: recipe({ variant: "drag" }).outline,
+    flashOutline: recipe({ variant: "highlight" }).outline,
+  };
+};
 
 export const Marks = ({
   people,
@@ -22,15 +30,7 @@ export const Marks = ({
   // Read its current geometry on every redraw, even if all peers are stationary.
   "use no memo";
 
-  const recipe = useSlotRecipe({ key: "liveBoardMarks" });
-  const { styles, drag, flashOutline } = useMemo(
-    () => ({
-      styles: recipe({}),
-      drag: recipe({ variant: "drag" }).outline,
-      flashOutline: recipe({ variant: "highlight" }).outline,
-    }),
-    [recipe],
-  );
+  const { styles, drag, flashOutline } = useMarkStyles();
   const { camera, width, height } = board.read();
   const outline = (id: string, label: string, position?: CanvasPoint, flash = false) => {
     const bounds = board.bounds(id);
