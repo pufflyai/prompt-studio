@@ -48,7 +48,7 @@ export function fields(change: Change) {
   return { [`/${change.id}`]: change.shape };
 }
 
-export function movement(item: Shape, action: Action): Change {
+export function movement(item: Shape, action: Action) {
   const { id, x, y, width, height } = item;
   return { id, patch: action === "move" ? { x, y } : { x, y, width, height } };
 }
