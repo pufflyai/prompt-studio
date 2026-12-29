@@ -217,7 +217,7 @@ A project syncs in one place: on its owner's own devices, or in a team they own.
 - `202 {"state":"moving"}`: the project still syncs in its old place, and the [relay will move its data](0006-relay.md#move-a-project-to-another-account). Send the request again until it returns `200`.
 - `503`: Cloud already stores this project, and `PROJECT_DELETION_RELAY_TOKEN` is not set, so the relay cannot receive the move.
 
-Until the relay starts, a request for another place replaces the move, and a request for the current place, pausing sync or permanent deletion cancels it. After that the move always finishes. Pausing sync and permanent deletion return `409` until it has.
+Until the relay starts, a request for another place replaces the move, and a request for the current place, pausing sync or permanent deletion cancels it. After that the move always finishes. Pausing sync and permanent deletion return `409` until it has. `projectMoves` in `GET /v1/account` lists the unfinished moves that this person asked for, so all their devices can show them.
 
 When the relay reports that it finished, one transaction changes the project's account, moves its encryption keys, adds a new shared key and grants access in the new place. The old keys travel with it because they open its history. The new key keeps later changes from people who could open the project in the old place. `movedFrom` in `GET /v1/workbenches` lists the earlier accounts, so every device can follow the project.
 

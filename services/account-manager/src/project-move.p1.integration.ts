@@ -65,8 +65,14 @@ test("a project keeps syncing in its old place until the relay has moved it, and
       toAccountId: team,
     });
     expect((await send(moves, device.token)).status).toBe(401);
+    // Each device of the person can show the move. Members of the team do not learn about it.
+    const moving = async (token: string) => (await send("/v1/account", token)).body.projectMoves;
+    const unfinished = [{ workbenchId: "plans", toAccountId: team }];
+    expect(await moving(device.token)).toEqual(unfinished);
+    expect(await moving(member.token)).toBeUndefined();
     expect(await step(requested.operationId, "finish")).toBe(false);
     expect(await step(requested.operationId, "start")).toBe(true);
+    expect(await moving(device.token)).toEqual(unfinished);
     // Another choice must wait for this move. An answer that it moves there would not be true.
     for (const place of [undefined, otherTeam]) expect((await ask(device.token, "plans", place)).status).toBe(409);
     expect((await ask(device.token, "plans", team)).status).toBe(202);
@@ -79,6 +85,7 @@ test("a project keeps syncing in its old place until the relay has moved it, and
     for (const name of ["start", "finish", "finish"] as const)
       expect(await step(requested.operationId, name)).toBe(true);
     expect(await job("plans")).toBeUndefined();
+    expect(await moving(device.token)).toBeUndefined();
     expect((await ask(device.token, "plans", team)).body).toEqual({ state: "moved" });
     expect((await send("/v1/workbenches/plans", device.token, {})).status).toBe(409);
 
