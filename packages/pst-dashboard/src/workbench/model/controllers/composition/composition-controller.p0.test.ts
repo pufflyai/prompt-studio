@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { resourceKey } from "@pstdio/sdk/extensions";
 import { createWorkbench } from "../../workbench-core";
 
 test.each(["registered", "mode"] as const)("%s resource panels need an explicit construction command", (owner) => {
@@ -22,8 +21,6 @@ test.each(["registered", "mode"] as const)("%s resource panels need an explicit 
     ref: { ...page, id: "home" },
     path: "",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pages.registerPage({
     id: page.id,
@@ -32,8 +29,7 @@ test.each(["registered", "mode"] as const)("%s resource panels need an explicit 
     modeId: "project",
     parentId: "home",
     resource: { kinds: [{ kind: "resource-kind", id: "tool" }] },
-    main: { kind: "view", view: { kind: "view", id: "tool" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "tool" },
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page, resource: { type: "tool", id: "current" } });
@@ -59,9 +55,6 @@ test.each(["registered", "mode"] as const)("%s resource panels need an explicit 
   workbench.pageLocations.navigate({ kind: "page", page, resource: { type: "tool", id: "another" } });
   expect(workbench.layout.listPanelInstances("side")).toHaveLength(1);
   expect(workbench.getPrimaryResource()?.id).toBe("another");
-  expect(workbench.layout.getLayout().regions.side.widgets[0]?.ownerResourceKey).toBe(
-    resourceKey({ type: "tool", id: "current" }),
-  );
   expect(workbench.composition.panelsFor("main").addable).toEqual([]);
   expect(workbench.composition.panelsFor("secondary").addable).toEqual([]);
 });
@@ -121,47 +114,10 @@ describe("workbench composition query", () => {
       path: "ticket",
       modeId: "project",
       resource: { kinds: [{ kind: "resource-kind", id: "ticket" }] },
-      main: { kind: "panels", empty: { kind: "view", id: "ticket" } },
-      slots: [],
+      empty: { kind: "view", id: "ticket" },
     });
     workbench.pageLocations.setProject("project-1");
     workbench.pageLocations.navigate({ kind: "page", page, resource });
-    expect(workbench.composition.panelsFor("side").addable.map((panel) => panel.panelId)).toEqual(["session"]);
-  });
-  test("offers registered panels that match the active page view", () => {
-    const workbench = createWorkbench();
-    const startPage = { extensionId: "pstdio", kind: "page" as const, id: "start" };
-    workbench.modes.registerMode({ id: "project", activate: () => undefined });
-    workbench.views.registerView({
-      id: "start",
-      title: "Start",
-      body: { kind: "react", render: () => null },
-    });
-    workbench.pages.registerPage({
-      id: "start",
-      ref: startPage,
-      title: "Start",
-      path: "",
-      modeId: "project",
-      main: {
-        kind: "view",
-        view: {
-          kind: "view",
-          id: "start",
-        },
-        cardinality: "one",
-      },
-      slots: [],
-    });
-    workbench.layout.registerPanel({
-      id: "session",
-      title: "Session",
-      region: "side",
-      rendererId: "session",
-      eligibleLocations: { canOpenLocation: ({ viewId }) => viewId === "start" },
-    });
-    workbench.pageLocations.setProject("project-1");
-    workbench.pageLocations.navigate({ kind: "page", page: startPage });
     expect(workbench.composition.panelsFor("side").addable.map((panel) => panel.panelId)).toEqual(["session"]);
   });
   test("does not offer panels in a region excluded by the active mode", () => {
@@ -275,8 +231,6 @@ test("runs a resource binding's add action with the selected location", () => {
     ref: { ...page, id: "home" },
     path: "",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pages.registerPage({
     id: page.id,
@@ -285,8 +239,7 @@ test("runs a resource binding's add action with the selected location", () => {
     path: "workspaces",
     modeId: "project",
     resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
-    main: { kind: "view", view: { kind: "view", id: "session" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "session" },
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page, resource: selected });

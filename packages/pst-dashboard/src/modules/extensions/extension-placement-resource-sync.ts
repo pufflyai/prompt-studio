@@ -50,9 +50,7 @@ export const refreshWorkbenchResource = (ctx: WorkbenchModuleContext, resource: 
   const needsRefresh = (current: ResourceRef) =>
     referenceKey(current) === referenceKey(resource) && !sameResourceReference(current, merged(current));
   const state = ctx.pages.store.getState();
-  const retained = Object.values(state.pageStates).flatMap((page) =>
-    Object.values(page.resourceInstances).flatMap((instances) => instances.map((instance) => instance.resource)),
-  );
+  const retained = Object.values(state.pageStates).flatMap(({ resource }) => resource ?? []);
   let location = state.location;
   while (location) {
     if (location.resource) retained.push(location.resource);

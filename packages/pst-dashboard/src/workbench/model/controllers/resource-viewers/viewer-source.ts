@@ -1,4 +1,4 @@
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { sameViewer } from "./displayed-viewers";

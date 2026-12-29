@@ -11,7 +11,6 @@ export type WorkbenchStoragePersistenceKind =
   | "layout"
   | "layout-compatibility"
   | "layout-generation"
-  | "layout-resource-index"
   | "layout-scope-index"
   | "panel-menus"
   | "page-location"

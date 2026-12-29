@@ -1,16 +1,6 @@
 import { expect, test } from "bun:test";
 import { modePanelFixture } from "./mode-panel-state.fixture";
 
-test("page navigation closes every unpinned Main tab", () => {
-  const s = modePanelFixture();
-  s.open("kept", "main", "pin");
-  s.open("temporary", "main");
-  s.navigate("alpha-list");
-  expect(s.ids("main")).toEqual([]);
-  s.navigate("alpha");
-  expect(s.ids("main")).toEqual(["kept"]);
-});
-
 test.each(["side", "secondary"] as const)("page navigation keeps a tab that a person opened in %s", (region) => {
   const s = modePanelFixture();
   s.open("kept", region, "pin");
@@ -41,10 +31,10 @@ test("changing the page's resource keeps the preview beside it", () => {
   s.navigate("document", "old");
   s.open("temporary", "side");
   s.navigate("document", "next");
-  expect(s.ids("main")).toEqual(["next"]);
+  expect(s.w.getPrimaryResource()?.id).toBe("next");
   expect(s.ids("side")).toEqual(["temporary"]);
   s.navigate("document", "old");
-  expect(s.ids("main")).toEqual(["old"]);
+  expect(s.w.getPrimaryResource()?.id).toBe("old");
   expect(s.ids("side")).toEqual(["temporary"]);
 });
 

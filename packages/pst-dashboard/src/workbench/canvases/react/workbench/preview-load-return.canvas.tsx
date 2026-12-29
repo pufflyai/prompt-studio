@@ -74,28 +74,12 @@ export const LoadingPreviewReturn = () => {
           }),
       },
     });
-    const tabs = { kind: "placement" as const, extensionId: "preview", id: "tabs" };
-    w.modePlacements.registerPlacement({
-      id: "tabs",
-      ref: tabs,
-      modeId: "project",
-      region: "main",
-      mountStrategy: "keep-mounted",
-      item: {
-        kind: "binding",
-        binding: {
-          kinds: [{ kind: "resource-kind", id: "canvas" }],
-          view: { kind: "view", id: "preview" },
-        },
-      },
-    });
     w.pages.registerPage({
       id: "home",
       ref: page("home"),
       path: "home",
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id: "home" },
     });
     w.pages.registerPage({
       id: "canvas",
@@ -103,8 +87,7 @@ export const LoadingPreviewReturn = () => {
       path: "canvas",
       modeId: "project",
       resource: { kinds: [{ kind: "resource-kind", id: "canvas" }] },
-      main: { kind: "panels", landing: tabs },
-      slots: [],
+      view: { kind: "view", id: "preview" },
     });
     w.pageLocations.setProject("preview-load-return");
     w.navigation.openTarget({ kind: "page", page: page("home") });
@@ -126,19 +109,10 @@ export const LoadingPreviewReturn = () => {
               kind: "page",
               page: page("canvas"),
               resource: { type: "canvas", id: "loading", label: "Loading canvas" },
-              open: "preview",
             })
           }
         >
           Canvas
-        </Button>
-        <Button
-          onClick={() => {
-            const placement = state.w.layout.getActivePanel("main");
-            if (placement?.placementIdentity) state.w.pinPlacement(placement.placementIdentity);
-          }}
-        >
-          Pin canvas
         </Button>
         <Button
           onClick={() => {

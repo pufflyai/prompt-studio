@@ -2,7 +2,7 @@ import { HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { PageRef, ResourceRef } from "@pstdio/sdk/extensions";
 import { ScrollArea } from "@pstdio/ui";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
-import { createWorkbench, type WorkbenchPanelRenderInput } from "../../../model/index";
+import { createWorkbench, type WorkbenchPanelInstance, type WorkbenchPanelRenderInput } from "../../../model/index";
 import { WorkbenchIcon } from "../../../public/react";
 import { type ScribbleDocument, scribbleDocuments } from "./scribble-data";
 import { createShowcaseStore, type ShowcaseStore, useShowcaseStore } from "./showcase-store";
@@ -202,12 +202,18 @@ export const createScribbleWorkbench = () => {
       ),
     },
   });
+  const tab = {
+    getSnapshot(instance: WorkbenchPanelInstance) {
+      const document = store.getState().documents.find((item) => item.id === instance.resource?.id);
+      return { label: document?.title, icon: document?.icon };
+    },
+  };
   workbench.modePlacements.registerPlacement({
     id: viewer.id,
     ref: viewer,
     modeId: "scribble",
-    region: "main",
-    addableIn: ["main"],
+    region: "side",
+    addableIn: ["side"],
     item: {
       kind: "binding",
       binding: {
@@ -216,12 +222,7 @@ export const createScribbleWorkbench = () => {
         add: { kind: "command", target: { command: { kind: "command", id: "scribble.createPage" } } },
       },
     },
-    tab: {
-      getSnapshot(instance) {
-        const document = store.getState().documents.find((item) => item.id === instance.resource?.id);
-        return { label: document?.title, icon: document?.icon };
-      },
-    },
+    tab,
   });
   workbench.pages.registerPage({
     id: "scribble.home",
@@ -229,9 +230,6 @@ export const createScribbleWorkbench = () => {
     title: "Scribble",
     path: "scribble",
     modeId: "scribble",
-    main: { kind: "panels" },
-    panelView: viewer,
-    slots: [],
   });
   workbench.pages.registerPage({
     id: "scribble.resource",
@@ -241,8 +239,9 @@ export const createScribbleWorkbench = () => {
     modeId: "scribble",
     parentId: "scribble.home",
     resource: { kinds: [{ kind: "resource-kind", id: "scribble.document" }] },
-    main: { kind: "panels", landing: viewer },
-    slots: [],
+    view: { kind: "view", id: "scribble.document" },
+    panelView: viewer,
+    tab,
   });
   workbench.pageLocations.switchProject("preview-scribble");
   workbench.pageLocations.navigate({ kind: "page", page, resource: resource(scribbleDocuments[0]), open: "pin" });

@@ -1,14 +1,13 @@
 import { expect, test } from "bun:test";
-import { filesTree } from "./files";
+import extension from "../extension";
 
 test.each([
   { view: undefined, diff: false, page: "files" },
   { view: "folder", diff: false, page: "folder" },
   { view: "folder", diff: true, page: "workspace" },
 ])("workspace files target $page and ignored entries stay navigable", async ({ view, diff, page }) => {
-  const body = filesTree.body;
-  if (body.kind !== "tree" || typeof body.body !== "function" || typeof body.children !== "function")
-    throw new Error("Expected a native file tree");
+  const body = extension.views.find((view) => view.id === "file-tree")?.body;
+  if (body?.kind !== "tree" || !body.children) throw new Error("Expected the file tree");
   const ctx = {
     project: { id: "project" },
     workspaces: {

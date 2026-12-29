@@ -32,13 +32,13 @@ test("an installed terminal survives a contribution refresh that temporarily unr
       }).ok,
     ).toBe(true);
     const nativeBinding = () => {
-      const panel = w.layout.listPanelInstances("main").find((panel) => panel.viewId === viewId)!;
+      const { widgetId: instanceId } = w.pages.getContent()!;
       const body = w.views.getView(viewId)!.body;
       if (body.kind !== "terminal") throw new Error("Expected a native terminal view");
-      const rendered = body.render({ workbench: w, instance: panel } as never) as {
+      const rendered = body.render({ workbench: w, instance: { instanceId } } as never) as {
         props: { nativeView: { ownerId: string } };
       };
-      return { bindingId: panel.instanceId, ownerId: rendered.props.nativeView.ownerId };
+      return { bindingId: instanceId, ownerId: rendered.props.nativeView.ownerId };
     };
     w.terminal.setSessionOpener(async () => {
       opens += 1;

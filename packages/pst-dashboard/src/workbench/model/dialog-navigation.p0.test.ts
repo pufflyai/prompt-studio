@@ -23,8 +23,7 @@ const setup = (
     title: "Home",
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "content" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "content" },
   });
   const dialog = { kind: "page" as const, id: "form", extensionId: "acme.tools" };
   const registration = workbench.pages.registerPage({
@@ -36,14 +35,8 @@ const setup = (
     resource: options.resource,
     parentId: options.parentId,
     params: { name: { type: "string" } },
-    main: {
-      kind: "view",
-      view: { kind: "view", id: "content" },
-      cardinality: "one",
-      presentation: "page",
-      ...(options.empty ? { empty: { kind: "view" as const, id: "empty" } } : {}),
-    },
-    slots: [],
+    view: { kind: "view", id: "content" },
+    ...(options.empty ? { empty: { kind: "view" as const, id: "empty" } } : {}),
   });
   workbench.pageLocations.setProject("p1");
   workbench.pageLocations.navigate({ kind: "page", page });
@@ -150,13 +143,8 @@ test("a failed empty dialog registration rolls back its overlays and page placem
     ...page,
     parentId: "home",
     resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
-    main: {
-      kind: "view",
-      view: { kind: "view", id: "content" },
-      cardinality: "one",
-      presentation: "page",
-      empty: { kind: "view", id: "missing" },
-    },
+    view: { kind: "view", id: "content" },
+    empty: { kind: "view", id: "missing" },
   };
   expect(() => workbench.pages.registerPage(contribution)).toThrow("not registered");
   expect(workbench.overlays.listOverlays()).toEqual(overlays);

@@ -42,8 +42,7 @@ export const modePanelFixture = (
       ref: pageRef(id),
       path: id,
       modeId: id.split("-")[0]!,
-      main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "document" },
     });
   w.pages.registerPage({
     id: "document",
@@ -52,10 +51,9 @@ export const modePanelFixture = (
     modeId: "alpha",
     parentId: "alpha",
     resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
-    main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "many" },
-    slots: [],
+    view: { kind: "view", id: "document" },
   });
-  for (const region of ["main", "side", "secondary"] as const)
+  for (const region of ["side", "secondary"] as const)
     w.shellPlacements.registerPlacement({
       id: `shared-${region}`,
       region,
@@ -73,13 +71,13 @@ export const modePanelFixture = (
       page: pageRef(id),
       ...(resourceId ? { resource: { type: "document", id: resourceId } } : {}),
     });
-  const open = (id: string, region: "main" | "side" | "secondary", retention: "pin" | "preview" = "preview") =>
+  const open = (id: string, region: "side" | "secondary", retention: "pin" | "preview" = "preview") =>
     w.shellPlacements.openPlacement({
       placementId: `shared-${region}`,
       resource: { type: "document", id },
       open: retention,
     });
-  const ids = (region: "main" | "side" | "secondary") =>
+  const ids = (region: "side" | "secondary") =>
     w.layout.listPanelInstances(region).flatMap((tab) => tab.resource?.id ?? []);
   for (const page of extraPages) w.pages.registerPage(page);
   w.pageLocations.setProject("project");

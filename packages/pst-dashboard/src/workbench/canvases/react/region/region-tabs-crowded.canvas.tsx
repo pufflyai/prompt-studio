@@ -53,7 +53,7 @@ const createCrowdedWorkbench = (editors = false) => {
               render: ({ instance, visible }) =>
                 renderBridgeWebviewFrame({
                   visible,
-                  title: title + " editor",
+                  title: `${title} editor`,
                   webview: {
                     runtimeUrl,
                     moduleUrl,
@@ -72,22 +72,24 @@ const createCrowdedWorkbench = (editors = false) => {
           : { kind: "react", render: () => <Text p="md">{title}</Text> },
     });
   }
+  for (const [index] of labels.entries())
+    workbench.modePlacements.registerPlacement({
+      id: `tab-${index}`,
+      ref: { kind: "placement", extensionId: "preview", id: `tab-${index}` },
+      modeId: "crowded",
+      region: "secondary",
+      item: { kind: "view", view: { kind: "view", id: `tab-${index}` }, presence: "open" },
+      ...(editors && index === 2
+        ? { tab: { getSnapshot: () => ({ indicator: { icon: "star", label: "Favorite" } }) } }
+        : {}),
+    });
   workbench.pages.registerPage({
     id: "crowded-tabs",
     ref: page,
     title: "Crowded tabs",
     path: "crowded-tabs",
     modeId: "crowded",
-    main: { kind: "view", view: { kind: "view", id: editors ? "tab-7" : "tab-0" }, cardinality: "one" },
-    slots: labels.map((_, index) => ({
-      id: `slot-${index}`,
-      region: "secondary",
-      item: { kind: "view", view: { kind: "view", id: `tab-${index}` }, presence: "open" },
-      tab:
-        editors && index === 2
-          ? { getSnapshot: () => ({ indicator: { icon: "star", label: "Favorite" } }) }
-          : undefined,
-    })),
+    view: { kind: "view", id: editors ? "tab-7" : "tab-0" },
   });
   workbench.pageLocations.switchProject("crowded-tabs");
   return workbench;

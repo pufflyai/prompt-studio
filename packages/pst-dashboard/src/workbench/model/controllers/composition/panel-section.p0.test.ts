@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchPanelRegion } from "../../registries/layout/layout-types";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import {
   createResourceViewerFixture,
   viewerPage,
@@ -71,8 +71,7 @@ test("a page without a panel of its own keeps its section when it moves to Side,
         modeId: "project",
         parentId: "home",
         resource: { kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "note" }] },
-        main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "reader" } },
-        slots: [],
+        view: { kind: "view", id: "reader" },
       }),
   });
   const note = viewerResource("n1", "note");
@@ -92,13 +91,35 @@ test("a panel hands its section only to a page with the same view", async () => 
   select(same, shown(same, "side").placementIdentity, "history");
   expect(panelPageDropTarget(same, shown(same, "side").instanceId)).toMatchObject({ tab: "history" });
 
-  // This page opens a panel in Main instead of a view of its own.
-  const other = createResourceViewerFixture({ collection: true }).w;
-  await open(other, "blue", "side");
+  // The panel of this page shows another view, with sections of its own.
+  const kinds = [{ kind: "resource-kind" as const, extensionId: "example.readers", id: "note" }];
+  const summary = { ...viewerPanel, id: "summary" };
+  const other = createResourceViewerFixture({
+    registerPages: (core) => {
+      core.modePlacements.registerPlacement({
+        id: "summary",
+        ref: summary,
+        modeId: "project",
+        region: "side",
+        item: { kind: "binding", binding: { kinds, view: { kind: "view", id: "browser" } } },
+      });
+      core.pages.registerPage({
+        id: "note",
+        ref: viewerPage("note"),
+        path: "note",
+        modeId: "project",
+        parentId: "home",
+        resource: { kinds },
+        view: { kind: "view", id: "reader" },
+        panelView: summary,
+      });
+    },
+  }).w;
+  await other.navigation.openPanel({ panel: summary, resource: viewerResource("n1", "note"), region: "side" });
   select(other, shown(other, "side").placementIdentity, "history");
   const target = panelPageDropTarget(other, shown(other, "side").instanceId);
-  expect(target).toMatchObject({ kind: "page", resource: { id: "blue" } });
-  expect(target).not.toHaveProperty("tab", "history");
+  expect(target).toMatchObject({ kind: "page", resource: { id: "n1" } });
+  expect(target?.tab).toBeUndefined();
 });
 
 test("a tab that the app opens by itself saves its section too", () => {

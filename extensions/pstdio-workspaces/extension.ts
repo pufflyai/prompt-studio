@@ -1,13 +1,14 @@
 import { defineExtension, defineKeybinding, packageAsset } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
-import { filesTree, fileView } from "./src/files";
+import { filesTree, fileView } from "./src/file-views";
 import { gitWorkspace } from "./src/git/provider";
+import { folderView, historyPageView, overviewView, workspaceView } from "./src/page-views";
 import { devicePage, files, folder, history, overview, relatedResources, workspace, workspaces } from "./src/pages";
 import { relatedResourcesView } from "./src/related-resources";
-import { renderFiles, renderWorkspaces } from "./src/rich-views";
 import { fileSearch } from "./src/search";
 import { sidebar, sidebarView } from "./src/sidebar";
 import { changesView, historyView, summaryView, workspacesView } from "./src/views";
+import { workspaceActions } from "./src/workspace-kind";
 
 const target = { kind: "page" as const, page: workspaces.ref };
 export default defineExtension({
@@ -24,10 +25,15 @@ export default defineExtension({
   workspaceTypes: [gitWorkspace],
   commands: Object.values(commands),
   commandPaletteResources: [fileSearch],
+  resourceKinds: [workspaceActions],
   views: [
-    renderFiles(fileView, filesTree.ref),
+    workspaceView,
+    folderView,
+    historyPageView,
+    overviewView,
+    fileView,
     filesTree,
-    renderWorkspaces(workspacesView),
+    workspacesView,
     historyView,
     summaryView,
     changesView,

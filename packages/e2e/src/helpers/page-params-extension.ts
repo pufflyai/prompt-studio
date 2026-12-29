@@ -24,14 +24,17 @@ export const writePageParamsExtension = (root: string) => {
     const table = ref("view", "table");
     const params = { range: { type: "string", default: "now-1h" }, refresh: { type: "number", default: 30 } };
     const mode = { kind: "mode", extensionId: "pstdio", id: "project" };
+    const body = { kind: "webview", entry: { kind: "package-asset", path: "./view.ts", baseUrl: import.meta.url }, capabilities: ["navigation.open", "page.params.update", "preferences.get", "preferences.set"] };
+    const rows = { kind: "panel", id: "rows", view: table, side: "right", defaultOpen: true };
     export default {
       views: [
-        { id: "board", ref: board, title: "Page params", body: { kind: "webview", entry: { kind: "package-asset", path: "./view.ts", baseUrl: import.meta.url }, capabilities: ["navigation.open", "page.params.update", "preferences.get", "preferences.set"] } },
+        { id: "board", ref: board, title: "Page params", content: [{ kind: "body" }, rows], body },
+        { id: "details", ref: ref("view", "details"), title: "Page params", body },
         { id: "table", ref: table, title: "Range rows", body: { kind: "dataTable", query: async (_ctx, { renderer }) => ({ rows: [{ id: "range", values: { range: renderer.pageParams?.range ?? "missing" } }], columns: [{ id: "range", label: "Native range" }] }) } },
       ],
       pages: [
-        { id: "board", ref: ref("page", "board"), title: "Page params", path: "board", mode, params, main: { kind: "view", view: board, cardinality: "one" }, slots: [{ id: "rows", region: "side", item: { kind: "view", view: table, presence: "open" } }], panels: {} },
-        { id: "details", ref: ref("page", "details"), title: "Details", path: "details", mode, params, main: { kind: "view", view: board, cardinality: "one" }, slots: [], panels: {} },
+        { id: "board", ref: ref("page", "board"), title: "Page params", path: "board", mode, params, main: { kind: "view", view: board, cardinality: "one" }, slots: [], panels: {} },
+        { id: "details", ref: ref("page", "details"), title: "Details", path: "details", mode, params, main: { kind: "view", view: ref("view", "details"), cardinality: "one" }, slots: [], panels: {} },
       ],
     };
   `,

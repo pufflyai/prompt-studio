@@ -34,8 +34,7 @@ test("hides an enclosing header item moved into content when entering a navigati
     title: "Details",
     path: "details",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "details" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "details" },
   });
   workbench.navigationTrees.registerContribution({
     id: "home",
@@ -58,8 +57,7 @@ test("hides an enclosing header item moved into content when entering a navigati
     title: "Home",
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "details" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "details" },
   });
   workbench.pageLocations.setProject("one");
   workbench.pageLocations.navigate({ kind: "page", page: { ...page, id: "home" } });
