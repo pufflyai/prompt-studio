@@ -16,6 +16,7 @@ import { isPageContent } from "../../model/registries/pages/page-main";
 import { applyCommandClipboard } from "./command-clipboard";
 import { unwrapCommandValue } from "./command-response";
 import { toWorkbenchNavigationTarget } from "./extension-navigation-target";
+import { runCommandConfirmation } from "./workbench-command-confirmation";
 import { runWorkbenchCommandOperation } from "./workbench-command-operation";
 import { type CreateOperationFeedback, runCreateOperation } from "./workbench-create-operation";
 import { resolveWorkbenchResourceMutation, runResourceMutation } from "./workbench-resource-mutation";
@@ -52,6 +53,8 @@ export interface ExecuteWorkbenchExtensionCommandInput {
   requireReadOnly?: true;
   metadata?: Record<string, unknown>;
   foreground?: true;
+  /** The host already asked for this command's declared confirmation, such as once for several rows. */
+  confirmed?: true;
   params?: Record<string, unknown>;
   resource?: ResourceRef;
   slot?: CommandExecuteRequest["slot"];
@@ -279,19 +282,24 @@ export const executeWorkbenchExtensionCommand = async (
   const operations = context.operations;
   const create = context.createCommandIds?.has(commandId);
   const foreground = input.foreground || input.slot?.kind === "menu";
-  if (operations && command?.mutating && !resolveWorkbenchResourceMutation(command) && !create && foreground)
-    return runWorkbenchCommandOperation({
-      operations,
-      projectId: context.projectId,
-      command,
-      source: input.resource,
-      params,
-      onAdmitted: input.onAdmitted,
-      write: send,
-    });
+  if (operations && command?.mutating && !resolveWorkbenchResourceMutation(command) && !create && foreground) {
+    const run = () =>
+      runWorkbenchCommandOperation({
+        operations,
+        projectId: context.projectId,
+        command,
+        source: input.resource,
+        params,
+        onAdmitted: input.onAdmitted,
+        write: send,
+      });
+    return command.confirmation && !input.confirmed
+      ? runCommandConfirmation(context, command, params, run, { signal: input.signal })
+      : run();
+  }
   const persist =
     operations && command && create
       ? () => runCreateOperation(operations, context.projectId, command, resolved, send, input.createFeedback)
       : send;
-  return command ? runResourceMutation(context, command, params, input, persist) : persist();
+  return command && !input.confirmed ? runResourceMutation(context, command, params, input, persist) : persist();
 };

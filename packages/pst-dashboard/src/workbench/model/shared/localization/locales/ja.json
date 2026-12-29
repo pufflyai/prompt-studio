@@ -7,6 +7,8 @@
   "retry": "再試行",
   "close": "閉じる",
   "delete": "削除",
+  "deleteItems": "{{count}}件の項目を削除",
+  "deleteItemsDescription": "次の項目とその内容はすべて完全に削除されます: {{items}}",
   "clear": "クリア",
   "download": "ダウンロード",
   "link": "リンク",

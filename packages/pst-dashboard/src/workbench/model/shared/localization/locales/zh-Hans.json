@@ -7,6 +7,8 @@
   "retry": "重试",
   "close": "关闭",
   "delete": "删除",
+  "deleteItems": "删除 {{count}} 个项目",
+  "deleteItemsDescription": "以下项目及其全部内容将被永久删除：{{items}}",
   "clear": "清除",
   "download": "下载",
   "link": "关联",

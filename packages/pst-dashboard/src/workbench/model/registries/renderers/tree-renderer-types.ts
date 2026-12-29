@@ -51,6 +51,8 @@ export interface TreeAction {
   when?: string;
   disabled?: boolean;
   run?(args?: unknown, context?: WorkbenchCommandExecutionContext): Promise<void> | void;
+  /** Set by the host on delete actions. Asks once, then deletes a row for each entry in `args`. */
+  deleteAll?(args: unknown[], context?: WorkbenchCommandExecutionContext): Promise<void>;
 }
 
 export type TreeNodeRowVariant = "empty-state" | "file";

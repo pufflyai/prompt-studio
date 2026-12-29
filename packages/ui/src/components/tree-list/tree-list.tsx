@@ -37,6 +37,9 @@ export interface TreeListProps {
    * Space/Enter select; Shift+Up/Down extends; Alt+Up/Down emits a sibling move through onMoveNode.
    * The host persists selection and enforces domain rules. */
   onSelectionChange?: (nodeIds: string[]) => void;
+  /** Keep plain click, Space and Enter opening or expanding rows. They and Escape clear the selection;
+   * only Ctrl/Cmd, Shift and Shift+Up/Down select. */
+  modifierSelection?: boolean;
   /** Declare that the host moves the selected set when the source is selected.
    * Keyboard targets then sit outside the selected sibling block. Defaults to source-only moves.
    * This does not move nodes; the host must apply the same policy to pointer and keyboard requests. */

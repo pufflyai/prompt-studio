@@ -7,6 +7,8 @@
   "retry": "Reintentar",
   "close": "Cerrar",
   "delete": "Eliminar",
+  "deleteItems": "Eliminar {{count}} elementos",
+  "deleteItemsDescription": "Estos elementos y todo su contenido se eliminarán de forma permanente: {{items}}",
   "clear": "Borrar",
   "download": "Descargar",
   "link": "Vincular",

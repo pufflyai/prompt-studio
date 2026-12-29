@@ -18,7 +18,16 @@ import { shareEqualValue } from "../../renderers/share-equal-value";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 import type { InternalWorkbenchExtensionMetadata as WorkbenchExtensionMetadata } from "../host/internal-workbench-extension-metadata";
 import { localizeParamSchema } from "./param-schema-localization";
-import { createQueryParams, executeCallback, executeTreeActionCommand } from "./tree-renderer-callbacks";
+import {
+  createQueryParams,
+  executeCallback,
+  executeTreeActionCommand,
+  isTreeNodeArray,
+  isTreeSectionArray,
+  toActionParams,
+  toRecordParams,
+  treeDeleteAll,
+} from "./tree-renderer-callbacks";
 import type {
   ExtensionTreeAction,
   ExtensionTreeNode,
@@ -56,12 +65,6 @@ export interface RegisterWorkbenchExtensionTreeRenderersInput {
   renderNodeEndContent?: (resource: ResourceRef) => unknown;
   workbench: WorkbenchModuleContext;
 }
-const toActionParams = (params: unknown, fallback: Record<string, unknown> | undefined) => {
-  if (params && typeof params === "object" && !Array.isArray(params)) return params as Record<string, unknown>;
-  return fallback;
-};
-const toRecordParams = (params: object | undefined) =>
-  params && !Array.isArray(params) ? (params as Record<string, unknown>) : undefined;
 const maxReusedTreeNodes = 5000;
 const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, record: ExtensionTreeRendererRecord) => {
   // Node previews clone with object spreads; keep callback ownership on those clones.
@@ -154,6 +157,7 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
             if (!refreshedByEvent) ctx.refresh();
           }
         : undefined,
+      deleteAll: command && !action.input ? treeDeleteAll(input, record, command, node, ctx) : undefined,
     };
   };
   // Each load maps fresh extension data, with new action functions. A node whose data equals its previous
@@ -227,10 +231,6 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
     nodes.map((node) => mapNode(node, ctx));
   return { mapNodes, mapSections, getOriginalNode, runnerCommandId };
 };
-const isTreeSectionArray = (value: unknown): value is ExtensionTreeSection[] =>
-  Array.isArray(value) && value.every((section) => section && typeof section === "object" && "nodes" in section);
-const isTreeNodeArray = (value: unknown): value is ExtensionTreeNode[] =>
-  Array.isArray(value) && value.every((node) => node && typeof node === "object" && "id" in node);
 const hostNodeSection = (id: string, nodes: TreeNode[]): TreeViewSection[] =>
   nodes.length > 0 ? [{ id, nodes, canReorder: false }] : [];
 const registerTree = (input: RegisterWorkbenchExtensionTreeRenderersInput, record: ExtensionTreeRendererRecord) => {
