@@ -2,6 +2,8 @@ import { Database } from "bun:sqlite";
 import { lstat, mkdir, mkdtemp, open, readFile, realpath, rename } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { hasReleasedJournal, verifyReleasedJournal } from "../baseline-0-49";
+import { withMigrationsFolder } from "../migration-assets";
 import { createDb as openLegacy } from "../open-database";
 import { openPglite } from "../open-pglite";
 import { engineFile, engineIdentity, flushDirectory } from "../pglite-home-recovery";
@@ -20,17 +22,17 @@ import {
   verifyReferences,
 } from "./verify-references";
 
-async function upgrade(source: string, destination: string, ready: string, storage: HomeStorage) {
-  const legacy = await openPglite(source, pgliteIdentity);
+async function upgrade(file: string, candidate: string, ready: string, storage: HomeStorage) {
+  const stage = dirname(file);
+  const legacy = await openBackupSource(file, stage, storage);
   try {
-    await legacy.waitReady;
-    const target = new Database(destination, { create: true, readwrite: true, strict: true });
+    const target = new Database(candidate, { create: true, readwrite: true, strict: true });
     try {
       target.exec("PRAGMA foreign_keys=ON");
       initialize(target);
-      await copySnapshot(legacy, target);
-      await verifyReferences(target, destination, storage, "upgrade");
-      return await relocateHomeFiles(target, dirname(destination), ready, storage);
+      await copySnapshot(legacy.pglite, target);
+      await verifyReferences(target, file, storage, "upgrade");
+      return await relocateHomeFiles(target, stage, ready, storage);
     } finally {
       target.close(true);
     }
@@ -93,14 +95,20 @@ export async function migrateBackup(
     await assertClosed(stage, direction);
     const file = join(stage, "pstdio.db");
     const previous = join(destination, "input.db");
-    if (direction === "upgrade") await prepareLegacy(file, stage, storage);
-    await rename(file, previous);
-    for (const suffix of ["-wal", "-shm"])
-      if (original.has(`pstdio.db${suffix}`)) await rename(file + suffix, previous + suffix);
-    const releases =
-      direction === "upgrade"
-        ? await upgrade(previous, file, ready, storage)
-        : await rollback(previous, file, ready, storage);
+    let releases: Awaited<ReturnType<typeof upgrade>>;
+    if (direction === "upgrade") {
+      // Keep the staged database beside its own files through admission. Neither
+      // database can be renamed while its engine is open.
+      const candidate = join(destination, "candidate.db");
+      releases = await upgrade(file, candidate, ready, storage);
+      await rename(file, previous);
+      await rename(candidate, file);
+    } else {
+      await rename(file, previous);
+      for (const suffix of ["-wal", "-shm"])
+        if (original.has(`pstdio.db${suffix}`)) await rename(file + suffix, previous + suffix);
+      releases = await rollback(previous, file, ready, storage);
+    }
     const check = await inventory(backup);
     if (!isDeepStrictEqual(original, check)) throw Error("Backup changed during migration");
     // Verify the exact copy before rebinding path-dependent release metadata on the clone.
@@ -136,30 +144,42 @@ export async function migrateBackup(
   }
 }
 
-async function prepareLegacy(file: string, stage: string, storage: HomeStorage) {
+async function openBackupSource(file: string, stage: string, storage: HomeStorage) {
   if (await hasUpgradeSnapshots(file))
     throw Error("Resume pending upgrade snapshots with the previous release before conversion");
   const identity = JSON.parse(await readFile(join(file, engineFile), "utf8"));
-  if (!isDeepStrictEqual(identity, engineIdentity)) {
-    if (!isDeepStrictEqual(identity, { ...engineIdentity, baseline: "0.46" }))
-      throw Error("Unsupported PGlite release");
-    // Use the previous release's schema and sync admission on the clone only.
-    const previous = await openPglite(file, pgliteIdentity);
-    try {
-      await previous.waitReady;
-      await prepareUploadPaths(previous, stage, storage);
-    } finally {
-      await previous.close();
+  const released = isDeepStrictEqual(identity, { ...engineIdentity, baseline: "0.46" });
+  if (!released && !isDeepStrictEqual(identity, engineIdentity)) throw Error("Unsupported PGlite release");
+
+  // A baseline marker spans multiple migrations. Only a complete, verified
+  // journal can bypass admission. An interrupted baseline switch can still
+  // have the released journal after its marker was replaced.
+  const previous = await openPglite(file, pgliteIdentity);
+  let keepOpen = false;
+  try {
+    await previous.waitReady;
+    const releasedJournal = await hasReleasedJournal(previous);
+    if (released && !releasedJournal) throw Error("Unexpected PGlite migration history");
+    let complete = false;
+    await withMigrationsFolder(async (folder) => {
+      const { applied, journal } = await verifyReleasedJournal(previous, folder);
+      complete = applied === journal.length;
+    }, releasedJournal);
+    if (!releasedJournal && complete) {
+      keepOpen = true;
+      return { pglite: previous, close: () => previous.close() };
     }
-    const released = await openLegacy({
-      path: file,
-      deferCleanup: true,
-      storageRoot: join(stage, "storage"),
-      onLegacyConversionError: "abort",
-      deferReceiptTransfer: true,
-    });
-    await released.close();
+    await prepareUploadPaths(previous, stage, storage);
+  } finally {
+    if (!keepOpen) await previous.close();
   }
+  return openLegacy({
+    path: file,
+    deferCleanup: true,
+    storageRoot: join(stage, "storage"),
+    onLegacyConversionError: "abort",
+    deferReceiptTransfer: true,
+  });
 }
 
 async function checkExternalFiles(stage: string, original: Map<string, string>) {
