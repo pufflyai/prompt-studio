@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
+import type { BillingStatus } from "@pstdio/sdk/client";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../../helpers/folder-project";
 
@@ -13,6 +14,17 @@ export interface PretendTeam {
   role: "owner" | "member";
   relay?: boolean;
 }
+
+/** The amounts are invented. Prices only ever come from the payment provider. */
+export const pretendPlan = (change: Partial<BillingStatus> = {}, people = 1): BillingStatus => ({
+  state: "none",
+  currency: "eur",
+  interval: "month",
+  taxIncluded: true,
+  lines: [{ kind: "seat", count: people, amount: 725, total: people * 725 }],
+  total: people * 725,
+  ...change,
+});
 
 /** Answers the app's Cloud requests like a signed-in service, and keeps where each project syncs. */
 export const pretendCloud = async (page: Page, request: APIRequestContext, input: { signedIn: boolean }) => {
@@ -30,6 +42,9 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     /** Cloud answers a move before it has finished. The test then sets the place. */
     slowMoves: false,
     refuseInvites: undefined as string | undefined,
+    /** Null for a Cloud service without payments. */
+    billing: null as BillingStatus | null,
+    refuseBilling: undefined as string | undefined,
     invites: 0,
     /** Runs when the app asks for the newest projects of the teams. */
     refreshed: () => {},
@@ -94,6 +109,17 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       { userId: "alex", name: "Alex Kim", role: "owner" },
       { userId: "morgan", name: "Morgan Lee", role: "member" },
     ],
+    "GET /billing": () =>
+      state.refuseBilling
+        ? Response.json({ error: state.refuseBilling }, { status: 400 })
+        : Response.json(state.billing),
+    "POST /billing/checkout": () => ({ url: `${managerOrigin}/pay` }),
+    "POST /billing/portal": () => ({ url: `${managerOrigin}/invoices` }),
+    "POST /billing/cancellation": ({ cancel }) => {
+      const date = "2030-05-17T12:00:00.000Z";
+      state.billing = pretendPlan({ state: "active", ...(cancel ? { endsOn: date } : { nextPayment: date }) }, 3);
+      return state.billing;
+    },
     "GET /teams": (_body, url) => {
       if (url.searchParams.has("refresh")) state.refreshed();
       return state.teams.map(teamAccount);

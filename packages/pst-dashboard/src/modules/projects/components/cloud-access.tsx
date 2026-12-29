@@ -19,7 +19,7 @@ const Offers = ({ onChoose }: { onChoose: (goal: SubscribeGoal) => void }) => {
     { kind: "team", label: t("plan.shareTitle", { defaultValue: "Share with a team" }), icon: Users },
   ] as const;
   return (
-    <Stack gap="0">
+    <Stack gap="0" mx="-2">
       {offers.map(({ kind, label, icon: Icon }) => (
         <Button key={kind} size="sm" variant="ghost" justifyContent="start" onClick={() => onChoose({ kind })}>
           <Icon size={14} aria-hidden />
