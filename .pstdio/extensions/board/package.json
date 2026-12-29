@@ -20,8 +20,8 @@
   "dependencies": {
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "^11.0.0",
-    "@pstdio/sdk": "workspace:*",
-    "@pstdio/ui": "workspace:*",
+    "@pstdio/sdk": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
+    "@pstdio/ui": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
     "@tanstack/react-query": "^5.90.21",
     "react": "19.2.4",
     "react-dom": "19.2.4",
