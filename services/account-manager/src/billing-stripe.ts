@@ -1,4 +1,4 @@
-import { type BillingPrices, billingPricesSchema } from "pst-sync-contracts";
+import { type BillingStatus, billingStatusSchema } from "pst-sync-contracts";
 import Stripe from "stripe";
 import { z } from "zod";
 
@@ -31,13 +31,14 @@ export const billingConfigFromEnvironment = (env: Record<string, string | undefi
   return { secret, eventSecret: required("BILLING_EVENT_SECRET"), seatPriceId: required("BILLING_SEAT_PRICE_ID") };
 };
 
-const intervalSchema = billingPricesSchema.shape.interval;
+const intervalSchema = billingStatusSchema.shape.interval;
 const pricesLifetimeMs = 5 * 60_000;
 const live = new Set(["active", "trialing", "past_due", "unpaid"]);
 const customerOf = (value: string | { id: string } | null) => (typeof value === "string" ? value : value?.id);
 const date = (seconds: number) => new Date(seconds * 1000);
 
-interface SeatPrice extends BillingPrices {
+interface SeatPrice extends Pick<BillingStatus, "currency" | "interval" | "taxIncluded"> {
+  amount: number;
   productId: string;
 }
 
@@ -49,7 +50,7 @@ const seatPriceFrom = (price: Stripe.Price): SeatPrice => {
     currency: price.currency,
     interval: interval.data,
     taxIncluded: price.tax_behavior === "inclusive",
-    seat: { amount: price.unit_amount },
+    amount: price.unit_amount,
     productId: customerOf(price.product)!,
   };
 };

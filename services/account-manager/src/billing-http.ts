@@ -26,11 +26,10 @@ const route = async (auth: Authentication, request: Request, path: string) => {
   const token = readBearer(request);
   if (!token) throw new DeviceAccessDenied();
   const { accountId } = await devices.identity(token);
-  if (action === "GET /prices") return json(await billing.prices());
   if (action === "GET ") return json(await billing.status(accountId));
   if (action === "POST /checkout") return json(await billing.checkout(accountId), 201);
   if (action === "POST /portal") return json(await billing.portal(accountId), 201);
-  if (action === "PUT /cancellation") {
+  if (action === "POST /cancellation") {
     const { cancel } = billingCancellationSchema.parse(await request.json());
     return json(await billing.setCancellation(accountId, cancel));
   }
