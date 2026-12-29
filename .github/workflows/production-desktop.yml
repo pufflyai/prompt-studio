@@ -105,7 +105,7 @@ jobs:
           APP_NAME: validation-app-${{ matrix.target }}
         run: |
           # Bind the transfer to the frozen inventory and verify the complete ZIP before extraction.
-          id=$(jq -er --arg name "$APP_NAME" '.artifacts[] | select(.name == $name) | .id' production-candidate.json)
+          id=$(jq -ej --arg name "$APP_NAME" '[.artifacts[] | select(.name == $name)] | select(length == 1) | .[0].id | numbers' production-candidate.json)
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > validation-app.zip
           bun -e '
             const { artifacts } = await Bun.file("production-candidate.json").json();
