@@ -1,4 +1,4 @@
-import type { PageLocation } from "@pstdio/sdk/extensions";
+import { contributionRefId, type PageLocation } from "@pstdio/sdk/extensions";
 import { useEffect, useRef } from "react";
 import { getWorkbenchRenderers, getWorkbenchSelectionResourceKeys, type WorkbenchCore } from "../../model";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
@@ -11,7 +11,7 @@ const useOpenSection = (workbench: WorkbenchCore, location: PageLocation | undef
     const page = Object.values(pages).find(
       ({ ref }) => ref.id === location?.page.id && ref.extensionId === location.page.extensionId,
     );
-    return page?.main.kind === "view" ? page.main.view.id : undefined;
+    return page?.main.kind === "view" ? contributionRefId(page.main.view) : undefined;
   });
   const body = useWorkbenchStore(workbench.views.store, ({ views }) => views[viewId ?? ""]?.body);
   if (body?.kind !== "tabs") return location?.tab;

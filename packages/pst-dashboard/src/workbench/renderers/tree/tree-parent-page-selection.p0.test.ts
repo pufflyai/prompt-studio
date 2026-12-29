@@ -185,5 +185,8 @@ test("only the row for the open section is selected", () => {
   // The tabs of the page can change the section after a row was chosen.
   expect(selection("parcels", sections, "routes")).toBe("parcels");
   expect(selection("routes", [row("depot"), ...sections])).toBe("routes");
+  // Also when the row for the whole page was chosen before.
+  expect(selection("routes", [row("depot"), ...sections], "depot")).toBe("routes");
   expect(selection("map", [row("depot"), ...sections])).toBe("depot");
+  expect(selection("map", [row("depot"), ...sections], "depot")).toBe("depot");
 });
