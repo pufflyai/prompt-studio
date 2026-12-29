@@ -82,7 +82,6 @@ export const createProjectMover =
     const { login, accountId, team, place } = await checkMove(input, projectId, to);
     const undo = await input.prepare(projectId);
     if (team) await input.claims.claim({ projectId, accountId: team, managerOrigin: login.managerOrigin });
-    else await input.claims.withdraw(projectId);
     const request = (path: string, body?: unknown) =>
       input.call(accountScopedPath(path, team), body, login.token, undefined, login, true);
     const move = async () =>
@@ -91,7 +90,8 @@ export const createProjectMover =
           if (!(error instanceof ManagerRequestDenied)) throw error;
           const refusal = error.status === 403 ? noAccess(Boolean(team)) : refusals[error.status];
           if (!refusal) throw error;
-          await input.claims.withdraw(projectId);
+          // A refusal for another place says nothing about a team that was asked before.
+          if (team) await input.claims.withdraw(projectId);
           await undo();
           throw new AccountRequestError(refusal);
         }),

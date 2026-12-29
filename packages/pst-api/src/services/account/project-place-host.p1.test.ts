@@ -73,6 +73,27 @@ test("a project that Cloud took without an answer syncs in the team at the next 
   expect(host.synced()).toMatchObject([{ accountId: "studio", workbenchId: id }]);
 });
 
+test("a later choice counts more than a share whose answer was lost", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  const lost = () => new Response("", { status: 504 });
+  move = lost;
+  await expect(host.account.moveProject(id, "studio")).rejects.toThrow();
+  // Cloud took the project, and then refuses the person's next choice.
+  move = () => new Response("", { status: 503 });
+  await expect(host.account.moveProject(id)).rejects.toThrow("cannot move projects");
+  rosters.studio = [{ workbenchId: id, grantId: "grant" }];
+  await host.account.refresh();
+  expect(host.synced()).toMatchObject([{ accountId: "studio" }]);
+
+  const other = await host.projects.create({ name: "Notes" });
+  move = lost;
+  await expect(host.account.moveProject(other.id, "studio")).rejects.toThrow();
+  await host.account.stopProjectSync(other.id);
+  rosters.studio.push({ workbenchId: other.id, grantId: "grant" });
+  await host.account.refresh();
+  expect(host.synced().map(({ workbenchId }) => workbenchId)).toEqual([id]);
+});
+
 test("a share that failed leaves the project local, also when Cloud did not say why", async () => {
   const { id } = await host.projects.create({ name: "Plans" });
   await expect(host.account.canApproveSession(id, true)).resolves.toBe(true);

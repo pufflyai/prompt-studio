@@ -75,9 +75,16 @@ export const createProjectMembership = (input: {
       if (wasLocal) await registerLocalProject(id);
     };
   };
+  const claims = createTeamClaimStore(input.file);
+  // This choice replaces an earlier one for a team, also when that team's answer never arrived.
+  const changeMembership = async (id: string, remove?: boolean) => {
+    const result = await input.catalog.changeMembership(id, remove);
+    await claims.withdraw(id);
+    return result;
+  };
   const move = createProjectMover({
     ...input,
-    claims: createTeamClaimStore(input.file),
+    claims,
     prepare: prepareForCloud,
   });
   const withProjectMembership = <T>(id: string, task: () => Promise<T>) =>
@@ -104,7 +111,7 @@ export const createProjectMembership = (input: {
         if (!(await input.projects.get(id))) throw new AccountRequestError("Unknown project");
         await input.current();
         await prepareForCloud(id);
-        return input.catalog.changeMembership(id);
+        return changeMembership(id);
       }),
     /** Without an account it syncs to the person's own devices. */
     moveProject: (id: string, accountId?: string) =>
@@ -114,6 +121,6 @@ export const createProjectMembership = (input: {
         await input.refresh();
         return result;
       }),
-    stopProjectSync: (id: string) => withProjectMembership(id, () => input.catalog.changeMembership(id, true)),
+    stopProjectSync: (id: string) => withProjectMembership(id, () => changeMembership(id, true)),
   };
 };
