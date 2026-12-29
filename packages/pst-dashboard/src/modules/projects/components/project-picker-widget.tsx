@@ -1,5 +1,5 @@
 import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, ListRow, ScopedMenu as Menu, Portal, SearchModalContent } from "@pstdio/ui";
+import { EmptyState, ListRow, ScopedMenu as Menu, Portal, ScrollArea, SearchModalContent } from "@pstdio/ui";
 import { ChevronDown, Cloud, Folder, Plus, Search, Settings } from "lucide-react";
 import { type KeyboardEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -214,27 +214,34 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
               </Menu.Trigger>
               <Portal>
                 <Menu.Positioner>
-                  <Menu.Content maxH="var(--available-height)" overflowY="auto">
-                    <Menu.RadioItemGroup
-                      value={selectedTeamId ? `team:${selectedTeamId}` : "personal"}
-                      onValueChange={({ value }) => {
-                        setSelectedTeamId(value === "personal" ? undefined : value.slice("team:".length));
-                        setHighlightedProjectId(undefined);
-                      }}
+                  <Menu.Content maxH="var(--available-height)" p="0">
+                    <ScrollArea
+                      flex="1"
+                      minH="0"
+                      viewportProps={{ overscrollBehavior: "contain", tabIndex: -1 }}
+                      contentProps={{ p: "2xs" }}
                     >
-                      <Menu.RadioItem value="personal">
-                        Personal
-                        <Menu.ItemIndicator />
-                      </Menu.RadioItem>
-                      {catalog.teamAccounts.map(({ accountId, name }) => (
-                        <Menu.RadioItem key={accountId} value={`team:${accountId}`}>
-                          <Menu.ItemText whiteSpace="normal" overflowWrap="anywhere">
-                            {name}
-                          </Menu.ItemText>
+                      <Menu.RadioItemGroup
+                        value={selectedTeamId ? `team:${selectedTeamId}` : "personal"}
+                        onValueChange={({ value }) => {
+                          setSelectedTeamId(value === "personal" ? undefined : value.slice("team:".length));
+                          setHighlightedProjectId(undefined);
+                        }}
+                      >
+                        <Menu.RadioItem value="personal">
+                          Personal
                           <Menu.ItemIndicator />
                         </Menu.RadioItem>
-                      ))}
-                    </Menu.RadioItemGroup>
+                        {catalog.teamAccounts.map(({ accountId, name }) => (
+                          <Menu.RadioItem key={accountId} value={`team:${accountId}`}>
+                            <Menu.ItemText whiteSpace="normal" overflowWrap="anywhere">
+                              {name}
+                            </Menu.ItemText>
+                            <Menu.ItemIndicator />
+                          </Menu.RadioItem>
+                        ))}
+                      </Menu.RadioItemGroup>
+                    </ScrollArea>
                   </Menu.Content>
                 </Menu.Positioner>
               </Portal>

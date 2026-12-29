@@ -15,6 +15,7 @@ const accountMenu = (page: Page) => page.getByRole("button", { name: /^Cloud acc
 
 const chooseAccount = async (page: Page, name: string) => {
   await expect(accountMenu(page)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Cloud account", exact: true })).toHaveCount(0);
   await accountMenu(page).click();
   await page.getByRole("menuitemradio", { name, exact: true }).click();
 };
