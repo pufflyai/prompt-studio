@@ -3,6 +3,7 @@ import {
   type AccountSignInProvider,
   accountSignInProviderSchema,
   identitySchema,
+  type TeamInviteLinkInput,
   type TeamInviteRecipient,
   type TeamOwnershipDecision,
 } from "pst-sync-contracts";
@@ -41,6 +42,7 @@ import {
   removeTeamMember,
 } from "./team-invitations";
 import { createTeamInviteCode, listTeamInviteCodes } from "./team-invite-codes";
+import { createTeamInviteLink } from "./team-invite-links";
 import { createOwnershipOffer, finishOwnershipOffer, readOwnershipOffer } from "./team-ownership";
 import {
   grantNewTeamProject,
@@ -203,6 +205,8 @@ export const createDeviceAccess = (
     invitations: (token: string, id: string) => owner(token, id, listTeamInvitations),
     inviteCodes: (token: string, id: string) => owner(token, id, listTeamInviteCodes),
     inviteCode: (token: string, id: string) => owner(token, id, createTeamInviteCode),
+    inviteLink: (token: string, id: string, input: TeamInviteLinkInput) =>
+      owner(token, id, (transaction, accountId) => createTeamInviteLink(transaction, accountId, input)),
     invite: (token: string, id: string, recipient: TeamInviteRecipient) =>
       owner(token, id, (transaction, accountId) => createTeamInvitation(transaction, accountId, recipient)),
     cancelInvitation: (token: string, id: string, inviteId: string) =>

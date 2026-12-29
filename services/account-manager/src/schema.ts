@@ -95,6 +95,10 @@ export const teamInvitations = pgTable(
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     state: text({ enum: ["pending", "accepted", "canceled"] }).notNull(),
     acceptedBy: text().references(() => accounts.id),
+    /** Places left on a link that several people can use. Null for an invitation or code for one person. */
+    usesLeft: integer(),
+    /** The project to open after joining. It gives no access by itself. */
+    workbenchId: text(),
   },
   (table) => [
     index("manager_team_invitations_by_team").on(table.accountId, table.email),

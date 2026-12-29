@@ -199,6 +199,16 @@ A code can be transferred to any signed-in person. Inspect and accept it through
 
 Deploy the manager and its generated migration before exposing code creation in native clients. Rehearse against a disposable database first, retaining a recovery point and the current image digest. Before rolling back to a manager image that predates codes, stop candidate instances from issuing or accepting invitations, cancel every pending untargeted code, and verify none remain pending. Use the candidate owner's code-list and cancellation APIs for every team, or an approved operator database procedure. Older targeted-invitation readers cannot interpret a live code row; expired rows may also become active if a clock changes, so cancel pending codes regardless of expiry. Keep the additive schema migration applied during an image-only rollback: existing targeted rows remain valid, and accepted-code history still prevents replay. Re-enable issuance only after a code-capable manager is running again. An image predating Microsoft invitation support also needs the separate Microsoft-compatible rollback and recovery checks in the [hosted acceptance guide](0023-microsoft-team-cloud-acceptance.md).
 
+### Invite links
+
+The owner creates a link with `POST /v1/teams/:teamId/invite-links` and `{ "workbenchId"?: string, "reset"?: true }`. The response contains `id`, `url`, `expiresAt` and `usesLeft`. A link lasts 7 days and has 10 places. It is stored in the same table as the other invitations, with a value in `usesLeft`. The lists of codes and invitations leave links out. Only the digest is stored, so a link cannot be shown again. A new link therefore leaves earlier ones working, and `reset` cancels them all.
+
+Joining takes the team lock, adds the member and their projects, and takes one place in the same transaction. Someone who is already a member uses no place. `workbenchId` only tells the page which project to open and gives no access. Removing a member cancels all links of the team, as it does for codes.
+
+The page names the team and its owner before sign-in, because whoever has the link can join. A link that is used up, expired or reset always gives the same message. The routes for installed apps, `/v1/team-invitations/inspect` and `/v1/team-invitations/accept`, keep their answers and also accept a link's secret.
+
+A manager image from before invite links reads a link as a code for one person. Before such a rollback, cancel all pending rows that have a value in `usesLeft`.
+
 ## Team project grant removal
 
 The manager grants team project membership explicitly, including owner content access. Revoke changes are serialized under the owning account lock with key reads and the final renewal check. Removing a member or accepting their request to leave revokes their grants and rotates each affected shared generation in that transaction. Project deletion remains a separate explicit action for an owner or an assigned project member. Restore retains current team authority and the newer generation history.

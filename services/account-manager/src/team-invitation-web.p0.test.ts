@@ -2,11 +2,15 @@ import { expect, test } from "bun:test";
 import { runInNewContext } from "node:vm";
 import { teamInvitationWeb } from "./team-invitation-web";
 
-test("invitation failure can be retried and terminal outcomes clear the link", async () => {
-  const origin = "https://accounts.example.test";
-  const page = "/accounts/v1/team-invitation";
-  const secret = "a".repeat(43);
-  const url = origin + page;
+const origin = "https://accounts.example.test";
+const page = "/accounts/v1/team-invitation";
+const url = origin + page;
+const secret = "a".repeat(43);
+
+type Item = { label: string; disabled: boolean; href?: string; onclick?: () => Promise<void> };
+
+/** Runs the page's own script against the few browser objects it uses. */
+const openPage = async (respond: Record<string, (body: unknown) => Response>, hash = `#${secret}`) => {
   // Serving this page needs no human session. Its POST requests are exercised separately by the authority integration.
   const html = await teamInvitationWeb(
     {} as Parameters<typeof teamInvitationWeb>[0],
@@ -16,43 +20,20 @@ test("invitation failure can be retried and terminal outcomes clear the link", a
   );
   const script = (await html.text()).match(/<script>([\s\S]+)<\/script>/)?.[1];
   if (!script) throw new Error("Invitation script missing");
-  const button = { hidden: true, disabled: false, textContent: "", onclick: null as (() => Promise<void>) | null };
-  const message = { textContent: "" };
-  const title = { textContent: "Team invitation" };
-  const identity = { textContent: "" };
-  const nodes = { button, "#message": message, h1: title, "#identity": identity, "#handoff": { hidden: true } };
+  let items: Item[] = [];
+  const text = () => ({ textContent: "" });
+  const nodes = { "#message": text(), h1: text(), "#identity": text() };
+  const actions = {
+    get firstElementChild() {
+      return items[0];
+    },
+    replaceChildren: (...next: Item[]) => (items = next),
+  };
   const storage = new Map<string, string>();
-  let navigation: URL | undefined;
-  const location = {
-    pathname: page,
-    hash: `#${secret}`,
-    search: "",
-    origin,
-    assign: (target: URL) => (navigation = target),
-  };
+  const state = { navigation: undefined as URL | undefined };
+  const location = { pathname: page, hash, search: "", origin, assign: (target: URL) => (state.navigation = target) };
   let hashChanged: (() => Promise<void>) | undefined;
-  let inspection = Response.json({
-    state: "pending",
-    teamName: "Studio Team",
-    signedInEmail: "recipient@example.test",
-  });
-  let status = 503;
-  const fetch = async (path: string, init: RequestInit) => {
-    if (path === "/accounts/api/auth/sign-in/social") {
-      expect(JSON.parse(String(init.body))).toEqual({
-        provider: "microsoft",
-        callbackURL: url,
-        errorCallbackURL: `${url}/sign-in-error`,
-      });
-      return Response.json({ url: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?state=test" });
-    }
-    const replies = {
-      "/accounts/v1/team-invitation/inspect": () => inspection.clone(),
-      "/accounts/v1/team-invitation/accept": () => new Response(null, { status }),
-    };
-    return replies[path as keyof typeof replies]();
-  };
-  await runInNewContext(script, {
+  const context = {
     URL,
     URLSearchParams,
     location,
@@ -63,55 +44,154 @@ test("invitation failure can be retried and terminal outcomes clear the link", a
       },
     },
     window: { addEventListener: (_event: string, listener: () => Promise<void>) => (hashChanged = listener) },
-    document: { querySelector: (name: keyof typeof nodes) => nodes[name] },
+    document: {
+      querySelector: (name: string) => (name === "#actions" ? actions : nodes[name as keyof typeof nodes]),
+      createElement: () => {
+        const item: Item & { append: (label: string) => void } = {
+          label: "",
+          disabled: false,
+          append: (label) => (item.label = label),
+        };
+        return item;
+      },
+    },
     sessionStorage: {
-      getItem: storage.get.bind(storage),
+      getItem: (key: string) => storage.get(key) ?? null,
       setItem: storage.set.bind(storage),
       removeItem: storage.delete.bind(storage),
     },
-    fetch,
+    fetch: async (path: string, init: RequestInit) =>
+      respond[path.slice("/accounts".length)](JSON.parse(String(init.body))),
+  };
+  await runInNewContext(script, context);
+  return {
+    location,
+    storage,
+    state,
+    message: () => nodes["#message"].textContent,
+    title: () => nodes.h1.textContent,
+    identity: () => nodes["#identity"].textContent,
+    labels: () => items.map(({ label }) => label),
+    link: (label: string) => items.find((item) => item.label === label)?.href,
+    press: (label: string) => items.find((item) => item.label === label)!.onclick!(),
+    open: async (next: string) => {
+      location.hash = next;
+      await hashChanged?.();
+    },
+    /** Loads the page again in the same tab, as a return from sign-in does. */
+    reload: () => runInNewContext(script, context),
+  };
+};
+
+const inspect = "/v1/team-invitation/inspect";
+const accept = "/v1/team-invitation/accept";
+const signIn = "/api/auth/sign-in/social";
+const microsoft = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?state=test";
+
+test("invitation failure can be retried and terminal outcomes clear the link", async () => {
+  let inspection = Response.json({
+    state: "pending",
+    teamName: "Studio Team",
+    signedInEmail: "recipient@example.test",
+  });
+  let status = 503;
+  const view = await openPage({
+    [signIn]: (body) => {
+      expect(body).toEqual({ provider: "microsoft", callbackURL: url, errorCallbackURL: `${url}/sign-in-error` });
+      return Response.json({ url: microsoft });
+    },
+    [inspect]: () => inspection.clone(),
+    [accept]: () => new Response(null, { status }),
   });
 
-  expect(button.textContent).toBe("Join team");
-  await button.onclick?.();
-  expect(message.textContent).toBe("The account service could not finish that action. Try again.");
-  expect(storage.get(page)).toBe(secret);
+  expect(view.labels()).toEqual(["Join team"]);
+  await view.press("Join team");
+  expect(view.message()).toBe("The account service could not finish that action. Try again.");
+  expect(view.storage.get(page)).toBe(secret);
 
   status = 200;
-  await button.onclick?.();
-  expect(message.textContent).toContain("You have joined the team.");
-  expect(button.hidden).toBe(true);
-  expect(storage.has(page)).toBe(false);
+  await view.press("Join team");
+  expect(view.message()).toBe("Open the app to get started.");
+  expect(view.labels()).toEqual(["Open Prompt Studio", "Download Prompt Studio"]);
+  expect(view.storage.has(page)).toBe(false);
 
-  inspection = new Response(null, { status: 401 });
-  location.hash = `#${"b".repeat(43)}`;
-  await hashChanged?.();
-  expect(button.textContent).toBe("Sign in with Google");
-  expect(title.textContent).toBe("Team invitation");
-  expect(identity.textContent).toBe("");
-  expect(location.hash).toBe("");
+  inspection = Response.json({ providers: ["google"] }, { status: 401 });
+  await view.open(`#${"b".repeat(43)}`);
+  expect(view.labels()).toEqual(["Continue with Google"]);
+  expect(view.title()).toBe("Team invitation");
+  expect(view.identity()).toBe("");
+  expect(view.location.hash).toBe("");
 
-  inspection = Response.json({ provider: "microsoft" }, { status: 401 });
-  location.hash = `#${"m".repeat(43)}`;
-  await hashChanged?.();
-  expect(button.textContent).toBe("Sign in with Microsoft");
-  await button.onclick?.();
-  expect(navigation?.hostname).toBe("login.microsoftonline.com");
-  expect(location.hash).toBe("");
+  inspection = Response.json({ providers: ["microsoft"] }, { status: 401 });
+  await view.open(`#${"m".repeat(43)}`);
+  await view.press("Continue with Microsoft");
+  expect(view.state.navigation?.hostname).toBe("login.microsoftonline.com");
+  expect(view.location.hash).toBe("");
 
-  location.search = "?sign-in=retry";
-  await hashChanged?.();
-  expect(location.search).toBe("");
-  expect(message.textContent).toBe("Sign-in did not complete. Try again.");
-  expect(button.textContent).toBe("Sign in with Microsoft");
-  expect(storage.get(page)).toBe("m".repeat(43));
-  await button.onclick?.();
-  expect(navigation?.hostname).toBe("login.microsoftonline.com");
+  view.location.search = "?sign-in=retry";
+  await view.open("");
+  expect(view.location.search).toBe("");
+  expect(view.message()).toBe("Sign-in did not complete. Try again.");
+  expect(view.labels()).toEqual(["Continue with Microsoft"]);
+  expect(view.storage.get(page)).toBe("m".repeat(43));
+
+  // A personal invitation still asks before joining, also after a sign-in.
+  inspection = Response.json({ state: "pending", teamName: "Studio Team" });
+  await view.reload();
+  expect(view.labels()).toEqual(["Join team"]);
 
   inspection = Response.json({ state: "expired" });
-  location.hash = `#${"c".repeat(43)}`;
-  await hashChanged?.();
-  expect(message.textContent).toBe("This invitation expired.");
-  expect(nodes["#handoff"].hidden).toBe(false);
-  expect(storage.has(page)).toBe(false);
+  await view.open(`#${"c".repeat(43)}`);
+  expect(view.message()).toBe("This invitation expired.");
+  expect(view.labels()).toEqual([]);
+  expect(view.storage.has(page)).toBe(false);
+});
+
+test("a link names the team, joins after the sign-in it asked for and opens the project", async () => {
+  const team = { link: true, teamName: "Studio Team", inviter: "Alex Morgan" };
+  const providers = ["google", "microsoft", "github"];
+  let inspection = Response.json({ ...team, providers }, { status: 401 });
+  let joins = 0;
+  const view = await openPage({
+    [signIn]: () => Response.json({ url: microsoft }),
+    [inspect]: () => inspection.clone(),
+    [accept]: () => {
+      joins += 1;
+      return Response.json({ ...team, state: "joined", projectId: "product launch" });
+    },
+  });
+  expect(view.title()).toBe("Alex Morgan invited you to Studio Team");
+  expect(view.message()).toBe("Sign in to join.");
+  expect(view.labels()).toEqual(["Continue with Google", "Continue with Microsoft", "Continue with GitHub"]);
+  await view.press("Continue with Microsoft");
+
+  inspection = Response.json({ ...team, state: "pending", signedInAs: "morgan@example.test", opensAllProjects: true });
+  await view.reload();
+  expect(joins).toBe(1);
+  expect(view.title()).toBe("You are in Studio Team");
+  expect(view.link("Open Prompt Studio")).toBe(
+    "pst://extension-resource/project/product%20launch?extensionId=pstdio&projectId=product%20launch",
+  );
+  expect(view.link("Download Prompt Studio")).toBe("https://prompt.studio");
+
+  // Someone who was signed in already must choose to join.
+  await view.open(`#${"b".repeat(43)}`);
+  expect(joins).toBe(1);
+  expect(view.identity()).toBe("Signed in as morgan@example.test");
+  expect(view.message()).toBe("You will be able to open every project in this team.");
+  expect(view.labels()).toEqual(["Join team", "Use another account"]);
+});
+
+test("a used-up, expired or reset link gives one message, signed in or not", async () => {
+  let inspection = Response.json({ link: true, state: "canceled", providers: ["google"] }, { status: 401 });
+  const view = await openPage({ [inspect]: () => inspection.clone() });
+  const message = "This link no longer works. Ask for a new one.";
+  expect(view.message()).toBe(message);
+  expect(view.labels()).toEqual([]);
+  for (const state of ["consumed", "expired", "canceled"]) {
+    inspection = Response.json({ link: true, teamName: "Studio Team", inviter: "Alex Morgan", state });
+    await view.open(`#${"b".repeat(43)}`);
+    expect(view.message()).toBe(message);
+    expect(view.title()).toBe("Team invitation");
+  }
 });

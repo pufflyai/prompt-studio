@@ -69,6 +69,8 @@ Pass `--team <team-account-id>` for team-scoped `delete-local` and `delete-cloud
 
 ## Team invitations
 
+`pst teams invite-link <team-account-id> --project <project-id>` creates a link that up to 10 people can use for 7 days. A person who opens it signs in, joins the team, and can open the project from the page. In a team where everyone can open all projects, they get all of them. The link is displayed once. Anyone who has it can join, so share it privately. Each new link leaves earlier ones working. Pass `--reset` to stop all earlier links of the team. Removing a member stops them too.
+
 For a desktop invitation without email, use `pst teams invite-code <team-account-id>`. Share the returned code privately; it is displayed once, expires after 24 hours and admits one signed-in person. Use `pst teams invite-codes <team-account-id>` to list IDs and expiry without retrieving secrets. Cancel one with the existing `pst teams cancel-invitation <team-account-id> <invitation-id>` command.
 
 Pass a code on standard input to `pst teams inspect-invite-code`, check the named team and current identity, then pass it to `pst teams join-code` to accept. Do not put codes in command arguments or shell history. A code is transferable: anyone holding it may accept while signed in. Joining never grants project access. Removing a member invalidates all outstanding desktop codes; issue fresh codes for deliberate re-admission.

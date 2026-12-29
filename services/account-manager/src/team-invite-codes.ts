@@ -34,13 +34,14 @@ export const listTeamInviteCodes = async (transaction: ManagerTransaction, accou
         eq(teamInvitations.state, "pending"),
         gt(teamInvitations.expiresAt, new Date()),
         codeRecipient(),
+        isNull(teamInvitations.usesLeft),
       ),
     )
     .orderBy(asc(teamInvitations.expiresAt), asc(teamInvitations.id));
   return rows.map(({ id, expiresAt }) => ({ id, expiresAt: expiresAt.toISOString() }));
 };
 
-// A departed member must not reuse an outstanding bearer code through a fresh identity.
+// A departed member must not reuse an outstanding bearer code or link through a fresh identity.
 export const cancelTeamInviteCodes = (transaction: ManagerTransaction, accountId: string) =>
   transaction
     .update(teamInvitations)
