@@ -2,12 +2,12 @@ import { Button, Image, Stack, Text } from "@chakra-ui/react";
 import { useCommandQuery } from "@pstdio/sdk/extensions/react";
 import { EmptyState } from "@pstdio/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useBenchmarks, useOpenLink } from "../webview/client";
 import { createView } from "../webview/create-view";
 import { reviewsChanged } from "./events";
 import { Gallery } from "./gallery";
-import type { Decision, Review } from "./types";
+import type { Decision, Review, ScreenshotProps } from "./types";
 
 const Failure = ({ error, retry }: { error: string; retry: () => void }) => (
   <Stack p="md" align="start">
@@ -20,17 +20,36 @@ const Failure = ({ error, retry }: { error: string; retry: () => void }) => (
   </Stack>
 );
 
-const Screenshot = ({ hash, label, zoom }: { hash: string; label: string; zoom: boolean }) => {
+const Screenshot = (props: ScreenshotProps) => {
+  const { hash, label, zoom, onReady } = props;
+  const [broken, setBroken] = useState(false);
   const { client } = useBenchmarks();
   const image = useCommandQuery({
     queryKey: ["review-image", hash],
     command: () => client.commands["visual-reviews.image"]({ hash }),
   });
-  if (image.error) return <Failure error={image.error.message} retry={() => void image.refetch()} />;
+  useEffect(() => {
+    if (image.error || !image.data) onReady("");
+  }, [image.data, image.error, onReady]);
+  if (image.error || broken)
+    return (
+      <Failure
+        error={image.error?.message ?? "Could not display the screenshot. Import the gallery again if this persists."}
+        retry={() => {
+          setBroken(false);
+          void image.refetch();
+        }}
+      />
+    );
   if (!image.data) return <EmptyState title="Loading screenshot…" />;
   return (
     <Image
       src={image.data}
+      onLoad={() => onReady(hash)}
+      onError={() => {
+        onReady("");
+        setBroken(true);
+      }}
       alt={label}
       maxW={zoom ? "none" : "full"}
       h={zoom ? "auto" : "full"}
@@ -69,7 +88,7 @@ const VisualReviews = () => {
       saving={decision.isPending}
       onRefresh={refresh}
       onOpen={open}
-      renderImage={(hash, label, zoom) => <Screenshot hash={hash} label={label} zoom={zoom} />}
+      Screenshot={Screenshot}
       onSave={async (review, choice) => {
         await decision.mutateAsync({ review, choice });
       }}

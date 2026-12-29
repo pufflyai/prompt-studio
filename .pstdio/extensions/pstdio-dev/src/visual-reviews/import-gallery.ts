@@ -1,4 +1,4 @@
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { catalog, digest, imagePath, manifest, screenshot } from "./reviews";
 import type { Evidence } from "./types";
@@ -17,8 +17,11 @@ export const parseGallery = (html: string) => {
     description,
     source,
     images: items.map((item: string) => {
-      const [key, label] = item.split("|");
-      const data = assets[key!];
+      const separator = item.indexOf("|");
+      if (separator <= 0) throw new Error("Missing screenshot caption.");
+      const key = item.slice(0, separator);
+      const label = item.slice(separator + 1);
+      const data = assets[key];
       if (typeof data !== "string") throw new Error(`Missing screenshot ${key}.`);
       const hash = digest(data);
       files.set(hash, screenshot(data, hash));
@@ -36,9 +39,23 @@ if (import.meta.main) {
   const storage = ".pstdio/extension-storage/pstdio.dev";
   const target = join(storage, manifest);
   await mkdir(dirname(target), { recursive: true });
-  for (const [hash, data] of files) await writeFile(join(storage, imagePath(hash)), data);
-  const temp = `${target}.${process.pid}`;
-  await writeFile(temp, JSON.stringify(rows));
-  await rename(temp, target);
+  // Serialize replacement and cleanup so another import cannot lose an image.
+  const lock = `${target}.import`;
+  await mkdir(lock);
+  try {
+    const current = Bun.file(target);
+    const previous = (await current.exists()) ? catalog(await current.json()) : [];
+    for (const [hash, data] of files) await writeFile(join(storage, imagePath(hash)), data);
+    const temp = join(lock, "gallery.json");
+    await writeFile(temp, JSON.stringify(rows));
+    await rename(temp, target);
+    for (const row of previous) {
+      for (const { hash } of row.images) {
+        if (!files.has(hash)) await rm(join(storage, imagePath(hash)), { force: true });
+      }
+    }
+  } finally {
+    await rm(lock, { recursive: true, force: true });
+  }
   console.log(`Imported ${rows.length} reviews and ${files.size} screenshots.`);
 }

@@ -1,7 +1,7 @@
 import { Box, Image } from "@chakra-ui/react";
 import { useState } from "react";
 import { Gallery } from "./gallery";
-import type { Review } from "./types";
+import type { Review, ScreenshotProps } from "./types";
 
 const sample: Review[] = ["Compact toolbar", "Ticket details"].map((title, i) => ({
   title,
@@ -29,6 +29,21 @@ const screenshot = (hash: string) => {
   );
 };
 
+const ExampleImage = (props: ScreenshotProps) => {
+  const { hash, label, zoom, onReady } = props;
+  return (
+    <Image
+      src={screenshot(hash)}
+      alt={label}
+      onLoad={() => onReady(hash)}
+      maxW={zoom ? "none" : "full"}
+      h={zoom ? "auto" : "full"}
+      w={zoom ? "auto" : "full"}
+      objectFit="contain"
+    />
+  );
+};
+
 export default { title: "Dev tools/Visual reviews", fullscreen: true };
 export const ReviewGallery = () => {
   const [reviews, setReviews] = useState(sample);
@@ -37,16 +52,7 @@ export const ReviewGallery = () => {
       <Gallery
         reviews={reviews}
         saving={false}
-        renderImage={(hash, label, zoom) => (
-          <Image
-            src={screenshot(hash)}
-            alt={label}
-            maxW={zoom ? "none" : "full"}
-            h={zoom ? "auto" : "full"}
-            w={zoom ? "auto" : "full"}
-            objectFit="contain"
-          />
-        )}
+        Screenshot={ExampleImage}
         onSave={async (review, decision) =>
           setReviews((rows) => rows.map((row) => (row === review ? { ...row, decision } : row)))
         }

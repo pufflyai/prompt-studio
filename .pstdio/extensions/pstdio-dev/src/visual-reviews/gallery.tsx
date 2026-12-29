@@ -1,21 +1,30 @@
-import { Box, Button, Flex, HStack, NativeSelect, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, createListCollection, Flex, HStack, Select, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, ScrollArea } from "@pstdio/ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 import { DecisionForm, statusLabel } from "./decision-form";
-import type { Decision, Review } from "./types";
+import type { Decision, Review, ScreenshotProps } from "./types";
 
 const reveal = (button: HTMLButtonElement | null) => button?.scrollIntoView({ block: "nearest" });
 
 interface Props {
   reviews: Review[];
   saving: boolean;
-  renderImage: (hash: string, label: string, zoom: boolean) => ReactNode;
+  Screenshot: ComponentType<ScreenshotProps>;
   onSave: (review: Review, decision: Decision) => Promise<void>;
   onOpen?: (url: string) => void;
   onRefresh?: () => void;
 }
 
-export const Gallery = ({ reviews, saving, renderImage, onSave, onOpen, onRefresh }: Props) => {
+export const Gallery = (props: Props) => {
+  const { reviews, saving, Screenshot, onSave, onOpen, onRefresh } = props;
+  const [loaded, setLoaded] = useState("");
+  const collection = createListCollection({
+    items: reviews.map((row) => ({
+      value: row.fingerprint,
+      label: `#${row.pr} · ${row.title} · ${statusLabel(row.decision)}`,
+      row,
+    })),
+  });
   const [selected, setSelected] = useState({ fingerprint: "", index: 0 });
   const [zoom, setZoom] = useState(false);
   const position = Math.max(
@@ -42,7 +51,7 @@ export const Gallery = ({ reviews, saving, renderImage, onSave, onOpen, onRefres
         event.metaKey ||
         event.ctrlKey ||
         event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement
+        (event.target instanceof Element && Boolean(event.target.closest("[data-scope=select]")))
       )
         return;
       if (event.key === "Escape") setZoom(false);
@@ -103,20 +112,38 @@ export const Gallery = ({ reviews, saving, renderImage, onSave, onOpen, onRefres
           </ScrollArea>
           <ScrollArea key={review.fingerprint} flex="1" minW="0">
             <Stack p="md" gap="sm">
-              <NativeSelect.Root hideFrom="md" disabled={saving}>
-                <NativeSelect.Field
-                  aria-label="Review"
-                  value={position}
-                  onChange={(event) => select(reviews[Number(event.target.value)]!)}
-                >
-                  {reviews.map((row, i) => (
-                    <option key={row.pr} value={i}>
-                      #{row.pr} · {row.title} · {statusLabel(row.decision)}
-                    </option>
-                  ))}
-                </NativeSelect.Field>
-                <NativeSelect.Indicator />
-              </NativeSelect.Root>
+              <Select.Root
+                hideFrom="md"
+                collection={collection}
+                disabled={saving}
+                value={[review.fingerprint]}
+                onValueChange={(event) => {
+                  if (event.items[0]) select(event.items[0].row);
+                }}
+                size="sm"
+              >
+                <Select.Control>
+                  <Select.Trigger aria-label="Choose review">
+                    <Select.ValueText />
+                  </Select.Trigger>
+                  <Select.IndicatorGroup>
+                    <Select.Indicator />
+                  </Select.IndicatorGroup>
+                </Select.Control>
+                <Select.Positioner>
+                  <Select.Content>
+                    <ScrollArea maxH="xs">
+                      {collection.items.map((item) => (
+                        <Select.Item item={item} key={item.value}>
+                          <Select.ItemText>{item.label}</Select.ItemText>
+                          <Select.ItemIndicator />
+                        </Select.Item>
+                      ))}
+                    </ScrollArea>
+                  </Select.Content>
+                </Select.Positioner>
+              </Select.Root>
+
               <HStack wrap="wrap">
                 <Text flex="1" textStyle="heading/S">
                   {review.title}
@@ -159,7 +186,7 @@ export const Gallery = ({ reviews, saving, renderImage, onSave, onOpen, onRefres
                 overflow="hidden"
               >
                 <ScrollArea key={image.hash + zoom} h="full" showHorizontalScrollbar contentProps={{ h: "full" }}>
-                  {renderImage(image.hash, image.label, zoom)}
+                  <Screenshot hash={image.hash} label={image.label} zoom={zoom} onReady={setLoaded} />
                 </ScrollArea>
               </Box>
               <HStack wrap="wrap" gap="xs">
@@ -182,7 +209,8 @@ export const Gallery = ({ reviews, saving, renderImage, onSave, onOpen, onRefres
                 </Button>
               </HStack>
               <DecisionForm
-                key={review.revision}
+                revision={review.revision}
+                canApprove={loaded === image.hash}
                 decision={review.decision}
                 saving={saving}
                 onSave={(choice) => onSave(review, choice)}

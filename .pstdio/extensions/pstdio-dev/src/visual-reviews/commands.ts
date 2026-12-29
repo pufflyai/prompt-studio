@@ -56,11 +56,12 @@ export const reviewCommands = {
     async run(ctx, { fingerprint, revision, status, comment }) {
       const choice = decisionFor(await gallery(ctx), fingerprint, status, comment);
       const { records, ids } = ctx.storage.scope({ type: "project" });
-      const committed = await records.commitIfCurrent({
+      const committed = await records.commit({
         operationId: ids.create(),
         edits: [{ recordId: records.id(key(fingerprint)), expectedRevision: revision, replace: choice }],
       });
-      if (!committed) throw new Error("Another review was saved. Refresh and check it before deciding again.");
+      if (committed.state === "refused")
+        throw new Error("Another review was saved. Refresh and check it before deciding again.");
       await ctx.events.emit(reviewsChanged, {});
       return choice;
     },

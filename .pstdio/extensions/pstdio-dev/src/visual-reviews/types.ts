@@ -14,3 +14,10 @@ export interface Review extends Evidence {
   revision: string;
   decision: Decision | null;
 }
+
+export interface ScreenshotProps {
+  hash: string;
+  label: string;
+  zoom: boolean;
+  onReady: (hash: string) => void;
+}

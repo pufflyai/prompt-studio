@@ -9,13 +9,18 @@ export const statusLabel = (decision: Decision | null) => {
 
 interface Props {
   decision: Decision | null;
+  revision: string;
+  canApprove: boolean;
   saving: boolean;
   onSave: (decision: Decision) => Promise<void>;
 }
 
-export const DecisionForm = ({ decision, saving, onSave }: Props) => {
+export const DecisionForm = (props: Props) => {
+  const { decision, saving, onSave, revision, canApprove } = props;
   const prior = decision?.status === "rejected" ? decision.comment : "";
   const [draft, setDraft] = useState<string | null>(null);
+  const [editingRevision, setEditingRevision] = useState(revision);
+  const changed = revision !== editingRevision;
   const [error, setError] = useState("");
   const save = async (choice: Decision) => {
     setError("");
@@ -36,6 +41,24 @@ export const DecisionForm = ({ decision, saving, onSave }: Props) => {
       )}
       {draft !== null ? (
         <>
+          {changed && (
+            <Stack gap="xs">
+              <Text role="alert">
+                This review changed to {statusLabel(decision)}. Check the latest decision before replacing it.
+              </Text>
+              {prior && <Text overflowWrap="anywhere">{prior}</Text>}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setEditingRevision(revision);
+                  setError("");
+                }}
+              >
+                Continue with my draft
+              </Button>
+            </Stack>
+          )}
           <label htmlFor="reason">What needs to change?</label>
           <Textarea
             id="reason"
@@ -55,7 +78,7 @@ export const DecisionForm = ({ decision, saving, onSave }: Props) => {
               size="sm"
               colorPalette="red"
               loading={saving}
-              disabled={!draft.trim()}
+              disabled={!draft.trim() || changed}
               onClick={() => save({ status: "rejected", comment: draft.trim() })}
             >
               Reject with comment
@@ -73,13 +96,22 @@ export const DecisionForm = ({ decision, saving, onSave }: Props) => {
             <Text flex="1" textStyle="label/S/regular" color="fg.muted">
               Saved in this project only. GitHub stays unchanged.
             </Text>
-            <Button size="sm" variant="outline" disabled={saving} onClick={() => setDraft(prior)}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={saving}
+              onClick={() => {
+                setEditingRevision(revision);
+                setDraft(prior);
+                setError("");
+              }}
+            >
               {prior ? "Edit comment" : "Reject"}
             </Button>
             <Button
               size="sm"
               loading={saving}
-              disabled={decision?.status === "approved"}
+              disabled={!canApprove || decision?.status === "approved"}
               onClick={() => save({ status: "approved" })}
             >
               Approve
