@@ -44,7 +44,7 @@ export const createAccessCheck = (
   const actor = authority?.projectId === projectId ? actorOf(authority) : undefined;
   const deviceId = authority?.deviceId;
   const verify = actor && deps.accountService.projectParticipant(projectId);
-  return async (resource: ResourceRef, requested: ResourceOperation): Promise<ResourceAccessDecision> => {
+  return async (resource: ResourceRef, requested: ResourceOperation) => {
     const checks = [requested, ...additional];
     if (!verify || !actor || !validRequest(checks, resource)) return denied("Verified access required.");
     const member = await verify(signal);
@@ -77,6 +77,6 @@ export const createAccessCheck = (
     if (!(await verify(signal)) || deps.extensionRuntimeCatalog.readPublishedSnapshot(projectId)?.runtime !== runtime)
       return denied("Project or resource access changed.");
     signal?.throwIfAborted();
-    return { allowed: true, participant: structuredClone(participant) };
+    return { allowed: true as const, participant: structuredClone(participant) };
   };
 };

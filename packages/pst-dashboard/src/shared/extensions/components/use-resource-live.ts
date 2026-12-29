@@ -1,6 +1,6 @@
-import type { ResourceLiveResult, ResourceRef, WebviewHostCapabilityParams } from "pst-api-contracts/extension-kernel";
+import type { ResourceRef, WebviewHostCapabilityParams } from "pst-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pst-extensions/bridge/host";
-import { useLayoutEffect, useMemo } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { getApiClient } from "@/lib/api";
 
 // A frame owns one slot. Guests cannot supply a project, resource, participant or posting token.
@@ -14,7 +14,7 @@ export const createFrameLive = (
     active?.view.close();
     active = undefined;
   };
-  const request = async (input: WebviewHostCapabilityParams["resources.live"]): Promise<ResourceLiveResult> => {
+  const request = async (input: WebviewHostCapabilityParams["resources.live"]) => {
     if (input.operation === "open") {
       if (active) return "limited";
       const id = input.id;
@@ -54,10 +54,19 @@ export const useResourceLive = (
   resource?: ResourceRef,
 ) => {
   const { type, id, device, projectId: project, extensionId: owner } = resource ?? {};
-  const frame = useMemo(() => {
-    if (!projectId || !type || !id || device || owner !== extensionId || (project && project !== projectId)) return;
-    return createFrameLive(events, { projectId, extensionId, type, id });
-  }, [events, projectId, extensionId, type, id, device, owner, project]);
-  useLayoutEffect(() => frame?.bind(), [frame]);
-  return frame?.request;
+  const slot = useRef<ReturnType<typeof createFrameLive> | undefined>(undefined);
+  const local = !device && owner === extensionId && (!project || project === projectId);
+  useLayoutEffect(() => {
+    if (!local || !projectId || !type || !id) return;
+    const frame = createFrameLive(events, { projectId, extensionId, type, id });
+    const release = frame.bind();
+    slot.current = frame;
+    return () => {
+      slot.current = undefined;
+      release();
+    };
+  }, [events, local, projectId, extensionId, type, id]);
+  if (!local || !projectId || !type || !id) return;
+  return (input: WebviewHostCapabilityParams["resources.live"]) =>
+    slot.current?.request(input) ?? Promise.resolve("unavailable" as const);
 };
