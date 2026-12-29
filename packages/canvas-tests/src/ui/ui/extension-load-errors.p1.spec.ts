@@ -20,6 +20,7 @@ test("a long extension error scrolls inside its popover and keeps its actions vi
     .filter({ hasText: "Extension webviews cannot activate" });
   await upgrade.press("Shift+Tab");
   await expect(viewport).toBeFocused();
+  expect(await viewport.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(100);
   await viewport.press("End");
   await expect
     .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop))
