@@ -18,6 +18,10 @@ export const Marks = ({
   board: LiveBoardAdapter;
   highlight?: Highlight;
 }) => {
+  // The adapter keeps its identity when the local camera or shape bounds change.
+  // Read its current geometry on every redraw, even if all peers are stationary.
+  "use no memo";
+
   const recipe = useSlotRecipe({ key: "liveBoardMarks" });
   const { styles, drag, flashOutline } = useMemo(
     () => ({
@@ -43,6 +47,7 @@ export const Marks = ({
           height: bounds.height * camera.zoom,
         }}
         data-drag-preview={position ? id : undefined}
+        data-live-selection={!position && !flash ? id : undefined}
       >
         {label && (
           <Text css={styles.label} bottom={point.y >= 28 ? "100%" : undefined} top={point.y < 28 ? "100%" : undefined}>
