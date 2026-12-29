@@ -21,13 +21,16 @@ const setup = () => {
     title: "Notes",
     path: "notes",
     modeId: "review",
-    main: { kind: "panels", empty: { kind: "view", id: "notes" } },
-    slots: ["editor", "inspector"].map((id) => ({
+    view: { kind: "view", id: "notes" },
+  });
+  for (const id of ["editor", "inspector"])
+    workbench.modePlacements.registerPlacement({
       id,
+      ref: { kind: "placement", extensionId: "acme.notes", id },
+      modeId: "review",
       region: "side",
       item: { kind: "view", view: { kind: "view", id: "notes" }, presence: "open" },
-    })),
-  });
+    });
   workbench.pageLocations.setProject("project-1");
   workbench.pageLocations.navigate({ kind: "page", page });
   const tabs = () => workbench.layout.getLayout().regions.side.widgets;
@@ -250,10 +253,10 @@ test.each(["device", "document"])("a %s change retires stale reports even after 
   w.dispose();
 });
 
-test("a retained pinned editor can finish saving while its page is inactive", async () => {
-  const { w, openMain, other } = createResourceViewerFixture({ tabs: true });
+test("an editor can finish saving while its page is inactive", async () => {
+  const { w, openMain, other } = createResourceViewerFixture();
   await openMain("a");
-  const source = w.layout.getLayout().regions.main.widgets[0]!;
+  const source = w.pages.getContent()!;
   const placement = toPanelInstance(source);
   const hostEvents = getBridgeWebviewHostEventPublisher(w, placement);
   hostEvents.bind(() => undefined);
@@ -263,7 +266,7 @@ test("a retained pinned editor can finish saving while its page is inactive", as
   expect(hasPlacementUnsavedChanges(w, source)).toBe(true);
   await connect()["placement.setUnsavedChanges"]({ unsaved: false });
   await openMain("a");
-  expect(hasPlacementUnsavedChanges(w, w.layout.getLayout().regions.main.widgets[0]!)).toBe(false);
+  expect(hasPlacementUnsavedChanges(w, w.pages.getContent()!)).toBe(false);
   w.dispose();
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "./placement-identity";
 import {
   composeOwnedPlacements,
   placementIdentityKey,
@@ -19,10 +19,9 @@ const modeIdentity = (placementId: string, instanceKey = "default"): PlacementId
   instanceKey,
 });
 
-const pageIdentity = (pageId: string, slotId: string, instanceKey = "default"): PlacementIdentity => ({
+const pageIdentity = (pageId: string, instanceKey = "default"): PlacementIdentity => ({
   kind: "page",
   pageId,
-  slotId,
   instanceKey,
 });
 
@@ -47,7 +46,7 @@ const sameValue = (left: TestPlacementValue, right: TestPlacementValue) => left 
 describe("owned placement composition", () => {
   test("keeps mode and page placements that use the same region and view", () => {
     const mode = placement(modeIdentity("sessions"), "side", "shared.sessions", 20);
-    const page = placement(pageIdentity("pstdio.planner.page.ticket", "emoji"), "side", "shared.sessions", 10);
+    const page = placement(pageIdentity("pstdio.planner.page.ticket"), "side", "shared.sessions", 10);
 
     const result = composeOwnedPlacements({ shell: [], mode: [mode], page: [page] });
 
@@ -58,8 +57,8 @@ describe("owned placement composition", () => {
 
   test("sorts equal orders by owner identity and instance key regardless of input order", () => {
     const mode = placement(modeIdentity("sessions"), "side", "mode");
-    const pageB = placement(pageIdentity("pstdio.planner.page.ticket", "emoji", "b"), "side", "page-b");
-    const pageA = placement(pageIdentity("pstdio.planner.page.ticket", "emoji", "a"), "side", "page-a");
+    const pageB = placement(pageIdentity("pstdio.planner.page.ticket", "b"), "side", "page-b");
+    const pageA = placement(pageIdentity("pstdio.planner.page.ticket", "a"), "side", "page-a");
 
     const direct = composeOwnedPlacements({ shell: [], mode: [mode], page: [pageB, pageA] });
     const restored = composeOwnedPlacements({ shell: [], mode: [mode], page: [pageA, pageB] });
@@ -68,36 +67,8 @@ describe("owned placement composition", () => {
     expect(direct.regions.side.map((candidate) => candidate.value.view)).toEqual(["mode", "page-a", "page-b"]);
   });
 
-  test("filters closed identities without treating a region as closed", () => {
-    const mode = placement(modeIdentity("sessions"), "side", "mode");
-    const pageA = placement(pageIdentity("pstdio.planner.page.ticket", "emoji"), "side", "page-a");
-    const pageB = placement(pageIdentity("pstdio.planner.page.ticket", "notes"), "side", "page-b");
-
-    const result = composeOwnedPlacements({
-      shell: [],
-      mode: [mode],
-      page: [pageA, pageB],
-      closed: [pageA.identity, pageB.identity],
-    });
-
-    expect(result.regions.side).toEqual([mode]);
-    expect(result.visibleRegions.has("side")).toBe(true);
-    expect(result.closed.map((candidate) => candidate.value.view)).toEqual(["page-a", "page-b"]);
-  });
-
-  test("closes one page placement without closing its siblings or mode placements", () => {
-    const mode = placement(modeIdentity("sessions"), "side", "mode");
-    const pageA = placement(pageIdentity("pstdio.planner.page.ticket", "emoji"), "side", "page-a");
-    const pageB = placement(pageIdentity("pstdio.planner.page.ticket", "notes"), "side", "page-b");
-
-    const result = composeOwnedPlacements({ shell: [], mode: [mode], page: [pageA, pageB], closed: [pageA.identity] });
-
-    expect(result.regions.side).toEqual([mode, pageB]);
-    expect(result.closed).toEqual([pageA]);
-  });
-
   test("rejects a placement whose identity does not match its declared owner", () => {
-    const foreign = placement(pageIdentity("pstdio.planner.page.ticket", "emoji"), "side", "foreign");
+    const foreign = placement(pageIdentity("pstdio.planner.page.ticket"), "side", "foreign");
 
     expect(() => composeOwnedPlacements({ shell: [], mode: [foreign], page: [] })).toThrow(
       "Mode placement must have a mode owner",
@@ -121,8 +92,8 @@ describe("owned placement composition", () => {
       "sidenav",
       "sessions",
     );
-    const ticketPage = placement(pageIdentity("pstdio.planner.page.ticket", "primary"), "main", "ticket");
-    const ticketsPage = placement(pageIdentity("pstdio.planner.page.tickets", "primary"), "main", "tickets");
+    const ticketPage = placement(pageIdentity("pstdio.planner.page.ticket"), "main", "ticket");
+    const ticketsPage = placement(pageIdentity("pstdio.planner.page.tickets"), "main", "tickets");
 
     expect(() => composeOwnedPlacements({ shell: [], mode: [projectMode, sessionsMode], page: [] })).toThrow(
       "Mode placements must belong to one active mode",
@@ -142,7 +113,7 @@ describe("owned placement composition", () => {
 describe("owned placement reconciliation", () => {
   test("removes one owner without removing another owner of the same view", () => {
     const mode = placement(modeIdentity("sessions"), "side", "shared.sessions");
-    const page = placement(pageIdentity("pstdio.planner.page.ticket", "emoji"), "side", "shared.sessions");
+    const page = placement(pageIdentity("pstdio.planner.page.ticket"), "side", "shared.sessions");
 
     const plan = reconcileOwnedPlacements({ current: [mode, page], desired: [mode], valuesEqual: sameValue });
 
@@ -152,8 +123,8 @@ describe("owned placement reconciliation", () => {
 
   test("retains mode state while replacing only the outgoing page placements", () => {
     const mode = placement(modeIdentity("sessions"), "side", "mode");
-    const outgoing = placement(pageIdentity("pstdio.planner.page.ticket", "emoji"), "side", "outgoing");
-    const incoming = placement(pageIdentity("pstdio.planner.page.tickets", "filters"), "side", "incoming");
+    const outgoing = placement(pageIdentity("pstdio.planner.page.ticket"), "side", "outgoing");
+    const incoming = placement(pageIdentity("pstdio.planner.page.tickets"), "side", "incoming");
     const current = composeOwnedPlacements({ shell: [], mode: [mode], page: [outgoing] });
     const desired = composeOwnedPlacements({ shell: [], mode: [mode], page: [incoming] });
 
@@ -170,13 +141,13 @@ describe("owned placement reconciliation", () => {
 
   test("removes the outgoing page and mode when both owners change", () => {
     const projectMode = placement(modeIdentity("sessions"), "side", "project-mode");
-    const ticketPage = placement(pageIdentity("pstdio.planner.page.ticket", "editor"), "main", "ticket-page");
+    const ticketPage = placement(pageIdentity("pstdio.planner.page.ticket"), "main", "ticket-page");
     const sessionsMode = placement(
       { kind: "mode", modeId: "pstdio.host.mode.sessions", placementId: "project", instanceKey: "default" },
       "sidenav",
       "sessions-mode",
     );
-    const sessionsPage = placement(pageIdentity("pstdio.host.page.sessions", "primary"), "main", "sessions-page");
+    const sessionsPage = placement(pageIdentity("pstdio.host.page.sessions"), "main", "sessions-page");
 
     const plan = reconcileOwnedPlacements({
       current: composeOwnedPlacements({ shell: [], mode: [projectMode], page: [ticketPage] }).placements,
@@ -190,7 +161,7 @@ describe("owned placement reconciliation", () => {
   });
 
   test("distinguishes retained and updated placements by caller-owned value equality", () => {
-    const identity = pageIdentity("pstdio.planner.page.ticket", "editor", "ticket:PS-326");
+    const identity = pageIdentity("pstdio.planner.page.ticket", "ticket:PS-326");
     const current = placement(identity, "main", "editor", 0, 1);
     const desired = placement(identity, "main", "editor", 0, 2);
 
@@ -206,8 +177,8 @@ describe("owned placement reconciliation", () => {
 
   test("does not activate a newly added auxiliary placement without explicit intent", () => {
     const mode = placement(modeIdentity("sessions"), "side", "mode");
-    const auxiliary = placement(pageIdentity("pstdio.planner.page.ticket", "emoji"), "side", "page");
-    const primary = placement(pageIdentity("pstdio.planner.page.ticket", "primary"), "main", "primary");
+    const auxiliary = placement(modeIdentity("emoji"), "side", "auxiliary");
+    const primary = placement(pageIdentity("pstdio.planner.page.ticket"), "main", "primary");
 
     const passive = reconcileOwnedPlacements({
       current: [mode],
@@ -226,7 +197,7 @@ describe("owned placement reconciliation", () => {
   });
 
   test("rejects activation of a placement outside the desired set", () => {
-    const missing = pageIdentity("pstdio.planner.page.ticket", "emoji");
+    const missing = pageIdentity("pstdio.planner.page.ticket");
 
     expect(() =>
       reconcileOwnedPlacements({ current: [], desired: [], activate: [missing], valuesEqual: sameValue }),

@@ -5,7 +5,6 @@ import {
   acknowledgeDraft,
   createLoader,
   createReplyLoader,
-  createTaskSender,
   mergePage,
   readPages,
   refreshRows,
@@ -131,46 +130,6 @@ test("Activity observes host completion/waiting/failure and workspace changes; S
   expect(handlers.has(viewDataEvents.workspacesChanged)).toBe(false);
   stopSettings();
   expect(handlers.size).toBe(0);
-});
-
-test("explicit retry after confirmed refusal uses a fresh key; transport uncertainty preserves exact bytes and identity", async () => {
-  const inputs: { key: string; prompt: string }[] = [];
-  let mode = "offline";
-  const send = createTaskSender(async (input) => {
-    inputs.push(input);
-    if (mode === "offline") throw new Error("offline");
-    return mode === "accepted" ? { requestId: "accepted" } : { status: mode };
-  });
-  const prompt = " \tKeep CRLF\r\n ";
-  await expect(send(prompt, false)).rejects.toThrow("Turn Supervisor On");
-  expect(inputs).toHaveLength(0);
-  await expect(send(prompt, true)).rejects.toThrow("offline");
-  mode = "uncertain";
-  await send(prompt, true);
-  mode = "refused";
-  await send(prompt, true);
-  expect(inputs).toHaveLength(3);
-  mode = "accepted";
-  await send(prompt, true);
-  expect(inputs.map((input) => input.prompt)).toEqual([prompt, prompt, prompt, prompt]);
-  expect(new Set(inputs.slice(0, 3).map((input) => input.key)).size).toBe(1);
-  expect(inputs[3]?.key).not.toBe(inputs[2]?.key);
-  await send(prompt, true);
-  expect(inputs[4]?.key).not.toBe(inputs[3]?.key);
-});
-
-test("repeated Send while awaiting a receipt cannot create a second submission", async () => {
-  const accepted = Promise.withResolvers<{ requestId: string }>();
-  let calls = 0;
-  const send = createTaskSender(() => {
-    calls++;
-    return accepted.promise;
-  });
-  const first = send("first", true);
-  await send("changed draft", true);
-  expect(calls).toBe(1);
-  accepted.resolve({ requestId: "accepted" });
-  expect(await first).toEqual({ requestId: "accepted" });
 });
 
 test("first-page refresh retains older loaded history, deduplicates stable IDs and replaces changed status", () => {
@@ -351,22 +310,6 @@ test("a session change refreshes only matching turns and retains the other loade
   stop();
 });
 
-test("accepted sends release the composer while the list is refreshing", async () => {
-  const refresh = Promise.withResolvers<void>();
-  let refreshing = false;
-  const send = createTaskSender(
-    async ({ prompt }) => ({ requestId: prompt }),
-    () => {
-      refreshing = true;
-      return refresh.promise;
-    },
-  );
-  expect(await send("first", true)).toEqual({ requestId: "first" });
-  expect(refreshing).toBe(true);
-  expect(await send("second", true)).toEqual({ requestId: "second" });
-  refresh.resolve();
-});
-
 test("scoped events during initial loading wait for visible rows", async () => {
   const handlers = new Map<
     Parameters<WebviewEventsClient["subscribe"]>[0],
@@ -487,12 +430,9 @@ test("intent and acceptance events plus the send acknowledgement schedule one tr
   );
   const stop = loader.start();
   await Bun.sleep(0);
-  const submit = createTaskSender(async () => {
-    notify();
-    notify();
-    return { requestId: "accepted" };
-  }, loader.invalidate);
-  await submit("prompt", true);
+  notify();
+  notify();
+  void loader.invalidate();
   expect(reads).toBe(2);
   gate.resolve(2);
   await Bun.sleep(0);

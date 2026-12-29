@@ -28,12 +28,10 @@ const fixture = () => {
   return w;
 };
 
-test("Home uses tabs while Sessions owns tabless Main content and independent viewer tabs", () => {
+test("Home and Sessions fill Main while session viewers open as tabs beside them", () => {
   const w = fixture();
   navigateDashboardPage(w, { page: dashboardHomePage });
-  expect(w.pages.getContent()).toBeUndefined();
-  expect(w.layout.getActivePanel("main")?.viewId).toBe("test.home");
-  expect(w.shell.getPanelPolicy("main").showHeader).toBe(true);
+  expect(w.pages.getContent()?.viewId).toBe("test.home");
   openSessionsPage(w);
   expect(w.pages.getContent()?.viewId).toBe(contributionRefId(sessionBrowser.views.conversation));
   expect(w.layout.listPanelInstances("main")).toEqual([]);

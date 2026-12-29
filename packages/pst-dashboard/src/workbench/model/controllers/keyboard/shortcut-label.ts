@@ -16,12 +16,9 @@ const destinationLabel = (core: WorkbenchCore, action: NavigationTarget): string
   }
   const panel = action.panel;
   if (panel.kind === "shell-placement") return core.layout.getWidget(panel.id)?.title ?? panel.id;
-  const placement =
-    panel.kind === "page-slot"
-      ? core.pages.store.getState().pages[contributionRefId(panel.page)]?.slots.find((slot) => slot.id === panel.id)
-      : core.modePlacements
-          .listPlacements()
-          .find((placement) => contributionRefId(placement.ref) === contributionRefId(panel));
+  const placement = core.modePlacements
+    .listPlacements()
+    .find((placement) => contributionRefId(placement.ref) === contributionRefId(panel));
   if (!placement) return panel.id;
   const view = placement.item.kind === "view" ? placement.item.view : placement.item.binding.view;
   return core.views.getView(contributionRefId(view))?.title ?? panel.id;

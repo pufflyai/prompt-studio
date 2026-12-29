@@ -1,6 +1,6 @@
-import { defineExtension, defineNavigationItem, definePage, l10n, workbenchModes } from "@pstdio/sdk/extensions";
+import { defineNavigationItem, definePage, l10n, workbenchModes } from "@pstdio/sdk/extensions";
 import { defineExampleEnvironment } from "../definition";
-import { observatoryCommands, resolveTarget } from "../observatory/commands";
+import { captureFrame, observatoryCommands, resolveTarget, skipTarget, startTarget } from "../observatory/commands";
 import { observatoryPages } from "../observatory/refs";
 import { logView, observatoryViews, planView, tonightView } from "../observatory/views";
 
@@ -19,8 +19,7 @@ const tonight = definePage({
   path: "observatory",
   mode: mode.ref,
   params: { selection: { type: "string" } },
-  main: { kind: "view", view: tonightView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: tonightView.ref,
 });
 const plan = definePage({
   id: observatoryPages.plan.id,
@@ -29,8 +28,7 @@ const plan = definePage({
   path: "observatory/plan",
   mode: mode.ref,
   parent: tonight.ref,
-  main: { kind: "view", view: planView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: planView.ref,
 });
 const log = definePage({
   id: observatoryPages.log.id,
@@ -39,14 +37,29 @@ const log = definePage({
   path: "observatory/log",
   mode: mode.ref,
   parent: tonight.ref,
-  main: { kind: "view", view: logView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: logView.ref,
 });
-export default defineExtension({
+export default {
   commands: Object.values(observatoryCommands),
   modes: [mode],
   themes: [theme],
-  resourceKinds: [{ ...resourceKind, resolve: resolveTarget.ref }],
+  resourceKinds: [
+    {
+      ...resourceKind,
+      resolve: resolveTarget.ref,
+      // Actions belong to the target, so every row and card that represents one has them in its menu.
+      actions: [
+        {
+          command: startTarget.ref,
+          icon: "play",
+          disabledWhen: { metadata: { status: "imaging" } },
+          disabledReason: "The telescope is already on this one.",
+        },
+        { command: captureFrame.ref, icon: "aperture", when: { metadata: { status: "imaging" } } },
+        { command: skipTarget.ref, icon: "cloud", when: { metadata: { status: "queued" } } },
+      ],
+    },
+  ],
   views: observatoryViews,
   pages: [tonight, plan, log],
   navigationItems: [
@@ -60,4 +73,4 @@ export default defineExtension({
       action: { kind: "page", page: tonight.ref },
     }),
   ],
-});
+};

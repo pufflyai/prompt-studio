@@ -6,12 +6,13 @@ import {
   createResourceViewerFixture,
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
+import { toPanelInstance } from "../../model/registries/layout/panel-api";
 import { createResourceActionSource } from "./resource-action-source";
 
 test("native action snapshots follow guest registration, completion, and disconnect", async () => {
-  const f = createResourceViewerFixture({ tabs: true });
+  const f = createResourceViewerFixture();
   await f.openMain("x");
-  const placement = f.w.layout.getActivePanel("main")!;
+  const placement = toPanelInstance(f.w.pages.getContent()!);
   const events = createHostEventPublisher();
   const messages: unknown[] = [];
   events.bind((message) => messages.push(message.payload));

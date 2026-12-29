@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-// Critical: page/tab movement must preserve native edits and keep Main navigation usable.
-test("a resource page moves into tabs and reopening brings the same live editor to Main", async ({ page }) => {
+// Critical: moving a page must preserve native edits and keep Main navigation usable.
+test("a resource page moves into Side and reopening brings the same live editor to Main", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
@@ -48,36 +48,10 @@ test("a resource page moves into tabs and reopening brings the same live editor 
   await preview.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
   await expect(side.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
   await expect(side.locator('[data-resource-editor="A"]')).toHaveAttribute("data-editor-mount", mount!);
-  await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
-  const tray = main.locator('[data-workbench-tab-tray="main"]');
-  await expect(tray.getByRole("tab", { name: /Companion/ })).toBeVisible();
-  const wholeHeader = side.locator('[data-workbench-panel-header="side"]');
-  const point = await wholeHeader.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const y = rect.top + rect.height / 2;
-    for (let x = rect.right - 4; x > rect.left; x -= 4) {
-      const target = element.ownerDocument.elementFromPoint(x, y);
-      if (target && !target.closest('button,a,[role="tab"],[role="button"]'))
-        return { x: (x - rect.left) / rect.width, y: (y - rect.top) / rect.height };
-    }
-    throw new Error("Panel header has no draggable space");
-  });
-  const bounds = (await wholeHeader.boundingBox())!;
-  const grab = { x: bounds.x + bounds.width * point.x, y: bounds.y + bounds.height * point.y };
-  const tabbedHeader = (await tray.boundingBox())!;
-  await page.mouse.move(grab.x, grab.y);
-  await page.mouse.down();
-  await page.mouse.move(grab.x, grab.y + 10, { steps: 3 });
-  await page.mouse.move(tabbedHeader.x + tabbedHeader.width / 2, tabbedHeader.y + tabbedHeader.height / 2, {
-    steps: 12,
-  });
-  await page.mouse.up();
-  await expect(tray.getByRole("tab")).toHaveCount(1);
-  await expect(side.getByRole("tab")).toHaveCount(2);
 });
 
-// Critical: explicit tab moves and ordinary opens both retain the live editor.
-test("an explicit move inserts a tab and an ordinary open uses the resource page", async ({ page }) => {
+// Critical: moving a tab to Main opens its page there with the same live editor.
+test("moving a tab to Main replaces the open page with the page of its resource", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
@@ -85,7 +59,6 @@ test("an explicit move inserts a tab and an ordinary open uses the resource page
   const main = preview.locator('[data-workbench-panel="main"]');
   const side = preview.locator('[data-workbench-panel="side"]');
   const header = main.locator('[data-workbench-panel-header="main"]');
-  const tray = main.locator('[data-workbench-tab-tray="main"]');
   const editor = main.locator('[data-resource-editor="A"]');
   await editor.getByRole("textbox").fill("Keep this native draft");
   const mount = await editor.getAttribute("data-editor-mount");
@@ -93,44 +66,25 @@ test("an explicit move inserts a tab and an ordinary open uses the resource page
   await header.press("Shift+F10");
   await preview.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
   await expect(side.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
-  await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
+  await preview.getByRole("button", { name: "Open Collection", exact: true }).click();
   await expect(header.getByRole("navigation", { name: "breadcrumb" })).toContainText("Collection");
-  const companion = tray.getByRole("tab", { name: /Companion/ });
-  await expect(companion).toBeVisible();
-  expect((await header.boundingBox())!.y).toBeLessThan((await tray.boundingBox())!.y);
 
   const sideTab = side.getByRole("tab", { name: "Resource A", exact: true });
   await sideTab.click({ button: "right" });
   await preview.getByRole("menuitem", { name: "Move to Main", exact: true }).click();
-  await expect(tray.getByRole("tab")).toHaveCount(2);
-  await expect(header.getByRole("navigation", { name: "breadcrumb" })).toContainText("Collection");
-  await expect(sideTab).toHaveCount(0);
-  const recordTab = tray.getByRole("tab", { name: "Resource A", exact: true });
-  await companion.click();
-  await expect(main.getByText("Companion content", { exact: true })).toBeVisible();
-  await recordTab.click();
-  await expect(main.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
-  await expect(main.locator('[data-resource-editor="A"]')).toHaveAttribute("data-editor-mount", mount!);
-
-  await preview.getByRole("button", { name: "Open A in Main", exact: true }).click();
-  await expect(tray).toHaveCount(0);
   await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Resource A");
+  await expect(sideTab).toHaveCount(0);
   await expect(main.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
   await expect(main.locator('[data-resource-editor="A"]')).toHaveAttribute("data-editor-mount", mount!);
 
-  await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
-  await expect(companion).toBeVisible();
-  await expect(recordTab).toHaveCount(0);
   await preview.getByRole("button", { name: "Open B in Main", exact: true }).click();
-  await expect(tray).toHaveCount(0);
   await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Resource B");
   await expect(main.getByRole("textbox", { name: "Draft for B" })).toBeVisible();
   await preview.getByRole("button", { name: "Open Home", exact: true }).click();
-  await expect(tray).toHaveCount(0);
   await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Home");
 });
 
-// Critical: moving the default page clears navigation, and creation opens the destination's layout.
+// Critical: moving the default page clears navigation, and creation opens the page of the new record.
 test("moving Home clears its selection and New record opens the standalone record page", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
@@ -153,15 +107,13 @@ test("moving Home clears its selection and New record opens the standalone recor
   await expect(home).toHaveAttribute("aria-selected", "false");
   await header.focus();
   await page.keyboard.press("Alt+Shift+N");
-  const tray = main.locator('[data-workbench-tab-tray="main"]');
-  await expect(tray).toHaveCount(0);
   await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Resource Created 1");
   await expect(main.getByRole("textbox", { name: "Draft for Created 1" })).toBeVisible();
   // Main routes to a child of Home, so the Sidenav selects its ancestor while the Home view stays in Side.
   await expect(header.getByRole("navigation", { name: "breadcrumb" })).toContainText("Home");
   await expect(home).toHaveAttribute("aria-selected", "true");
   await expect(side.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
-  await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
+  await preview.getByRole("button", { name: "Open Collection", exact: true }).click();
   await expect(home).toHaveAttribute("aria-selected", "false");
   await expect(side.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
 });

@@ -1,6 +1,5 @@
 import { canonicalRegistryId, historicalRegistryId } from "../../shared/contributions/identity-aliases";
 import type { createWorkbenchInput, WorkbenchCore } from "../../workbench-core-types";
-import { migratePagePanelView } from "./page-panel-view";
 import { createWorkbenchLayoutCache } from "./workbench-layout-cache";
 
 export const createCoreLayoutCache = (input: createWorkbenchInput, resolve: () => WorkbenchCore | undefined) =>
@@ -9,10 +8,6 @@ export const createCoreLayoutCache = (input: createWorkbenchInput, resolve: () =
     () => resolve()?.pages.store.getState().activeModeId,
     (id) => resolve()?.layout.getWidget(id)?.tab,
     () => resolve()?.pages.listPages() ?? [],
-    (page, widget, layout) => {
-      const core = resolve();
-      return migratePagePanelView(page, widget, core?.modePlacements, layout, core?.pages.resourceReferenceKey);
-    },
     (modeId) =>
       new Set(
         resolve()

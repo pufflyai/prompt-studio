@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { NavigationTargetPage, PageLocation } from "@pstdio/sdk/extensions";
 import { createNavigationTreeRegistry } from "../../registries/navigation/navigation-tree-registry";
 import type { WorkbenchPageContribution } from "../../registries/pages/page-registry";
-import { createWorkbench } from "../../workbench-core";
 import { createWorkbenchBreadcrumbController } from "../breadcrumbs/breadcrumb-registry";
 import { createWorkbenchPageBreadcrumbItems, setWorkbenchPageBreadcrumbs } from "./page-breadcrumbs";
 
@@ -11,7 +10,6 @@ const resources = {
   toUri: (resource: { type: string; id: string }) => `pstdio://${resource.type}/${resource.id}`,
   fromUri: () => undefined,
 };
-const layout = createWorkbench().layout.getLayout();
 const navigationTrees = createNavigationTreeRegistry();
 // A page that owns a content navigation tree starts a Sidenav level.
 const openLevel = (pageId: string) =>
@@ -33,14 +31,13 @@ const page = (id: string, title: string): WorkbenchPageContribution => ({
   title,
   path: id,
   modeId: "project",
-  main: { kind: "view", view: { kind: "view", id: "content" }, cardinality: "one" },
-  slots: [],
+  view: { kind: "view", id: "content" },
 });
 
 test("a tabless browser remains reachable from a resource breadcrumb", () => {
   const browser: WorkbenchPageContribution = {
     ...page("browser", "Library"),
-    main: { kind: "view", view: { kind: "view", id: "list" }, cardinality: "one", presentation: "page" },
+    view: { kind: "view", id: "list" },
   };
   const reader = page("reader", "Document");
   const targets: NavigationTargetPage[] = [];
@@ -48,7 +45,6 @@ test("a tabless browser remains reachable from a resource breadcrumb", () => {
     location: { page: reader.ref, resource: { type: "document", id: "one" }, parent: { page: browser.ref } },
     pages: [browser, reader],
     navigationTrees,
-    layout,
     modes,
     resources,
     navigate: (target) => targets.push(target),
@@ -58,13 +54,12 @@ test("a tabless browser remains reachable from a resource breadcrumb", () => {
 });
 
 test("a collection without a landing view remains a breadcrumb label", () => {
-  const collection: WorkbenchPageContribution = { ...page("collection", "Documents"), main: { kind: "panels" } };
+  const collection: WorkbenchPageContribution = { ...page("collection", "Documents"), view: undefined };
   const reader = page("reader", "Document");
   const items = createWorkbenchPageBreadcrumbItems({
     location: { page: reader.ref, resource: { type: "document", id: "one" }, parent: { page: collection.ref } },
     pages: [collection, reader],
     navigationTrees,
-    layout,
     modes,
     resources,
     navigate() {},
@@ -76,13 +71,8 @@ test("an ancestor resource breadcrumb keeps its query when opened", () => {
   const compose: WorkbenchPageContribution = {
     ...page("compose", "Messages"),
     params: { filter: { type: "string", default: "all" } },
-    main: {
-      kind: "view",
-      presentation: "page",
-      view: { kind: "view", id: "content" },
-      cardinality: "one",
-      tab: { getSnapshot: () => ({ label: "New message" }) },
-    },
+    view: { kind: "view", id: "content" },
+    tab: { getSnapshot: () => ({ label: "New message" }) },
   };
   const targets: NavigationTargetPage[] = [];
   const items = createWorkbenchPageBreadcrumbItems({
@@ -92,7 +82,6 @@ test("an ancestor resource breadcrumb keeps its query when opened", () => {
     },
     pages: [compose],
     navigationTrees,
-    layout,
     modes,
     resources,
     navigate: (target) => targets.push(target),
@@ -106,20 +95,14 @@ test("a page-owned resource uses its resource breadcrumb even though Main has no
   const document: WorkbenchPageContribution = {
     ...page("document", "Document"),
     resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
-    main: {
-      kind: "view",
-      view: { kind: "view", id: "content" },
-      cardinality: "one",
-      presentation: "page",
-      empty: { view: { kind: "view", id: "empty" }, breadcrumb: { label: "New document" } },
-    },
+    view: { kind: "view", id: "content" },
+    empty: { view: { kind: "view", id: "empty" }, breadcrumb: { label: "New document" } },
   };
   const resource = { type: "document", id: "x", label: "Document X" };
   const items = createWorkbenchPageBreadcrumbItems({
     location: { page: document.ref, resource },
     pages: [document],
     navigationTrees,
-    layout,
     modes,
     resources,
     navigate() {},
@@ -127,43 +110,32 @@ test("a page-owned resource uses its resource breadcrumb even though Main has no
   expect(items[0].title).toBe("Document X");
   expect(items[0].resource).toEqual(resource);
 });
-test("a current page supplies breadcrumb actions without owning a tab or resource", () => {
-  const sessions = {
-    ...page("sessions", "Sessions"),
-    main: {
-      kind: "panels" as const,
-      empty: {
-        view: { kind: "view" as const, id: "composer" },
-        breadcrumb: {
-          label: "New session",
-          menu: [
-            {
-              id: "sessions",
-              rows: [
-                { id: "new", label: "New session", action: { kind: "command" as const, commandId: "new-session" } },
-              ],
-            },
-          ],
-        },
-      },
+test("a page without its resource supplies its own breadcrumb and menu", () => {
+  const menu = [
+    {
+      id: "sessions",
+      rows: [{ id: "new", label: "New session", action: { kind: "command" as const, commandId: "new-session" } }],
     },
+  ];
+  const sessions: WorkbenchPageContribution = {
+    ...page("sessions", "Sessions"),
+    resource: { kinds: [{ kind: "resource-kind", id: "session" }] },
+    empty: { view: { kind: "view", id: "composer" }, breadcrumb: { label: "New session", menu } },
   };
   const items = createWorkbenchPageBreadcrumbItems({
     location: { page: sessions.ref },
     pages: [sessions],
     navigationTrees,
-    layout,
     modes,
     resources,
     navigate() {},
   });
-  expect(items[0]).toMatchObject({ title: "New session", menu: sessions.main.empty.breadcrumb.menu });
+  expect(items[0]).toMatchObject({ title: "New session", menu });
   const child = page("session", "Session");
   const parents = createWorkbenchPageBreadcrumbItems({
     location: { page: child.ref, parent: { page: sessions.ref } },
     pages: [sessions, child],
     navigationTrees,
-    layout,
     modes,
     resources,
     navigate() {},
@@ -185,7 +157,6 @@ describe("page breadcrumbs", () => {
       },
       pages: [tickets, ticket, requests],
       navigationTrees,
-      layout,
       modes,
       resources,
       navigate: () => undefined,
@@ -209,7 +180,6 @@ describe("page breadcrumbs", () => {
       },
       pages: [tickets, ticket],
       navigationTrees,
-      layout,
       modes,
       resources,
       navigate: (target) => targets.push(target),
@@ -224,56 +194,19 @@ describe("page breadcrumbs", () => {
   test("keeps the current resource breadcrumb focused on the resource", () => {
     const workspace: WorkbenchPageContribution = {
       ...page("workspace", "Workspace"),
-      main: { kind: "panels", empty: { kind: "view", id: "empty" } },
-      slots: [
-        {
-          id: "files",
-          region: "main",
-          item: { kind: "view", view: { kind: "view", id: "files" }, presence: "fixed" },
-        },
-      ],
+      resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
     };
     const resource = { type: "workspace", id: "ws-1", label: "WS-1" };
     const items = createWorkbenchPageBreadcrumbItems({
       location: { page: workspace.ref, resource },
       pages: [workspace],
       navigationTrees,
-      layout,
       modes,
       resources,
       navigate: () => undefined,
-      openPanel: () => undefined,
     });
     expect(items[0].resource).toEqual(resource);
     expect(items[0].onClick).toBeUndefined();
-  });
-  test("returns a panel page to its declared landing panel from its current breadcrumb", () => {
-    const library: WorkbenchPageContribution = {
-      ...page("artifacts", "Artifacts"),
-      main: { kind: "panels", empty: { kind: "view", id: "empty" }, landing: "library" },
-      slots: [
-        {
-          id: "library",
-          region: "main",
-          item: { kind: "view", view: { kind: "view", id: "library" }, presence: "fixed" },
-        },
-      ],
-    };
-    const targets: NavigationTargetPage[] = [];
-    const panels: string[] = [];
-    const items = createWorkbenchPageBreadcrumbItems({
-      location: { page: library.ref },
-      pages: [library],
-      navigationTrees,
-      layout,
-      modes,
-      resources,
-      navigate: (target) => targets.push(target),
-      openPanel: (pageId, slotId) => panels.push(`${pageId}:${slotId}`),
-    });
-    items[0].onClick?.();
-    expect(targets).toEqual([{ kind: "page", page: library.ref }]);
-    expect(panels).toEqual(["artifacts:library"]);
   });
   test("derives one trail from the canonical parent chain", () => {
     const tickets = page("tickets", "Tickets");
@@ -294,7 +227,6 @@ describe("page breadcrumbs", () => {
       location,
       pages: [tickets, ticket],
       navigationTrees,
-      layout,
       modes,
       resources,
       navigate: (target) => targets.push(target),
@@ -316,7 +248,6 @@ describe("page breadcrumbs", () => {
       },
       pages: [workspaces, workspace],
       navigationTrees,
-      layout,
       modes,
       resources,
       navigate: () => undefined,
@@ -343,7 +274,6 @@ describe("page breadcrumbs", () => {
       location,
       pages: [tickets, ticket],
       navigationTrees,
-      layout,
       modes,
       resources,
       navigate: (target) => targets.push(target),
@@ -373,7 +303,6 @@ describe("breadcrumb navigation levels", () => {
         location,
         pages,
         navigationTrees,
-        layout,
         modes,
         resources,
         navigate: () => undefined,

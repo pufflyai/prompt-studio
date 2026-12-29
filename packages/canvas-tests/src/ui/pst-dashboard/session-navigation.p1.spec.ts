@@ -174,6 +174,9 @@ test("session resources use their panel menu and toggle from its opener", async 
 
 // Critical: adding a resource menu must leave ordinary message submission reachable.
 test("the floating Side Panel leaves the session composer operable beside its resources", async ({ page }) => {
+  // Fit the whole frame at native scale. In a scaled iframe, opening the floating
+  // menu can scroll Main out of view and put its row outside the click target.
+  await page.setViewportSize({ width: 1600, height: 1200 });
   const preview = await openCanvasPreview(page, source.replace("#Interactive", "#ComposerWithResources"));
   const main = preview.locator('[data-workbench-panel="main"]');
   const resource = main.getByRole("option", { name: "Relationship test", exact: true });
@@ -202,8 +205,8 @@ test("the floating Side Panel leaves the session composer operable beside its re
   await expect.poll(async () => (await main.boundingBox())!.height).toBe(beforeReattach.height);
 });
 
-// Critical: compound resource destinations must remain usable from either Main layout.
-test("notes dropped onto Main open their collection and note", async ({ page }) => {
+// Critical: compound resource destinations must open from any page in Main.
+test("a note dropped onto Main opens its page", async ({ page }) => {
   const preview = await openCanvasPreview(page, source);
   for (const destination of ["Tickets", "Files"]) {
     await preview.getByRole("option", { name: destination, exact: true }).click();
@@ -216,7 +219,7 @@ test("notes dropped onto Main open their collection and note", async ({ page }) 
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
     await page.mouse.up();
     await expect(main.locator('[contenteditable="true"]')).toBeVisible();
-    await expect(main.getByRole("tab", { name: "Sample note", exact: true })).toBeVisible();
+    await expect(main.getByRole("link", { name: "Sample note", exact: true })).toBeVisible();
   }
 });
 

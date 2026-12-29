@@ -50,8 +50,7 @@ const createSurface = (kind: "performance" | "shape-art") => {
       title: title === "Trends" ? "Performance" : title,
       path: pageFor(title).id,
       modeId: kind,
-      main: { kind: "view", view: { kind: "view", id: title }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id: title },
     });
   }
   if (kind === "performance") {

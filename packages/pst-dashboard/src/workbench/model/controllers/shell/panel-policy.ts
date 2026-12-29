@@ -10,7 +10,6 @@ export const resolvePanelPolicy = (input: {
   region: WorkbenchRegion;
   mode?: WorkbenchModeContribution;
   settings?: WorkbenchRegionSettings;
-  pageShowHeader?: boolean;
   state: WorkbenchRegionState;
   legacyFloatable?: boolean;
 }) => {
@@ -34,7 +33,7 @@ export const resolvePanelPolicy = (input: {
     movable: provided && settings.movable !== false,
     resizable: provided && !fixedSize && settings.resizable !== false,
     floatable: provided && region === "side" && (settings.floatable ?? input.legacyFloatable ?? true),
-    showHeader: provided && (state.headerVisible ?? input.pageShowHeader ?? declaredHeader ?? true),
+    showHeader: provided && (state.headerVisible ?? declaredHeader ?? true),
   };
 };
 

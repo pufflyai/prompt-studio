@@ -1,4 +1,4 @@
-import type { PageOpenIntent, PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { PageOpenIntent } from "@pstdio/sdk/extensions";
 import type { Disposable } from "../../shared/disposable";
 import { createPlacement } from "../layout/layout-operations";
 import type {
@@ -9,6 +9,7 @@ import type {
   WorkbenchWidgetPlacement,
   WorkbenchWidgetRole,
 } from "../layout/layout-types";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { PlacementDestination, ResolvedOwnedPlacement } from "../layout/placement-reconciliation";
 import type { ResourceRef } from "../resources/resource-registry";
 import type { WorkbenchViewMenuRegistry } from "../view-menus/view-menu-registry";

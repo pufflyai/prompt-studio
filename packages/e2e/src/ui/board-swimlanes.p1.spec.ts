@@ -76,6 +76,8 @@ test("moving across saved swimlanes updates the destination tag, status and nest
         statusId: "ready",
         tagIds: expect.arrayContaining([mobile.id, "default-priority-low"]),
       });
+    // While cards slide into place, Playwright scrolls the board during the next drag.
+    await expect(page.locator("[data-drag-image]")).toHaveCount(0);
     await card.dragTo(high);
     await expect(target.getByTestId("renderer-card")).toHaveCount(3);
     await expect

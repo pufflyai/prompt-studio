@@ -17,16 +17,14 @@ export const canonicalNavigationTarget = (target: NavigationTarget): NavigationT
       parent: target.parent ? (canonicalNavigationTarget(target.parent) as typeof target.parent) : undefined,
     };
   if (target.kind === "dialog") return { ...target, page: owned(target.page), ...(resource && { resource }) };
-  if (target.kind === "panel" && target.panel.kind === "shell-placement") return target;
-  if (target.kind === "panel")
+  if (target.kind === "panel") {
+    if (target.panel.kind === "shell-placement") return target;
     return {
       ...target,
       ...(resource && { resource }),
-      panel:
-        target.panel.kind === "page-slot"
-          ? { ...target.panel, page: owned(target.panel.page) }
-          : owned(target.panel as import("@pstdio/sdk/extensions").PlacementRef),
-    };
+      panel: owned(target.panel),
+    } as NavigationTarget;
+  }
   if (target.kind === "viewer")
     return { ...target, page: target.page ? owned(target.page) : undefined, ...(resource && { resource }) };
   return target;

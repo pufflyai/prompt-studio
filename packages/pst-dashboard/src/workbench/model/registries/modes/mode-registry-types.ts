@@ -34,7 +34,7 @@ export interface WorkbenchModeContribution {
   /** Show the page location and a single-view page's controls in the app header. */
   singleHeader?: boolean;
   floatingPanels?: "visible" | "hidden";
-  /** @deprecated Main follows main.presentation. Legacy auxiliary headers use regionSettings.showHeader. */
+  /** @deprecated Use regionSettings.showHeader. Main has no panel header. */
   panelHeaders?: "legacy";
   chrome?: Partial<Record<"nav" | "sidenav" | "activity" | "status", string | false>>;
   panels?: readonly WorkbenchPanelRegion[];

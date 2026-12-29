@@ -143,8 +143,7 @@ test.each([
     ref: { kind: "page", id: "target", extensionId: "example" },
     modeId: "project",
     path: "target",
-    main: { kind: "view", view: { kind: "view", id: "target" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "target" },
   });
   s.service.resolve = async (resources) =>
     resources.map((resource) => ({

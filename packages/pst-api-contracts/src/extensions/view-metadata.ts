@@ -91,16 +91,14 @@ export const workbenchExtensionViewBodySchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("tabs"),
     default: z.string().optional(),
-    tabs: z
-      .array(
-        z.object({
-          id: z.string(),
-          title: localizableStringSchema,
-          icon: z.string().optional(),
-          view: viewRefSchema,
-        }),
-      )
-      .min(1),
+    tabs: z.array(
+      z.object({
+        id: z.string(),
+        title: localizableStringSchema,
+        icon: z.string().optional(),
+        view: viewRefSchema,
+      }),
+    ),
   }),
   z.object({
     kind: z.literal("chat"),

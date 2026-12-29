@@ -203,38 +203,6 @@ describe("page location project and owner lifecycle", () => {
     expect(harness.browser.pushes.length + harness.browser.replacements.length).toBe(writes);
     expect(harness.diagnostics[0]).toMatch(/missing.*page/i);
   });
-  test("keeps history when closing the final primary tab", () => {
-    const harness = createHarness();
-    harness.controller.boot("p1");
-    harness.controller.navigate(ticketTarget());
-    const pushes = harness.browser.pushes.length;
-    const before = harness.registry.store.getState().location;
-    const replacements = harness.browser.replacements.length;
-    harness.controller.closePlacement({
-      kind: "page",
-      pageId: "ticket",
-      slotId: "$main",
-      instanceKey: "pstdio://ticket/PS-326",
-    });
-    expect(harness.registry.store.getState().location).toEqual(before);
-    expect(harness.browser.pushes).toHaveLength(pushes);
-    expect(harness.browser.replacements).toHaveLength(replacements);
-  });
-  test("does not write history when closing an inactive pinned primary", () => {
-    const harness = createHarness();
-    harness.controller.boot("p1");
-    harness.controller.navigate({ ...ticketTarget("PS-1"), open: "pin" });
-    harness.controller.navigate({ ...ticketTarget("PS-2"), open: "pin" });
-    const writes = harness.browser.pushes.length + harness.browser.replacements.length;
-    harness.controller.closePlacement({
-      kind: "page",
-      pageId: "ticket",
-      slotId: "$main",
-      instanceKey: "pstdio://ticket/PS-1",
-    });
-    expect(harness.registry.store.getState().location?.resource?.id).toBe("PS-2");
-    expect(harness.browser.pushes.length + harness.browser.replacements.length).toBe(writes);
-  });
   test("removes an active unregistered page by owner and replaces it with Start once", () => {
     const harness = createHarness();
     const disposable = harness.registry.registerPage({
@@ -242,15 +210,10 @@ describe("page location project and owner lifecycle", () => {
       ref: ref("acme.temp", "temporary"),
       path: "temporary",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "temporary",
-        },
-        cardinality: "one",
+        id: "temporary",
       },
-      slots: [],
     });
     harness.controller.boot("p1");
     harness.controller.navigate({ kind: "page", page: ref("acme.temp", "temporary") });
@@ -269,15 +232,10 @@ describe("page location project and owner lifecycle", () => {
       ref: ref("acme.temp", "parent"),
       path: "parent",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "parent",
-        },
-        cardinality: "one",
+        id: "parent",
       },
-      slots: [],
     });
     harness.controller.boot("p1");
     harness.controller.navigate({

@@ -10,8 +10,8 @@ import type {
   NavigationTarget,
   NavigationTreeContribution,
   PageContribution,
-  PageMain,
-  PageSlot,
+  PageMainGroup,
+  PageMainView,
   PlacementContribution,
   RendererEventReference,
   ResourceHierarchyProvider,
@@ -28,6 +28,7 @@ import type {
   ViewMenuContribution,
   WhenExpression,
 } from "@pstdio/sdk/extensions";
+import type { LegacyPagePlaceholder } from "pst-api-contracts/extension-kernel";
 
 export type ThemePreferenceTokens = Record<string, string>;
 
@@ -105,18 +106,16 @@ export interface RuntimePageRecord {
   extensionId: string;
   name: string;
   sourcePath: string;
-  contribution: Omit<PageContribution, "slots" | "main"> & {
-    slots: RuntimePageSlot[];
-    main: RuntimePageMain;
-  };
+  contribution: Omit<PageContribution, "main" | "slots" | "panels" | "regionSettings"> & { main: RuntimePageMain };
 }
 
-// Omit must distribute over the PageSlot union so each variant keeps its own fields.
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-
-export type RuntimePageSlot = DistributiveOmit<PageSlot, "tab"> & {
-  tab?: RuntimePlacementTab;
-};
+/** A page shows one view, or only groups the pages below it. */
+export type RuntimePageMain =
+  | PageMainGroup
+  | (Pick<PageMainView, "kind" | "view" | "reuseViewForResources"> & {
+      empty?: LegacyPagePlaceholder;
+      tab?: RuntimePlacementTab;
+    });
 
 export interface RuntimeStatusBarItemRecord {
   id: string;
@@ -304,5 +303,3 @@ export interface RuntimeFileIconThemeRecord {
   defaults: { file?: string; folder?: string };
   fonts: RuntimeFileIconThemeFont[];
 }
-
-export type RuntimePageMain = DistributiveOmit<PageMain, "tab"> & { tab?: RuntimePlacementTab };
