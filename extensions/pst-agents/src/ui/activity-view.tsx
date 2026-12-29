@@ -79,15 +79,29 @@ function remaining(node: HTMLDivElement) {
   return node.scrollHeight - node.clientHeight - node.scrollTop;
 }
 
-/** Scrolls to a sent message unless the reader already sees all of it. */
-function revealSent(node: HTMLDivElement, id: string, footerHeight: number) {
+interface SentMessage {
+  id: string;
+  isNew: boolean;
+  endsFeed: boolean;
+  hasNewChange: boolean;
+  footerHeight: number;
+}
+
+/** Keeps a sent message in view. Returns whether the list still follows its end. */
+function keepSentInView(node: HTMLDivElement, sent: SentMessage, follows: boolean) {
+  const { id, isNew, endsFeed, hasNewChange, footerHeight } = sent;
+  if (isNew && endsFeed) return true;
   const message = node.querySelector(`[data-activity-item="${CSS.escape(id)}"][data-activity-part="prompt"]`);
-  if (!message) return false;
+  if (!message) return follows;
   const view = node.getBoundingClientRect();
   const { top, bottom } = message.getBoundingClientRect();
-  if (top >= view.top && bottom <= view.bottom - footerHeight) return false;
-  node.scrollTop += top - view.top - 16;
-  return true;
+  const isVisible = top >= view.top && bottom <= view.bottom - footerHeight;
+  if (isNew && !isVisible) {
+    node.scrollTop += top - view.top - 16;
+    return false;
+  }
+  // Changes that load below a message the reader sees must not scroll it away.
+  return follows && !(hasNewChange && !isNew && isVisible);
 }
 
 export function ActivityView(props: ActivityViewProps) {
@@ -100,8 +114,8 @@ export function ActivityView(props: ActivityViewProps) {
   const [showJump, setShowJump] = useState(false);
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
-  const endedWithChanges = useRef(false);
-  const sentHere = useRef(false);
+  const lastSent = useRef<string | undefined>(undefined);
+  const lastChange = useRef<string | undefined>(undefined);
   const focus = useRef(props.focus);
   const feed = activityFeed(items, props.sessionActions, !!queryThread);
   const sent = props.sentKey ? items.find((item) => item.sendKey === props.sentKey) : undefined;
@@ -110,26 +124,29 @@ export function ActivityView(props: ActivityViewProps) {
   const last = feed.at(-1);
   // A reply can go to an earlier thread, and Planner changes can follow the last one.
   const endsFeed = !!sent && !!last && "turns" in last && last.turns.includes(sent);
-  const endsWithChanges = !!last && "actions" in last;
+  const changeId = last && "actions" in last ? last.actions.at(-1)?.id : undefined;
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
       lastThread.current = queryThread;
       followsTail.current = true;
-      sentHere.current = false;
+      lastSent.current = undefined;
     }
     const node = viewport.current;
     const body = content.current;
     if (loading || !node || !body) return;
-    if (sentKey && sentId && sentKey !== lastSeen.current) {
-      lastSeen.current = sentKey;
-      sentHere.current = true;
-      if (endsFeed) followsTail.current = true;
-      else if (revealSent(node, sentId, footer.current?.offsetHeight ?? 0)) followsTail.current = false;
-    } else if (sentHere.current && endsWithChanges && !endedWithChanges.current) {
-      // Changes that load below a sent message must not scroll it away.
-      followsTail.current = false;
+    if (sentId) lastSent.current = sentId;
+    if (lastSent.current) {
+      const message = {
+        id: lastSent.current,
+        isNew: !!sentKey && sentKey !== lastSeen.current,
+        endsFeed,
+        hasNewChange: !!changeId && changeId !== lastChange.current,
+        footerHeight: footer.current?.offsetHeight ?? 0,
+      };
+      followsTail.current = keepSentInView(node, message, followsTail.current);
     }
-    endedWithChanges.current = endsWithChanges;
+    lastSeen.current = sentKey ?? lastSeen.current;
+    lastChange.current = changeId;
     const follow = () => {
       if (!node.clientHeight) return;
       setFooterHeight(footer.current?.offsetHeight ?? 0);
@@ -154,7 +171,7 @@ export function ActivityView(props: ActivityViewProps) {
     if (footer.current) observer.observe(footer.current);
     observer.observe(body);
     return () => observer.disconnect();
-  }, [queryThread, loading, sentKey, sentId, endsFeed, endsWithChanges]);
+  }, [queryThread, loading, sentKey, sentId, endsFeed, changeId]);
   const jump = t("agents.jumpLatest", "Scroll to latest");
   return (
     <Activity.Root h="100dvh" minH="0" gap="0" position="relative">

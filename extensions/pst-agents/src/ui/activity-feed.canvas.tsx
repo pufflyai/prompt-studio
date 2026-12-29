@@ -39,17 +39,20 @@ const changes = Array.from({ length: 40 }, (_, index) => ({
 export const ReplyAboveChanges = () => <Feed />;
 
 /** The Planner changes load a second after you reply. Your message stays where it is. */
-export const ChangesAfterReply = () => <Feed loadLater />;
+export const ChangesAfterReply = () => <Feed loaded={0} />;
 
-function Feed({ loadLater = false }: { loadLater?: boolean }) {
-  const [loaded, setLoaded] = useState(!loadLater);
+/** The same when the list already ends with a change. */
+export const MoreChangesAfterReply = () => <Feed loaded={1} />;
+
+function Feed({ loaded: initial = changes.length }: { loaded?: number }) {
+  const [loaded, setLoaded] = useState(initial);
   const [items, setItems] = useState(saved);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [thread, setThread] = useState<string>();
   const [sentKey, setSentKey] = useState<string>();
   return (
     <>
-      {loadLater && (
+      {initial < changes.length && (
         <Button position="fixed" top="sm" right="md" zIndex="3" size="xs" onClick={() => setThread("tickets")}>
           Open a conversation
         </Button>
@@ -60,7 +63,7 @@ function Feed({ loadLater = false }: { loadLater?: boolean }) {
         name="Supervisor"
         items={thread ? items.filter((item) => item.threadId === thread) : items}
         queryThread={thread}
-        sessionActions={loaded && !thread ? changes : []}
+        sessionActions={thread ? [] : changes.slice(0, loaded)}
         sentKey={sentKey}
         upcoming={[]}
         drafts={drafts}
@@ -76,7 +79,7 @@ function Feed({ loadLater = false }: { loadLater?: boolean }) {
           setSentKey(id);
           // A delivered message is saved without the key it was sent with.
           setTimeout(() => setItems((current) => current.map((item) => ({ ...item, sendKey: undefined }))), 500);
-          setTimeout(() => setLoaded(true), 1000);
+          setTimeout(() => setLoaded(changes.length), 1000);
         }}
         onCancelUpcoming={() => undefined}
         onThread={setThread}
