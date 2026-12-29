@@ -217,6 +217,43 @@ test("a move that Cloud finishes later can be cancelled and does not come back",
   await expect(moving).toHaveCount(0);
 });
 
+test("a move that Cloud no longer cancels stays visible until the project has arrived", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.teams = [{ accountId: "studio", name: "Studio", role: "owner" }];
+  cloud.state.slowMoves = true;
+  const id = await cloud.openProject("Late change of mind");
+  cloud.state.places[id] = "you";
+  await cloud.changed(id);
+  const widget = await openCloudWidget(page);
+  const place = widget.getByRole("button", { name: placeMenu });
+  const choose = async (name: string) => {
+    await place.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  const staysMoving = async () => {
+    await expect(widget.getByRole("alert")).toContainText("still moving");
+    await expect(widget.getByText("Moving to Studio")).toBeVisible();
+    await expect(cloudItem(page)).toHaveText("Sync needs attention");
+    await widget.getByRole("alert").getByRole("button").click();
+    await expect(widget.getByRole("alert")).toHaveCount(0);
+    await expect(widget.getByText("Moving to Studio")).toBeVisible();
+    await expect(cloudItem(page)).toHaveText("Syncing");
+  };
+  await choose("Studio");
+  await expect(widget.getByText("Moving to Studio")).toBeVisible();
+  cloud.state.refuseMoves = "This project is still moving to another place";
+  await choose("All your devices");
+  await staysMoving();
+  await choose("Only this device");
+  await page.getByRole("dialog").getByRole("button", { name: "Make local", exact: true }).click();
+  await staysMoving();
+
+  cloud.state.places[id] = "studio";
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Synced · Studio");
+  await expect(widget.getByText("Moving to Studio")).toHaveCount(0);
+});
+
 test("a member sees the team of a project but cannot take it out", async ({ page, request }) => {
   const cloud = await pretendCloud(page, request, { signedIn: true });
   cloud.state.teams = [{ accountId: "guests", name: "Guests", role: "member" }];
