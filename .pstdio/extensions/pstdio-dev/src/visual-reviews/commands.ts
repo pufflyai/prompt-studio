@@ -1,5 +1,6 @@
 import { defineCommand, type ExtensionContextBase, params } from "@pstdio/sdk/extensions";
 import { reviewsChanged } from "./events";
+import { readPreview } from "./preview";
 import { catalog, decisionFor, imagePath, manifest, screenshot } from "./reviews";
 import type { Decision, Review } from "./types";
 
@@ -21,14 +22,46 @@ export const reviewCommands = {
       if (!rows.length) return [];
       const { records } = ctx.storage.scope({ type: "project" });
       const saved = await records.readMany(rows.map((row) => records.id(key(row.fingerprint))));
-      return rows.map((row, index) => {
+      return rows.map(({ preview, ...row }, index) => {
         const record = saved[index]!;
         return {
           ...row,
+          previewExpiresAt: preview?.expiresAt,
           revision: record.revision,
           decision: record.exists && !record.deleted ? (record.value as Decision) : null,
         };
       });
+    },
+  }),
+  "visual-reviews.sync": defineCommand({
+    id: "visual-reviews.sync",
+    title: "Verify a visual handoff and refresh open galleries",
+    cli: true,
+    params: { pr: params.number({ required: true }) },
+    async run(ctx, { pr }) {
+      const row = (await gallery(ctx)).find((item) => item.pr === pr);
+      if (!row) throw new Error("No review for this PR. Check the project and publish its screenshots first.");
+      await ctx.events.emit(reviewsChanged, {});
+      return {
+        pr,
+        source: row.source,
+        screenshots: row.images.length,
+        fingerprint: row.fingerprint,
+        previewExpiresAt: row.preview?.expiresAt,
+      };
+    },
+  }),
+  "visual-reviews.open-preview": defineCommand({
+    id: "visual-reviews.open-preview",
+    title: "Open live preview",
+    params: { fingerprint: params.text({ required: true }) },
+    async run(ctx, { fingerprint }) {
+      const { activeManagerOrigin, managerOrigin } = await ctx.account.deployment();
+      const row = (await gallery(ctx)).find((item) => item.fingerprint === fingerprint);
+      const preview = readPreview(row?.preview, activeManagerOrigin ?? managerOrigin);
+      if (!preview || Date.parse(preview.expiresAt) <= Date.now())
+        throw new Error("This preview is unavailable. Reopen Visual reviews for the latest screenshots.");
+      ctx.navigation.open({ kind: "href", href: preview.url });
     },
   }),
   "visual-reviews.image": defineCommand({

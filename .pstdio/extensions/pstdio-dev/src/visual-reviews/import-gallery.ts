@@ -1,6 +1,5 @@
-import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { catalog, digest, imagePath, manifest, screenshot } from "./reviews";
+import { publish } from "./publish";
+import { catalog, digest, screenshot } from "./reviews";
 import type { Evidence } from "./types";
 
 // The standalone gallery embeds two JSON values. Never execute scripts from the input.
@@ -37,32 +36,6 @@ if (import.meta.main) {
   if (!input) throw new Error("Pass the path to the standalone gallery HTML file.");
   const { rows, files } = parseGallery(await Bun.file(input).text());
   const storage = ".pstdio/extension-storage/pstdio.dev";
-  const target = join(storage, manifest);
-  await mkdir(dirname(target), { recursive: true });
-  // Serialize replacement and cleanup so another import cannot lose an image.
-  const lock = `${target}.import`;
-  try {
-    await mkdir(lock);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    throw new Error(`Another import holds ${lock}. For interrupted imports, see recovery in the Dev README.`);
-  }
-  try {
-    await writeFile(join(lock, "pid"), String(process.pid));
-    const temp = join(lock, "next");
-    // Only publish complete files. Leave the old manifest readable until every new screenshot exists.
-    for (const [hash, data] of files) {
-      await writeFile(temp, data);
-      await rename(temp, join(storage, imagePath(hash)));
-    }
-    await writeFile(temp, JSON.stringify(rows));
-    await rename(temp, target);
-    for (const name of await readdir(dirname(target))) {
-      const hash = /^([a-f0-9]{64})\.txt$/.exec(name)?.[1];
-      if (hash && !files.has(hash)) await rm(join(storage, imagePath(hash)), { force: true });
-    }
-  } finally {
-    await rm(lock, { recursive: true, force: true });
-  }
+  await publish(storage, files, async () => rows);
   console.log(`Imported ${rows.length} reviews and ${files.size} screenshots.`);
 }

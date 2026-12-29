@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Gallery } from "./gallery";
 import type { Review, ScreenshotProps } from "./types";
 
-const sample: Review[] = ["Compact toolbar", "Ticket details"].map((title, i) => ({
+const sample: Review[] = ["Compact toolbar", "Ticket details", "Expired preview"].map((title, i) => ({
   title,
   pr: i + 1,
   source: "Sample build · 8e72f21",
@@ -12,6 +12,7 @@ const sample: Review[] = ["Compact toolbar", "Ticket details"].map((title, i) =>
     { hash: "wide", label: "Wide" },
     { hash: "narrow", label: "Narrow" },
   ],
+  previewExpiresAt: i === 1 ? undefined : new Date(Date.now() + (i ? -1 : 1) * 3600000).toISOString(),
   fingerprint: title,
   revision: "",
   decision: i ? { status: "rejected", comment: "Keep the ticket title visible at the narrow width." } : null,
@@ -46,11 +47,14 @@ const ExampleImage = (props: ScreenshotProps) => {
 
 export default { title: "Dev tools/Visual reviews", fullscreen: true };
 export const ReviewGallery = () => {
+  const [opened, setOpened] = useState("");
   const [reviews, setReviews] = useState(sample);
   return (
     <Box h="100dvh">
+      {opened && <Box role="status">Sample preview opened for {opened}</Box>}
       <Gallery
         reviews={reviews}
+        onPreview={async (review) => setOpened(review.title)}
         saving={false}
         Screenshot={ExampleImage}
         onSave={async (review, decision) =>

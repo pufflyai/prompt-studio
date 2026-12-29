@@ -10,6 +10,7 @@ export type Decision = { status: "approved" } | { status: "rejected"; comment: s
 export const commentLimit = 2000;
 
 export interface Review extends Evidence {
+  previewExpiresAt?: string;
   fingerprint: string;
   revision: string;
   decision: Decision | null;
