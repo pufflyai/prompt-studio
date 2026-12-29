@@ -133,6 +133,9 @@ export const exerciseBoardPeers = async (page: Page, title: string) => {
       await page.mouse.down();
       await page.mouse.move(start.x + 90, start.y + 70, { steps: 5 });
       await expect.poll(async () => (await card.boundingBox())!.x - start.x).toBeGreaterThan(55);
+      // Sam has not moved. Their outline must still move with Alex's local card.
+      const selection = presenter.locator('[data-live-selection="card"]');
+      await expect.poll(async () => (await selection.boundingBox())?.x).toBeCloseTo((await card.boundingBox())!.x, 0);
       await expect(follower.locator('[data-drag-preview="card"]')).toBeVisible();
       await page.evaluate(() => window.dispatchEvent(new Event("fixture-disconnect")));
       await expect(card).toHaveCSS("left", "150px");
@@ -160,6 +163,7 @@ export const exerciseBoardPeers = async (page: Page, title: string) => {
       const out = presenter.getByRole("button", { name: "Zoom out" });
       for (let step = 0; step < 8; step++) await out.click();
       await expect(out).toBeDisabled();
+      await expect(presenter.locator('[data-live-selection="card"]')).toHaveCSS("width", "40px");
       await people.click();
       await presenter.getByRole("button", { name: "Share my view" }).click();
       await other.keyboard.press("Escape");
