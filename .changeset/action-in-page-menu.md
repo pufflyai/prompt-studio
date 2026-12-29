@@ -1,6 +1,5 @@
 ---
 "@pstdio/sdk": patch
-"pst-api-contracts": patch
 "pstdio": patch
 ---
 
