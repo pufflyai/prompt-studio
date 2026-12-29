@@ -152,3 +152,51 @@ test("an interrupted renderer flush leaves the previous permission check in effe
     f.document.destroy();
   }
 });
+
+test("a fresh writable replay clears a read-only refusal without reverting peer edits", async () => {
+  const f = await textEditingSessionFixture();
+  const prior = await f.snapshot();
+  try {
+    f.document.getText("content").insert(0, "peer ");
+    f.emit({
+      type: "snapshot",
+      version: 1,
+      snapshot: { ...(await f.snapshot()), revision: 2, editable: false, accessVersion: 3 },
+    });
+    f.emit({ type: "error", error: { code: "source_read_only", message: "Read only", retryable: false } });
+    f.emit({ type: "snapshot", version: 2, snapshot: { ...prior, accessVersion: 2 } });
+    expect(f.session.getSnapshot().error?.code).toBe("source_read_only");
+    f.emit({ type: "snapshot", version: 3, snapshot: { ...prior, accessVersion: 4 } });
+    expect(f.session.getSnapshot().editable).toBe(true);
+    expect(f.session.getSnapshot().connected).toBe(true);
+    expect(f.session.getSnapshot().error).toBeUndefined();
+    expect(f.session.getSnapshot().text.toString()).toBe("peer source");
+    expect(f.session.createDraft().cancel()).toBe(true);
+  } finally {
+    await f.session.close();
+    f.document.destroy();
+  }
+});
+
+test("a delayed writable acknowledgement does not signal a permission change after revocation", async () => {
+  const f = await textEditingSessionFixture();
+  const contexts: boolean[] = [];
+  const stop = f.session.beforeReceive((context) => {
+    if (context) contexts.push(context.editableChanged);
+  });
+  f.hold(async (reply) => {
+    if (!reply) throw new Error("Missing submit reply");
+    reply.accessVersion = 2;
+    f.emit({ type: "snapshot", version: 1, snapshot: { ...reply, editable: false, accessVersion: 3 } });
+  });
+  try {
+    f.session.transact((text) => text.insert(0, "local "));
+    await f.session.flush();
+    expect(f.session.getSnapshot().editable).toBe(false);
+    expect(contexts).toEqual([true, false, false]);
+  } finally {
+    stop();
+    await f.session.close();
+    f.document.destroy();
+  }
+});

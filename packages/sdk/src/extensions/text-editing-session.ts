@@ -21,11 +21,13 @@ import { createTextEditingReplica, createTextReceiveHandlers } from "./text-edit
 import { createTextEditingOperations, createTextEditingPump } from "./text-editing-transport";
 import type { TextEditingSession, TextEditingSnapshot } from "./text-editing-types";
 
+type TextAccess = Pick<TextWireSnapshot, "editable" | "accessVersion">;
+
 const sessionReplica = (
   snapshot: TextWireSnapshot,
   receive: ReturnType<typeof createTextReceiveHandlers>,
-  editable: () => boolean,
-) => createTextEditingReplica(decodeTextSnapshot(snapshot), receive.run, editable);
+  editableChanged: (snapshot: TextAccess) => boolean,
+) => createTextEditingReplica(decodeTextSnapshot(snapshot), receive.run, editableChanged);
 
 const bufferMemberEvents = (host: GuestHost, memberId: string) => {
   const early: TextEditingEvent[] = [];
@@ -58,14 +60,16 @@ const initialSnapshot = (replica: ReturnType<typeof sessionReplica>, editable: b
 
 // Events and request replies travel independently. Apply text and permission changes in their own order.
 const orderAccessByGrant = (version = 0) => ({
-  resolve(snapshot: TextWireSnapshot, editable: boolean) {
+  resolve<T extends TextAccess>(snapshot: T, editable: boolean) {
     return snapshot.accessVersion !== undefined && snapshot.accessVersion < version
       ? { ...snapshot, editable }
       : snapshot;
   },
   // A renderer can refuse ingress. Advance only after its synchronous drain succeeds.
   accept(snapshot: TextWireSnapshot) {
-    if (snapshot.accessVersion !== undefined) version = Math.max(version, snapshot.accessVersion);
+    if (snapshot.accessVersion === undefined || snapshot.accessVersion <= version) return false;
+    version = snapshot.accessVersion;
+    return true;
   },
 });
 
@@ -92,11 +96,13 @@ export const openTextEditingSession = async (
   input = { grant: opened.grant };
   const generation = opened.snapshot.generation;
   let handle = opened.handle;
-  let replica = sessionReplica(opened.snapshot, receiveHandlers, () => state.editable);
+  let orderedAccess = orderAccessByGrant(opened.snapshot.accessVersion);
+  const editableChanged = (snapshot: TextAccess) =>
+    orderedAccess.resolve(snapshot, state.editable).editable !== state.editable;
+  let replica = sessionReplica(opened.snapshot, receiveHandlers, editableChanged);
   const fences = createTextEditingFences(opened.snapshot.revision);
   const frameTickets: number[] = [];
   let revision = opened.snapshot.revision;
-  let orderedAccess = orderAccessByGrant(opened.snapshot.accessVersion);
   let writing: Promise<void> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let canonicalSeed = opened.snapshot.seedId;
@@ -136,16 +142,19 @@ export const openTextEditingSession = async (
     drive();
   };
   let stopLocal = replica.subscribe(localChanged);
+  const receiveAccess = (snapshot: TextWireSnapshot) => {
+    const changed = snapshot.accessVersion !== undefined && snapshot.editable !== state.editable;
+    if (changed) receiveHandlers.run({ textChanged: false, historyChanged: false, editableChanged: true });
+    const fresh = orderedAccess.accept(snapshot);
+    if (fresh && snapshot.editable && state.error?.code === "source_read_only") {
+      publish({ editable: true, connected: true, error: undefined });
+      if (replica.pending()) drive();
+    } else if (changed) publish({ editable: snapshot.editable });
+  };
   const receive = (incoming: TextWireSnapshot) => {
     if (!generationFence.accept(incoming, failed)) return;
     const snapshot = orderedAccess.resolve(incoming, state.editable);
-    if (snapshot.revision < revision) {
-      const changed = snapshot.accessVersion !== undefined && snapshot.editable !== state.editable;
-      if (changed) receiveHandlers.run({ textChanged: false, historyChanged: false, editableChanged: true });
-      orderedAccess.accept(snapshot);
-      if (changed) publish({ editable: snapshot.editable });
-      return;
-    }
+    if (snapshot.revision < revision) return receiveAccess(snapshot);
     const same = replica.receive(decodeTextSnapshot(snapshot));
     revision = snapshot.revision;
     canonicalSeed = snapshot.seedId;
@@ -161,7 +170,7 @@ export const openTextEditingSession = async (
     canonicalSeed = snapshot.seedId;
     const previous = replica;
     stopLocal();
-    replica = sessionReplica(snapshot, receiveHandlers, () => state.editable);
+    replica = sessionReplica(snapshot, receiveHandlers, editableChanged);
     stopLocal = replica.subscribe(localChanged);
     orderedAccess.accept(snapshot);
     publish({ participants: [], editable: snapshot.editable, error: undefined, connected: true });

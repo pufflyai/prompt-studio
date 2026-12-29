@@ -10,7 +10,7 @@ export const textEditingSessionFixture = async (editable = true, generation?: st
   await seedTextDocument(document, "source");
   const listeners = new Set<(value: unknown) => void>();
   let revision = 1;
-  let hold: (() => Promise<void>) | undefined;
+  let hold: ((reply?: TextWireSnapshot) => Promise<void>) | undefined;
   let presenceReply: Promise<void> | undefined;
   const snapshot = async (): Promise<TextWireSnapshot> => ({
     state: encodeTextBytes(Y.encodeStateAsUpdate(document)),
@@ -52,7 +52,7 @@ export const textEditingSessionFixture = async (editable = true, generation?: st
         revision++;
         beforeAck?.();
         const reply = await snapshot();
-        await hold?.();
+        await hold?.(reply);
         if (loseAck) {
           loseAck = false;
           throw new Error("Connection closed before acknowledgement");
@@ -110,7 +110,7 @@ export const textEditingSessionFixture = async (editable = true, generation?: st
     holdPresence(reply: Promise<void>) {
       presenceReply = reply;
     },
-    hold: (next?: () => Promise<void>) => {
+    hold: (next?: (reply?: TextWireSnapshot) => Promise<void>) => {
       hold = next;
     },
     session: await createTextEditingClient(host).open({ sourceId: "body", params: {} }),
