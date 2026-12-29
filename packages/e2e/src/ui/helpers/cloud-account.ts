@@ -27,6 +27,8 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     places: {} as Record<string, string>,
     cloudOnly: [] as { id: string; name: string; teamId?: string }[],
     refuseMoves: undefined as string | undefined,
+    /** Cloud answers a move before it has finished. The test then sets the place. */
+    slowMoves: false,
     calls: [] as { method: string; path: string; body?: unknown }[],
   };
   const teamAccount = ({ relay = true, ...team }: PretendTeam) => ({ ...team, features: { relay } });
@@ -96,6 +98,7 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
   const projectAnswers: typeof answers = {
     "PUT place": ({ teamAccountId }, url) => {
       if (state.refuseMoves) return Response.json({ error: state.refuseMoves }, { status: 400 });
+      if (state.slowMoves) return { state: "moving" };
       state.places[projectIn(url)] = teamAccountId ?? "you";
       return { state: "moved" };
     },

@@ -138,6 +138,70 @@ test("a move that fails leaves the project where it was and says why", async ({ 
   await expect(widget.getByRole("alert")).toHaveCount(0);
 });
 
+test("a failed move is forgotten when the person dismisses it or the project arrived after all", async ({
+  page,
+  request,
+}) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.teams = [{ accountId: "studio", name: "Studio", role: "owner" }];
+  const id = await cloud.openProject("Lost answer");
+  cloud.state.places[id] = "you";
+  await cloud.changed(id);
+  const widget = await openCloudWidget(page);
+  const place = widget.getByRole("button", { name: placeMenu });
+  const share = async () => {
+    await place.click();
+    await page.getByRole("menuitem", { name: "Studio", exact: true }).click();
+    await expect(cloudItem(page)).toHaveText("Sync needs attention");
+  };
+  cloud.state.refuseMoves = "The request timed out";
+  await share();
+  await widget.getByRole("alert").getByRole("button").click();
+  await expect(widget.getByRole("alert")).toHaveCount(0);
+  await expect(cloudItem(page)).toHaveText("Synced");
+
+  await share();
+  cloud.state.places[id] = "studio";
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Synced · Studio");
+  await expect(widget.getByRole("alert")).toHaveCount(0);
+});
+
+test("a move that Cloud finishes later can be cancelled and does not come back", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.teams = [{ accountId: "studio", name: "Studio", role: "owner" }];
+  cloud.state.slowMoves = true;
+  const id = await cloud.openProject("Slow notes");
+  cloud.state.places[id] = "you";
+  await cloud.changed(id);
+  const widget = await openCloudWidget(page);
+  const place = widget.getByRole("button", { name: placeMenu });
+  const moving = widget.getByText("Moving to Studio");
+  const choose = async (name: string) => {
+    await place.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  await choose("Studio");
+  await expect(moving).toBeVisible();
+  await expect(cloudItem(page)).toHaveText("Syncing");
+  cloud.state.slowMoves = false;
+  await choose("All your devices");
+  await expect(moving).toHaveCount(0);
+  await expect(cloudItem(page)).toHaveText("Synced");
+
+  cloud.state.slowMoves = true;
+  await choose("Studio");
+  await expect(moving).toBeVisible();
+  cloud.state.places[id] = "studio";
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Synced · Studio");
+  // Another device takes the project out of the team.
+  delete cloud.state.places[id];
+  await cloud.changed(id);
+  await expect(cloudItem(page)).toHaveText("Local");
+  await expect(moving).toHaveCount(0);
+});
+
 test("a member sees the team of a project but cannot take it out", async ({ page, request }) => {
   const cloud = await pretendCloud(page, request, { signedIn: true });
   cloud.state.teams = [{ accountId: "guests", name: "Guests", role: "member" }];
