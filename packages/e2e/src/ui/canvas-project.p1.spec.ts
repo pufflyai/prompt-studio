@@ -1,7 +1,16 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { type APIRequestContext, expect, test as playwrightTest } from "@playwright/test";
 import { exerciseBoardPeers } from "../helpers/board-live-peer";
 import { folderProjectInput } from "../helpers/folder-project";
@@ -31,12 +40,17 @@ const test = playwrightTest.extend<{ canvasProject: CanvasProject }>({
 });
 
 const installCanvas = async (request: APIRequestContext, projectId: string, root: string) => {
-  // UI Canvas is optional. Exercise a separately installed copy with the public candidate packages.
-  const sourcePath = await preparePackagedExtensionSource(
-    join(root, ".pstdio", "canvas-fixture"),
-    join(repoRoot, "extensions/canvas"),
-    { install: true, dependencies: "candidate" },
-  );
+  // Only this test needs unreleased Canvas APIs. Stage an independent consumer
+  // so packaged workloads continue to use the published extension dependencies.
+  const consumer = join(root, ".pstdio", "canvas-consumer");
+  cpSync(join(repoRoot, "extensions/canvas"), consumer, {
+    recursive: true,
+    filter: (path) => basename(path) !== "node_modules",
+  });
+  const sourcePath = await preparePackagedExtensionSource(join(root, ".pstdio", "canvas-fixture"), consumer, {
+    install: true,
+    dependencies: "candidate",
+  });
   const enabled = await request.post(`/v1/projects/${projectId}/extensions/installed/canvas/enable`, {
     data: {
       displayName: "UI Canvas",
