@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import type { ResolvedOwnedPlacement } from "../../registries/layout/placement-reconciliation";
 import {
   createWorkbenchPageRegistry,
@@ -25,7 +25,7 @@ const owned = (
   value: {
     widgetId: `renderer-${contributionId}`,
     contributionId,
-    role: region === "main" ? "location" : "sub-panel",
+    role: "sub-panel",
   },
 });
 const page = (id: string, modeId: string): WorkbenchPageContribution => ({
@@ -34,15 +34,10 @@ const page = (id: string, modeId: string): WorkbenchPageContribution => ({
   title: id,
   path: id,
   modeId,
-  main: {
+  view: {
     kind: "view",
-    view: {
-      kind: "view",
-      id: `${id}-view`,
-    },
-    cardinality: "one",
+    id: `${id}-view`,
   },
-  slots: [],
 });
 const activate = (registry: ReturnType<typeof createRegistry>, pageId: string, action = "activateTestPage") => {
   const registered = registry.getPage(pageId);
@@ -61,10 +56,10 @@ const createRegistry = () =>
       owned({ kind: "mode", modeId, placementId: "sessions", instanceKey: "default" }, "side", `${modeId}-sessions`),
     ],
     resolvePagePlacement: (input: WorkbenchPagePlacementInput) => ({
-      widgetId: `renderer-${input.pageId}-${input.slotId}`,
+      widgetId: `renderer-${input.page.id}`,
       contributionId: input.viewId,
       viewId: input.viewId,
-      role: input.role === "primary" ? "location" : "sub-panel",
+      role: "location",
     }),
     resources: {
       normalize: (resource) => ({ ...resource }),
@@ -136,15 +131,10 @@ describe("workbench page runtime", () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "workspace",
-        },
-        cardinality: "one",
+        id: "workspace",
       },
-      slots: [],
     });
     workbench.pageLocations.setProject("project-1");
     await workbench.navigation.openTarget({
@@ -205,15 +195,10 @@ describe("workbench page runtime", () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "workspace",
-        },
-        cardinality: "one",
+        id: "workspace",
       },
-      slots: [],
     });
     workbench.pageLocations.setProject("project-1");
     await workbench.navigation.openTarget({
@@ -249,15 +234,10 @@ describe("workbench page runtime", () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "workspace-files",
-        },
-        cardinality: "one",
+        id: "workspace-files",
       },
-      slots: [],
     });
     workbench.pageLocations.setProject("project-1");
     await workbench.navigation.openTarget({
@@ -265,7 +245,7 @@ describe("workbench page runtime", () => {
       page: pageRef,
       resource: { type: "workspace", id: "workspace-1", label: "Workspace A" },
     });
-    expect(workbench.layout.getLayout().regions.main.widgets[0]?.title).toBe("Workspace A");
+    expect(workbench.pages.getContent()?.title).toBe("Workspace A");
   });
 });
 describe("workbench page runtime placement composition", () => {
@@ -303,16 +283,11 @@ describe("workbench page runtime placement composition", () => {
       title: "Test page",
       path: "test-page",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "page-view",
-        },
-        cardinality: "one",
-        tab: { getSnapshot: () => ({ label: "Page panel" }) },
+        id: "page-view",
       },
-      slots: [],
+      tab: { getSnapshot: () => ({ label: "Page panel" }) },
     });
     getWorkbenchPageRegistryInternals(workbench.pages).activateLocation({
       pageId: "test-page",
@@ -320,8 +295,7 @@ describe("workbench page runtime placement composition", () => {
       location: { page: { extensionId: "pstdio.test", kind: "page", id: "test-page" } },
       action: "testPanelChrome",
     });
-    expect(workbench.layout.getLayout().regions.main.widgets[0]).toMatchObject({
-      contributionId: "workbench.page-placement.test-page.%24main",
+    expect(workbench.pages.getContent()).toMatchObject({
       title: "Page panel",
       tab: { getSnapshot: expect.any(Function) },
     });
@@ -368,11 +342,7 @@ describe("workbench page runtime placement composition", () => {
     activate(registry, "tickets");
     activate(registry, "ticket");
     activate(registry, "sessions");
-    expect(observed).toEqual([
-      ["tickets-view", "project-sessions"],
-      ["ticket-view", "project-sessions"],
-      ["sessions-view", "sessions-sessions"],
-    ]);
+    expect(observed).toEqual([["project-sessions"], ["project-sessions"], ["sessions-sessions"]]);
     expect(events).toEqual([
       "activate:project",
       "enter:project",
@@ -381,7 +351,7 @@ describe("workbench page runtime placement composition", () => {
       "enter:sessions",
     ]);
     expect(workbench.modes.getActiveModeId()).toBe("sessions");
-    expect(workbench.layout.getLayout().activeLocationWidgetId).toBe("renderer-sessions-$main");
+    expect(registry.getContent()?.viewId).toBe("sessions-view");
     unsubscribe();
     runtime.dispose();
   });
@@ -397,9 +367,7 @@ describe("workbench page runtime placement composition", () => {
     expect(registry.store.getState().activePageId).toBe("tickets");
     expect(registry.store.getState().activeModeId).toBe("project");
     expect(workbench.modes.getActiveModeId()).toBe("project");
-    expect(workbench.layout.getLayout().regions.main.widgets.map((placement) => placement.contributionId)).toEqual([
-      "tickets-view",
-    ]);
+    expect(registry.getContent()?.viewId).toBe("tickets-view");
     runtime.dispose();
   });
   test("reapplies active page and mode placements after a persistence scope rotation", () => {
@@ -415,9 +383,7 @@ describe("workbench page runtime placement composition", () => {
     const runtime = connectWorkbenchPageRuntime({ layout: workbench.layout, modes: workbench.modes, registry });
     activate(registry, "tickets");
     workbench.layout.setPersistenceScope("project/one/view/tickets");
-    expect(workbench.layout.getLayout().regions.main.widgets.map((placement) => placement.contributionId)).toEqual([
-      "tickets-view",
-    ]);
+    expect(registry.getContent()?.viewId).toBe("tickets-view");
     expect(workbench.layout.getLayout().regions.side.widgets.map((placement) => placement.contributionId)).toEqual([
       "project-sessions",
     ]);

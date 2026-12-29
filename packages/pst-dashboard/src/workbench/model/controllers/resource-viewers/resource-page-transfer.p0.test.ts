@@ -36,7 +36,7 @@ test("opening a distinct semantic view of an existing resource reaches that rend
     ref: viewerPage("history"),
     path: "history",
     panelView: undefined,
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "history" } },
+    view: { kind: "view", id: "history" },
   });
   await openSide("a");
   await w.navigation.openPage({ page: viewerPage("history"), resource: viewerResource("a") });
@@ -104,8 +104,7 @@ test("a resource-free composer completes into its saved resource after moving", 
     path: "compose",
     modeId: "project",
     parentId: "home",
-    main: { kind: "view", view: { kind: "view", id: "reader" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "reader" },
   });
   await w.navigation.openPage({ page: viewerPage("composer") });
   const source = w.pages.getContent()!;
@@ -182,16 +181,13 @@ for (const missingDefault of [false, true])
       ref: viewerPage("home"),
       path: "home",
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [],
     });
     w.pages.registerPage({
       id: "settings",
       ref: viewerPage("settings"),
       path: "settings",
       modeId: "settings",
-      main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "settings" } },
-      slots: [],
+      view: { kind: "view", id: "settings" },
     });
     w.pageLocations.setProject("project");
     w.pageLocations.navigate({ kind: "page", page: viewerPage("settings") });
@@ -200,97 +196,6 @@ for (const missingDefault of [false, true])
     expect(w.layout.getActivePanel("side")?.viewId).toBe("settings");
     expect(w.pages.getContent()).toBeUndefined();
   });
-
-test("an ordinary page-slot viewer switches to an existing resource in its own panel", async () => {
-  const { w, openSide } = createResourceViewerFixture();
-  const page = w.pages.registerPage({
-    id: "documents",
-    ref: viewerPage("documents"),
-    path: "documents",
-    modeId: "project",
-    main: { kind: "panels" },
-    slots: [
-      {
-        id: "docs",
-        region: "main",
-        movableTo: ["main", "secondary"],
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "record" }],
-            view: { kind: "view", id: "reader" },
-            cardinality: "many",
-          },
-        },
-      },
-    ],
-  });
-  await w.navigation.openPage({ page: viewerPage("documents") });
-  await w.navigation.openPanel({
-    panel: { kind: "page-slot", page: viewerPage("documents"), id: "docs" },
-    resource: viewerResource("a"),
-    open: "pin",
-  });
-  const source = w.layout.getActivePanel("main")!;
-  await openSide("b");
-  w.viewers.change(source.placementIdentity!, {
-    operation: "switch",
-    from: viewerResource("a"),
-    resource: viewerResource("b"),
-  });
-  expect(w.layout.getActivePanel("main")?.resource?.id).toBe("b");
-  expect(w.layout.listPanelInstances("side")).toHaveLength(0);
-  page.dispose();
-});
-
-test("a moved page-slot viewer switches resources after leaving its owning page", async () => {
-  const { w, openMain } = createResourceViewerFixture();
-  w.pages.registerPage({
-    id: "documents",
-    ref: viewerPage("documents"),
-    path: "documents",
-    modeId: "project",
-    main: { kind: "panels" },
-    slots: [
-      {
-        id: "docs",
-        region: "main",
-        item: {
-          kind: "binding",
-          binding: {
-            kinds: [{ kind: "resource-kind", extensionId: "example.readers", id: "record" }],
-            view: { kind: "view", id: "reader" },
-            cardinality: "many",
-          },
-        },
-      },
-    ],
-  });
-  await w.navigation.openPage({ page: viewerPage("documents") });
-  await w.navigation.openPanel({
-    panel: { kind: "page-slot", page: viewerPage("documents"), id: "docs" },
-    resource: viewerResource("a"),
-    open: "pin",
-  });
-  const source = w.layout.getActivePanel("main")!;
-  const change = w.viewers.capture(source.placementIdentity!)!;
-  w.movePanel(source.instanceId, "side");
-  await openMain("b");
-  const host = viewerHostKey(w, w.pages.getContent()!.widgetId);
-  expect(change({ operation: "switch", resource: viewerResource("b") })).toBe("changed");
-  expect(w.layout.getActivePanel("side")?.resource?.id).toBe("b");
-  expect(w.pages.getContent()?.resource?.id).not.toBe("b");
-  expect(viewerHostKey(w, w.layout.getActivePanel("side")!.instanceId)).toBe(host);
-  expect(change({ operation: "replace", resource: viewerResource("stale") })).toBe("stale");
-  expect(
-    w.viewers.change(w.layout.getActivePanel("side")!.placementIdentity!, {
-      operation: "switch",
-      from: viewerResource("b"),
-      resource: viewerResource("c"),
-    }),
-  ).toBe("changed");
-  expect(w.layout.getActivePanel("side")?.resource?.id).toBe("c");
-});
 
 test("view menus use their moved owner's page parameters after Main and params change", async () => {
   const { w } = createResourceViewerFixture();

@@ -39,6 +39,49 @@ const recordBase = contributionRecordBase;
 const normalizeRef = <Kind extends ContributionKind>(ext: NormalizedExtension, ref: ContributionRef<Kind>) =>
   normalizeContributionRef(ext, ref);
 
+/** Adds one view. `contribution` is a declared view, or one that the host builds for a page in the old form. */
+export const registerView = (
+  ext: NormalizedExtension,
+  source: LoadedExtensionSource,
+  runtime: Accumulator,
+  index: RegistryIndex,
+  contribution: ViewContribution,
+) => {
+  const base = recordBase(ext, source, "view", contribution.id);
+  const content = readContent(source, runtime, contribution);
+  const live = content?.some((child) => child.kind === "live")
+    ? contribution.content?.find((child) => child.kind === "live")
+    : undefined;
+  const queryHandlerId =
+    live &&
+    registerPrivateHandler({
+      ext,
+      source,
+      runtime,
+      index,
+      rendererId: base.id,
+      rendererLocalId: contribution.id,
+      rendererKind: "tab",
+      operation: "content",
+      handler: live.query,
+    });
+  const record: RuntimeViewRecord = {
+    live: queryHandlerId ? { queryHandlerId, refreshEvents: live?.refreshEvents } : undefined,
+    ...base,
+    contribution: {
+      ...contribution,
+      content,
+      // A live extension can retain and mutate the JSX template after registration.
+      ...(contribution.presentation && { presentation: structuredClone(contribution.presentation) }),
+      ref: normalizeRef(ext, contribution.ref),
+      header: contribution.header ? { view: normalizeRef(ext, contribution.header.view) } : undefined,
+      body: normalizeViewBody({ ...base, ext, source, runtime, index, viewId: base.id, body: contribution.body }),
+    } as RuntimeViewRecord["contribution"],
+  };
+  index.viewIds.set(record.id, record);
+  runtime.views.push(record);
+};
+
 const registerViews = (
   ext: NormalizedExtension,
   source: LoadedExtensionSource,
@@ -52,43 +95,9 @@ const registerViews = (
     kind: "view",
     contributions: contributionArray<ViewContribution>(source.definition.views),
   });
-  for (const contribution of contributions) {
-    const base = recordBase(ext, source, "view", contribution.id);
-    if (!validateDeclaration({ ext, source, runtime, kind: "view", contribution, schema: viewDeclarationSchema }))
-      continue;
-    const content = readContent(source, runtime, contribution);
-    const live = content?.some((child) => child.kind === "live")
-      ? contribution.content?.find((child) => child.kind === "live")
-      : undefined;
-    const queryHandlerId =
-      live &&
-      registerPrivateHandler({
-        ext,
-        source,
-        runtime,
-        index,
-        rendererId: base.id,
-        rendererLocalId: contribution.id,
-        rendererKind: "tab",
-        operation: "content",
-        handler: live.query,
-      });
-    const record: RuntimeViewRecord = {
-      live: queryHandlerId ? { queryHandlerId, refreshEvents: live?.refreshEvents } : undefined,
-      ...base,
-      contribution: {
-        ...contribution,
-        content,
-        // A live extension can retain and mutate the JSX template after registration.
-        ...(contribution.presentation && { presentation: structuredClone(contribution.presentation) }),
-        ref: normalizeRef(ext, contribution.ref),
-        header: contribution.header ? { view: normalizeRef(ext, contribution.header.view) } : undefined,
-        body: normalizeViewBody({ ...base, ext, source, runtime, index, viewId: base.id, body: contribution.body }),
-      } as RuntimeViewRecord["contribution"],
-    };
-    index.viewIds.set(record.id, record);
-    runtime.views.push(record);
-  }
+  for (const contribution of contributions)
+    if (validateDeclaration({ ext, source, runtime, kind: "view", contribution, schema: viewDeclarationSchema }))
+      registerView(ext, source, runtime, index, contribution);
 };
 
 const registerViewMenus = (ext: NormalizedExtension, source: LoadedExtensionSource, runtime: Accumulator) => {

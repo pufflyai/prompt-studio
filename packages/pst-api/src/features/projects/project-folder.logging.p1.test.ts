@@ -31,8 +31,9 @@ afterEach(async () => {
 
 const setupEntries = (projectId: string) =>
   readFileSync(join(root, "logs.jsonl"), "utf8")
-    .trim()
     .split("\n")
+    // The part after the last line break is empty, or a line that is still being written.
+    .slice(0, -1)
     .map((line) => JSON.parse(line) as Record<string, unknown>)
     .filter((entry) => entry.event === "runtime.setup.phase" && entry.project_id === projectId);
 
@@ -48,6 +49,10 @@ test("project logs retain the failed setup step when the workspace records its e
       throw new Error("fixture setup failed");
     },
   );
+  // The logger writes in the background.
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline && !setupEntries(project.id).some(({ state }) => state === "failed"))
+    await Bun.sleep(10);
   expect(setupEntries(project.id)).toContainEqual(
     expect.objectContaining({ phase: "project.extensions", state: "failed" }),
   );

@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import { createDefaultWorkbenchLayout } from "../model";
-import { mainScope } from "../model/controllers/page-runtime/page-main-scope";
 import { createLocalStorageLayoutPersistence } from "./local-storage-layout-persistence";
-import { workbenchStoragePersistenceKey } from "./local-storage-persistence-helpers";
 
 const createStore = () => {
   const values = new Map<string, string>();
@@ -21,58 +19,25 @@ const createStore = () => {
   };
 };
 
-test("canonical page and mode scopes participate in project transforms and the existing resource bound", () => {
-  const storage = createStore();
-  const persistence = createLocalStorageLayoutPersistence({ namespace: "canonical", storage, debounceMs: 0 });
+test("transforming a project's layouts leaves other projects unchanged", () => {
+  const persistence = createLocalStorageLayoutPersistence({
+    namespace: "canonical",
+    storage: createStore(),
+    debounceMs: 0,
+  });
   const layout = createDefaultWorkbenchLayout();
-  const scope = (id?: string) =>
-    mainScope(
-      { projectId: "one", modeId: "edit", pageId: "notes", resource: id ? { type: "note", id } : undefined },
-      undefined,
-    );
-  const aggregate = scope();
-  const mode = 'workbench-mode:["one","edit"]';
-  const other = mainScope({ projectId: "two", modeId: "edit", pageId: "notes" }, undefined);
+  const scope = (project: string, mode: string) => `workbench-mode:${JSON.stringify([project, mode])}`;
   try {
-    persistence.setLayout(layout, aggregate);
-    persistence.setLayout(layout, mode);
-    persistence.setLayout(layout, other);
-    for (let index = 0; index < 51; index++) persistence.setLayout(layout, scope(String(index)));
-    expect(persistence.getLayout(scope("0"))).toBeUndefined();
-    expect(persistence.getLayout(scope("50"))).toEqual(layout);
-    expect(persistence.getLayout(aggregate)).toEqual(layout);
-    expect(persistence.listScopes?.("one")).toHaveLength(52);
+    for (const [project, mode] of [
+      ["one", "edit"],
+      ["one", "review"],
+      ["two", "edit"],
+    ] as const)
+      persistence.setLayout(layout, scope(project, mode));
+    expect(persistence.listScopes?.("one")).toHaveLength(2);
     persistence.transformLayouts?.("one", () => undefined);
     expect(persistence.listScopes?.("one")).toEqual([]);
-    expect(persistence.getLayout(other)).toEqual(layout);
-  } finally {
-    persistence.dispose?.();
-  }
-});
-
-test("canonical resource layouts written before indexing are bounded when the owner next writes", () => {
-  const storage = createStore();
-  const layout = createDefaultWorkbenchLayout();
-  const scope = (index: number) =>
-    mainScope(
-      { projectId: "one", modeId: "edit", pageId: "notes", resource: { type: "note", id: String(index) } },
-      undefined,
-    );
-  for (let index = 0; index < 55; index++)
-    storage.setItem(
-      workbenchStoragePersistenceKey("canonical", "layout", scope(index)),
-      JSON.stringify({ version: 5, layout }),
-    );
-  storage.setItem(
-    workbenchStoragePersistenceKey("canonical", "layout-resource-index", "one"),
-    JSON.stringify({ version: 1, scopes: [] }),
-  );
-  const persistence = createLocalStorageLayoutPersistence({ namespace: "canonical", storage, debounceMs: 0 });
-  try {
-    persistence.setLayout(layout, scope(55));
-    expect(persistence.listScopes?.("one")).toHaveLength(50);
-    expect(persistence.getLayout(scope(0))).toBeUndefined();
-    expect(persistence.getLayout(scope(55))).toEqual(layout);
+    expect(persistence.getLayout(scope("two", "edit"))).toEqual(layout);
   } finally {
     persistence.dispose?.();
   }

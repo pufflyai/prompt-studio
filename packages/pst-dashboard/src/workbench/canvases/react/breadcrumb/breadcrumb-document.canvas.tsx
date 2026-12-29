@@ -22,8 +22,7 @@ const DocumentBreadcrumb = () => {
       title: "Tickets",
       path: "tickets",
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "editor" },
     });
     for (const id of ["ticket", "document"]) {
       w.pages.registerPage({
@@ -35,28 +34,23 @@ const DocumentBreadcrumb = () => {
         parentId: id === "document" ? "ticket" : "tickets",
         resource: { kinds: [{ kind: "resource-kind", id: "ticket" }] },
         ...(id === "document" ? { document: { metadataKey: "document" } } : {}),
-        main: {
-          kind: "view",
-          view: { kind: "view", id: "editor" },
-          cardinality: "one",
-          tab: {
-            getSnapshot: () => ({
-              menu: [
-                {
-                  id: "document",
-                  rows: [
-                    {
-                      id: "controls",
-                      label: "Document controls",
-                      action: { kind: "command", commandId: "edit-document" },
-                    },
-                  ],
-                },
-              ],
-            }),
-          },
+        view: { kind: "view", id: "editor" },
+        tab: {
+          getSnapshot: () => ({
+            menu: [
+              {
+                id: "document",
+                rows: [
+                  {
+                    id: "controls",
+                    label: "Document controls",
+                    action: { kind: "command", commandId: "edit-document" },
+                  },
+                ],
+              },
+            ],
+          }),
         },
-        slots: [],
       });
     }
     w.pageLocations.setProject("story");

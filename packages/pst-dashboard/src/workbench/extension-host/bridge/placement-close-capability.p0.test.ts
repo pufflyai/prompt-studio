@@ -15,13 +15,16 @@ const setup = () => {
     title: "Notes",
     path: "notes",
     modeId: "review",
-    main: { kind: "panels", empty: { kind: "view", id: "notes" } },
-    slots: ["editor", "inspector"].map((id) => ({
+    view: { kind: "view", id: "notes" },
+  });
+  for (const id of ["editor", "inspector"])
+    workbench.modePlacements.registerPlacement({
       id,
+      ref: { kind: "placement", extensionId: "acme.notes", id },
+      modeId: "review",
       region: "side",
       item: { kind: "view", view: { kind: "view", id: "notes" }, presence: "open" },
-    })),
-  });
+    });
   workbench.pageLocations.setProject("project-1");
   workbench.pageLocations.navigate({ kind: "page", page });
   const calling = workbench.layout.getLayout().regions.side.widgets[0]!;
@@ -35,7 +38,7 @@ test("a declared close capability closes only its calling placement and preserve
   const gate = createHostCapabilityGate({ capabilities, declaredCapabilities: ["placement.close"] });
   await gate.call({ method: "placement.close" });
   expect(workbench.layout.getLayout().regions.side.widgets.map((item) => item.placementIdentity)).toEqual([
-    { kind: "page", pageId: "notes", slotId: "inspector", instanceKey: "default" },
+    { kind: "mode", modeId: "review", placementId: "inspector", instanceKey: "default" },
   ]);
   expect(workbench.pages.store.getState().location).toEqual(location);
 });
@@ -50,31 +53,6 @@ test("close requires a declaration and rejects a caller-supplied placement ident
     declared.call({ method: "placement.close", params: { placementId: "inspector" } }),
   ).rejects.toMatchObject({ code: "invalid_params" });
   expect(workbench.pages.store.getState()).toBe(before);
-});
-
-test("webview close keeps the resource page open with empty Main", async () => {
-  const { workbench } = setup();
-  const home = workbench.pages.getPage("notes")!;
-  const resourcePage = { ...home.ref, id: "note" };
-  workbench.pages.registerPage({
-    id: "note",
-    ref: resourcePage,
-    title: "Note",
-    path: "note",
-    modeId: "review",
-    parentId: home.id,
-    resource: { kinds: [{ kind: "resource-kind", id: "note" }] },
-    main: { kind: "view", view: { kind: "view", id: "notes" }, cardinality: "many" },
-    slots: [],
-  });
-  workbench.pageLocations.navigate({ kind: "page", page: resourcePage, resource: { type: "note", id: "one" } });
-  const calling = toPanelInstance(workbench.layout.getLayout().regions.main.widgets[0]!);
-  const capabilities = createWorkbenchWebviewHostCapabilities({ workbench, placement: calling });
-  const gate = createHostCapabilityGate({ capabilities, declaredCapabilities: ["placement.close"] });
-  await gate.call({ method: "placement.close" });
-  expect(workbench.pages.store.getState().location?.page).toEqual(resourcePage);
-  expect(workbench.pages.store.getState().location?.resource?.id).toBe("one");
-  expect(workbench.layout.listPanelInstances("main")).toEqual([]);
 });
 
 test("an extension may close its own host overlay even when user chrome is nonclosable", async () => {

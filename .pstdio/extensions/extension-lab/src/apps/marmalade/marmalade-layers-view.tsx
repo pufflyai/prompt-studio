@@ -1,6 +1,5 @@
-import { l10n, params, type TreeAction as TreeCommand, type TreeNode } from "@pstdio/sdk/extensions";
-import { defineComponentView, renderTreeRow, TreeAction } from "@pstdio/sdk/extensions/components";
-import { treePresentation } from "../../presentations";
+import { defineView, l10n, params, type TreeAction, type TreeNode } from "@pstdio/sdk/extensions";
+import { Tree } from "@pstdio/sdk/extensions/components";
 import type { MarmaladeAction, MarmaladeLayer, MarmaladeState } from "./marmalade.types";
 import { executeMarmalade } from "./marmalade-commands";
 import { marmaladeChanged } from "./marmalade-events";
@@ -19,7 +18,7 @@ const run = (documentId: string, action: MarmaladeAction) => ({
   params: { documentId, action: { ...action } },
 });
 
-const layerActions = (state: MarmaladeState, layer: MarmaladeLayer): TreeCommand[] => [
+const layerActions = (state: MarmaladeState, layer: MarmaladeLayer): TreeAction[] => [
   {
     id: "visibility",
     label: layer.visible ? "Hide" : "Show",
@@ -33,68 +32,68 @@ const layerActions = (state: MarmaladeState, layer: MarmaladeLayer): TreeCommand
     ...run(state.document.id, { type: "lock", id: layer.id, locked: !layer.locked }),
   },
 ];
-const renderLayerMenu = (state: MarmaladeState, layer: MarmaladeLayer) => {
+const layerMenu = (state: MarmaladeState, layer: MarmaladeLayer): TreeAction[] => {
   const documentId = state.document.id;
   const selected = state.selectedIds.includes(layer.id);
   const several = selected && state.selectedIds.length > 1;
   // A row inside the selection acts for all of it, as on the canvas.
   const ids = several ? state.selectedIds : [layer.id];
-  const locked = ids.some((id) =>
+  const disabled = ids.some((id) =>
     marmaladeLocked(state, state.document.layers.find((item) => item.id === id) ?? layer),
   );
-  return renderTreeRow(
-    <>
-      <TreeAction
-        id="rename"
-        label="Rename"
-        icon="pencil"
-        command={renameMarmaladeLayer.ref}
-        params={{ documentId, id: layer.id }}
-        input={{ name: params.text({ required: true, label: "Layer name", defaultValue: layer.name }) }}
-        inputPresentation={{ kind: "inline", field: "name", placement: "replace" }}
-        disabled={locked}
-      />
-      <TreeAction
-        id="selection"
-        label={selected ? "Remove from selection" : "Add to selection"}
-        icon={selected ? "square-minus" : "square-plus"}
-        {...run(documentId, {
-          type: "select",
-          ids: selected ? state.selectedIds.filter((id) => id !== layer.id) : [...state.selectedIds, layer.id],
-        })}
-      />
-      <TreeAction
-        id="duplicate"
-        label={several ? `Duplicate ${ids.length} layers` : "Duplicate"}
-        icon="copy"
-        disabled={locked}
-        {...run(documentId, { type: "duplicate", ids })}
-      />
-      <TreeAction
-        id="group"
-        label={several ? `Group ${ids.length} layers` : "Group"}
-        icon="folder-plus"
-        disabled={locked}
-        {...run(documentId, { type: "group", ids })}
-      />
-      {layer.kind === "group" && !several ? (
-        <TreeAction
-          id="ungroup"
-          label="Ungroup"
-          icon="folder-minus"
-          disabled={locked}
-          {...run(documentId, { type: "ungroup", ids })}
-        />
-      ) : null}
-      <TreeAction
-        id="delete"
-        label={several ? `Delete ${ids.length} layers` : "Delete"}
-        icon="trash-2"
-        disabled={locked}
-        {...run(documentId, { type: "delete", ids })}
-      />
-    </>,
-  );
+  return [
+    {
+      id: "rename",
+      label: "Rename",
+      icon: "pencil",
+      command: renameMarmaladeLayer.ref,
+      params: { documentId, id: layer.id },
+      input: { name: params.text({ required: true, label: "Layer name", defaultValue: layer.name }) },
+      inputPresentation: { kind: "inline", field: "name", placement: "replace" },
+      disabled,
+    },
+    {
+      id: "selection",
+      label: selected ? "Remove from selection" : "Add to selection",
+      icon: selected ? "square-minus" : "square-plus",
+      ...run(documentId, {
+        type: "select",
+        ids: selected ? state.selectedIds.filter((id) => id !== layer.id) : [...state.selectedIds, layer.id],
+      }),
+    },
+    {
+      id: "duplicate",
+      label: several ? `Duplicate ${ids.length} layers` : "Duplicate",
+      icon: "copy",
+      disabled,
+      ...run(documentId, { type: "duplicate", ids }),
+    },
+    {
+      id: "group",
+      label: several ? `Group ${ids.length} layers` : "Group",
+      icon: "folder-plus",
+      disabled,
+      ...run(documentId, { type: "group", ids }),
+    },
+    ...(layer.kind === "group" && !several
+      ? [
+          {
+            id: "ungroup",
+            label: "Ungroup",
+            icon: "folder-minus",
+            disabled,
+            ...run(documentId, { type: "ungroup", ids }),
+          },
+        ]
+      : []),
+    {
+      id: "delete",
+      label: several ? `Delete ${ids.length} layers` : "Delete",
+      icon: "trash-2",
+      disabled,
+      ...run(documentId, { type: "delete", ids }),
+    },
+  ];
 };
 
 const layerNode = (state: MarmaladeState, layer: MarmaladeLayer): TreeNode => {
@@ -119,7 +118,7 @@ const layerNode = (state: MarmaladeState, layer: MarmaladeLayer): TreeNode => {
       target: run(state.document.id, { type: "select", ids: [layer.id] }),
     },
     actions: layerActions(state, layer),
-    ...renderLayerMenu(state, layer),
+    contextMenuActions: layerMenu(state, layer),
     ...(layer.kind === "group" && {
       // A click on a row that can fold also folds it, and here a click selects. So groups stay open.
       collapsible: false,
@@ -130,7 +129,7 @@ const layerNode = (state: MarmaladeState, layer: MarmaladeLayer): TreeNode => {
   };
 };
 
-const sectionActions = (state: MarmaladeState): TreeCommand[] => {
+const sectionActions = (state: MarmaladeState): TreeAction[] => {
   const roots = selectedRoots(state);
   const locked = roots.some((layer) => marmaladeLocked(state, layer));
   const { id: documentId, width, height } = state.document;
@@ -156,37 +155,43 @@ const sectionActions = (state: MarmaladeState): TreeCommand[] => {
   ];
 };
 
-export const marmaladeLayersView = defineComponentView({
+export const marmaladeLayersView = defineView({
   id: "marmalade-layers",
   title: l10n("views.marmaladeLayers", "Layers"),
-  presentation: treePresentation,
-  source: {
-    refreshEvents: [marmaladeChanged],
-    body: (ctx, { renderer }) =>
-      inMarmaladeOrder(ctx.projectId, async () => {
-        const { state } = await readMarmaladeDocument(ctx.storage, marmaladeDocumentId(renderer.resource));
-        return [
-          {
-            id: "layers",
-            label: state.document.title,
-            collapsible: false,
-            actions: sectionActions(state),
-            emptyState: {
-              title: "Nothing here yet",
-              description: "Draw on the canvas to add one.",
-              icon: "layers",
-            },
-            nodes: state.document.layers.filter((layer) => !layer.parentId).map((layer) => layerNode(state, layer)),
-          },
-        ];
-      }),
-    onMove: (ctx, { renderer, source, target, position }) =>
-      inMarmaladeOrder(ctx.projectId, async () => {
-        await mutateMarmalade(ctx, {
-          documentId: marmaladeDocumentId(renderer.resource),
-          action: { type: "reorder", source: source.id, target: target?.id, position },
-          operationId: ctx.storage.ids.create(),
-        });
-      }),
+  body: {
+    kind: "composed",
+    render: () => (
+      <Tree
+        refreshEvents={[marmaladeChanged]}
+        body={(ctx, { renderer }) =>
+          inMarmaladeOrder(ctx.projectId, async () => {
+            const { state } = await readMarmaladeDocument(ctx.storage, marmaladeDocumentId(renderer.resource));
+            return [
+              {
+                id: "layers",
+                label: state.document.title,
+                collapsible: false,
+                actions: sectionActions(state),
+                emptyState: {
+                  title: "Nothing here yet",
+                  description: "Draw on the canvas to add one.",
+                  icon: "layers",
+                },
+                nodes: state.document.layers.filter((layer) => !layer.parentId).map((layer) => layerNode(state, layer)),
+              },
+            ];
+          })
+        }
+        onMove={(ctx, { renderer, source, target, position }) =>
+          inMarmaladeOrder(ctx.projectId, async () => {
+            await mutateMarmalade(ctx, {
+              documentId: marmaladeDocumentId(renderer.resource),
+              action: { type: "reorder", source: source.id, target: target?.id, position },
+              operationId: ctx.storage.ids.create(),
+            });
+          })
+        }
+      />
+    ),
   },
 });

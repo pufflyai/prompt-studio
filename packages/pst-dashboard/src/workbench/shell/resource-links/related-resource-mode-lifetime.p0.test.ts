@@ -21,8 +21,7 @@ const create = (otherHasPanels = false, scoped = true) => {
     ref: { kind: "page", extensionId: "example", id: "other" },
     modeId: "other",
     path: "other",
-    main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "document" },
   });
   const switchMode = () =>
     s.workbench.pageLocations.navigate({

@@ -4,6 +4,7 @@ import type {
   ContributionKind,
   ContributionRef,
   NavigationTarget,
+  PlacementRef,
   RendererEventReference,
 } from "@pstdio/sdk/extensions";
 import { resolveEventReferenceId } from "pst-api-contracts";
@@ -54,10 +55,7 @@ export function normalizeTarget(target: NavigationTarget, extensionId: string): 
   if (target.kind === "panel") {
     return {
       ...target,
-      panel:
-        target.panel.kind === "page-slot"
-          ? { ...target.panel, page: normalizedRef(target.panel.page, extensionId) }
-          : normalizedRef(target.panel, extensionId),
+      panel: normalizedRef(target.panel as PlacementRef, extensionId),
     } as MetadataNavigationTarget;
   }
   if (target.kind === "command") {

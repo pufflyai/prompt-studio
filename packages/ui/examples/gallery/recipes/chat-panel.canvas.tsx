@@ -8,6 +8,7 @@ import { ChatPanelLinksExamples } from "./chat/chat-panel-links";
 import { ChatPanelLongActivityExamples } from "./chat/chat-panel-long-activity";
 import { ChatPanelMeasurementExamples } from "./chat/chat-panel-measurement";
 import { ChatPanelPerformanceExamples } from "./chat/chat-panel-performance";
+import { ChatPanelQuoteExamples } from "./chat/chat-panel-quote";
 import { ChatPanelRenderingExamples } from "./chat/chat-panel-rendering";
 import { ChatPanelResizeExamples } from "./chat/chat-panel-resize";
 import { ChatPanelStreamingReadyExamples } from "./chat/chat-panel-streaming-ready";
@@ -55,6 +56,12 @@ export const LongActivity = {
 
 export const Measurement = {
   render: () => <Gallery title="Measurement" example={ChatPanelMeasurementExamples} />,
+} satisfies CanvasFrame;
+
+export const Quote = {
+  description: "Select text in a message and choose Quote to add it to the draft.",
+  fullscreen: true,
+  render: () => <Gallery fullscreen example={ChatPanelQuoteExamples} />,
 } satisfies CanvasFrame;
 
 export const Rendering = {

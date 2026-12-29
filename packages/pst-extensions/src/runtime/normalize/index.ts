@@ -20,6 +20,7 @@ import { validatePageNavigationTargets } from "./page-target-validation";
 import { validatePageDefinitions } from "./page-validation";
 import { registerPages } from "./pages";
 import { validateParamOptions } from "./param-options";
+import { provideSide } from "./placements";
 import { registerProviders } from "./providers";
 import { normalizeResourceActions } from "./resource-actions";
 import { validateResourcePrefixes } from "./resource-prefixes";
@@ -136,6 +137,7 @@ export const normalizeExtensionSources = (
   }
 
   normalizeTemplateParamIdentities(runtime);
+  provideSide(runtime, index);
   validateParamOptions(runtime, options.isolatedSource);
   validateSettingOptions(runtime);
   validateCompositionRelationships(runtime);

@@ -1,9 +1,9 @@
 import {
+  type DefinedView,
   defineExtension,
   defineKeybinding,
   type NavigationItemContribution,
   type PageContribution,
-  type ViewContribution,
 } from "@pstdio/sdk/extensions";
 import { marmaladeCommands } from "./src/apps/marmalade/marmalade-commands";
 import boombox from "./src/examples/boombox";
@@ -32,10 +32,16 @@ export default defineExtension({
     ...remix.commands,
   ],
   modes: [...examples.flatMap((example) => example.modes), ...remix.modes],
-  placements: [...scribble.placements, ...boombox.placements, ...kiln.placements],
+  placements: [
+    ...scribble.placements,
+    ...zipline.placements,
+    ...pigeon.placements,
+    ...boombox.placements,
+    ...kiln.placements,
+  ],
   themes: examples.flatMap((example) => example.themes),
   resourceKinds: examples.flatMap((example) => example.resourceKinds),
-  views: [...examples.flatMap<ViewContribution>((example) => example.views), ...remix.views],
+  views: [...examples.flatMap<DefinedView>((example) => example.views), ...remix.views],
   pages: [...examples.flatMap<PageContribution>((example) => example.pages), ...remix.pages],
   keybindings: [
     ...marmalade.keybindings,

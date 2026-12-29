@@ -46,25 +46,11 @@ export const registerWorkspaceProviderViews = (workbench: WorkbenchCore) => {
             resource: { kinds: [{ kind: "resource-kind" as const, id: "workspace" }] },
           }),
       ...(page === workspacePages.list ? {} : { document: { metadataKey: "workspaceFilePath" } }),
-      main:
-        page === workspacePages.workspace
-          ? { kind: "panels", landing: "files", empty: workspaceViews.summary }
-          : {
-              kind: "view",
-              view:
-                { workspaces: workspaceViews.list, history: workspaceViews.history, overview: workspaceViews.summary }[
-                  page.id
-                ] ?? workspaceViews.file,
-              cardinality: "one",
-              presentation: page === workspacePages.list ? "tabs" : "page",
-            },
-      slots:
-        page === workspacePages.workspace
-          ? [
-              { id: "files", region: "main", item: { kind: "view", view: workspaceViews.file, presence: "open" } },
-              { id: "changes", region: "main", item: { kind: "view", view: workspaceViews.changes, presence: "open" } },
-            ]
-          : [],
+      view:
+        { workspaces: workspaceViews.list, history: workspaceViews.history, overview: workspaceViews.summary }[
+          page.id
+        ] ?? workspaceViews.file,
+      ...(page === workspacePages.workspace ? { empty: workspaceViews.summary } : {}),
     }),
   );
   return [...views, ...pages];

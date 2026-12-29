@@ -7,15 +7,19 @@ import { issueResource } from "./zipline-refs";
 
 const optionsOf = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
 
+/** What a person fills in to add an issue. The column it is added to supplies the status. */
+export const newIssueFields = {
+  title: params.text({ required: true, label: l10n("zipline.issueTitle", "Title") }),
+  summary: params.text({ label: l10n("zipline.issueSummary", "Description") }),
+};
 export const createZiplineIssue = defineCommand({
   id: "zipline.issues.create",
   title: l10n("commands.zipline.create", "Create issue"),
   cli: { path: ["zipline", "issues", "create"] },
   params: {
-    title: params.text({ required: true }),
-    summary: params.text(),
+    ...newIssueFields,
     attributes: params.json<Record<string, unknown>>(),
-    status: params.select({ options: optionsOf(ziplineStatuses) }),
+    status: params.select({ options: optionsOf(ziplineStatuses), label: l10n("zipline.issueStatus", "Status") }),
   },
   async run(ctx, input) {
     const title = input.title.trim();

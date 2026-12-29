@@ -13,15 +13,10 @@ const createTools = () => {
     ref: pageRef("start"),
     path: "start",
     modeId: "project",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "start",
-      },
-      cardinality: "one",
+      id: "start",
     },
-    slots: [],
   });
   for (const id of ["ticket", "archive", "workspace"]) {
     const kind = id === "workspace" ? "workspace" : "ticket";
@@ -39,15 +34,10 @@ const createTools = () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: kind,
-        },
-        cardinality: "one",
+        id: kind,
       },
-      slots: [],
     });
   }
   workbench.resources.registerHierarchyProvider({

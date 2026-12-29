@@ -27,7 +27,7 @@ import {
 } from "./devices";
 import { admitsManagedHost } from "./managed-host-admission";
 import { listOutstandingProjectDeletions, readProjectDeletion, startProjectDeletion } from "./project-deletion";
-import { moveProject } from "./project-move";
+import { listUnfinishedMoves, moveProject } from "./project-move";
 import { readProviderIdentity } from "./provider-identity";
 import { DeviceAccessDenied } from "./renewal-errors";
 import { accounts, teams } from "./schema";
@@ -113,9 +113,11 @@ const createProjectMove =
 
 const readAccount = async (transaction: ManagerTransaction, accountId: string, userId: string) => {
   const pausedProjects = await listPausedProjects(transaction, accountId, userId);
+  const projectMoves = await listUnfinishedMoves(transaction, userId);
   return {
     features: await readAccountFeatures(transaction, accountId),
     ...(pausedProjects.length > 0 && { pausedProjects }),
+    ...(projectMoves.length > 0 && { projectMoves }),
   };
 };
 

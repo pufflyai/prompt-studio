@@ -21,14 +21,13 @@ const metadata = (extensionId: string, resourceBacked = false): WorkbenchExtensi
       path: "notes",
       mode: { kind: "mode", extensionId, id: "notes" },
       ...(resourceBacked ? { resource: { kinds: [{ kind: "resource-kind" as const, extensionId, id: "note" }] } } : {}),
-      main: { kind: "panels", empty: { kind: "view", extensionId, id: "reader" } },
-      slots: [
-        {
-          id: "reader",
-          region: "main",
-          item: { kind: "view", view: { kind: "view", extensionId, id: "reader" }, presence: "open" },
-        },
-      ],
+      main: {
+        kind: "view",
+        view: { kind: "view", extensionId, id: "reader" },
+        cardinality: "one",
+        presentation: "page",
+      },
+      slots: [],
     },
   ],
   views: [
@@ -49,12 +48,7 @@ const metadata = (extensionId: string, resourceBacked = false): WorkbenchExtensi
   ],
 });
 
-test.each([
-  { closed: false, resourceBacked: false },
-  { closed: true, resourceBacked: false },
-  { closed: false, resourceBacked: true },
-  { closed: true, resourceBacked: true },
-])("a saved historical location preserves Main panel state: %o", async ({ closed, resourceBacked }) => {
+test.each([false, true])("a saved historical location opens the renamed page (resource=%s)", async (resourceBacked) => {
   const values = new Map<string, string>();
   const storage = {
     getItem: (key: string) => values.get(key) ?? null,
@@ -85,19 +79,13 @@ test.each([
         : {}),
     }).ok,
   ).toBe(true);
-  if (closed) {
-    const panel = first.workbench.layout.getLayout().regions.main.widgets[0]!;
-    expect(first.workbench.pageLocations.closePlacement(panel.placementIdentity!).ok).toBe(true);
-  }
   await first.workbench.dispose();
   first.registration.dispose();
   const second = create("pstdio.notes");
   try {
     expect(second.workbench.pageLocations.boot("project").ok).toBe(true);
     expect(second.workbench.pages.store.getState().activePageId).toBe("pstdio.notes.page.notes");
-    const panels = second.workbench.layout.getLayout().regions.main.widgets;
-    expect(panels).toHaveLength(closed ? 0 : 1);
-    if (!closed) expect(second.workbench.views.getView(panels[0]!.viewId!)).toBeDefined();
+    expect(second.workbench.views.getView(second.workbench.pages.getContent()!.viewId!)).toBeDefined();
   } finally {
     second.registration.dispose();
     await second.workbench.dispose();
@@ -132,7 +120,7 @@ test("historical page links and view IDs resolve to one canonical enabled contri
       }).ok,
     ).toBe(true);
     expect(workbench.pages.store.getState().activePageId).toBe("pstdio.notes.page.notes");
-    expect(workbench.layout.getLayout().regions.main.widgets).toHaveLength(1);
+    expect(workbench.pages.getContent()?.viewId).toBe("pstdio.notes.view.reader");
   } finally {
     registration.dispose();
     await workbench.dispose();

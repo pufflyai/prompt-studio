@@ -96,7 +96,7 @@ export const useTreeViewState = (
   // Browsing another level leaves Main in place. Keep its selection only within its own level.
   const navigation =
     level && scope !== resourceTreeStateScope(workbench, routed.activeLocation)
-      ? { ...routed, activeLocation: level, activeResource: level.resource, activeSlot: undefined }
+      ? { ...routed, activeLocation: level, activeResource: level.resource }
       : routed;
   const stateScope =
     scope ??

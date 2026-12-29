@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { createWorkbench } from "../../workbench-core";
 
-for (const owner of ["page", "mode", "legacy"] as const) {
-  test(`${owner} tabs move across all tab panels independently of Add choices`, () => {
+for (const owner of ["mode", "legacy"] as const) {
+  test(`${owner} tabs move between Side and Secondary independently of Add choices`, () => {
     const workbench = createWorkbench();
     const page = { kind: "page", extensionId: "test", id: "home" } as const;
     const item = { kind: "view", view: { kind: "view", id: "tool" }, presence: "open" } as const;
@@ -27,8 +27,6 @@ for (const owner of ["page", "mode", "legacy"] as const) {
       ref: page,
       path: "",
       modeId: "project",
-      main: { kind: "panels" },
-      slots: owner === "page" ? [{ id: "tool", region: "side", movableTo: ["side"], item }] : [],
     });
     workbench.pageLocations.setProject("project");
     workbench.pageLocations.navigate({ kind: "page", page });
@@ -44,8 +42,8 @@ for (const owner of ["page", "mode", "legacy"] as const) {
     }
     const tab = workbench.layout.getActivePanel("side")!;
     expect(tab).toBeDefined();
-    expect(workbench.getPanelDestinations(tab.instanceId)).toHaveLength(3);
-    for (const region of ["main", "secondary", "side"] as const) {
+    expect(workbench.getPanelDestinations(tab.instanceId)).toEqual(["secondary", "side"]);
+    for (const region of ["secondary", "side"] as const) {
       workbench.movePanel(tab.instanceId, region);
       expect(workbench.layout.getActivePanel(region)?.instanceId).toBe(tab.instanceId);
     }

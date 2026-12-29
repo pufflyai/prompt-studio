@@ -33,8 +33,7 @@ export const AppAndPageHeaders = () => {
       title: "Overview",
       path: "project",
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "overview" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "overview" },
     });
     getWriter("projects")?.truncateAndWrite([{ id: "project", name: "Project" }]);
     workbench.registerModule(createProjectsModule({ initialProjectId: "project" }));

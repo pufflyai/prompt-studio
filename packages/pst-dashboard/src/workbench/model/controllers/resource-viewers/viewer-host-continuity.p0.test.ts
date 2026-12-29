@@ -9,8 +9,7 @@ test("replacement retains the current view while reopening its source creates in
     ref: viewerPage("compose"),
     path: "compose",
     modeId: "project",
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "reader" } },
-    slots: [],
+    view: { kind: "view", id: "reader" },
   });
   await w.navigation.openPage({ page: viewerPage("compose") });
   const source = w.pages.getContent()!;
@@ -45,8 +44,7 @@ for (const preference of [undefined, false, true]) {
       ref: viewerPage("compose"),
       path: "compose",
       modeId: "project",
-      main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "reader" } },
-      slots: [],
+      view: { kind: "view", id: "reader" },
     });
     await w.navigation.openPage({ page: viewerPage("compose") });
     const source = w.layout.listPanelInstances("main-right-menu")[0]!;
@@ -70,8 +68,7 @@ test("a view keeps the open panels it declares when its page moves to a portable
     ref: viewerPage("compose"),
     path: "compose",
     modeId: "project",
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "reader" } },
-    slots: [],
+    view: { kind: "view", id: "reader" },
   });
   await w.navigation.openPage({ page: viewerPage("compose") });
   const source = w.pages.getContent()!.widgetId;
