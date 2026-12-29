@@ -25,5 +25,5 @@ Open the resource on both devices, substituting the project ID for both occurren
 
 1. Choose **Join live → Join live view** in both windows. For two accounts the count shows **2 here** and a member alias. Two windows on one account show **1 here · 2 views**. Move the pointer across the card at different zoom levels. An arrow at the edge points toward a teammate outside your view.
 2. Share a view. Follow, pan away, return, then follow again and stop sharing. Highlight the card and reopen the other window. The highlight should not replay.
-3. Drop the card and confirm its position on both devices. Disconnect during another drag, reconnect and check that only the previous drop survived.
+3. Drop the card. It should stay at the drop point while Saving is visible. Confirm its saved position on both devices. Disconnect during another drag, reconnect and check that only the previous drop survived.
 4. Leave. Confirm the other person sees the count drop and can still edit.

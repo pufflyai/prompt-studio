@@ -23,6 +23,8 @@ const Board = ({ host }: { host: GuestHost }) => {
   const client = useMemo(() => createWebviewClient<typeof commands>(host), [host]);
   const [saved, accept] = useState<CanvasPoint>();
   const [draft, preview] = useState<CanvasPoint>();
+  const [pending, hold] = useState<CanvasPoint>();
+  const writes = useRef(Promise.resolve());
   const [notice, announce] = useState("");
   const [camera, move] = useState({ x: 0, y: 0, zoom: 1 });
   const gesture = useRef<CanvasPoint | undefined>(undefined);
@@ -115,7 +117,27 @@ const Board = ({ host }: { host: GuestHost }) => {
     (onUpdate) => openResourceLive<BoardState, BoardEvents>(host, { visible: true, onUpdate }),
     [host],
   );
-  const point = draft ?? saved;
+  // End the live preview on release, but keep the card at the drop point while
+  // storage commits. A slower earlier save must not undo the next drag.
+  const drop = (position: CanvasPoint) => {
+    board.cancelDrag();
+    hold(position);
+    announce("Saving");
+    const write = writes.current.then(() => client.commands.save(position));
+    writes.current = write
+      .then(
+        () => {
+          accept(position);
+          if (writes.current === completion) announce("Saved");
+        },
+        () => {
+          if (writes.current === completion) announce("Save refused");
+        },
+      )
+      .finally(() => hold((value) => (value === position ? undefined : value)));
+    const completion = writes.current;
+  };
+  const point = draft ?? pending ?? saved;
   return (
     <Canvas
       ref={viewport}
@@ -138,6 +160,7 @@ const Board = ({ host }: { host: GuestHost }) => {
           transformOrigin="top left"
           transform={`scale(${camera.zoom})`}
           touchAction="none"
+          transition="none"
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -149,14 +172,10 @@ const Board = ({ host }: { host: GuestHost }) => {
           }}
           onPointerCancel={board.cancelDrag}
           onLostPointerCapture={board.cancelDrag}
-          onPointerUp={() => {
-            if (!gesture.current || !draft) return;
-            board.cancelDrag();
-            announce("Saving");
-            void client.commands.save(draft).then(
-              () => announce("Saved"),
-              () => announce("Save refused"),
-            );
+          onPointerUp={(event) => {
+            const start = gesture.current;
+            if (!start || !draft) return;
+            drop({ x: (event.clientX - start.x) / camera.zoom, y: (event.clientY - start.y) / camera.zoom });
           }}
         >
           Review card

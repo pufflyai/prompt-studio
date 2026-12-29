@@ -10,6 +10,14 @@ export const sample = (motion: Motion, time: number) =>
     ? interpolateBoard(motion.from, motion.to, Math.max(0, time - motion.start) / motion.duration)
     : motion.to;
 
+// A burst can contain several samples. Decay the observed gap by elapsed
+// time, not packet count. Forget old cadence when a new gesture starts.
+const cadence = (previous: Motion | undefined, now: number) => {
+  if (!previous) return 48;
+  const gap = now - previous.start;
+  return gap > 500 ? 48 : Math.max(gap, previous.interval - gap / 3);
+};
+
 export const retarget = (people: People, tracks: Map<string, Motion>, now: number) => {
   const active = new Map<string, Motion>();
   for (const person of people) {
@@ -20,15 +28,13 @@ export const retarget = (people: People, tracks: Map<string, Motion>, now: numbe
         active.set(viewId, previous);
         continue;
       }
-      // Two packets can arrive together after a delay. Keep the slower of the two
-      // recent intervals plus one frame of slack, then adapt back to local cadence.
-      const interval = previous ? now - previous.start : 0;
+      const interval = cadence(previous, now);
       active.set(viewId, {
         from: previous ? sample(previous, now) : state,
         to: state,
         start: now,
         interval,
-        duration: previous ? Math.min(180, Math.max(24, interval, previous.interval) + 12) : 0,
+        duration: previous ? Math.min(320, Math.max(32, interval) + 16) : 0,
       });
     }
   }
