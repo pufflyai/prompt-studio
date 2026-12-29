@@ -28,12 +28,8 @@ const sourceGrant = async (
   if (!connection.extensionId) throw textFailure("grant_invalid", "This caller needs a selected source grant");
   return grantTextSource(deps, connection, { extensionId: connection.extensionId, textDocument: request.input });
 };
-const requireRecoveryAccess = (
-  request: Extract<TextEditingRequest, { operation: "open" }>,
-  grant: TextGrant,
-  editable: boolean,
-) => {
-  if ((request.sourceState || request.pendingUpdate) && (!grant.editable || !editable))
+const requireRecoveryAccess = (request: Extract<TextEditingRequest, { operation: "open" }>, editable: boolean) => {
+  if ((request.sourceState || request.pendingUpdate) && !editable)
     throw textFailure("source_read_only", "The text source is read only");
 };
 const requireCurrentMember = (connection: TextConnection, member: TextMember) => {
@@ -73,6 +69,7 @@ const currentRoom = async (
   connection: TextConnection,
   member: TextMember,
   request: OpenRequest,
+  access: Awaited<ReturnType<typeof validateTextGrant>>,
 ) => {
   if (!member.room || request.sourceState || request.pendingUpdate) return;
   const snapshot = await deps.documents.snapshot(roomAddress(connection, member));
@@ -82,7 +79,7 @@ const currentRoom = async (
       sourceIdentity: textSourceIdentity(connection, member.grant!),
       handle: member.handle,
       grant: { token: member.grant!.token },
-      snapshot: wireTextSnapshot(member, snapshot),
+      snapshot: wireTextSnapshot(member, snapshot, access),
     };
 };
 const reopen = async (
@@ -94,6 +91,7 @@ const reopen = async (
 ) => {
   requireCurrentMember(connection, member);
   const previous = member.room;
+  const access = { accessVersion: ++grant.accessVersion, editable: grant.editable };
   const joined = await deps.documents.open({
     ...grant.target,
     projectId: connection.projectId,
@@ -123,7 +121,7 @@ const reopen = async (
     sourceIdentity: textSourceIdentity(connection, grant),
     handle: member.handle,
     grant: { token: grant.token },
-    snapshot: wireTextSnapshot(member, joined),
+    snapshot: wireTextSnapshot(member, joined, access),
   };
 };
 export const openTextMember = (
@@ -146,7 +144,7 @@ export const openTextMember = (
       requireTextGrant(connection, grant);
       return reopen(deps, connection, member, grant, request);
     }
-    const loaded = await validateTextGrant(deps, connection, grant);
+    const access = await validateTextGrant(deps, connection, grant);
     requireCurrentMember(connection, member);
     await validateRecovery(request);
     requireCurrentMember(connection, member);
@@ -156,10 +154,10 @@ export const openTextMember = (
     if (request.pendingUpdate && member.replay?.identity === identity)
       return {
         ...member.replay.result,
-        snapshot: { ...member.replay.result.snapshot, editable: grant.editable && loaded.content.editable !== false },
+        snapshot: { ...member.replay.result.snapshot, ...access },
       };
-    requireRecoveryAccess(request, grant, loaded.content.editable !== false);
-    const current = await currentRoom(deps, connection, member, request);
+    requireRecoveryAccess(request, access.editable);
+    const current = await currentRoom(deps, connection, member, request, access);
     if (current) return current;
     const result = await reopen(deps, connection, member, grant, request);
     if (request.pendingUpdate) member.replay = { identity, result };

@@ -45,6 +45,39 @@ const bufferMemberEvents = (host: GuestHost, memberId: string) => {
   };
 };
 
+const initialSnapshot = (replica: ReturnType<typeof sessionReplica>, editable: boolean) => ({
+  version: 0,
+  historyId: replica.seedId,
+  text: replica.document.getText("content"),
+  editable,
+  closing: false,
+  pending: false,
+  connected: true,
+  participants: [],
+});
+
+// Events and request replies travel independently. Apply text and permission changes in their own order.
+const orderAccessByGrant = (version = 0) => ({
+  resolve(snapshot: TextWireSnapshot, editable: boolean) {
+    return snapshot.accessVersion !== undefined && snapshot.accessVersion < version
+      ? { ...snapshot, editable }
+      : snapshot;
+  },
+  // A renderer can refuse ingress. Advance only after its synchronous drain succeeds.
+  accept(snapshot: TextWireSnapshot) {
+    if (snapshot.accessVersion !== undefined) version = Math.max(version, snapshot.accessVersion);
+  },
+});
+
+const admitSession = async (host: GuestHost, memberId: string, input: TextOpenInput, stop: () => void) => {
+  try {
+    return await host.call("editing.text", { operation: "open", memberId, input });
+  } catch (error) {
+    stop();
+    throw error;
+  }
+};
+
 export const openTextEditingSession = async (
   host: GuestHost,
   input: TextOpenInput,
@@ -55,12 +88,7 @@ export const openTextEditingSession = async (
   const listeners = new Set<() => void>();
   const receiveHandlers = createTextReceiveHandlers();
   const events = bufferMemberEvents(host, memberId);
-  const opened =
-    admitted ??
-    (await host.call("editing.text", { operation: "open", memberId, input }).catch((error) => {
-      events.stop();
-      throw error;
-    }));
+  const opened = admitted ?? (await admitSession(host, memberId, input, events.stop));
   input = { grant: opened.grant };
   const generation = opened.snapshot.generation;
   let handle = opened.handle;
@@ -68,20 +96,12 @@ export const openTextEditingSession = async (
   const fences = createTextEditingFences(opened.snapshot.revision);
   const frameTickets: number[] = [];
   let revision = opened.snapshot.revision;
+  let orderedAccess = orderAccessByGrant(opened.snapshot.accessVersion);
   let writing: Promise<void> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let canonicalSeed = opened.snapshot.seedId;
   const generationFence = createTextGenerationFence(generation);
-  let state: TextEditingSnapshot = {
-    version: 0,
-    historyId: replica.seedId,
-    text: replica.document.getText("content"),
-    editable: opened.snapshot.editable,
-    closing: false,
-    pending: false,
-    connected: true,
-    participants: [],
-  };
+  let state: TextEditingSnapshot = initialSnapshot(replica, opened.snapshot.editable);
   const blocked = () => textEditingBlocked(state.error);
   const publish = (patch: Partial<TextEditingSnapshot> = {}) => {
     state = {
@@ -116,24 +136,34 @@ export const openTextEditingSession = async (
     drive();
   };
   let stopLocal = replica.subscribe(localChanged);
-  const receive = (snapshot: TextWireSnapshot) => {
-    if (!generationFence.accept(snapshot, failed)) return;
-    if (snapshot.revision < revision) return;
+  const receive = (incoming: TextWireSnapshot) => {
+    if (!generationFence.accept(incoming, failed)) return;
+    const snapshot = orderedAccess.resolve(incoming, state.editable);
+    if (snapshot.revision < revision) {
+      const changed = snapshot.accessVersion !== undefined && snapshot.editable !== state.editable;
+      if (changed) receiveHandlers.run({ textChanged: false, historyChanged: false, editableChanged: true });
+      orderedAccess.accept(snapshot);
+      if (changed) publish({ editable: snapshot.editable });
+      return;
+    }
     const same = replica.receive(decodeTextSnapshot(snapshot));
     revision = snapshot.revision;
     canonicalSeed = snapshot.seedId;
+    orderedAccess.accept(snapshot);
     publish({ editable: snapshot.editable, connected: true, error: undefined });
     if (!same) drive();
   };
-  const install = (snapshot: TextWireSnapshot) => {
-    if (!generationFence.accept(snapshot, failed)) return;
-    if (replica.pending() || snapshot.revision < revision || snapshot.seedId !== canonicalSeed) return;
+  const install = (incoming: TextWireSnapshot) => {
+    if (!generationFence.accept(incoming, failed)) return;
+    if (replica.pending() || incoming.revision < revision || incoming.seedId !== canonicalSeed) return;
+    const snapshot = orderedAccess.resolve(incoming, state.editable);
     revision = snapshot.revision;
     canonicalSeed = snapshot.seedId;
     const previous = replica;
     stopLocal();
     replica = sessionReplica(snapshot, receiveHandlers, () => state.editable);
     stopLocal = replica.subscribe(localChanged);
+    orderedAccess.accept(snapshot);
     publish({ participants: [], editable: snapshot.editable, error: undefined, connected: true });
     previous.dispose();
   };
@@ -148,6 +178,7 @@ export const openTextEditingSession = async (
     tickets: frameTickets,
     handle: () => handle,
     setHandle: (next) => {
+      if (next !== handle) orderedAccess = orderAccessByGrant();
       handle = next;
     },
     snapshot: () => state,

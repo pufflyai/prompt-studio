@@ -24,12 +24,8 @@ export const requestOpenMember = async (
     case "submit":
       return submitTextMember(deps, connection, member, input);
     case "snapshot": {
-      const loaded = await validateTextGrant(deps, connection, member.grant!);
-      return wireTextSnapshot(
-        member,
-        await deps.documents.snapshot(roomAddress(connection, member)),
-        loaded.content.editable !== false,
-      );
+      const access = await validateTextGrant(deps, connection, member.grant!);
+      return wireTextSnapshot(member, await deps.documents.snapshot(roomAddress(connection, member)), access);
     }
     case "project":
       await validateTextGrant(deps, connection, member.grant!, true);

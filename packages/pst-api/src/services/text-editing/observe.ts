@@ -85,7 +85,7 @@ export const observeTextMember = (deps: TextEditingDeps, connection: TextConnect
     try {
       while (dirty && current()) {
         dirty = false;
-        const loaded = await validateTextGrant(deps, connection, member.grant!);
+        const access = await validateTextGrant(deps, connection, member.grant!);
         const snapshot = await deps.documents.snapshot(address);
         if (!current()) return;
         if (seedId !== snapshot.seedId) {
@@ -97,7 +97,7 @@ export const observeTextMember = (deps: TextEditingDeps, connection: TextConnect
           memberId: member.id,
           handle: member.handle,
           version: ++member.version,
-          snapshot: wireTextSnapshot(member, snapshot, loaded.content.editable !== false),
+          snapshot: wireTextSnapshot(member, snapshot, access),
         });
       }
     } finally {

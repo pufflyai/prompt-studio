@@ -33,6 +33,8 @@ export interface TextWireSnapshot {
   generation?: string;
   sourceState?: string;
   revision: number;
+  /** Access checks on a shared grant can arrive out of order without a text change. */
+  accessVersion?: number;
   editable: boolean;
 }
 export interface TextWireParticipant {

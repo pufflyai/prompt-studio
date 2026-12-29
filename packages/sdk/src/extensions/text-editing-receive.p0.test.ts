@@ -109,3 +109,46 @@ test("rejecting an asynchronous receive handler also owns its rejected promise",
   const stderr = await new Response(child.stderr).text();
   expect({ exitCode: await child.exited, stderr }).toEqual({ exitCode: 0, stderr: "" });
 });
+
+test("a newer access check can lock the editor without replacing newer text", async () => {
+  const f = await textEditingSessionFixture();
+  const prior = await f.snapshot();
+  f.session.transact((text) => text.insert(0, "later "));
+  await f.session.flush();
+  const calls: unknown[] = [];
+  const stop = f.session.beforeReceive((context) => {
+    expect(f.session.getSnapshot().editable).toBe(true);
+    calls.push(context);
+  });
+  try {
+    f.emit({ type: "snapshot", version: 1, snapshot: { ...prior, editable: false, accessVersion: 2 } });
+    expect(calls).toEqual([{ textChanged: false, historyChanged: false, editableChanged: true }]);
+    expect(f.session.getSnapshot().editable).toBe(false);
+    expect(f.session.getSnapshot().text.toString()).toBe("later source");
+  } finally {
+    stop();
+    await f.session.close();
+    f.document.destroy();
+  }
+});
+
+test("an interrupted renderer flush leaves the previous permission check in effect", async () => {
+  const f = await textEditingSessionFixture();
+  const snapshot = { ...(await f.snapshot()), editable: false };
+  const stop = f.session.beforeReceive(() => {
+    throw new Error("Cannot flush yet");
+  });
+  try {
+    expect(() => f.emit({ type: "snapshot", version: 1, snapshot: { ...snapshot, accessVersion: 3 } })).toThrow(
+      "Cannot flush yet",
+    );
+    expect(f.session.getSnapshot().editable).toBe(true);
+    stop();
+    f.emit({ type: "snapshot", version: 2, snapshot: { ...snapshot, accessVersion: 2 } });
+    expect(f.session.getSnapshot().editable).toBe(false);
+  } finally {
+    stop();
+    await f.session.close();
+    f.document.destroy();
+  }
+});

@@ -56,6 +56,7 @@ export const grantTextSource = async (
     documentKey: loaded.documentKey,
     generation: loaded.generation,
     ownerId: loaded.owner.extensionId,
+    accessVersion: 0,
     editable: loaded.content.editable !== false,
   };
   connection.grants.set(grant.token, grant);
@@ -73,6 +74,8 @@ export const validateTextGrant = async (
 ) => {
   await validateTextPresentation(deps, connection);
   requireTextGrant(connection, grant);
+  // Draft members and their editor share the grant. Order checks before awaiting the provider.
+  const accessVersion = ++grant.accessVersion;
   const loaded = await deps.access({ ...grant.target, projectId: connection.projectId });
   if (
     loaded.documentKey !== grant.documentKey ||
@@ -83,7 +86,7 @@ export const validateTextGrant = async (
   validateTextSelection(connection, grant.target, loaded);
   if (writable && (!grant.editable || loaded.content.editable === false))
     throw textFailure("source_read_only", "The text source is read only");
-  return loaded;
+  return { accessVersion, editable: grant.editable && loaded.content.editable !== false };
 };
 
 export const textSourceIdentity = (connection: TextConnection, grant: TextGrant) =>
