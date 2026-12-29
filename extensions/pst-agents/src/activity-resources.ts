@@ -7,7 +7,7 @@ import {
   resourceKey,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { readSessionTickets } from "./activity-details";
+import { readSessionTickets } from "./activity-tickets";
 import { ownedAgent } from "./commands";
 import { agentRef } from "./profiles";
 

@@ -14,6 +14,17 @@ import { PreviewMemories, usePreviewRoutines } from "./supervisor-preview";
 
 export default { title: "Extensions/Supervisor", fullscreen: true };
 
+const longReply = [
+  "I checked every open pull request.",
+  ...Array.from(
+    { length: 24 },
+    (_, index) =>
+      `- **Pull request ${index + 1}** passed its checks. The author answered the review comments, and nothing else is waiting on it.`,
+  ),
+  "",
+  "**All 24 can merge today.**",
+].join("\n");
+
 const t = (_: string, fallback?: string, args?: Record<string, unknown>) =>
   (fallback ?? "").replace(/\{\{(\w+)\}\}/g, (_match, key: string) => String(args?.[key] ?? ""));
 
@@ -230,6 +241,80 @@ function ActivityPreview({ loading }: { loading: boolean }) {
         </Stack>
       )}
     </Stack>
+  );
+}
+
+/** Activity loads the start of a long reply. Expanding it reads the rest in place. */
+export const LongReply = () => <LongReplyPreview />;
+export const LongReplyUnavailable = () => <LongReplyPreview offline />;
+
+function LongReplyPreview({ offline }: { offline?: boolean }) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [items] = useState<ActivityTurn[]>(() => {
+    const createdAt = new Date(Date.now() - 24 * 60000).toISOString();
+    const turn = {
+      threadCreatedAt: createdAt,
+      actor: { name: "You" },
+      createdAt,
+      actions: [],
+      status: "completed" as const,
+      startsSession: true,
+      canReply: true,
+      canOpen: true,
+      needsResolution: false,
+    };
+    return [
+      {
+        ...turn,
+        id: "deleted",
+        threadId: "deleted",
+        markdown: "What did the deleted session report?",
+        answer: { text: "The start of a report whose session was deleted.", truncated: true },
+        canOpen: false,
+      },
+      {
+        ...turn,
+        id: "long",
+        threadId: "long",
+        markdown: "Which pull requests can merge today?",
+        answer: { text: longReply.slice(0, 700), truncated: true },
+      },
+      ...["Is the release ready?", "Did the nightly pass?", "Are the docs published?", "Is staging healthy?"].map(
+        (markdown) => ({
+          ...turn,
+          id: markdown,
+          threadId: markdown,
+          markdown,
+          answer: { text: "Yes. Every check passed.", truncated: false },
+        }),
+      ),
+    ];
+  });
+  return (
+    <Box h="100dvh">
+      <ActivityView
+        t={t}
+        loading={false}
+        busy={false}
+        enabled
+        name="Supervisor"
+        files={{}}
+        onFiles={() => undefined}
+        upcoming={[]}
+        onCancelUpcoming={() => undefined}
+        drafts={drafts}
+        items={items}
+        readMessage={async () => {
+          if (offline) throw new Error("Offline");
+          return longReply;
+        }}
+        onDraft={(value, key = "") => setDrafts((current) => ({ ...current, [key]: value }))}
+        onSubmit={() => undefined}
+        onToggle={() => undefined}
+        onThread={() => undefined}
+        onAction={() => undefined}
+      />
+    </Box>
   );
 }
 

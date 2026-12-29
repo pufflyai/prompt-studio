@@ -1,9 +1,4 @@
-import {
-  type ExtensionContextBase,
-  type ResourceRef,
-  type SessionSubmissionReceipt,
-  splitHistoryTurns,
-} from "@pstdio/sdk/extensions";
+import { type ExtensionContextBase, type SessionSubmissionReceipt, splitHistoryTurns } from "@pstdio/sdk/extensions";
 import type { Preview } from "./activity-cache";
 import {
   checkpointReader,
@@ -31,6 +26,7 @@ function indexConversation({ messages }: Conversation) {
 function conversationAnswer(
   { messages, assistant }: ReturnType<typeof indexConversation>,
   receipt: SessionSubmissionReceipt,
+  limit?: number,
 ) {
   if (!receipt.assistantMessageIds.length) return undefined;
   const indices: number[] = [];
@@ -49,7 +45,7 @@ function conversationAnswer(
       if (message.role === "tool") turn.push(message);
     }
   }
-  return finalAnswer(turn.reverse());
+  return finalAnswer(turn.reverse(), limit);
 }
 
 // The host appends waiting prompts to the transcript. Only a delivered prompt
@@ -87,6 +83,7 @@ function recoveredAnswer(
   { messages }: Pick<Conversation, "messages">,
   requestId: string,
   assistantMessageIds: string[] = [],
+  limit?: number,
 ) {
   const turn = splitHistoryTurns(messages).find(
     ([message]) => message.role === "user" && (message.sender?.requestId ?? message.harnessRequestId) === requestId,
@@ -95,10 +92,10 @@ function recoveredAnswer(
   // A partial receipt prefix may only contain progress. Wait for the final message.
   const last = turn.filter((message) => message.role === "assistant").at(-1);
   if (!last || assistantMessageIds.slice(0, -1).includes(last.id)) return null;
-  return finalAnswer(turn.reverse()) ?? null;
+  return finalAnswer(turn.reverse(), limit) ?? null;
 }
 
-export function finalAnswer(newestFirst: Conversation["messages"]) {
+export function finalAnswer(newestFirst: Conversation["messages"], limit?: number) {
   for (const message of newestFirst) {
     if (message.role === "tool") return null;
     if (message.role !== "assistant") continue;
@@ -110,8 +107,8 @@ export function finalAnswer(newestFirst: Conversation["messages"]) {
       continue;
     }
     return {
-      ...activityExcerpt(text),
-      opening: openingOf([...newestFirst].reverse(), text),
+      ...activityExcerpt(text, limit),
+      opening: openingOf([...newestFirst].reverse(), text, limit),
       ...(message.createdAt == null ? {} : { createdAt: message.createdAt }),
     };
   }
@@ -244,56 +241,6 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   return Object.assign(read, { readOpening });
 }
 
-type SessionEvent = Awaited<ReturnType<ExtensionContextBase["sessions"]["listActivity"]>>["items"][number];
-
-/** Planner changes among these events, with the ticket each one changed. */
-function ticketChanges(ctx: ExtensionContextBase, events: SessionEvent[]) {
-  return events.flatMap((event) => {
-    const metadata = event.payloadJson.metadata;
-    if (!metadata || typeof metadata !== "object" || !("kind" in metadata) || metadata.kind !== "planner.ticket-change")
-      return [];
-    const related = event.payloadJson.related;
-    const ticket: ResourceRef | undefined = Array.isArray(related)
-      ? related.find(
-          (ref) =>
-            ref?.type === "ticket" &&
-            ref.extensionId === "pstdio.planner" &&
-            ref.projectId === ctx.projectId &&
-            typeof ref.id === "string",
-        )
-      : undefined;
-    return [{ event, ticket }];
-  });
-}
-
-/** Every ticket this session changed. Throws when its activity cannot be read. */
-export async function readSessionTickets(ctx: ExtensionContextBase, sessionId: string) {
-  const tickets = new Map<string, ResourceRef>();
-  let cursor: string | undefined;
-  do {
-    const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 100, cursor });
-    for (const { ticket } of ticketChanges(ctx, page.items)) if (ticket) tickets.set(ticket.id, ticket);
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor);
-  return [...tickets.values()];
-}
-
-export async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
-  try {
-    const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 50 });
-    return ticketChanges(ctx, page.items).map(({ event, ticket }) => ({
-      id: event.id,
-      summary: event.summary,
-      createdAt: event.createdAt,
-      href: ticket
-        ? `pst://extension-resource/ticket/${encodeURIComponent(ticket.id)}?extensionId=pstdio.planner&projectId=${encodeURIComponent(ctx.projectId)}`
-        : undefined,
-    }));
-  } catch {
-    return [];
-  }
-}
-
 function savedAdmissionStatus(receipt: SessionSubmissionReceipt | null, run: AgentRun) {
   if (receipt) return receipt.status;
   if (run.status === "refused" || run.status === "abandoned") return run.status;
@@ -360,11 +307,39 @@ export async function taskText(
     available ? "Original task unavailable. Open the session to read its history." : "Original task unavailable.",
   );
 }
-function requestOpening(messages: Conversation["messages"], receipt: SessionSubmissionReceipt) {
+
+/** The whole message behind an Activity excerpt. Null when the run wrote none, undefined when that is not certain. */
+export async function readFullReply(
+  ctx: ExtensionContextBase,
+  run: AgentRun,
+  part: "opening" | "answer",
+  limit: number,
+) {
+  const { receipt, sessionId } = await readActivityTurn(ctx, run, readSessions(ctx));
+  const conversation = sessionId && (await activityConversation(ctx.sessions.getConversation(sessionId), 15_000));
+  if (!conversation) return;
+  const requestId = receipt?.requestId ?? run.requestId;
+  const history = indexConversation(conversation);
+  const answer =
+    (receipt && conversationAnswer(history, receipt, limit)) ||
+    (requestId ? recoveredAnswer(conversation, requestId, receipt?.assistantMessageIds, limit) : null);
+  // History can lose or rename messages. Only finding all of the run's messages proves that none is a reply.
+  const wroteNone =
+    receipt?.status === "completed" && receipt.assistantMessageIds.every((id) => history.assistant.has(id));
+  const missing = wroteNone ? null : undefined;
+  if (part === "answer") return answer || missing;
+  return answer?.opening ?? (receipt && requestOpening(conversation.messages, receipt, limit)) ?? missing;
+}
+
+function requestOpening(messages: Conversation["messages"], receipt: SessionSubmissionReceipt, limit?: number) {
   const turn = splitHistoryTurns(messages).find(
     ([user]) => (user.sender?.requestId ?? user.harnessRequestId) === receipt.requestId,
   );
-  if (turn) return openingOf(turn);
+  if (turn) return openingOf(turn, undefined, limit);
   const ids = new Set(receipt.assistantMessageIds);
-  return openingOf(messages.filter((message) => ids.has(message.id)));
+  return openingOf(
+    messages.filter((message) => ids.has(message.id)),
+    undefined,
+    limit,
+  );
 }
