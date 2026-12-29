@@ -10,7 +10,7 @@ import {
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
 } from "pst-db";
-import { createDb } from "pst-db/legacy";
+import { createLegacyDb as createDb } from "pst-db/tools";
 import { createFilesStorageService } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
 import { uninstallProjectExtension } from "./extension-uninstall";

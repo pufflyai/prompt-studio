@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { access } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { openClosedDocumentStorage, readClosedDocumentText } from "pst-db/test-fixtures";
+import { openClosedDocumentStorage, readClosedDocumentText } from "pst-db/tools";
 import type { StackApi } from "pst-scripts/testing";
 import * as Y from "yjs";
 import savedQuota from "./fixtures/home-quota-047.json";

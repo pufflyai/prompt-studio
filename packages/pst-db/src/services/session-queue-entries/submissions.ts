@@ -106,7 +106,7 @@ export const createSubmissionOperations = (db: DbClient) => ({
   finishSubmissionAfterCheckpoint: async (sessionId: string, position: number) => {
     await db
       .update(session_submissions)
-      .set({ status: sql`regexp_replace(${session_submissions.status}, '^finishing_(saved_)?', '')` })
+      .set({ status: sql`replace(replace(${session_submissions.status}, 'finishing_saved_', ''), 'finishing_', '')` })
       .where(awaitingOutput(sessionId, position));
   },
   markSubmissionCheckpointSaved: async (sessionId: string, position: number) => {

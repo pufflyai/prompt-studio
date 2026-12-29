@@ -12,9 +12,9 @@ import { openFile } from "./open";
 import { restoreLegacy } from "./restore-legacy";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
-import { prepareUploadPaths, relocateHomeFiles, verifyReferences } from "./verify-references";
+import { type HomeStorage, prepareUploadPaths, relocateHomeFiles, verifyReferences } from "./verify-references";
 
-async function upgrade(source: string, destination: string, ready: string) {
+async function upgrade(source: string, destination: string, ready: string, storage: HomeStorage) {
   const legacy = await openPglite(source, pgliteIdentity);
   try {
     await legacy.waitReady;
@@ -23,8 +23,8 @@ async function upgrade(source: string, destination: string, ready: string) {
       target.exec("PRAGMA foreign_keys=ON");
       initialize(target);
       await copySnapshot(legacy, target);
-      await verifyReferences(target, destination);
-      await relocateHomeFiles(target, dirname(destination), ready);
+      await verifyReferences(target, destination, storage);
+      await relocateHomeFiles(target, dirname(destination), ready, storage);
     } finally {
       target.close(true);
     }
@@ -33,7 +33,7 @@ async function upgrade(source: string, destination: string, ready: string) {
   }
 }
 
-async function rollback(source: string, destination: string, ready: string) {
+async function rollback(source: string, destination: string, ready: string, storage: HomeStorage) {
   const { sqlite, dispose } = openFile({ path: source });
   try {
     if (
@@ -41,8 +41,8 @@ async function rollback(source: string, destination: string, ready: string) {
       !isDeepStrictEqual(sqlite.query("PRAGMA integrity_check").values(), [["ok"]])
     )
       throw Error("Invalid SQLite backup");
-    await verifyReferences(sqlite, destination);
-    await relocateHomeFiles(sqlite, dirname(destination), ready);
+    await verifyReferences(sqlite, destination, storage);
+    await relocateHomeFiles(sqlite, dirname(destination), ready, storage);
     const legacy = await openLegacy({ path: destination, deferCleanup: true });
     try {
       await restoreLegacy(sqlite, legacy.pglite);
@@ -56,7 +56,12 @@ async function rollback(source: string, destination: string, ready: string) {
 
 // The output directory is exclusively reserved. A killed attempt leaves only
 // private staging data. Only a verified, closed home is published as "ready".
-export async function migrateBackup(direction: "upgrade" | "rollback", input: string, output: string) {
+export async function migrateBackup(
+  direction: "upgrade" | "rollback",
+  input: string,
+  output: string,
+  storage: HomeStorage,
+) {
   // System temporary directories may be aliases (e.g. /var on macOS).
   // Canonicalize ancestors but reject a linked backup itself.
   const source = resolve(input);
@@ -79,12 +84,12 @@ export async function migrateBackup(direction: "upgrade" | "rollback", input: st
     await assertClosed(stage, direction);
     const file = join(stage, "pstdio.db");
     const previous = join(destination, "input.db");
-    if (direction === "upgrade") await prepareLegacy(file, stage);
+    if (direction === "upgrade") await prepareLegacy(file, stage, storage);
     await rename(file, previous);
     for (const suffix of ["-wal", "-shm"])
       if (original.has(`pstdio.db${suffix}`)) await rename(file + suffix, previous + suffix);
-    if (direction === "upgrade") await upgrade(previous, file, ready);
-    else await rollback(previous, file, ready);
+    if (direction === "upgrade") await upgrade(previous, file, ready, storage);
+    else await rollback(previous, file, ready, storage);
     const check = await inventory(backup);
     if (!isDeepStrictEqual(original, check)) throw Error("Backup changed during migration");
     // The converter may create a lock, but must never edit other home files.
@@ -109,7 +114,7 @@ export async function migrateBackup(direction: "upgrade" | "rollback", input: st
   }
 }
 
-async function prepareLegacy(file: string, stage: string) {
+async function prepareLegacy(file: string, stage: string, storage: HomeStorage) {
   if (await hasUpgradeSnapshots(file))
     throw Error("Resume pending upgrade snapshots with the previous release before conversion");
   const identity = JSON.parse(await readFile(join(file, engineFile), "utf8"));
@@ -120,7 +125,7 @@ async function prepareLegacy(file: string, stage: string) {
     const previous = await openPglite(file, pgliteIdentity);
     try {
       await previous.waitReady;
-      await prepareUploadPaths(previous, stage);
+      await prepareUploadPaths(previous, stage, storage);
     } finally {
       await previous.close();
     }

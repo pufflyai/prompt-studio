@@ -1,4 +1,4 @@
-import { migrateBackup } from "../src/db/sqlite/migrate-backup";
+import { migrateBackup } from "../src/database-backup";
 
 const [direction, backup, destination, ...extra] = process.argv.slice(2);
 if ((direction !== "upgrade" && direction !== "rollback") || !backup || !destination || extra.length)

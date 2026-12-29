@@ -1,6 +1,16 @@
 import { Database } from "bun:sqlite";
-import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { isLocaleQueryText } from "pst-sync/records";
 
@@ -57,6 +67,26 @@ function verifyFile(path: string) {
   return true;
 }
 
+// A crash during first creation must never leave a partial database at
+// the application path. Only an empty schema is built in this private directory.
+function publishEmptyDatabase(path: string) {
+  const stage = mkdtempSync(join(dirname(path), ".pstdio-init-"));
+  try {
+    const file = join(stage, "schema");
+    const db = new Database(file, { create: true, readwrite: true, strict: true });
+    try {
+      db.exec("PRAGMA foreign_keys=ON;PRAGMA synchronous=FULL");
+      initialize(db);
+    } finally {
+      db.close(true);
+    }
+    if (verifyFile(path)) throw Error("Database already exists");
+    renameSync(file, path);
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
 export function openFile(options: { path: string; onLocked?: () => void }) {
   const memory = options.path === ":memory:";
   const path = memory ? options.path : resolve(options.path);
@@ -83,11 +113,12 @@ export function openFile(options: { path: string; onLocked?: () => void }) {
   try {
     const exists = !memory && verifyFile(path);
     options.onLocked?.();
-    const sqlite = new Database(path, { create: !exists, readwrite: true, strict: true });
+    if (!exists && !memory) publishEmptyDatabase(path);
+    const sqlite = new Database(path, { create: memory, readwrite: true, strict: true });
     database = sqlite;
     sqlite.exec("PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000;PRAGMA synchronous=FULL");
-    if (!exists) initialize(sqlite);
-    else verifySchema(sqlite);
+    if (memory) initialize(sqlite);
+    else if (exists) verifySchema(sqlite);
     if (
       sqlite.query("PRAGMA application_id").values()[0]?.[0] !== applicationId ||
       sqlite.query("PRAGMA user_version").values()[0]?.[0] !== version

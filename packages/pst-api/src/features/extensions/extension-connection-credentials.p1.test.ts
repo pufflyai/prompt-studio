@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { createDb, createExtensionConnectionsDBService, createProjectsDBService, preferences, projects } from "pst-db";
+import { expectRejection } from "../../test-utils/expect-rejection";
 import { createMemoryConnectionSecretStore } from "./connection-secret-store";
 import { createExtensionConnectionService, type ExtensionConnectionServiceDeps } from "./extension-connection-service";
 import { contribution } from "./extension-connection-service.test-fixture";
@@ -92,9 +93,9 @@ test("a device credential cannot be reused for a different provider origin", asy
   const f = await setup();
   try {
     await f.configure("first", "origin-canary");
-    await expect(
+    await expectRejection(
       f.connections.configure({ ...f.key("second"), baseUrl: "https://other-provider.example.test" }),
-    ).rejects.toThrow();
+    ).toThrow();
     expect(f.received).toHaveLength(0);
     await f.request("first");
     expect(f.received.at(-1)).toBe("Bearer origin-canary");
@@ -126,7 +127,7 @@ test("project-specific credentials override the device sign-in until explicitly 
     expect(f.received.at(-1)).toBe("Bearer global-canary");
     expect(await f.secrets.listRefs()).toHaveLength(1);
     await f.connections.remove({ ...f.key("first"), credentialScope: "all-projects" });
-    await expect(f.request("second")).rejects.toThrow("credential is not configured");
+    await expectRejection(f.request("second")).toThrow("credential is not configured");
     expect(await f.secrets.listRefs()).toHaveLength(0);
   } finally {
     await f.cleanup();
@@ -152,7 +153,7 @@ test("revoking a shared sign-in preserves the same-origin project's own connecti
     await f.request("second");
     expect(f.received).toEqual(["Bearer shared-canary", "Bearer project-canary", "Bearer project-canary"]);
     expect((await f.connections.list("first"))[0]).toMatchObject({ configured: false, lastCheck: null });
-    await expect(f.request("first")).rejects.toThrow("credential is not configured");
+    await expectRejection(f.request("first")).toThrow("credential is not configured");
     expect(await f.secrets.listRefs()).toHaveLength(1);
   } finally {
     await f.cleanup();
@@ -177,7 +178,7 @@ test("a changed shared provider URL cannot receive an existing device credential
       .update(preferences)
       .set({ value: { ...(row.value as object), base_url: other.url.origin } })
       .where(eq(preferences.scope_id, "second"));
-    await expect(f.request("second")).rejects.toThrow("credential is not configured");
+    await expectRejection(f.request("second")).toThrow("credential is not configured");
     expect(captured).toHaveLength(0);
   } finally {
     other.stop(true);
@@ -205,8 +206,8 @@ test("an expired project sign-in does not silently switch to a device account", 
       .update(credentials)
       .set({ expires_at: "2000-01-01T00:00:00.000Z" })
       .where(eq(credentials.id, scoped!.id));
-    await expect(f.request("second")).rejects.toThrow("credential is not configured");
-    await expect(f.configure("second")).rejects.toThrow("credential is required");
+    await expectRejection(f.request("second")).toThrow("credential is not configured");
+    await expectRejection(f.configure("second")).toThrow("credential is required");
     await f.request("first");
     expect(f.received.at(-1)).toBe("Bearer global-canary");
   } finally {
@@ -313,7 +314,7 @@ test("two shared sign-ins at different origins keep each project's credential", 
       credentialScope: "all-projects",
       origin: f.server.url.origin,
     });
-    await expect(f.configure("first")).rejects.toThrow("credential is required");
+    await expectRejection(f.configure("first")).toThrow("credential is required");
     await f.request("second");
     expect(otherReceived).toEqual(["Bearer second-origin", "Bearer second-origin"]);
     expect(await f.secrets.listRefs()).toHaveLength(1);
@@ -367,7 +368,7 @@ test("a detached sign-in ignores another contribution with a longer matching ID"
     await f.connections.configure({ ...neighbor, baseUrl: other.url.origin, secret: "neighbor-credential" });
     await f.connections.remove(primary);
     await f.connections.remove({ ...primary, credentialScope: "all-projects" });
-    await expect(f.configure("first")).rejects.toThrow("credential is required");
+    await expectRejection(f.configure("first")).toThrow("credential is required");
     await f.connections.request({ ...neighbor, input: { method: "GET", path: "/v1/workspaces" } });
     expect(received).toEqual(["Bearer neighbor-credential"]);
     expect(await f.secrets.listRefs()).toHaveLength(1);

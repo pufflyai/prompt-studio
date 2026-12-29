@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
+import { migrateBackup } from "./offline-conversion";
 import { buildBinary } from "./packaged-helpers";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
@@ -52,16 +53,19 @@ test(
     };
     try {
       if (!nightly) return;
+      const source = join(root, "source");
+      await mkdir(source);
+      const database = join(source, "pstdio.db");
       let projectId: string;
       let marker: string;
       try {
         const folder = join(root, "project");
         await mkdir(folder);
-        host = await startPackagedServe(root, {}, nightly.path);
+        host = await startPackagedServe(source, { PSTDIO_DB_PATH: database }, nightly.path);
         projectId = (await request("POST", "/v1/projects", folderProjectInput({ name: "Nightly project" }, folder))).id;
         await stopProcess(host.child);
         host = undefined;
-        marker = (await Bun.file(join(root, "db.sqlite", ".pstdio-engine.json")).text()).trim();
+        marker = (await Bun.file(join(database, ".pstdio-engine.json")).text()).trim();
       } catch (error) {
         console.warn(`Skipping the nightly home check: ${nightly.tag} could not write a home: ${error}`);
         return;
@@ -69,7 +73,8 @@ test(
       if (deliberateRetirements.includes(marker)) return;
 
       const log = join(root, "candidate.log");
-      host = await startPackagedServe(root, { PSTDIO_LOG_PATH: log });
+      const ready = await migrateBackup("upgrade", source, join(root, "converted"));
+      host = await startPackagedServe(ready, { PSTDIO_LOG_PATH: log, PSTDIO_DB_PATH: join(ready, "pstdio.db") });
       expect(
         await retirementPhases(log),
         `${nightly.tag} wrote ${marker}, which this build retires. Rebase on main if it already has a newer baseline. Otherwise starting a new baseline needs an ADR and an entry in deliberateRetirements.`,

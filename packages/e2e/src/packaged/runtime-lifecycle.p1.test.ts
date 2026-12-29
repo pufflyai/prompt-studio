@@ -101,7 +101,7 @@ describe("packaged runtime lifecycle", () => {
   );
 
   test(
-    "finishes a first start that was stopped while it unpacked its database",
+    "finishes a first start that was stopped while creating its SQLite database",
     async () => {
       const home = createRuntimeHome();
       const env = createRuntimeEnv(home);
@@ -116,11 +116,11 @@ describe("packaged runtime lifecycle", () => {
         children.push(child);
         return child;
       };
-      // Wait for database payload, including the staged engine target. Ownership metadata
-      // is written before unpacking starts and must not trigger the interruption.
+      // Interrupt only after SQLite has written a schema file. Startup can
+      // publish it between polls, so either location is valid.
       const writesDatabase = () =>
-        readdirSync(home, { recursive: true }).some((entry) =>
-          /^pstdio\.db(?:\.staging[\\/]target)?(?:\.restoring)?[\\/]/.test(String(entry)),
+        readdirSync(home, { recursive: true }).some(
+          (entry) => /^\.pstdio-init-[^\\/]+[\\/]schema$/.test(String(entry)) || entry === "pstdio.db",
         );
 
       const first = startRuntime();

@@ -67,7 +67,7 @@ test("explains a database ownership conflict and retries after its owner stops",
   }
 });
 
-test("keeps a damaged database intact and retries after its control file is restored", async ({
+test("keeps a damaged database intact and retries after its SQLite file is restored", async ({
   browserName: _browserName,
 }, testInfo) => {
   const home = createPackagedHome();
@@ -75,10 +75,10 @@ test("keeps a damaged database intact and retries after its control file is rest
   try {
     expect(await runPackagedCli(home, ["serve"], recoveryEnvironment)).toMatchObject({ exitCode: 0 });
     expect(await runPackagedCli(home, ["close"])).toMatchObject({ exitCode: 0 });
-    const controlPath = join(home, "pstdio.db", "global", "pg_control");
-    const originalControl = readFileSync(controlPath);
-    const damagedControl = Buffer.alloc(originalControl.length);
-    writeFileSync(controlPath, damagedControl);
+    const databasePath = join(home, "pstdio.db");
+    const originalDatabase = readFileSync(databasePath);
+    const damagedDatabase = Buffer.alloc(originalDatabase.length);
+    writeFileSync(databasePath, damagedDatabase);
 
     app = await launchPackagedRecovery(home, recoveryEnvironment);
     await expect(app.lifecyclePage.getByRole("alert")).toBeVisible();
@@ -90,12 +90,12 @@ test("keeps a damaged database intact and retries after its control file is rest
       kind: "recovery",
       error: { code: "pglite_recovery_failure" },
     });
-    expect(readFileSync(controlPath)).toEqual(damagedControl);
+    expect(readFileSync(databasePath)).toEqual(damagedDatabase);
     const failedRuntime = readDescriptor(home);
     if (failedRuntime) expect(() => process.kill(failedRuntime.pid, 0)).toThrow();
 
     const previousRecovery = await app.lifecyclePage.getByRole("alert").elementHandle();
-    writeFileSync(controlPath, originalControl);
+    writeFileSync(databasePath, originalDatabase);
     await app.lifecyclePage.getByRole("button", { name: "Retry", exact: true }).click();
     await previousRecovery!.waitForElementState("hidden");
     const replacement = await waitForDescriptor(home, (runtime) => runtime.instanceId !== failedRuntime?.instanceId);

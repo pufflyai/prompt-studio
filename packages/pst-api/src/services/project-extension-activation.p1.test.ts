@@ -13,6 +13,7 @@ import {
 } from "pst-db";
 import { EventBus } from "../features/sync/event-bus";
 import { getFullState } from "../features/sync/get-full-state";
+import { expectRejection } from "../test-utils/expect-rejection";
 import { createExtensionService } from "./extension-service";
 import { createProjectService } from "./project-service";
 import { createSyncService } from "./sync-service";
@@ -112,7 +113,7 @@ test("provider activation replaces the old sync identity and retains stable owne
     expect(result!.instance.id).not.toBe(original.id);
     expect(result!.instance.config_json).toEqual({ saved: true });
     expect(await instances.get(original.id)).toBeNull();
-    await expect(
+    await expectRejection(
       settings.setValue({
         owner_type: "extension_instance",
         owner_id: original.id,
@@ -120,7 +121,7 @@ test("provider activation replaces the old sync identity and retains stable owne
         key: "stale",
         value_json: "must not become orphaned",
       }),
-    ).rejects.toThrow("Extension instance not found");
+    ).toThrow("Extension instance not found");
     expect((await skill.get(project.id, result!.instance.id, "choice"))?.enabled).toBe(false);
     expect((await automation.get(project.id, result!.instance.id, "choice"))?.enabled).toBe(false);
     expect(
@@ -158,7 +159,7 @@ test("provider activation replaces the old sync identity and retains stable owne
     await skill.set({ project_id: project.id, extension_instance_id: retained.id, skill_key: "choice", enabled: true });
     await instances.remove(retained.id);
     const eventCount = eventBus.seq;
-    await expect(
+    await expectRejection(
       service.activatePublishedExtensions([
         {
           projectId: project.id,
@@ -168,7 +169,7 @@ test("provider activation replaces the old sync identity and retains stable owne
           source: { kind: "existing", id: before.id },
         },
       ]),
-    ).rejects.toThrow("Failed query");
+    ).toThrow("UNIQUE constraint failed: preferences");
     expect((await skill.get(project.id, retained.id, "choice"))?.enabled).toBe(true);
     expect((await skill.get(project.id, result!.instance.id, "choice"))?.enabled).toBe(false);
     expect(await instances.get(result!.instance.id)).toEqual(result!.instance);

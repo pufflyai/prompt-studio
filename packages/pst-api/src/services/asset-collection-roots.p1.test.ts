@@ -16,6 +16,7 @@ import {
 import { createAssetBytesStorage } from "pst-storage";
 import { prepareOrderedOperation } from "pst-sync/records";
 import { createRecordAssets } from "../features/extensions/command-environment/record-assets";
+import { expectRejection } from "../test-utils/expect-rejection";
 import { createAssetTransferService } from "./asset-transfer-service";
 
 const fixture = async () => {
@@ -95,7 +96,7 @@ test("unreadable recovery content prevents all version deletion on the candidate
     await f.records.commit({ operationId: "seed", edits: [{ recordId: "seed", replace: true }] });
     await f.storage.recovery.capture(f.owner.workbenchId, new Date());
     await f.db.update(recovery_point_owners).set({ sha256: "0".repeat(64) });
-    await expect(f.service.collect(f.owner, {})).rejects.toThrow("recovery file is missing");
+    await expectRejection(f.service.collect(f.owner, {})).toThrow("recovery file is missing");
     expect(await new Response(await f.service.read(f.owner, orphan)).text()).toBe("unreferenced version");
   } finally {
     await f.close();
@@ -166,7 +167,7 @@ test.each(["envelope", "admission"] as const)("pending %s pins its unpublished a
       ),
     ).toBe(true);
     expect(await f.service.collect(f.owner, {})).toMatchObject({ examined: 2, removed: 1 });
-    await expect(f.service.read(f.owner, orphan)).rejects.toMatchObject({ code: "ENOENT" });
+    await expectRejection(f.service.read(f.owner, orphan)).toMatchObject({ code: "ENOENT" });
     expect(await new Response(await f.service.read(f.owner, pending)).text()).toBe("pending publication");
   } finally {
     await f.close();
@@ -186,7 +187,7 @@ test("recovery content pins a deleted asset after pending journal references are
     // Isolate recovery reachability from the independently qualified pending-save root.
     await f.db.delete(storage_ordered_operations);
     expect(await f.service.collect(f.owner, {})).toMatchObject({ examined: 2, removed: 1 });
-    await expect(f.service.read(f.owner, orphan)).rejects.toMatchObject({ code: "ENOENT" });
+    await expectRejection(f.service.read(f.owner, orphan)).toMatchObject({ code: "ENOENT" });
     expect(await new Response(await f.service.read(f.owner, recovered)).text()).toBe("recovery-only content");
   } finally {
     await f.close();

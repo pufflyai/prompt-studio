@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect } from "@playwright/test";
 import { local049UpgradeLimitMs } from "pst-scripts/testing";
@@ -18,7 +19,8 @@ const test = packaged.extend<{ upgradeHome: string }>({
   upgradeHome: [
     async ({ packagedResources: _resources }, use) => {
       const home = createPackagedHome();
-      execFileSync("bun", [fixture, "seed", home], { stdio: "inherit" });
+      mkdirSync(resolve(home, "backup"));
+      execFileSync("bun", [fixture, "seed", resolve(home, "backup")], { stdio: "inherit" });
       await use(home);
     },
     { timeout: 300_000 },
@@ -32,12 +34,20 @@ test.describe("history", () => {
     // The measurement may use the whole upgrade limit; closing and verifying the fixture follow it.
     test.setTimeout(local049UpgradeLimitMs + 60_000);
     let app: PackagedApp | undefined;
+    const converted = resolve(upgradeHome, "converted");
+    const ready = resolve(converted, "ready");
     try {
       const started = performance.now();
       let elapsedMs: number | undefined;
       const opened = await test
         .step("Launch, open the existing project and save an edit", async () => {
-          const opened = await launchPackagedApp(upgradeHome, { PSTDIO_DEFAULT_EXTENSIONS: "[]" });
+          // Offline conversion is part of the same end-to-end upgrade budget.
+          const cli = resolve(import.meta.dirname, "../../../../../packages/pst-api/scripts/migrate-backup.ts");
+          execFileSync("bun", [cli, "upgrade", resolve(upgradeHome, "backup"), converted], {
+            stdio: "inherit",
+            timeout: local049UpgradeLimitMs,
+          });
+          const opened = await launchPackagedApp(ready, { PSTDIO_DEFAULT_EXTENSIONS: "[]" });
           app = opened;
           await openPackagedProject(opened.page, { id: "upgrade-repro", name: "Upgrade fixture" });
           const name = await opened.page.evaluate(async () => {
@@ -73,11 +83,11 @@ test.describe("history", () => {
         );
       expect(elapsedMs).toBeLessThanOrEqual(local049UpgradeLimitMs);
       await opened.finishTrace();
-      expect((await runPackagedCli(upgradeHome, ["close"])).exitCode).toBe(0);
+      expect((await runPackagedCli(ready, ["close"])).exitCode).toBe(0);
       await waitForExit(opened.child);
       await disposePackagedApp(opened);
       app = undefined;
-      execFileSync("bun", [fixture, "verify", upgradeHome], { stdio: "inherit" });
+      execFileSync("bun", [fixture, "verify", ready], { stdio: "inherit" });
     } finally {
       if (app) await disposePackagedApp(app);
     }

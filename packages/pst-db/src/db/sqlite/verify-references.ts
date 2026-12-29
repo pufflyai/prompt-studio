@@ -3,12 +3,16 @@ import { lstat, readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
-import { hashExtensionSource } from "pst-extensions/authoring";
-import { assetBytePaths, resolveFileStoragePath } from "pst-storage";
+
 import { createDocumentFiles } from "../../services/extension-storage/document-files";
 import { createRecoveryFiles } from "../../services/extension-storage/recovery-files";
 import { digest } from "./backup";
 
+export type HomeStorage = {
+  upload(root: string, project: string, id: string): string;
+  version(root: string, owner: { workbenchId: string; extensionId: string }, sha256: string): string;
+  extensionHash(directory: string): string;
+};
 type DocumentRow = {
   project_id: string;
   id: number;
@@ -21,8 +25,8 @@ type RecoveryRow = { project_id: string; hours: number; sha256: string; bytes: n
 
 // The database records the live set. Comparing directory inventories alone
 // cannot detect a file already missing when the backup was taken.
-export async function verifyReferences(db: Database, path: string) {
-  await verifyAssets(db, path);
+export async function verifyReferences(db: Database, path: string, storage: HomeStorage) {
+  await verifyAssets(db, path, storage);
   const files = createDocumentFiles(`${path}-documents`);
   for (const row of db
     .query<DocumentRow, []>(`SELECT project_id,d.id,state_sha256,d.state_bytes,d.revision,folded_revision
@@ -47,23 +51,23 @@ type Upload = { id: string; project_id: string; storage_path: string; size_bytes
 
 // Managed uploads use absolute paths. Never follow the source row to read or
 // write bytes: it can still name the original installation.
-export async function relocateHomeFiles(db: Database, stage: string, ready: string) {
-  await relocateExtensions(db, stage, ready);
+export async function relocateHomeFiles(db: Database, stage: string, ready: string, storage: HomeStorage) {
+  await relocateExtensions(db, stage, ready, storage);
   const update = db.query("UPDATE files SET storage_path=? WHERE id=?");
   const uploads = db.query<Upload, []>("SELECT id,project_id,storage_path,size_bytes,hash FROM files");
   for (const row of uploads.iterate()) {
-    const relative = await verifiedUpload(row, stage);
+    const relative = await verifiedUpload(row, stage, storage);
     update.run(join(ready, relative), row.id);
   }
 }
 
-async function verifiedUpload(row: Upload, stage: string) {
+async function verifiedUpload(row: Upload, stage: string, storage: HomeStorage) {
   if (!row.project_id || !row.id || !isAbsolute(row.storage_path)) throw Error("Invalid upload identity");
   const owned = join("pstdio.db-owned-files", row.id);
   const relative =
     /^[a-f0-9-]{36}$/i.test(row.id) && row.storage_path.endsWith(sep + owned)
       ? owned
-      : resolveFileStoragePath("storage", row.project_id, row.id);
+      : storage.upload("storage", row.project_id, row.id);
   if (!row.storage_path.endsWith(sep + relative)) throw Error("Unsupported upload location");
   const staged = join(stage, relative);
   const stat = await lstat(staged);
@@ -78,14 +82,14 @@ async function verifiedUpload(row: Upload, stage: string) {
 
 // Released file-owner admission can copy uploads. Point it at the private
 // clone before any legacy code is permitted to read those bytes.
-export async function prepareUploadPaths(legacy: PGlite, stage: string) {
+export async function prepareUploadPaths(legacy: PGlite, stage: string, storage: HomeStorage) {
   await legacy.transaction(async (tx) => {
     await tx.exec("DECLARE uploads CURSOR FOR SELECT id,project_id,storage_path,size_bytes,hash FROM files");
     for (;;) {
       const { rows } = await tx.query<Upload>("FETCH 64 FROM uploads");
       if (!rows.length) break;
       for (const row of rows) {
-        const relative = await verifiedUpload(row, stage);
+        const relative = await verifiedUpload(row, stage, storage);
         await tx.query("UPDATE files SET storage_path=$1 WHERE id=$2", [join(stage, relative), row.id]);
       }
     }
@@ -94,7 +98,7 @@ export async function prepareUploadPaths(legacy: PGlite, stage: string) {
 }
 
 type Asset = { project_id: string; extension_id: string; asset: string; required: number };
-async function verifyAssets(db: Database, path: string) {
+async function verifyAssets(db: Database, path: string, storage: HomeStorage) {
   // A joined owner can have undownloaded remote bytes. A pending local
   // operation cannot rely on the relay to restore a missing version.
   const versions = db.query<Asset, []>(`SELECT o.project_id,o.extension_id,r.asset,
@@ -107,10 +111,14 @@ async function verifyAssets(db: Database, path: string) {
     const { sha256, byteLength } = JSON.parse(row.asset);
     if (!/^[a-f0-9]{64}$/.test(sha256) || !Number.isSafeInteger(byteLength) || byteLength < 0)
       throw Error("Invalid asset reference");
-    const bytes = assetBytePaths(join(dirname(path), "storage"), {
-      workbenchId: row.project_id,
-      extensionId: row.extension_id,
-    }).version(sha256);
+    const bytes = storage.version(
+      join(dirname(path), "storage"),
+      {
+        workbenchId: row.project_id,
+        extensionId: row.extension_id,
+      },
+      sha256,
+    );
     const stat = await lstat(bytes).catch((error) => {
       if (error.code !== "ENOENT" || row.required) throw error;
     });
@@ -121,7 +129,7 @@ async function verifyAssets(db: Database, path: string) {
 
 // Only rebind installations shipped inside this home. Never resolve a
 // missing package through the original installation or an external checkout.
-async function relocateExtensions(db: Database, stage: string, ready: string) {
+async function relocateExtensions(db: Database, stage: string, ready: string, storage: HomeStorage) {
   type Source = { id: string; extension_id: string; source_path: string; source_hash: string | null };
   const sources = db.query<Source, []>("SELECT id,extension_id,source_path,source_hash FROM extensions");
   const update = db.query("UPDATE extensions SET source_path=? WHERE id=?");
@@ -145,7 +153,7 @@ async function relocateExtensions(db: Database, stage: string, ready: string) {
       throw Error("Extension package does not match the backup");
     // A relocated home cannot use the old absolute-path revision cache. Do not
     // adopt an edited working tree in place of its last accepted source.
-    if (!row.source_hash || hashExtensionSource(join(stage, relative)) !== row.source_hash)
+    if (!row.source_hash || storage.extensionHash(join(stage, relative)) !== row.source_hash)
       throw Error("Extension contents differ from the installed revision");
     update.run(join(ready, relative), row.id);
   }

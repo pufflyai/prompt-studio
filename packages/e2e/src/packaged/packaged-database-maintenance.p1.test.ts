@@ -5,12 +5,15 @@ import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb as openSqlite, sql } from "pst-db";
-import { createDb } from "pst-db/legacy";
-import { migrateBackup } from "pst-db/migrate-backup";
-
-import { createTextLogOwnerFixture, readDocumentHistory, seedDocumentHistory } from "pst-db/test-fixtures";
+import {
+  createLegacyDb as createDb,
+  createTextLogOwnerFixture,
+  readDocumentHistory,
+  seedDocumentHistory,
+} from "pst-db/tools";
 import { editResourceDocument } from "pst-sync/records";
 import { encodeRecordFrame } from "pst-sync/relay";
+import { migrateBackup } from "./offline-conversion";
 import { buildBinary } from "./packaged-helpers";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";

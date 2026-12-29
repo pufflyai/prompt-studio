@@ -1,9 +1,10 @@
+import { Database } from "bun:sqlite";
 import assert from "node:assert/strict";
 import { rename } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
-import { createTextLogOwnerFixture } from "pst-db/test-fixtures";
+
+import { join } from "node:path";
+
+import { createTextLogOwnerFixture } from "pst-db/tools";
 
 const [action, home] = process.argv.slice(2);
 assert(home, "Supply an isolated test home");
@@ -27,17 +28,21 @@ if (action === "seed") {
   }
   await rename(legacy.path, database);
 } else if (action === "verify") {
-  const require = createRequire(import.meta.url);
-  const icu = join(dirname(require.resolve("@electric-sql/pglite-icu-full")), "icu.76.tgz");
-  const db = new PGlite(database, { database: "template1", username: "postgres", icuDataDir: Bun.file(icu) });
+  const db = new Database(database, { readonly: true });
   try {
-    const saved = await db.query("SELECT name FROM projects WHERE id='upgrade-repro'");
-    assert.deepEqual(saved.rows, [{ name: "Verified upgrade" }]);
-    const { rows } = await db.query(`SELECT
-      (SELECT count(*)::int FROM history_rows) AS history,
-      (SELECT count(*)::int FROM history_sources) AS sources`);
-    assert.deepEqual(rows, [{ history: count, sources: 0 }]);
+    assert.deepEqual(db.query("SELECT name FROM projects WHERE id='upgrade-repro'").all(), [
+      { name: "Verified upgrade" },
+    ]);
+    assert.deepEqual(
+      db
+        .query(
+          "SELECT (SELECT count(*) FROM history_rows) AS history,(SELECT count(*) FROM history_sources) AS sources",
+        )
+        .all(),
+      [{ history: count, sources: 0 }],
+    );
+    assert.deepEqual(db.query("PRAGMA integrity_check").values(), [["ok"]]);
   } finally {
-    await db.close();
+    db.close();
   }
 } else throw new Error("Choose seed or verify");

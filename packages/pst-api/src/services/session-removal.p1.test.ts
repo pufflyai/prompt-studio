@@ -36,15 +36,14 @@ test("a failed database commit restores the checkpoint bytes and emits no remova
       data: Buffer.from("[]"),
     });
     await raw.update(session.id, { session_file_id: file.id });
+    // A deferred reference fails at COMMIT, after the file operation has run.
     await db.execute(
-      sql`CREATE FUNCTION reject_session_removal() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Commit rejected'; END $$`,
+      sql`CREATE TABLE held_session (session_id TEXT REFERENCES sessions(id) DEFERRABLE INITIALLY DEFERRED)`,
     );
-    await db.execute(
-      sql`CREATE CONSTRAINT TRIGGER reject_session_removal AFTER DELETE ON sessions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_session_removal()`,
-    );
+    await db.execute(sql`INSERT INTO held_session VALUES (${session.id})`);
     const removals: unknown[] = [];
     bus.subscribe((event) => removals.push(event));
-    await expectRejection(service.remove(session.id, files)).toThrow("Commit rejected");
+    await expectRejection(service.remove(session.id, files)).toThrow("FOREIGN KEY constraint failed");
     expect((await raw.get(session.id))?.session_file_id).toBe(file.id);
     expect(await files.get(file.id)).not.toBeNull();
     expect(readFileSync(file.storage_path, "utf8")).toBe("[]");

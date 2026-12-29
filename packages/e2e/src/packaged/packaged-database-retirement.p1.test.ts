@@ -1,8 +1,10 @@
 import { beforeAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createLegacyDb } from "pst-db/tools";
 import { folderProjectInput } from "../helpers/folder-project";
+import { migrateBackup } from "./offline-conversion";
 import { buildBinary } from "./packaged-helpers";
 import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
@@ -34,6 +36,9 @@ test(
   async () => {
     const root = await mkdtemp(join(tmpdir(), "packaged-database-retirement-"));
     const source = join(root, "source");
+    const backupHome = join(root, "released");
+    await mkdir(backupHome);
+    const path = join(backupHome, "pstdio.db");
     let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
     try {
       await mkdir(source);
@@ -60,7 +65,7 @@ test(
         }),
       );
       const env = { PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source, installName: "retired-data" }]) };
-      host = await startPackagedServe(root, env, releasedBinary);
+      host = await startPackagedServe(backupHome, { ...env, PSTDIO_DB_PATH: path }, releasedBinary);
       const request = async (method: string, path: string, body?: unknown) => {
         const response = await fetch(host!.baseUrl + path, {
           method,
@@ -80,14 +85,28 @@ test(
       expect(seeded.outcome).toMatchObject({ ok: true });
       await stopProcess(host.child);
 
-      const firstLog = join(root, "first.log");
-      host = await startPackagedServe(root, { PSTDIO_DEFAULT_EXTENSIONS: "[]", PSTDIO_LOG_PATH: firstLog });
-      expect(await startupPhases(firstLog)).toEqual(["database_retiring", "database_retired"]);
+      // 0.45 has an established export-only path. Run it on a separate
+      // closed clone before handing the resulting 0.49 home to the converter.
+      const upgraded = join(root, "prepared");
+      await cp(backupHome, upgraded, { recursive: true });
+      const phases: string[] = [];
+      const previous = await createLegacyDb({
+        path: join(upgraded, "pstdio.db"),
+        storageRoot: join(upgraded, "storage"),
+        onPhase: (phase) => {
+          if (phase.startsWith("database_retir")) phases.push(phase);
+        },
+      });
+      await previous.close();
+      expect(phases).toEqual(["database_retiring", "database_retired"]);
+      const ready = await migrateBackup("upgrade", upgraded, join(root, "converted"));
+      const target = join(ready, "pstdio.db");
+      host = await startPackagedServe(ready, { PSTDIO_DB_PATH: target, PSTDIO_DEFAULT_EXTENSIONS: "[]" });
       expect((await request("GET", "/v1/projects/query")).items).toEqual([]);
 
-      const [backup] = await readdir(join(root, "backups"));
-      const exported = join(root, "backups", backup, "export");
-      const exportError = Bun.file(join(root, "backups", backup, "export-error.txt"));
+      const [backup] = await readdir(join(ready, "backups"));
+      const exported = join(ready, "backups", backup, "export");
+      const exportError = Bun.file(join(ready, "backups", backup, "export-error.txt"));
       expect((await exportError.exists()) ? await exportError.text() : "").toBe("");
       expect(await jsonLines(join(exported, "tables", "public.projects.jsonl"))).toEqual([
         expect.objectContaining({ id: project.id, name: "Retired project" }),
@@ -99,13 +118,17 @@ test(
           value: { title: "Kept for re-import", files: [{ name: "plan.md", content: "# Plan" }] },
         }),
       ]);
-      expect(await readdir(join(root, "backups", backup, "database"))).toContain("PG_VERSION");
+      expect(await readdir(join(ready, "backups", backup, "database"))).toContain("PG_VERSION");
       await stopProcess(host.child);
 
       const restartLog = join(root, "restart.log");
-      host = await startPackagedServe(root, { PSTDIO_DEFAULT_EXTENSIONS: "[]", PSTDIO_LOG_PATH: restartLog });
+      host = await startPackagedServe(ready, {
+        PSTDIO_DB_PATH: target,
+        PSTDIO_DEFAULT_EXTENSIONS: "[]",
+        PSTDIO_LOG_PATH: restartLog,
+      });
       expect(await startupPhases(restartLog)).toEqual([]);
-      expect(await readdir(join(root, "backups"))).toEqual([backup]);
+      expect(await readdir(join(ready, "backups"))).toEqual([backup]);
     } finally {
       try {
         if (host) await stopProcess(host.child);

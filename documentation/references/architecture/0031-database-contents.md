@@ -35,7 +35,7 @@ Use a separate, complete, private backup taken after clean shutdown on the same 
 From the repository root with development dependencies installed, give the converter absolute paths. Each output must be new and its parent must exist.
 
 ```sh
-bun run --cwd packages/pst-db db:convert upgrade /private/closed-backup /private/upgrade
+bun run --cwd packages/pst-api db:convert upgrade /private/closed-backup /private/upgrade
 ```
 
 Only the printed `ready` home is usable. Keep it at the published path because upload and installed extension paths refer to it. Run the isolated command above with `trial` set to that path only in a sandbox that cannot reach the original home, external repositories, accounts or relay. Repository paths, credentials and sync identities still refer to the original resources. The tool does not clone workspaces or disconnect accounts. Backups with external extensions, missing or mismatched extension source hashes, symbolic links, unsupported hard links, missing required assets or uncheckpointed changes can be refused.
@@ -43,7 +43,7 @@ Only the printed `ready` home is usable. Keep it at the published path because u
 If conversion stops or runs out of space, retain the input, discard only the private incomplete output and retry to a new directory. No automatic startup switch occurs. To reverse later SQLite edits, stop the trial, make a clean full backup of it and run the reverse conversion into a new directory.
 
 ```sh
-bun run --cwd packages/pst-db db:convert rollback /private/closed-sqlite-backup /private/reverse
+bun run --cwd packages/pst-api db:convert rollback /private/closed-sqlite-backup /private/reverse
 ```
 
 Validate the resulting `ready` home with the previous PGlite build in the same isolation. Restoring the original backup alone omits edits made after conversion. PS-1691 tracks remaining qualification on real full homes, live sync and desktop performance. Keep the release on PGlite.
