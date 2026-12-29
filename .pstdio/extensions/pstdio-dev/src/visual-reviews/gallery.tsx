@@ -4,6 +4,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { DecisionForm, statusLabel } from "./decision-form";
 import type { Decision, Review } from "./types";
 
+const reveal = (button: HTMLButtonElement | null) => button?.scrollIntoView({ block: "nearest" });
+
 interface Props {
   reviews: Review[];
   saving: boolean;
@@ -77,6 +79,7 @@ export const Gallery = ({ reviews, saving, renderImage, onSave, onOpen, onRefres
               {reviews.map((row) => (
                 <Button
                   key={row.pr}
+                  ref={row === review ? reveal : undefined}
                   variant={row === review ? "subtle" : "ghost"}
                   aria-current={row === review ? "true" : undefined}
                   disabled={saving}
@@ -138,7 +141,7 @@ export const Gallery = ({ reviews, saving, renderImage, onSave, onOpen, onRefres
               <HStack wrap="wrap" gap="xs">
                 {review.images.map((item, i) => (
                   <Button
-                    key={item.hash}
+                    key={item.hash + item.label}
                     size="xs"
                     aria-pressed={i === index}
                     variant={i === index ? "subtle" : "ghost"}
@@ -148,7 +151,13 @@ export const Gallery = ({ reviews, saving, renderImage, onSave, onOpen, onRefres
                   </Button>
                 ))}
               </HStack>
-              <Box h="50dvh" borderWidth="1px" borderColor="border.subtle" borderRadius="md" overflow="hidden">
+              <Box
+                h={{ base: "34dvh", md: "50dvh" }}
+                borderWidth="1px"
+                borderColor="border.subtle"
+                borderRadius="md"
+                overflow="hidden"
+              >
                 <ScrollArea key={image.hash + zoom} h="full" showHorizontalScrollbar contentProps={{ h: "full" }}>
                   {renderImage(image.hash, image.label, zoom)}
                 </ScrollArea>
