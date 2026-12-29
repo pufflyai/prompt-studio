@@ -199,16 +199,17 @@ test("a move that Cloud finishes later can be cancelled and does not come back",
   await choose("Studio");
   await expect(moving).toBeVisible();
   await expect(cloudItem(page)).toHaveText("Syncing");
-  cloud.state.slowMoves = false;
+  await page.reload();
+  await expect(cloudItem(page)).toHaveText("Syncing");
+  await openCloudWidget(page);
+  await expect(moving).toBeVisible();
   await choose("All your devices");
   await expect(moving).toHaveCount(0);
   await expect(cloudItem(page)).toHaveText("Synced");
 
-  cloud.state.slowMoves = true;
   await choose("Studio");
   await expect(moving).toBeVisible();
-  cloud.state.places[id] = "studio";
-  await cloud.changed(id);
+  await cloud.finishMove(id);
   await expect(cloudItem(page)).toHaveText("Synced · Studio");
   // Another device takes the project out of the team.
   delete cloud.state.places[id];
@@ -248,8 +249,7 @@ test("a move that Cloud no longer cancels stays visible until the project has ar
   await page.getByRole("dialog").getByRole("button", { name: "Make local", exact: true }).click();
   await staysMoving();
 
-  cloud.state.places[id] = "studio";
-  await cloud.changed(id);
+  await cloud.finishMove(id);
   await expect(cloudItem(page)).toHaveText("Synced · Studio");
   await expect(widget.getByText("Moving to Studio")).toHaveCount(0);
 });

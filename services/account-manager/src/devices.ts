@@ -9,6 +9,7 @@ import {
   assertNoProjectArriving,
   assertProjectCanSync,
   assertProjectNotMoved,
+  assertProjectNotMoving,
   cancelProjectMove,
 } from "./project-deletion";
 import { DeviceAccessDenied } from "./renewal-errors";
@@ -152,6 +153,7 @@ export const addWorkbenchInTransaction = async (transaction: ManagerTransaction,
 };
 
 export const removeWorkbenchInTransaction = async (transaction: ManagerTransaction, input: WorkbenchInput) => {
+  await assertProjectNotMoving(transaction, input);
   const [removed] = await transaction
     .delete(workbenches)
     .where(and(eq(workbenches.accountId, input.accountId), eq(workbenches.id, input.workbenchId)))

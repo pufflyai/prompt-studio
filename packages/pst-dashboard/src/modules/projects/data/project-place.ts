@@ -29,6 +29,12 @@ export const projectPlace = (account: AccountStatus | undefined, projectId: stri
   (isPlaceUnconfirmed(account, projectId) && projectTeamAccountId(account, projectId)) ||
   listedPlace(account, projectId);
 
+/** Where Cloud still moves this project. Any of the person's devices can have asked for it. */
+export const projectMovingTo = (account: AccountStatus | undefined, projectId: string): ProjectPlace | undefined => {
+  const accountId = account?.movingProjects?.[projectId];
+  return accountId && accountId === account?.login?.accountId ? "you" : accountId;
+};
+
 /** Teams this person owns. Only the owner adds a project to a team or takes it out. */
 export const ownedTeams = (account?: AccountStatus) =>
   account?.teamAccounts?.filter((team) => team.role === "owner") ?? [];
@@ -62,20 +68,18 @@ export const useChangePlace = () => {
   const { data: account } = useScopedQuery(getDashboardAccountStatusQuery(runtime));
   return useMutation({
     mutationKey: changesOf(account),
-    // A failure stays until the person dismisses it, chooses again, or the project is there after all.
+    // A failure stays until the person dismisses it, chooses again, or the project changed place after all.
     gcTime: Number.POSITIVE_INFINITY,
     // Moving a project hours later, when the network returns, would surprise the person.
     networkMode: "always",
     onMutate: ({ projectId }: PlaceChange) => ({ from: projectPlace(account, projectId) }),
     async mutationFn({ projectId, to }: PlaceChange) {
       const actions = getRuntimeApiClient(runtime).account;
-      let state: "moved" | "moving" = "moved";
       if (to === "device") await actions.stopProjectSync(projectId);
-      else ({ state } = await actions.moveProject(projectId, to === "you" ? {} : { teamAccountId: to }));
+      else await actions.moveProject(projectId, to === "you" ? {} : { teamAccountId: to });
       await getDashboardAccountStatusQuery(runtime)
         .refresh()
         .catch(() => undefined);
-      return state;
     },
   });
 };
@@ -90,7 +94,6 @@ export const useProjectPlace = (projectId: string) => {
       ...(state.variables as PlaceChange),
       from: (state.context as { from: ProjectPlace } | undefined)?.from,
       status: state.status,
-      result: state.data,
       error: state.error,
     }),
   });
@@ -98,35 +101,32 @@ export const useProjectPlace = (projectId: string) => {
     for (const mutation of cache.findAll({ mutationKey }))
       if (matches(mutation.state.variables as PlaceChange, mutation.state.status)) cache.remove(mutation);
   };
-  // A failed request can still have moved the project. One that only asked to stay where it was proves nothing.
-  const isReached = ({ projectId: id, from, to, status }: (typeof changes)[number]) =>
-    projectPlace(account, id) === to && (status === "success" || (status === "error" && from !== to));
-  const reached = changes
-    .filter(isReached)
+  // A failed request can still have moved the project, and a refused one no longer matters once it moved.
+  const isOver = ({ projectId: id, from, to, status }: (typeof changes)[number]) =>
+    status === "success" ||
+    (status === "error" && (projectPlace(account, id) !== from || projectMovingTo(account, id) === to));
+  const over = changes
+    .filter(isOver)
     .map((change) => change.projectId)
     .join(" ");
-  const forgetReached = useEffectEvent((ids: string[]) =>
+  const forgetOver = useEffectEvent((ids: string[]) =>
     forget((change, status) => status !== "pending" && ids.includes(change.projectId)),
   );
   useEffect(() => {
-    if (reached) forgetReached(reached.split(" "));
-  }, [reached]);
+    if (over) forgetOver(over.split(" "));
+  }, [over]);
 
-  const own = changes.filter((change) => change.projectId === projectId);
-  const settled = own.some(isReached) ? [] : own;
-  const change = own.at(-1)?.status === "pending" ? own.at(-1) : settled.at(-1);
-  // A refused choice does not stop an earlier move.
-  const accepted = settled.filter(({ status }) => status === "success").at(-1);
-  const pending = change?.status === "pending";
+  const last = changes.filter((change) => change.projectId === projectId).at(-1);
+  const pending = last?.status === "pending";
   return {
     account,
-    /** The place the person chose, also while the project still moves there. */
-    place: pending ? change.to : projectPlace(account, projectId),
+    /** The place the person chose, also while the request runs. */
+    place: pending ? last.to : projectPlace(account, projectId),
     pending,
     unconfirmed: isPlaceUnconfirmed(account, projectId),
     /** Cloud finishes this move by itself. Until then the project syncs in its current place. */
-    movingTo: !pending && accepted?.result === "moving" ? accepted.to : undefined,
-    error: change?.status === "error" ? change.error : undefined,
+    movingTo: pending ? undefined : projectMovingTo(account, projectId),
+    error: last?.status === "error" && !isOver(last) ? last.error : undefined,
     dismissError: () => forget((change, status) => status === "error" && change.projectId === projectId),
   };
 };
