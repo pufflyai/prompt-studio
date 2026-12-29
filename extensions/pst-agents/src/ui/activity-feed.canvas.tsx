@@ -43,9 +43,10 @@ export const ChangesAfterReply = () => <Feed initial={[]} />;
 
 /** The same when the first or the last change was already there. */
 export const NewerChangesAfterReply = () => <Feed initial={changes.slice(0, 1)} />;
-export const OlderChangesAfterReply = () => <Feed initial={changes.slice(-1)} />;
+/** Here the reply is still being sent. */
+export const OlderChangesAfterReply = () => <Feed initial={changes.slice(-1)} isSending />;
 
-function Feed({ initial = changes }: { initial?: typeof changes }) {
+function Feed({ initial = changes, isSending }: { initial?: typeof changes; isSending?: boolean }) {
   const [loaded, setLoaded] = useState(initial);
   const [items, setItems] = useState(saved);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -79,7 +80,8 @@ function Feed({ initial = changes }: { initial?: typeof changes }) {
           setDrafts((current) => ({ ...current, [key]: "" }));
           setSentKey(id);
           // A delivered message is saved without the key it was sent with.
-          setTimeout(() => setItems((current) => current.map((item) => ({ ...item, sendKey: undefined }))), 500);
+          if (!isSending)
+            setTimeout(() => setItems((current) => current.map((item) => ({ ...item, sendKey: undefined }))), 500);
           setTimeout(() => setLoaded(changes), 1000);
         }}
         onCancelUpcoming={() => undefined}

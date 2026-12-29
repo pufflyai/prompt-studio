@@ -134,11 +134,13 @@ export function ActivityView(props: ActivityViewProps) {
     const node = viewport.current;
     const body = content.current;
     if (loading || !node || !body) return;
-    if (sentId) lastSent.current = sentId;
+    const isNew = !!sentKey && sentKey !== lastSeen.current;
+    // The ID of a message can change while it is sent.
+    if (sentId && (isNew || lastSent.current)) lastSent.current = sentId;
     if (lastSent.current) {
       const message = {
         id: lastSent.current,
-        isNew: !!sentKey && sentKey !== lastSeen.current,
+        isNew,
         endsFeed,
         hasNewChange: changeCount > lastCount.current,
         footerHeight: footer.current?.offsetHeight ?? 0,
