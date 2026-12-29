@@ -110,8 +110,9 @@ step 3.
 
 Steps 2 and 3 wait until no request uses the project. New requests for that project
 wait up to two seconds, then get `503`, and clients try again. Running downloads and
-uploads can finish. If they take too long, the relay lets requests through again and
-makes a new attempt two seconds later. Each attempt waits longer, up to ten seconds.
+uploads can finish. If they take too long, the relay lets requests through again for
+three times as long and then makes a new attempt. Each attempt waits longer, up to ten
+seconds.
 Moves and deletions share one database connection of their own, so other projects do
 not wait for them. Failures, and moves that wait for more than five minutes, emit the
 fixed `project_move_handoff_failed` diagnostic.

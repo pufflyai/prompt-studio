@@ -4,7 +4,7 @@ import { connectRelay } from "./database";
 import { syncObjectDeletions } from "./document-schema";
 import { cleanupPayloads } from "./payload-cleanup";
 import { createPayloadObjects } from "./payloads";
-import { projectAdvisoryKey } from "./project-access";
+import { createProjectAccess, projectAdvisoryKey } from "./project-access";
 import { createSyncFixture, randomId } from "./sync-fixture";
 
 const fixture = createSyncFixture();
@@ -240,5 +240,76 @@ test.each([
     await connection.run((db) => db.delete(syncObjectDeletions).where(eq(syncObjectDeletions.objectKey, objectKey)));
     payloads.close();
     await connection.close();
+  }
+});
+
+test("requests keep working while cleanup removes many files of their project", async () => {
+  const projectKey = randomId("project");
+  const prefix = randomId("cleanup");
+  const connection = connectRelay(fixture.databaseUrl);
+  const admission = connectRelay(fixture.databaseUrl);
+  const access = createProjectAccess(admission);
+  const payloads = createPayloadObjects({ bucket: fixture.bucket, s3: fixture.s3 });
+  const rows = Array.from({ length: 240 }, (_, index) => ({ objectKey: `${prefix}-${index}`, projectKey }));
+  try {
+    await connection.run((db) => db.insert(syncObjectDeletions).values(rows));
+    let cleaning = true;
+    const cleanup = cleanupPayloads(connection, {
+      ...payloads,
+      discard: async () => {},
+      remove: () => Bun.sleep(100),
+    }).finally(() => {
+      cleaning = false;
+    });
+    let slowest = 0;
+    const requests = Array.from({ length: 6 }, async () => {
+      while (cleaning) {
+        const started = performance.now();
+        await access.write({ projectKey }, async () => {});
+        slowest = Math.max(slowest, performance.now() - started);
+        await Bun.sleep(20);
+      }
+    });
+    await Promise.all([cleanup, ...requests]);
+    expect(slowest).toBeLessThan(1_000);
+  } finally {
+    payloads.close();
+    await Promise.all([connection.close(), admission.close()]);
+  }
+});
+
+test("requests that wait for a project keep their database connections", async () => {
+  const projectKey = randomId("project");
+  const holder = connectRelay(fixture.databaseUrl);
+  const admission = connectRelay(fixture.databaseUrl);
+  const access = createProjectAccess(admission);
+  const release = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+  const connections = new Set<number>();
+  const pid = () =>
+    admission.run(async (db) => {
+      const result = await db.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+      connections.add(result.rows[0]!.pid);
+    });
+  try {
+    const holding = holder.run((db) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(${projectAdvisoryKey(projectKey)})`);
+        held.resolve();
+        await release.promise;
+      }),
+    );
+    await held.promise;
+    await Promise.all([pid(), pid()]);
+    const waiting = access.write({ projectKey }, async () => "answered");
+    await Bun.sleep(500);
+    release.resolve();
+    await holding;
+    expect(await waiting).toBe("answered");
+    await Promise.all([pid(), pid()]);
+    expect(connections.size).toBeLessThanOrEqual(2);
+  } finally {
+    release.resolve();
+    await Promise.all([holder.close(), admission.close()]);
   }
 });

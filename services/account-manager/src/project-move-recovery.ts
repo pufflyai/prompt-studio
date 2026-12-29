@@ -2,7 +2,7 @@ import { asc, eq, ne } from "drizzle-orm";
 import { canonicalJson, identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import type { ManagerTransaction } from "./database";
-import { projectMoves, type teams, workbenches } from "./schema";
+import { projectMoves, spaceKeys, type teams, workbenches } from "./schema";
 import { teamNameSchema } from "./teams";
 
 const projectScope = (accountId: string, workbenchId: string) => canonicalJson([accountId, workbenchId]);
@@ -38,13 +38,31 @@ export const captureProjectMoves = async (transaction: ManagerTransaction) => {
     : {};
 };
 
+interface SpaceKeyRow {
+  accountId: string;
+  workbenchId: string;
+  space: string;
+  ownerId?: string;
+  generation: number;
+  secret: string;
+}
+export const spaceKeyIdentity = (row: SpaceKeyRow) =>
+  canonicalJson([row.accountId, row.workbenchId, row.space, row.ownerId ?? "", row.generation]);
+
+/** The snapshot's keys that have the identity of a stored key but another secret. */
+export const conflictingKeys = async <T extends SpaceKeyRow>(transaction: ManagerTransaction, keys: T[]) => {
+  const known = new Map((await transaction.select().from(spaceKeys)).map((row) => [spaceKeyIdentity(row), row.secret]));
+  return keys.filter((row) => (known.get(spaceKeyIdentity(row)) ?? row.secret) !== row.secret);
+};
+
 /**
- * Leaves out the keys of a place that a project moved into after the snapshot. The move replaced the keys of an
- * unrelated older copy there, so the snapshot's keys for that place open nothing any more.
+ * Leaves out the keys of a place that a project moved into after the snapshot, when they belong to an unrelated
+ * older copy there. Only that copy's keys conflict with the stored ones. The move replaced it, so its keys open
+ * nothing any more. All other keys stay, because the snapshot can also be newer than the database.
  */
 export const withoutReplacedKeys = async <
   T extends {
-    keys: { accountId: string; workbenchId: string }[];
+    keys: SpaceKeyRow[];
     projectMoves?: z.infer<typeof projectMoveSnapshotSchema>;
   },
 >(
@@ -58,9 +76,14 @@ export const withoutReplacedKeys = async <
   const replaced = new Set(
     rows.flatMap((row) => (known.has(row.operationId) ? [] : [projectScope(row.toAccountId, row.workbenchId)])),
   );
+  const unrelated = new Set(
+    (await conflictingKeys(transaction, snapshot.keys))
+      .map((key) => projectScope(key.accountId, key.workbenchId))
+      .filter((place) => replaced.has(place)),
+  );
   return {
     ...snapshot,
-    keys: snapshot.keys.filter((key) => !replaced.has(projectScope(key.accountId, key.workbenchId))),
+    keys: snapshot.keys.filter((key) => !unrelated.has(projectScope(key.accountId, key.workbenchId))),
   };
 };
 

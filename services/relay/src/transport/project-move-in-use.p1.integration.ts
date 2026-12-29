@@ -51,9 +51,12 @@ test("a project in use moves later, and a write that began before the move is re
         },
       }),
     });
-    await Bun.sleep(100);
-    await runMoves(timeout());
-    expect(await move(team)).toBe("moved");
+    // Between two attempts the project stays open for longer than it was closed.
+    while ((await move(team)) === "moving") {
+      await runMoves(timeout());
+      expect((await relay(context.token, { ...doc, operation: "read" }, { after: 0 })).status).toBeOneOf([200, 410]);
+      await Bun.sleep(200);
+    }
     rest.resolve();
     expect((await slow).status).toBe(410);
     const member = await project.teamToken(team);
@@ -129,7 +132,7 @@ test("removing an old copy that is still being read does not hold up other proje
     expect(await waiting).toBe(false);
     await deletion;
     await reading!.body!.cancel();
-    expect(await context.sync.moveProject(job, timeout())).toBe(true);
+    while (!(await context.sync.moveProject(job, timeout()))) await Bun.sleep(200);
   } finally {
     await project.close();
   }

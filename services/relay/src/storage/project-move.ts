@@ -12,6 +12,8 @@ import { projectRetiredChannel } from "./project-notices";
 // stays busy gets longer ones, until its running requests can end within one.
 const firstWaitMs = 1_000;
 const longestWaitMs = 10_000;
+// After each attempt the project stays open for longer than it was closed, so it keeps syncing until it can move.
+const openRatio = 3;
 
 const setHome = (tx: RelayTransaction, placeKey: string, key: string | null) =>
   tx
@@ -22,11 +24,11 @@ const setHome = (tx: RelayTransaction, placeKey: string, key: string | null) =>
 /**
  * Gives a project's stored data to another account. Nothing is copied or rewritten, so its history, positions and
  * logs stay valid for every device. Requests at the old place get the same answer as for a retired project.
- * Returns false while the project is in use, for example by a long download. The next call waits longer.
+ * Returns false while the project is in use, for example by a long download. A later attempt waits longer.
  */
 export const createProjectMove = (owners: DeletionOwners) => {
   const purge = createProjectPurge(owners);
-  const waits = new Map<string, number>();
+  const attempts = new Map<string, { waitMs: number; after: number }>();
   return async (job: ProjectMoveJob, signal: AbortSignal): Promise<boolean> => {
     const from = projectKey(job.fromAccountId, job.workbenchId);
     const to = projectKey(job.toAccountId, job.workbenchId);
@@ -46,9 +48,11 @@ export const createProjectMove = (owners: DeletionOwners) => {
       return { source, target, stale: Boolean(stale || purging) };
     }, signal);
     if (!found) return true;
-    const waitMs = waits.get(job.operationId) ?? firstWaitMs;
+    const { waitMs, after } = attempts.get(job.operationId) ?? { waitMs: firstWaitMs, after: 0 };
+    if (performance.now() < after) return false;
     const inUse = () => {
-      waits.set(job.operationId, Math.min(waitMs * 2, longestWaitMs));
+      const next = Math.min(waitMs * 2, longestWaitMs);
+      attempts.set(job.operationId, { waitMs: next, after: performance.now() + waitMs * openRatio });
       return false;
     };
     // An unrelated older copy in the new place. The project keeps syncing in its old place until this is gone.
@@ -81,7 +85,7 @@ export const createProjectMove = (owners: DeletionOwners) => {
       signal,
     );
     if (!(await whenClaimed(swap))) return inUse();
-    waits.delete(job.operationId);
+    attempts.delete(job.operationId);
     return true;
   };
 };

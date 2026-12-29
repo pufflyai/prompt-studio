@@ -15,9 +15,11 @@ import {
 } from "./project-deletion-recovery";
 import {
   captureProjectMoves,
+  conflictingKeys,
   projectMoveSnapshotSchema,
   restoreProjectMoves,
   snapshotTeam,
+  spaceKeyIdentity,
   teamSnapshotSchema,
   withoutReplacedKeys,
 } from "./project-move-recovery";
@@ -42,14 +44,6 @@ import {
   validateManagedSnapshot,
 } from "./team-managed-recovery";
 import { assertTeamUsersMatch } from "./team-recovery-users";
-
-const spaceKeyIdentity = (row: {
-  accountId: string;
-  workbenchId: string;
-  space: string;
-  ownerId?: string;
-  generation: number;
-}) => canonicalJson([row.accountId, row.workbenchId, row.space, row.ownerId ?? "", row.generation]);
 
 const snapshotShape = z.strictObject({
   ...managedSnapshotShape,
@@ -268,11 +262,8 @@ const assertSnapshotFits = async (transaction: ManagerTransaction, snapshot: Sna
       throw new Error("Manager snapshot conflicts with a known request outcome");
   }
   // Replacing an existing key would make the data sealed with it unreadable.
-  const knownKeys = new Map((await transaction.select().from(spaceKeys)).map((row) => [spaceKeyIdentity(row), row]));
-  for (const row of snapshot.keys) {
-    const known = knownKeys.get(spaceKeyIdentity(row));
-    if (known && known.secret !== row.secret) throw new Error("Manager snapshot conflicts with a stored key");
-  }
+  if ((await conflictingKeys(transaction, snapshot.keys)).length)
+    throw new Error("Manager snapshot conflicts with a stored key");
 };
 
 // Bound each SQL statement while keeping the full restore in one transaction.

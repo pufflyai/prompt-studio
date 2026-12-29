@@ -37,6 +37,21 @@ export const tryLockProject = async (tx: RelayTransaction, projectKey: string) =
   return lock.rows[0]!.acquired;
 };
 
+const lockingMs = 500;
+
+/**
+ * Background work that locks the same project again and again calls this between its steps. Waiting requests only
+ * check now and then whether the project is free, so the pause is long enough for each of them to notice.
+ */
+export const createProjectPace = () => {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < lockingMs) return;
+    await Bun.sleep(admissionRetryMs * 1.5);
+    since = performance.now();
+  };
+};
+
 const releaseWithBody = (response: Response, release: () => void, signal: AbortSignal) => {
   const reader = response.body!.getReader();
   const cancelled = () => {
@@ -90,17 +105,25 @@ export const createProjectAccess = (connection: ReturnType<typeof connectRelay>)
     await assertProjectActive(tx, key);
   };
   // Requests share few connections, so one that has to wait gives its connection back in the meantime.
-  const admitted = async <T>(attempt: () => Promise<T>, signal?: AbortSignal): Promise<T> => {
+  const admitted = async <T>(work: (tx: RelayTransaction) => Promise<T>, signal?: AbortSignal): Promise<T> => {
     const deadline = performance.now() + admissionWaitMs;
     while (true) {
-      try {
-        return await attempt();
-      } catch (error) {
-        if (!(error instanceof ProjectBusy)) throw error;
-        signal?.throwIfAborted();
-        if (performance.now() > deadline) throw rejection(503, "unavailable");
-        await Bun.sleep(admissionRetryMs);
-      }
+      // A lease that ends with an error closes its connection, and a busy project is no reason for that.
+      const result = await connection.run(
+        (db) =>
+          db.transaction(work).then(
+            (value) => ({ value }),
+            (error) => {
+              if (error instanceof ProjectBusy) return undefined;
+              throw error;
+            },
+          ),
+        signal,
+      );
+      if (result) return result.value;
+      signal?.throwIfAborted();
+      if (performance.now() > deadline) throw rejection(503, "unavailable");
+      await Bun.sleep(admissionRetryMs);
     }
   };
   return {
@@ -112,19 +135,11 @@ export const createProjectAccess = (connection: ReturnType<typeof connectRelay>)
       handle: () => Promise<T>,
       signal?: AbortSignal,
     ) =>
-      admitted(
-        () =>
-          connection.run(
-            (db) =>
-              db.transaction(async (tx) => {
-                await admit(tx, projectKey, placeKey);
-                signal?.throwIfAborted();
-                return handle();
-              }),
-            signal,
-          ),
-        signal,
-      ),
+      admitted(async (tx) => {
+        await admit(tx, projectKey, placeKey);
+        signal?.throwIfAborted();
+        return handle();
+      }, signal),
     /** Looks the place up on the connection it already holds. A second one could wait for this one forever. */
     async response(placeKey: string, signal: AbortSignal, handle: (key: string) => Promise<Response | undefined>) {
       const result = Promise.withResolvers<Response | undefined>();
@@ -145,7 +160,7 @@ export const createProjectAccess = (connection: ReturnType<typeof connectRelay>)
         result.resolve(releaseWithBody(response, released.resolve, signal));
         await released.promise;
       };
-      void admitted(() => connection.run((db) => db.transaction(serve), signal), signal).catch(result.reject);
+      void admitted(serve, signal).catch(result.reject);
       return result.promise;
     },
   };
