@@ -14,7 +14,7 @@ import type {
   StorageRecord,
   StorageRecordIndex,
 } from "pst-sync-contracts";
-import { decodeProjectionValue } from "./record-projection-codec";
+import { decodeProjectionValue, projectionStringBytes } from "./record-projection-codec";
 import { joinField, scalarField, type scalarSelection } from "./sqlite-selection";
 
 const registered = new WeakSet<Database>();
@@ -32,6 +32,12 @@ export function registerProjectionMatch(db: Database) {
       raw === null ? undefined : typedFieldValue(decodeProjectionValue(JSON.parse(String(raw))), { type, path: [] });
     if (aliases && Array.isArray(value)) value.sort(compareQueryValues);
     return Number(matchesPredicate({ name: "projection", fields: {} }, null, condition, undefined, () => value));
+  });
+  db.function("storage_string_keys", (raw) => {
+    const value = raw === null ? null : decodeProjectionValue(JSON.parse(String(raw)));
+    return Array.isArray(value) && value.every((item) => typeof item === "string")
+      ? JSON.stringify(value.map(projectionStringBytes))
+      : "[]";
   });
   registered.add(db);
 }

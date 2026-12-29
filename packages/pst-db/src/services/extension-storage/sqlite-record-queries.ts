@@ -88,13 +88,17 @@ function stringKeys(raw: string, reverse: boolean) {
 }
 
 function joinTargets(db: Database, owner: StorageOwner) {
-  // A membership join needs one pass over the target keys per query. Keep
-  // record IDs only. Reading candidate bodies stays lazy, including self joins.
-  const buckets = new Map<string, Map<string, string[]>>();
+  // The first lookup uses the SQL predicate below. Only repeated lookups
+  // from shared evaluators need a cache to avoid rescanning target keys.
+  const buckets = new Map<string, Map<string, string[]> | null>();
   return function targets(target: StorageRecordIndex, field: string, reverse: boolean) {
     const key = JSON.stringify([target.name, field, reverse]);
     const cached = buckets.get(key);
     if (cached) return cached;
+    if (cached === undefined) {
+      buckets.set(key, null);
+      return;
+    }
     const { where, params } = scope(owner, target);
     const column = joinField(target, field, params);
     if (!column) return;
@@ -171,17 +175,28 @@ function selection(
         );
       }
       const plan = scalarSelection(owner, target, {
-        all: joins
-          .filter((join) => join.op !== "contains" && join.op !== "containedBy")
-          .map(({ field, value }) => ({ field, value, op: "eq" })),
+        all: joins.map(({ field, value, op }) => {
+          if (op === "contains" && Array.isArray(value)) return { field, value, op: "in" };
+          return { field, value, op: op === "containedBy" ? "contains" : "eq" };
+        }),
       });
       return scan(target, undefined, plan, true);
     },
     registry,
     resolve,
   );
+  // Shared expressions and quantifiers can still use every independent
+  // conjunct to narrow the scan. Never drop a branch under OR or NOT.
+  function candidates() {
+    if (native || !query.where || !("all" in query.where)) return native;
+    const all = query.where.all.filter((child) => scalarSelection(owner, index, child, undefined, resolve));
+    if (!all.length) return;
+    const plan = scalarSelection(owner, index, { all }, undefined, resolve);
+    if (plan && after !== undefined) plan.clause += ` AND record_id>?${plan.params.push(after)}`;
+    return plan;
+  }
   function* matching() {
-    for (const record of scan(index, after, native)) {
+    for (const record of scan(index, after, candidates(), !native)) {
       if (!native && index.identity && !recordQueryIdentity(index, record, registry)) continue;
       if (native || predicate.matches({ index, record }, query.where)) yield record;
     }
@@ -193,12 +208,14 @@ type Page = Awaited<ReturnType<typeof prepareRecordQuery>>;
 function pageSelection(db: Database, owner: StorageOwner, query: StorageRecordQuery, meta: Metadata, page: Page) {
   const { index } = meta;
   const graph = query.dependencyOrder;
-  const native = !graph && !query.textOrder ? scalarSelection(owner, index, query.where, page) : undefined;
+  const native =
+    !graph && !query.textOrder ? scalarSelection(owner, index, query.where, page, meta.resolve) : undefined;
   const offset = native ? 0 : page.offset;
   const sorted = !native && !!index.orderBy?.length;
   // A locale or dependency order still needs the shared comparator. Apply the
   // filter in SQLite and move only the fields needed by that sort into JS.
-  const filtered = !native && (graph || sorted) ? scalarSelection(owner, index, query.where) : undefined;
+  const filtered =
+    !native && (graph || sorted) ? scalarSelection(owner, index, query.where, undefined, meta.resolve) : undefined;
   const source =
     (filtered &&
       projectedRows(db, index, filtered, [
@@ -301,7 +318,7 @@ export async function executeAggregate(db: Database, { owner, query, plan }: Agg
   validatePredicate(index, query.where, 0, meta.resolve);
   validateComputedConditions(index, meta.resolve);
 
-  const native = scalarSelection(owner, index, query.where);
+  const native = scalarSelection(owner, index, query.where, undefined, meta.resolve);
   if (native && !query.metrics && !query.statistics && !query.fingerprint && !query.groupBy) {
     const { clause: where, params } = native;
     const row = db

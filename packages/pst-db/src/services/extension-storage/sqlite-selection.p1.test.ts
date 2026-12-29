@@ -70,13 +70,64 @@ test.each([
     const related = await records.query({ ...query, fields: ["parentLabel", "path"] });
     expect(related.records[0]?.fields).toEqual({ parentLabel: "X-1", path: "X-1 / X-500" });
     expect(sizes.pop()).toBeLessThanOrEqual(3);
+    const parent: StoragePredicate = {
+      exists: {
+        index: "tree",
+        on: [{ sourceField: "id", relatedField: "parent" }],
+        where: { field: "id", op: "ne", value: "0" },
+      },
+    };
+    const checks: [StoragePredicate, string[]][] = [
+      [parent, ["0"]],
+      [{ all: [parent, { field: "id", op: "eq", value: "0" }] }, ["0"]],
+      [{ all: [parent, query.where] }, []],
+      [
+        {
+          exists: {
+            index: "tree",
+            on: [{ sourceField: "id", relatedField: "parent" }],
+            where: { field: "label", op: "eq", value: "X-500" },
+          },
+        },
+        ["0"],
+      ],
+    ];
+    const loaded: number[] = [];
+    for (const [where, ids] of checks) {
+      const page = await records.query({ index: "tree", fields: ["id"], limit: 1, where });
+      expect(page.records.map((row) => row.fields.id)).toEqual(ids);
+      expect((await records.aggregate({ index: "tree", where })).count).toBe(ids.length);
+      loaded.push(sizes.pop()!);
+    }
     for (const op of ["contains", "containedBy"] as const) {
       const forward = op === "contains";
       const on = [{ sourceField: forward ? "links" : "id", relatedField: forward ? "id" : "links", op }];
       const linked = await records.query({ index: "tree", fields: ["id"], where: { exists: { index: "tree", on } } });
       expect(linked.records.map((row) => row.fields.id)).toEqual([forward ? "499" : "0"]);
-      expect(sizes.pop()).toBeLessThanOrEqual(501);
+      loaded.push(sizes.pop()!);
     }
+    expect(loaded).toEqual([1, 1, 0, 1, 1, 1]);
+    const leaves = {
+      index: "tree",
+      fields: ["id"],
+      limit: 2,
+      where: { not: parent },
+      orderBy: [{ field: "id", direction: "asc" as const }],
+    };
+    const first = await records.query(leaves);
+    const second = await records.query({ ...leaves, cursor: first.cursor! });
+    expect([...first.records, ...second.records].map((row) => row.fields.id)).toEqual(["1", "10", "100", "101"]);
+    expect(sizes.splice(-2)).toEqual([3, 3]);
+    const unsupported: StoragePredicate = {
+      exists: {
+        index: "tree",
+        on: [{ sourceField: "id", relatedField: "parent" }],
+        where: { test: { literal: true } },
+      },
+    };
+    const fallback = await records.query({ ...query, fields: ["id"], where: { all: [unsupported, query.where] } });
+    expect(fallback.records).toEqual([]);
+    expect(sizes.pop()).toBe(1);
     expect((await records.aggregate({ index: "tree" })).count).toBe(500);
     expect((await records.aggregate({ index: "tree", groupBy: ["parent"] })).groups).toEqual([
       { value: ["0"], count: 499 },
@@ -316,6 +367,54 @@ test("installing a derived index preserves null fields and nested keys just like
       (await records.query({ index: "items", where })).records.map((row) => row.recordId).sort();
     expect(await matching({ field: "metadata", op: "hasKey", value: "tag" })).toEqual(["after", "before"]);
     expect(await matching({ field: "label", op: "exists" })).toEqual(["after", "before"]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("relationship tuples preserve scope, missing keys and exact string membership", async () => {
+  const f = await populateExtensionStorageFixture(createSqliteDb({ path: ":memory:" }));
+  try {
+    const owner = { workbenchId: f.projectAId, extensionId: "example.catalog" };
+    const records = createDocumentStorageDBService(f.db).open({ owner }).records;
+    const fields = {
+      group: { type: "number" as const, path: ["group"] },
+      id: { type: "string" as const, path: ["id"] },
+      links: { type: "array" as const, path: ["links"] },
+    };
+    await records.defineIndexes([
+      { name: "a", prefix: "a/", fields },
+      { name: "b", prefix: "b/", fields },
+    ]);
+    const id = "a\u0000😀\ud800";
+    await records.commit({
+      operationId: "cross",
+      edits: [
+        { recordId: "a/0", replace: { id, group: 1 } },
+        { recordId: "a/1", replace: { id, group: 2, links: [id] } },
+        { recordId: "a/2", replace: { id, group: null } },
+        { recordId: "b/0", replace: { links: [id, id], group: 1 } },
+        { recordId: "b/1", replace: { links: [id, 3], group: 2 } },
+        { recordId: "b/2", replace: { links: [id], group: null } },
+      ],
+    });
+    const where: StoragePredicate = {
+      exists: {
+        index: "b",
+        on: [
+          { sourceField: "group", relatedField: "group" },
+          { sourceField: "id", relatedField: "links", op: "containedBy" },
+        ],
+      },
+    };
+    const select = async (where: StoragePredicate) =>
+      (await records.query({ index: "a", where, fields: [] })).records.map((row) => row.recordId);
+    expect(await select(where)).toEqual(["a/0"]);
+    expect(await select({ not: where })).toEqual(["a/1", "a/2"]);
+    const nested: StoragePredicate = {
+      exists: { index: "a", on: [{ sourceField: "group", relatedField: "group" }], where },
+    };
+    expect(await select(nested)).toEqual(["a/0"]);
   } finally {
     await f.close();
   }

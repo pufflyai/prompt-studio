@@ -1,6 +1,6 @@
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { StorageOwner } from "pst-sync";
-import type { Json, StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
+import type { Json, StoragePredicate, StorageRecordIndex, StorageRelatedSelection } from "pst-sync-contracts";
 import {
   projectionBytesTag,
   projectionFoldedTag,
@@ -18,34 +18,23 @@ function prefixEnd(prefix: string) {
   }
 }
 
-export function scope(owner: StorageOwner, index: StorageRecordIndex, after?: string) {
-  let where =
-    "owner_id=(SELECT id FROM owners WHERE project_id=? AND extension_id=?) AND revision IS NOT NULL AND NOT deleted";
-  const params: SQLQueryBindings[] = [owner.workbenchId, owner.extensionId];
+export function scope(owner: StorageOwner, index: StorageRecordIndex, after?: string, params: SQLQueryBindings[] = []) {
+  const bind = (v: SQLQueryBindings) => `?${params.push(v)}`;
+  let where = `owner_id=(SELECT id FROM owners WHERE project_id=${bind(owner.workbenchId)} AND extension_id=${bind(owner.extensionId)}) AND revision IS NOT NULL AND NOT deleted`;
   if (index.prefix) {
     const prefixes = [index.prefix, ...(index.legacyRecordPrefix ? [index.legacyRecordPrefix] : [])];
-    where +=
-      " AND (" +
-      prefixes
-        .map((prefix) => {
-          const end = prefixEnd(prefix);
-          params.push(prefix);
-          if (!end) return "record_id>=?";
-          params.push(end);
-          return "(record_id>=? AND record_id<?)";
-        })
-        .join(" OR ") +
-      ")";
+    const ranges = prefixes.map((prefix) => {
+      const end = prefixEnd(prefix);
+      const start = `record_id>=${bind(prefix)}`;
+      return end ? `(${start} AND record_id<${bind(end)})` : start;
+    });
+    where += ` AND (${ranges.join(" OR ")})`;
+    if (index.legacyRecordPrefix) {
+      const legacy = bind(index.legacyRecordPrefix);
+      where += ` AND (starts_with(records.record_id,${legacy}) OR NOT EXISTS(SELECT 1 FROM records old WHERE old.owner_id=records.owner_id AND old.record_id=${legacy}||substr(records.record_id,length(${bind(index.prefix)})+1) AND old.revision IS NOT NULL AND NOT old.deleted))`;
+    }
   }
-  if (index.legacyRecordPrefix && index.prefix) {
-    where +=
-      " AND (starts_with(records.record_id,?) OR NOT EXISTS(SELECT 1 FROM records old WHERE old.owner_id=records.owner_id AND old.record_id=?||substr(records.record_id,length(?)+1) AND old.revision IS NOT NULL AND NOT old.deleted))";
-    params.push(index.legacyRecordPrefix, index.legacyRecordPrefix, index.prefix);
-  }
-  if (after !== undefined) {
-    where += " AND record_id>?";
-    params.push(after);
-  }
+  if (after !== undefined) where += ` AND record_id>${bind(after)}`;
   return { where, params };
 }
 
@@ -56,10 +45,16 @@ function parameter(value: Json) {
   return typeof value === "number" ? value : null;
 }
 
-function filterSql(index: StorageRecordIndex, bind: (v: SQLQueryBindings) => string, where?: StoragePredicate) {
+function filterSql(
+  index: StorageRecordIndex,
+  bind: (v: SQLQueryBindings) => string,
+  related: (selection: StorageRelatedSelection) => string | undefined,
+  where?: StoragePredicate,
+) {
   let usesNumbers = false;
   function predicate(condition?: StoragePredicate): string | undefined {
     if (!condition) return "1";
+    if ("exists" in condition) return related(condition.exists);
     if ("not" in condition) {
       const child = predicate(condition.not);
       return child ? `NOT (${child})` : undefined;
@@ -211,6 +206,47 @@ function scalarExpression(
   return `(CASE ${type} WHEN 'text' THEN ${text} WHEN 'object' THEN ${object} END)`;
 }
 
+// A non-correlated IN subquery lets SQLite build the target keys once.
+// A missing key never joins, including under NOT. Expand at most one array
+// per side to avoid a Cartesian product of unbounded member lists.
+function membership(
+  index: StorageRecordIndex,
+  target: StorageRecordIndex,
+  selection: StorageRelatedSelection,
+  params: SQLQueryBindings[],
+  clause: string,
+) {
+  function side(
+    table: StorageRecordIndex,
+    fieldName: "sourceField" | "relatedField",
+    expand: "contains" | "containedBy",
+    alias: "outer_member" | "inner_member",
+  ) {
+    let members = "";
+    const columns: string[] = [];
+    for (const join of selection.on) {
+      const field = join[fieldName];
+      if (join.op === expand) {
+        const array = joinField(table, field, params);
+        if (!array || members) return;
+        members = `json_each(storage_string_keys(${array})) AS ${alias}`;
+        columns.push(`${alias}.value`);
+      } else {
+        const key = scalarField(table, field, (v) => `?${params.push(v)}`, "value");
+        if (!key) return;
+        columns.push(key);
+      }
+    }
+    return { members, keys: columns.join(",") };
+  }
+  const left = side(index, "sourceField", "contains", "outer_member"),
+    right = side(target, "relatedField", "containedBy", "inner_member");
+  if (!left || !right) return;
+  const from = right.members ? `records, ${right.members}` : "records";
+  const test = `(${left.keys}) IN (SELECT ${right.keys} FROM ${from} WHERE ${clause})`;
+  return left.members ? `EXISTS(SELECT 1 FROM ${left.members} WHERE ${test})` : `coalesce(${test},0)`;
+}
+
 // Only fixed SQL fragments and parameter numbers are interpolated. JSON keys,
 // comparison values and cursors are bound, even for extension-defined paths.
 export function scalarSelection(
@@ -218,14 +254,20 @@ export function scalarSelection(
   index: StorageRecordIndex,
   where?: StoragePredicate,
   page?: { limit: number; offset: number; after?: Cursor },
-) {
-  const scopeSql = scope(owner, index);
-  const { params } = scopeSql;
+  resolve?: (name: string) => StorageRecordIndex,
+  params: SQLQueryBindings[] = [],
+): { clause: string; params: SQLQueryBindings[] } | undefined {
   const bind = (value: SQLQueryBindings) => `?${params.push(value)}`;
+  function related(selection: StorageRelatedSelection) {
+    if (!resolve || selection.every) return;
+    const target = resolve(selection.index);
+    const plan = scalarSelection(owner, target, selection.where, undefined, resolve, params);
+    if (plan) return membership(index, target, selection, params, plan.clause);
+  }
+  let clause = scope(owner, index, undefined, params).where;
   const field = (name: string, raw = false) => scalarField(index, name, bind, raw ? "identity" : "value");
-  const { filter, usesNumbers } = filterSql(index, bind, where);
+  const { filter, usesNumbers } = filterSql(index, bind, related, where);
   if (!filter) return;
-  let clause = scopeSql.where;
   if (!usesNumbers) clause += ` AND (${filter})`;
   if (index.identity) {
     const id = field(index.identity.idField, true);
