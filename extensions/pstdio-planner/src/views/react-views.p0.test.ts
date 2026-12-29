@@ -17,7 +17,11 @@ test("one Tickets board keeps its paging, identity and actions, and can clean it
   const boards = extension.views.filter((view) => view.id === "tickets");
   expect(boards).toHaveLength(1);
   expect(boards[0]?.content).toContainEqual(
-    expect.objectContaining({ kind: "action", command: expect.objectContaining({ id: "cleanup-board" }) }),
+    expect.objectContaining({
+      kind: "action",
+      command: expect.objectContaining({ id: "cleanup-board" }),
+      placement: "menu",
+    }),
   );
   const body = boards[0]?.body;
   if (body?.kind !== "kanban") throw new Error("Tickets board missing");

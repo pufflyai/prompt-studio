@@ -47,6 +47,7 @@ export const verifyNotesPageIsolation = async (page: Page, workspaceUrl: string)
   // With no Home installed, the dedicated note falls back to its Notes ancestor.
   await expect(page).toHaveURL(/\/extensions\/pstdio\.notes\/notes$/);
   await expect(breadcrumbs).toContainText("Notes");
+  await openViewActions(page);
   await viewAction(page, "New note").click();
   const createDialog = page.getByRole("dialog", { name: "New note", exact: true });
   await createDialog.getByRole("textbox", { name: "Title", exact: true }).fill("Isolation second");

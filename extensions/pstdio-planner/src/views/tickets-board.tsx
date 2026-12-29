@@ -85,6 +85,7 @@ export const ticketsBoard = defineView({
           command={cleanupBoardCommand.ref}
           label={l10n("commands.cleanupBoard.title", "Cleanup board")}
           icon="sparkles"
+          placement="menu"
         />
       </>
     ),

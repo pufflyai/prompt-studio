@@ -1,5 +1,5 @@
 import { accountEvents, type ControlValueMap, defineView, l10n, viewDataEvents } from "@pstdio/sdk/extensions";
-import { Action, Chat, Include, Live, Panel, Tree } from "@pstdio/sdk/extensions/components";
+import { Action, Chat, Include, Panel, Tree } from "@pstdio/sdk/extensions/components";
 import { act } from "./actions";
 import { askAgent } from "./ask-agent";
 import { connectionRefresh } from "./controls";
@@ -55,17 +55,8 @@ export const conversation = defineView({
           onAction={act}
         />
         <Action subject="selection" command={askAgent.ref} icon="sparkles" />
-        {/* The Sessions page starts with a composer that has no session yet, so it keeps the height of this row. */}
-        <Live>
-          {(_ctx, { renderer }) =>
-            renderer.resource && (
-              <>
-                <Action id="new-session" command={newInViewer.ref} icon="message-circle" />
-                <Action id="switch-session" command={switchConversation.ref} icon="search" />
-              </>
-            )
-          }
-        </Live>
+        <Action subject="view" command={newInViewer.ref} icon="message-circle" placement="menu" />
+        <Action subject="view" command={switchConversation.ref} icon="search" placement="menu" />
         <Panel id="session.resources" side="right">
           <Include view={links} />
         </Panel>
