@@ -28,7 +28,7 @@ export function MessageText({ message, part, turn, view, children }: MessageText
   // The loaded text is out of date once the run ends or the start of the message changes.
   const version = JSON.stringify([completed, message.text]);
   const text = (expanded && message.truncated && full?.text) || message.text;
-  const more = message.text ? t("agents.showMore", "Show more") : t("agents.showReply", "Show reply");
+  const more = message.text ? t("agents.showFullMessage", "Show full message") : t("agents.showReply", "Show reply");
 
   async function load() {
     if (!readMessage) return null;

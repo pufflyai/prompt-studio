@@ -8,7 +8,7 @@ const message = (preview: Page | FrameLocator, id: string) => preview.locator(`[
 test("a long reply expands and collapses in place without moving the reader", async ({ page }) => {
   const preview = await openCanvasPreview(page, `${canvas}#LongReply`);
   const ending = preview.getByText("All 24 can merge today.");
-  const more = preview.getByRole("button", { name: "Show more" });
+  const more = preview.getByRole("button", { name: "Show full message" });
   await expect(more).toHaveCount(1);
   await expect(ending).toHaveCount(0);
   // The button spans the card, like the one that shows more messages.
@@ -35,10 +35,10 @@ test("a long reply expands and collapses in place without moving the reader", as
 
 test("a reply that cannot load keeps its start and offers another try", async ({ page }) => {
   const preview = await openCanvasPreview(page, `${canvas}#LongReplyUnavailable`);
-  await preview.getByRole("button", { name: "Show more" }).click();
+  await preview.getByRole("button", { name: "Show full message" }).click();
   await expect(preview.getByRole("alert")).toHaveText("Could not load the full message. Try again.");
   await expect(preview.getByText("I checked every open pull request.")).toBeVisible();
-  await expect(preview.getByRole("button", { name: "Show more" })).toBeEnabled();
+  await expect(preview.getByRole("button", { name: "Show full message" })).toBeEnabled();
 });
 
 test("an expanded message stays open when its session gets a new turn", async ({ page }) => {
@@ -46,7 +46,7 @@ test("an expanded message stays open when its session gets a new turn", async ({
     page,
     "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
   );
-  await message(preview, "report").getByRole("button", { name: "Show more" }).click();
+  await message(preview, "report").getByRole("button", { name: "Show full message" }).click();
   const ending = preview.getByText("The report ends here.");
   await expect(ending).toBeVisible();
   // The host reads the reply again for a second. The message must stay on screen in every frame.
@@ -69,7 +69,7 @@ test("an expanded message keeps its place when later messages collapse the threa
     page,
     "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
   );
-  await message(preview, "report").getByRole("button", { name: "Show more" }).click();
+  await message(preview, "report").getByRole("button", { name: "Show full message" }).click();
   await expect(preview.getByText("The report ends here.")).toBeVisible();
   await preview.getByRole("button", { name: "Add two replies" }).click();
   await expect(preview.getByRole("button", { name: "Show 3 additional messages" })).toBeVisible();
@@ -104,14 +104,14 @@ test("a message expanded during its run shows the rest once the run ends", async
     page,
     "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
   );
-  await message(preview, "live").getByRole("button", { name: "Show more" }).click();
+  await message(preview, "live").getByRole("button", { name: "Show full message" }).click();
   await expect(preview.getByText("Then the notes.")).toBeVisible();
   await expect(preview.getByText("Then the version.")).toHaveCount(0);
   await preview.getByRole("button", { name: "Finish the runs" }).click();
   await expect(preview.getByText("Then the version.")).toBeVisible();
 });
 
-test("Show more on an opening message stays clear of the linked resources below it", async ({ page }) => {
+test("Show full message on an opening message stays clear of the linked resources below it", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
@@ -126,8 +126,8 @@ test("Show more on an opening message stays clear of the linked resources below 
     ]);
     expect(button!.y + button!.height).toBeLessThanOrEqual(group!.y);
   };
-  await clearOfLinks("Show more");
-  await thread.getByRole("button", { name: "Show more" }).click();
+  await clearOfLinks("Show full message");
+  await thread.getByRole("button", { name: "Show full message" }).click();
   await expect(preview.getByText("Then I will share them.")).toBeVisible();
   await clearOfLinks("Show less");
 });

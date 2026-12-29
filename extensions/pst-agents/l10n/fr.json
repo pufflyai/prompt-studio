@@ -155,7 +155,7 @@
   "agents.sessionLink": "Ouvrir dans Sessions",
   "agents.allActivity": "← Toute l’activité",
   "agents.plannerActivity": "Planificateur",
-  "agents.showMore": "Afficher plus",
+  "agents.showFullMessage": "Afficher le message complet",
   "agents.showReply": "Afficher la réponse",
   "agents.noReply": "Cette exécution s’est terminée sans réponse.",
   "agents.showLess": "Afficher moins",
