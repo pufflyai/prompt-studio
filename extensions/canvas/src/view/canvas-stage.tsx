@@ -27,9 +27,11 @@ interface StageProps {
 export const CanvasStage = (props: StageProps) => {
   const { canvas, runtime, visible = true } = props;
   const { host } = props;
-  const [open] = useState<Parameters<typeof LiveBoard>[0]["open"]>(
-    () => (onUpdate) => openResourceLive<BoardState, BoardEvents>(host!, { visible: true, onUpdate }),
-  );
+  const [open] = useState(() => {
+    const connect: Parameters<typeof LiveBoard>[0]["open"] = (onUpdate) =>
+      openResourceLive<BoardState, BoardEvents>(host!, { visible: true, onUpdate });
+    return connect;
+  });
   const instructions = useId();
   const selected = useSyncExternalStore(runtime.selection.subscribe, runtime.selection.get);
   const selectedEditable = useSyncExternalStore(runtime.editable.subscribe, () =>
