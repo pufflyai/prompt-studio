@@ -137,9 +137,13 @@ export const resolveTreeListSelection = (input: ResolveTreeListSelectionInput) =
   const selectedResourceKey = selectedNode ? resolveTreeNodeResourceKey(selectedNode) : undefined;
   if (selectedResourceKey && activeResourceKeys.includes(selectedResourceKey)) return selectedNodeId;
   // Keep the selected document when several nodes target the same page and resource.
-  if (activeLocation && targetMatchesPage(selectedNode?.target, activeLocation, activeResource, referenceKey)) {
-    return selectedNodeId;
-  }
+  const matchesOpenPage = (node: TreeNode | undefined) =>
+    activeLocation && targetMatchesPage(node?.target, activeLocation, activeResource, referenceKey);
+  // A row for the page itself gives way to the row of the open section.
+  const openSection =
+    !targetsSection(selectedNode?.target) &&
+    listSectionNodes(sections, childrenByNodeId).some((node) => targetsSection(node.target) && matchesOpenPage(node));
+  if (matchesOpenPage(selectedNode) && !openSection) return selectedNodeId;
   const activeResourceNodeId = resolveActiveResourceNodeIds(sections, childrenByNodeId, activeResourceKeys);
   if (activeResourceNodeId) return activeResourceNodeId;
   const activePageNodeId = resolveActivePageNodeIds(sections, childrenByNodeId, activeLocation, referenceKey);
