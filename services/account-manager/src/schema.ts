@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -44,6 +45,8 @@ export const teams = pgTable("manager_teams", {
     .primaryKey()
     .references(() => accounts.id),
   name: text().notNull(),
+  // Every member can open every project. Older teams keep an access list per project.
+  membersOpenAllProjects: boolean().notNull().default(false),
 });
 // Personal account IDs identify people. Team accounts have no Google identity of their own.
 export const teamMembers = pgTable(
@@ -143,6 +146,8 @@ export const workbenches = pgTable(
       .notNull()
       .references(() => accounts.id),
     id: text().notNull(),
+    // Accounts that held this project before, so a device that knows it there can follow it here.
+    movedFrom: text().array().notNull().default(sql`'{}'::text[]`),
   },
   (table) => [primaryKey({ columns: [table.accountId, table.id] })],
 );
@@ -186,6 +191,23 @@ export const projectDeletions = pgTable(
     index("manager_project_deletions_pending")
       .on(table.startedAt, table.operationId)
       .where(sql`${table.state} = 'deleting'`),
+  ],
+);
+// The relay still holds a copy where a moved project used to be. It is cleared when it is due, or before the project
+// comes back.
+export const projectClears = pgTable(
+  "manager_project_clears",
+  {
+    accountId: text()
+      .notNull()
+      .references(() => accounts.id),
+    workbenchId: text().notNull(),
+    operationId: text().notNull(),
+    dueAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.workbenchId] }),
+    index("manager_project_clears_due").on(table.dueAt),
   ],
 );
 // Encryption keys for a cloud project's shared space and the owner's personal space. A new generation

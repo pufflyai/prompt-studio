@@ -127,3 +127,10 @@ export const payloadMaintenance = pgTable("relay_payload_maintenance", {
   key: text().primaryKey(),
   completedAt: timestamp({ withTimezone: true }).notNull(),
 });
+
+// A clear that finished must never run again: by then the project can be back with new content.
+export const projectClears = pgTable("relay_project_clears", {
+  operationId: text().primaryKey(),
+  projectKey: text().notNull(),
+  completedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

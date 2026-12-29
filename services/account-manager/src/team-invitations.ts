@@ -22,7 +22,7 @@ import {
 import { rotateProjectSharedKeys } from "./space-keys";
 import { cancelTeamInviteCodes } from "./team-invite-codes";
 import { cancelOwnershipOnRemoval } from "./team-ownership";
-import { teamUserProjectIds } from "./team-project-access";
+import { grantTeamProjectsToMember, teamUserProjectIds } from "./team-project-access";
 import { TeamMembershipDenied } from "./teams";
 import { lockAccount } from "./transactions";
 
@@ -307,6 +307,7 @@ export const acceptTeamInvitation = async (
   if (state !== "pending") throw new TeamMembershipDenied("Invitation cannot be accepted");
 
   await transaction.insert(teamMembers).values({ accountId, userId, role: "member" }).onConflictDoNothing();
+  await grantTeamProjectsToMember(transaction, accountId, userId);
   await transaction
     .update(teamInvitations)
     .set({ state: "accepted", acceptedBy: userId })

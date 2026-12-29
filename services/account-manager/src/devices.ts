@@ -5,7 +5,7 @@ import type { DeviceInput, DeviceRegistrationInput, WorkbenchInput } from "./con
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
 import { requestPreviewKeyRevocation } from "./preview-keys";
-import { assertProjectCanSync } from "./project-deletion";
+import { assertProjectCanSync, assertProjectNotMoved } from "./project-deletion";
 import { DeviceAccessDenied } from "./renewal-errors";
 import { accounts, devices, projectMembers, spaceKeys, teams, workbenches } from "./schema";
 import { rotatePersonalAccountKeys, rotateProjectSharedKeys, rotateTeamKeysForRemovedDevice } from "./space-keys";
@@ -108,7 +108,7 @@ const teamGrantFor = (userId: string | typeof devices.accountId) =>
 
 export const listWorkbenches = async (db: Reader, accountId: string, userId = accountId) => {
   const rows = await db
-    .select({ workbenchId: workbenches.id, grantId: projectMembers.grantId })
+    .select({ workbenchId: workbenches.id, grantId: projectMembers.grantId, movedFrom: workbenches.movedFrom })
     .from(workbenches)
     .leftJoin(projectMembers, teamGrantFor(userId))
     .where(
@@ -119,11 +119,16 @@ export const listWorkbenches = async (db: Reader, accountId: string, userId = ac
       ),
     )
     .orderBy(asc(workbenches.id));
-  return rows.map(({ workbenchId, grantId }) => ({ workbenchId, ...(grantId && { grantId }) }));
+  return rows.map(({ workbenchId, grantId, movedFrom }) => ({
+    workbenchId,
+    ...(grantId && { grantId }),
+    ...(movedFrom.length && { movedFrom }),
+  }));
 };
 
 export const addWorkbenchInTransaction = async (transaction: ManagerTransaction, input: WorkbenchInput) => {
   await assertProjectCanSync(transaction, input);
+  await assertProjectNotMoved(transaction, input);
   return transaction
     .insert(workbenches)
     .values({ accountId: input.accountId, id: input.workbenchId })

@@ -209,6 +209,22 @@ Each active team project grant has its own identity. Team devices include that i
 
 Pausing a team project ends its active grants and rotates the shared key. An owner explicitly resumes their own access when restarting sync, then grants access to the other members again. Project discovery uses a single lease and only downloads the encrypted project record. While team HTTP requests are queued or streaming, their original lease expiry also cancels request admission or transfer.
 
+## Move a project between places
+
+A project syncs in one place: on its owner's own devices, or in a team they own. `POST /v1/workbenches/:id/move?accountId=<team>` moves it there, and without `accountId` it moves back to the owner's devices. A project that never synced is added to that place. Only the owner of both places can move a project, and the destination needs Cloud access.
+
+One transaction changes the project's account, moves its encryption keys, adds a new shared key and grants access in the new place. The old keys travel with it because each device reads its saved history with the keys that sealed it. The new key keeps later changes from people who could open the project in the old place. `movedFrom` in `GET /v1/workbenches` lists the earlier accounts, so every device can follow the project and fill the new place from its own copy.
+
+- `200 {"state":"moved"}`: the project syncs in the new place.
+- `202 {"state":"preparing"}`: that place still holds an old copy. The relay [clears it first](0006-relay.md#clear-the-old-copy-of-a-moved-project). Send the request again until it returns `200`.
+- `503`: that place holds an old copy, and `PROJECT_DELETION_RELAY_TOKEN` is not set, so nothing can clear it.
+
+Starting sync at a place that a project left returns `409`, so a device that missed the move cannot split the project. Deleting a moved project permanently also clears its old copies at once.
+
+Create a team with `"membersOpenAllProjects": true` to let every member open every project in it. Members get access when they join and when a project is added, and the per-person access routes refuse changes. Teams created without it keep an access list for each project.
+
+Snapshots hold pending clears, `movedFrom` and the team setting.
+
 ## Ownership consent and recovery
 
 Ownership offers target an active member's stable user ID. Only the current owner issues or cancels an offer, and only its recipient can accept or decline. The manager verifies that both accounts remain active, updates both roles under the team lock and commits them together. Acceptance never rewrites project grants, devices, or keys.

@@ -78,6 +78,13 @@
       "when": 1798300757071,
       "tag": "0010_bright_iron_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798539388342,
+      "tag": "0011_strange_stardust",
+      "breakpoints": true
     }
   ]
 }

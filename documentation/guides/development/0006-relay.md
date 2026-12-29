@@ -86,6 +86,23 @@ in `relay_sync_object_deletions` and `relay_sync_blobs` identify work the worker
 still owns. Handoff failures emit the fixed `project_deletion_handoff_failed`
 diagnostic. Keep tokens, content and object keys out of logs.
 
+## Clear the old copy of a moved project
+
+A project can [move between a person's own devices and a team](0007-account-manager.md#move-a-project-between-places).
+The relay copies nothing: devices fill the new place from their own copy. The old
+copy stays for seven days as a safety net. The relay reads due clears at
+`/internal/v1/project-clears` with the same service credential as deletions, and
+an account manager without this route has nothing to clear.
+
+A clear uses the same barrier and purge as a deletion. It then removes the barrier
+in the transaction that records the operation in `relay_project_clears`, so the
+project can come back to an empty place. The record stops a slow replica from
+repeating the clear on data written after that. A failed clear keeps the barrier
+and runs again two seconds later.
+
+Update the relay before the account manager. An older relay never clears the old
+copy, so a project could not move back.
+
 ## Build and validation
 
 Use Bun 1.4.4 and Docker with the Compose plugin:

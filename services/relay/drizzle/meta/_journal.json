@@ -43,6 +43,13 @@
       "when": 1795021649410,
       "tag": "0005_handy_susan_delgado",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798539393489,
+      "tag": "0006_smiling_christian_walker",
+      "breakpoints": true
     }
   ]
 }

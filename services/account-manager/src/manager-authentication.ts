@@ -5,7 +5,7 @@ import { bearer } from "better-auth/plugins/bearer";
 import { jwt } from "better-auth/plugins/jwt";
 import { oneTimeToken } from "better-auth/plugins/one-time-token";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { type AccountSignInProvider, identitySchema } from "pst-sync-contracts";
+import { type AccountSignInProvider, identitySchema, type ProjectClearJob } from "pst-sync-contracts";
 import { createDirectoryReader } from "./account-directory";
 import { createAccountProfileReader, previewAccount } from "./account-profile";
 import { signInPolicy } from "./admission-policy";
@@ -20,6 +20,7 @@ import type { ManagedPackageObjects } from "./managed-package-objects";
 import { microsoftSignIn } from "./microsoft-provider";
 import { type NativeLoginAttempt, nativeApprovalId, nativeLoginApproval } from "./native-login-approval";
 import { acknowledgeProjectDeletion, listProjectDeletionJobs } from "./project-deletion";
+import { acknowledgeProjectClear, listProjectClearJobs } from "./project-move";
 import { readProviderIdentity } from "./provider-identity";
 import { socialProviders } from "./provider-registry";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
@@ -91,6 +92,10 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       jobs: () => listProjectDeletionJobs(connection.db),
       acknowledge: (input: Parameters<typeof acknowledgeProjectDeletion>[1]) =>
         acknowledgeProjectDeletion(connection.db, input),
+    },
+    projectClears: {
+      jobs: () => listProjectClearJobs(connection.db),
+      acknowledge: (job: ProjectClearJob) => acknowledgeProjectClear(connection.db, job),
     },
     handler: auth.handler,
     // The relay origin comes from the manager's own configuration, never from the client.

@@ -14,6 +14,15 @@ import {
   validateDeletionReceipts,
 } from "./project-deletion-recovery";
 import {
+  captureProjectClears,
+  projectClearSnapshotSchema,
+  restoreProjectClears,
+  snapshotTeam,
+  snapshotWorkbench,
+  teamSnapshotSchema,
+  workbenchSnapshotSchema,
+} from "./project-move-recovery";
+import {
   accounts,
   devices,
   projectMembers,
@@ -34,7 +43,6 @@ import {
   validateManagedSnapshot,
 } from "./team-managed-recovery";
 import { assertTeamUsersMatch } from "./team-recovery-users";
-import { teamNameSchema } from "./teams";
 
 const spaceKeyIdentity = (row: {
   accountId: string;
@@ -56,7 +64,7 @@ const snapshotShape = z.strictObject({
       state: z.enum(["active", "disabled"]),
     }),
   ),
-  teams: z.array(z.strictObject({ accountId: identitySchema, name: teamNameSchema })).optional(),
+  teams: teamSnapshotSchema.optional(),
   teamMembers: z
     .array(
       z.strictObject({
@@ -76,7 +84,8 @@ const snapshotShape = z.strictObject({
     )
     .optional(),
   deletions: z.array(deletionReceiptSchema).optional(),
-  workbenches: z.array(z.strictObject({ accountId: identitySchema, id: identitySchema })),
+  workbenches: workbenchSnapshotSchema,
+  projectClears: projectClearSnapshotSchema.optional(),
   keys: z.array(
     spaceKeySchema.extend({
       accountId: identitySchema,
@@ -233,9 +242,14 @@ export const captureManager = (db: ManagerDatabase) =>
         version: 3,
         accounts: accountRows,
         ...(deletions.length ? { deletions } : {}),
-        workbenches: workbenchRows,
+        workbenches: workbenchRows.map(snapshotWorkbench),
+        ...(await captureProjectClears(transaction)),
         keys: keyRows.map(({ ownerId, ...row }) => ({ ...row, ...(ownerId && { ownerId }) })),
-        ...(teamRows.length && { teams: teamRows, teamMembers: teamGrants, projectMembers: projectGrants }),
+        ...(teamRows.length && {
+          teams: teamRows.map(snapshotTeam),
+          teamMembers: teamGrants,
+          projectMembers: projectGrants,
+        }),
         requests: requestRows,
       });
     },
@@ -321,13 +335,15 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
       (snapshot.teamMembers ?? []).filter(({ accountId }) => newTeamIds.has(accountId)),
     );
     const retired = await restoreProjectDeletionReceipts(transaction, snapshot.deletions ?? []);
+    const movedAway = await restoreProjectClears(transaction, snapshot.projectClears);
     await insertBatches(
       transaction,
       workbenches,
       snapshot.workbenches.filter(
         (row) =>
           (!snapshotTeamIds.has(row.accountId) || newTeamIds.has(row.accountId)) &&
-          !retired.has(projectScope(row.accountId, row.id)),
+          !retired.has(projectScope(row.accountId, row.id)) &&
+          !movedAway(row.accountId, row.id),
       ),
     );
     await insertBatches(
@@ -340,7 +356,11 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
     await insertBatches(
       transaction,
       spaceKeys,
-      snapshot.keys.filter((row) => retired.get(projectScope(row.accountId, row.workbenchId))?.state !== "completed"),
+      snapshot.keys.filter(
+        (row) =>
+          retired.get(projectScope(row.accountId, row.workbenchId))?.state !== "completed" &&
+          !movedAway(row.accountId, row.workbenchId),
+      ),
     );
     await insertBatches(transaction, requests, snapshot.requests);
     await transaction.insert(restoreRequests).values({ id, fingerprint: digest });

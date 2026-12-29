@@ -1,9 +1,9 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { ProjectDeletionAcknowledgement, ProjectDeletionStatus } from "pst-sync-contracts";
 import { requireRelay } from "./account-features";
 import type { WorkbenchInput } from "./contracts";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
-import { projectDeletions, spaceKeys, workbenches } from "./schema";
+import { projectClears, projectDeletions, spaceKeys, workbenches } from "./schema";
 import { withAccountTransaction } from "./transactions";
 
 type Deletion = typeof projectDeletions.$inferSelect;
@@ -26,14 +26,33 @@ const find = async (transaction: ManagerTransaction, input: WorkbenchInput, requ
   return row;
 };
 
-export class ProjectRetired extends Error {
+/** A project cannot sync in the requested place. The status is the HTTP answer for the device. */
+export class ProjectRefused extends Error {
+  constructor(
+    message: string,
+    readonly status: 409 | 410 | 503,
+  ) {
+    super(message);
+  }
+}
+
+export class ProjectRetired extends ProjectRefused {
   constructor() {
-    super("This cloud project identity has been permanently retired");
+    super("This cloud project identity has been permanently retired", 410);
   }
 }
 
 export const assertProjectCanSync = async (transaction: ManagerTransaction, input: WorkbenchInput) => {
   if (await find(transaction, input)) throw new ProjectRetired();
+};
+
+/** A place that a project left still has its old copy, so only a move can bring the project back. */
+export const assertProjectNotMoved = async (transaction: ManagerTransaction, input: WorkbenchInput) => {
+  const [moved] = await transaction
+    .select({ id: projectClears.operationId })
+    .from(projectClears)
+    .where(and(eq(projectClears.accountId, input.accountId), eq(projectClears.workbenchId, input.workbenchId)));
+  if (moved) throw new ProjectRefused("This project moved to another place. Move it back to sync it here", 409);
 };
 
 export const readProjectDeletion = async (
@@ -85,8 +104,15 @@ export const startProjectDeletion = async (
   const removed = await transaction
     .delete(workbenches)
     .where(and(eq(workbenches.accountId, input.accountId), eq(workbenches.id, input.workbenchId)))
-    .returning({ id: workbenches.id });
+    .returning({ movedFrom: workbenches.movedFrom });
   if (!removed.length) return null;
+  // The safety copies in earlier places go too, without waiting for their date.
+  await transaction
+    .update(projectClears)
+    .set({ dueAt: sql`least(${projectClears.dueAt}, clock_timestamp())` })
+    .where(
+      and(inArray(projectClears.accountId, removed[0]!.movedFrom), eq(projectClears.workbenchId, input.workbenchId)),
+    );
   const [row] = await transaction
     .insert(projectDeletions)
     .values({ ...input, requestedBy, operationId: crypto.randomUUID(), state: "deleting" })
