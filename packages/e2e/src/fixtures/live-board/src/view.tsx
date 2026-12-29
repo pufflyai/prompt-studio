@@ -147,6 +147,8 @@ const Board = ({ host }: { host: GuestHost }) => {
   const cancel = (event: { pointerId: number }) => {
     if (gesture.current?.pointerId === event.pointerId) board.cancelDrag();
   };
+  // A smaller follower may need to fit a wider area than local zoom controls allow.
+  const minZoom = Math.min(0.25, camera.zoom);
   return (
     <Canvas
       ref={viewport}
@@ -154,10 +156,11 @@ const Board = ({ host }: { host: GuestHost }) => {
       width="100%"
       height="100vh"
       zoom={camera.zoom}
+      minZoom={minZoom}
       maxZoom={4}
       onZoom={(change) => {
         board.cancelDrag();
-        move(zoomCanvas(camera, change, { minZoom: 0.25, maxZoom: 4 }));
+        move(zoomCanvas(camera, change, { minZoom, maxZoom: 4 }));
       }}
       onPan={(delta) => {
         board.cancelDrag();
