@@ -50,7 +50,7 @@ export const artifactResources = defineCommandPaletteResource({
 });
 ```
 
-`query` receives the typed text, a `limit`, and the `activeResource` the person is looking at. Each item has an `id`, a `label`, and a navigation `target`. It can also have a `description`, an `icon`, `keywords`, and an `indicator` that shows its current status. `refreshEvents` names the events after which search asks again. Set `resourceKind` so commands that need a resource of that kind can offer your items as choices. When an item opens a page about another kind of resource, its `id` must be the ID of the resource it stands for, so linking the item links that resource.
+`query` receives the typed text, a `limit`, and the `activeResource` the person is looking at. Each item has an `id`, a `label`, and a navigation `target`. It can also have a `description`, an `icon`, `keywords`, and an `indicator` that shows its current status. `refreshEvents` names the events after which search asks again. Set `resourceKind` so commands that need a resource of that kind can offer your items as choices.
 
 ## Learn more
 

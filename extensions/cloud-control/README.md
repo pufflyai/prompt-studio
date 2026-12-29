@@ -81,15 +81,15 @@ Each signed-in test or preview starts a disposable workspace. Manage either temp
 
 ### Link a preview
 
-A preview is a resource, so a ticket, session or other resource can link to it. Choose **Link resource** and search for a running preview, or run:
+Agents can link a running preview to a ticket, session or other resource. Pass the URL that `preview open` returns:
 
 ```sh
-pst pstdio.cloud-control preview link --workspace-id <workspace-id> --from '<ResourceRef JSON>'
+pst pstdio.cloud-control preview link --url '<preview URL>' --name 'Sign-in demo' --from '<ResourceRef JSON>'
 ```
 
-Without `--from`, the command links the calling session. `preview run` links the preview to the session that started it and accepts `--name` for the name shown on links.
+Without `--from`, the command links the calling session. The link opens the app in your browser, like a GitHub pull request link. The URL grants no access: each viewer signs in and needs access to the preview. After its deadline, the link keeps its name and no longer opens. If the preview is stopped early, the link still opens a page that says it is unavailable.
 
-A link opens the preview's Cloud workspace, where **Open app preview** opens the app. It stores the run ID, not the URL. When the preview ends, the link keeps its name and no longer opens. Previews started before this version cannot be linked.
+URLs from the **Preview URL helper** can contain a login token, so they cannot be linked.
 
 The default project composition includes the preview opener. Projects with custom `resourceOpeners` can copy the `pstdio.cloud-control` entry from the [default project composition](https://github.com/pufflyai/prompt-studio/blob/main/packages/pst-api/files/default-project-composition.json).
 

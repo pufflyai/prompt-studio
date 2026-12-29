@@ -43,22 +43,16 @@ export const templateTarget = (projectId: string, path: string) => ({
 
 export const cloudMachineResourceId = (account: string, id: string) => `cloud.${account}.${id}`;
 const cloudMachineId = /^cloud\.([A-Za-z0-9_-]{43})\.(.+)$/;
-// Workspaces that a manually configured test runner started. Only that runner's connection can reach them.
-const runnerPrefix = "runner.";
-export const runnerMachineResourceId = (id: string) => `${runnerPrefix}${id}`;
 
 export function deployedMachineId(id: string | undefined) {
-  if (id?.startsWith(runnerPrefix)) return id.slice(runnerPrefix.length);
   return id === undefined ? undefined : (cloudMachineId.exec(id)?.[2] ?? id);
 }
 
 export function selectedWorkspaceSignIn(resource: ResourceRef | undefined, requestedId?: string) {
-  if (requestedId?.startsWith(runnerPrefix)) return "runner";
   const accountFromRequest = requestedId && cloudMachineId.exec(requestedId)?.[1];
   if (accountFromRequest && requestedId !== resource?.id) return `account:${accountFromRequest}`;
   const account = resource?.id && cloudMachineId.exec(resource.id)?.[1];
   if (account) return `account:${account}`;
-  if (resource?.id?.startsWith(runnerPrefix)) return "runner";
   const expected = resource?.metadata?.expectedCloudSignIn;
   if (typeof expected === "string") return expected;
   // Saved workspace references from before account access used the operator connection.

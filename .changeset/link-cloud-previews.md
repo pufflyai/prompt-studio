@@ -2,4 +2,4 @@
 "cloud-control": minor
 ---
 
-Link a Cloud preview to a ticket, session or other resource from Link resource or with `preview link`. A preview started by an agent links to its session, and `preview run --name` sets the name shown on links.
+Let agents link a signed-in Cloud preview to a ticket, session or other resource with `preview link`. The link opens the app in your browser until the preview ends.

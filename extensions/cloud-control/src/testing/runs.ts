@@ -12,7 +12,6 @@ import {
   waitUntilReady,
 } from "./environments";
 import { notifyRunChange } from "./events";
-import { previewFields } from "./preview-record";
 import { collectProjectJob, startProjectJob } from "./project-job";
 import { persistResult } from "./result-persistence";
 import { readCollectionReceipt, readCollectionState } from "./run-collection-state";
@@ -71,9 +70,6 @@ export interface RunRecord {
   };
   submissionPending?: boolean;
   template?: TemplateRef;
-  /** Previews are linkable resources. Runs saved before previews had names omit both fields. */
-  kind?: "preview";
-  name?: string;
 }
 
 export interface RunSummary {
@@ -112,7 +108,6 @@ export async function startRun(
     ref?: string;
     base?: string;
     kind?: BranchKind;
-    name?: string;
     branchTemplate?: boolean;
   },
   signal?: AbortSignal,
@@ -193,7 +188,6 @@ async function startOperatorRun(deps: RunDeps, input: Parameters<typeof startRun
       submissionPending: true,
       ...(template ? { template } : {}),
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
-      ...previewFields(kind, input.name, revision),
     };
     await deps.store.set(`run:${runId}`, record);
     await activateEnvironment(deps.store, environment.id, runId);

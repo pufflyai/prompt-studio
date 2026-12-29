@@ -45,14 +45,7 @@ import { createBranchTemplate, openPromptStudio, runPromptStudio } from "./src/t
 import { commands as testingCommands } from "./src/testing/commands";
 import { templatePublisher, connection as testRunnerConnection } from "./src/testing/connection";
 import { recoverEnvironmentCleanup } from "./src/testing/environment-cleanup";
-import { previewRunIndex } from "./src/testing/preview-record";
-import {
-  linkPreview,
-  openPreviewResource,
-  previewKind,
-  previewResources,
-  resolvePreviews,
-} from "./src/testing/previews";
+import { linkPreview, openPreviewLink, previewKind, resolvePreviews } from "./src/testing/previews";
 import { runRecoveryIndex } from "./src/testing/run-recovery";
 import { settingsSchema as testingSettings } from "./src/testing/settings";
 import { previewWorkspace } from "./src/testing/workspace-preview";
@@ -76,7 +69,7 @@ const workspaceCommands = [
   previewWorkspace,
   linkPreview,
   resolvePreviews,
-  openPreviewResource,
+  openPreviewLink,
   ...commands,
   ...testingCommands,
   createBranchTemplate,
@@ -148,7 +141,7 @@ export default defineExtension({
       ...testingSettings,
     },
   },
-  storageIndexes: [runRecoveryIndex, previewRunIndex],
+  storageIndexes: [runRecoveryIndex],
   connections: [deployedConnection, testRunnerConnection, templatePublisher],
   schedules: [
     defineSchedule({
@@ -178,7 +171,6 @@ export default defineExtension({
   ),
   workspaceTypes: [createMachineProvider()],
   resourceKinds: [instanceKind, deployedInstanceKind, machineKind, templateKind, deployedMachineKind, previewKind],
-  commandPaletteResources: [previewResources],
   views: [
     renderWorkspaces(workspacesView),
     cloudDevicesView,

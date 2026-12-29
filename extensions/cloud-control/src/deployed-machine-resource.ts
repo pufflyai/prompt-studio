@@ -1,6 +1,6 @@
 import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
 import { usesCloudAccount, type WorkspaceAccess, workspaceAccountKey, workspaceSignIn } from "./deployed-controller";
-import { cloudMachineResourceId, runnerMachineResourceId } from "./lab-navigation";
+import { cloudMachineResourceId } from "./lab-navigation";
 import { type ControllerMachine, isTerminal } from "./machines";
 import { changed, deployedMachineKind } from "./resources";
 
@@ -22,12 +22,11 @@ export function deployedMachineIdentity(
   access: WorkspaceAccess,
 ) {
   const account = workspaceAccountKey(access);
-  const connectionId = "runner" in access ? runnerMachineResourceId(machineId) : machineId;
   return {
     type: deployedMachineKind.id,
     extensionId: ctx.extensionId,
     projectId: ctx.projectId,
-    id: account ? cloudMachineResourceId(account, machineId) : connectionId,
+    id: account ? cloudMachineResourceId(account, machineId) : machineId,
   };
 }
 

@@ -9,7 +9,6 @@ import {
 } from "@pstdio/sdk/extensions";
 import { deployedConnectionId } from "./lab-navigation";
 import { type ControllerMachine, machinePath } from "./machines";
-import { PocketCoderError, connection as runnerConnection } from "./testing/connection";
 
 export const deployedConnection = defineConnection({
   id: deployedConnectionId,
@@ -78,7 +77,6 @@ type WorkspaceContext = Pick<ExtensionContextBase, "account" | "connections">;
 type WorkspaceSession = NonNullable<Awaited<ReturnType<WorkspaceContext["account"]["workspaceSession"]>>>;
 export type WorkspaceAccess =
   | Connections
-  | (Connections & { runner: true })
   | { account: WorkspaceContext["account"]; session: WorkspaceSession }
   | { signedOutOrigin: string };
 
@@ -103,7 +101,6 @@ export function workspaceAccountKey(access: WorkspaceAccess) {
 
 export function workspaceSignIn(access: WorkspaceAccess) {
   if ("signedOutOrigin" in access) throw new Error(signInRequired);
-  if ("runner" in access) return "runner";
   return usesCloudAccount(access) ? access.session.generation : "legacy";
 }
 
@@ -112,8 +109,6 @@ export async function workspaceAccess(
   expectedGeneration?: string | null,
 ): Promise<WorkspaceAccess> {
   if (expectedGeneration === null || expectedGeneration === "legacy") return ctx.connections;
-  if (expectedGeneration === "runner")
-    return { runner: true, request: (_id, request) => ctx.connections.request(runnerConnection.id, request) };
   // An older host can still open the existing connection-backed views.
   if (!ctx.account.workspaceSession) {
     if (expectedGeneration !== undefined) throw new Error(signInChanged);
@@ -230,10 +225,6 @@ async function requestDeployed<T>(access: WorkspaceAccess, request: WorkspaceReq
     : await access.request<T>(deployedConnection.id, { timeoutMs: 25_000, ...request });
   request.signal?.throwIfAborted();
   if (status >= 200 && status < 300) return body as T;
-  if ("runner" in access) {
-    const message = errorField(errorField(body, "error"), "message");
-    throw new PocketCoderError(status, typeof message === "string" ? message : "Request failed.");
-  }
   if (!cloud) throw legacyFailure(status, body, request);
   const code = errorField(errorField(body, "error"), "code");
   throw Object.assign(new Error(cloudFailure(status, body)), { status, code });
