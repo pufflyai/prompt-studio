@@ -7,6 +7,9 @@ inputs:
   artifact-ids:
     description: Comma- or newline-separated artifact IDs
     required: true
+  expected-digest:
+    description: Frozen sha256 digest required before extracting a single artifact
+    default: ""
   run-id:
     description: Run that must own every artifact, as download-artifact required
     default: ${{ github.run_id }}

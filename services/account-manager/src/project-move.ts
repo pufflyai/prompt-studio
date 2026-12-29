@@ -148,6 +148,14 @@ export const listProjectMoveJobs = (db: ManagerDatabase): Promise<ProjectMoveJob
     .orderBy(asc(projectMoves.requestedAt), asc(projectMoves.operationId))
     .limit(50);
 
+/** Moves that this person asked for and that did not finish yet, so each of their devices can show them. */
+export const listUnfinishedMoves = (db: Pick<ManagerDatabase, "select">, userId: string) =>
+  db
+    .select({ workbenchId: projectMoves.workbenchId, toAccountId: projectMoves.toAccountId })
+    .from(projectMoves)
+    .where(and(eq(projectMoves.requestedBy, userId), ne(projectMoves.state, "finished")))
+    .orderBy(asc(projectMoves.workbenchId));
+
 const readMove = async (db: Pick<ManagerDatabase, "select">, operationId: string) =>
   (await db.select().from(projectMoves).where(eq(projectMoves.operationId, operationId)))[0];
 
