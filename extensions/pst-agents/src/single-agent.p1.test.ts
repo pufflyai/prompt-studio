@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 
 import extension from "../extension";
-import { activityPage, agentStateView, ensureSupervisor, openProjectAgent } from "./agent-directory";
+import { activityPage, ensureSupervisor, openProjectAgent } from "./agent-directory";
 
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
@@ -10,7 +10,6 @@ import { createAgent, projectSupervisor, readIdentity } from "./profiles";
 import { routineIndex } from "./routine-indexes";
 import { agentKey } from "./storage";
 import { supervisorInstructions } from "./supervisor-defaults";
-import { views } from "./views";
 
 const input = {
   name: "Project agent",
@@ -109,9 +108,9 @@ test("Supervisor navigation is self-contained without Home or the old directory"
 });
 
 async function navigation(ctx: Awaited<ReturnType<typeof fixture>>["ctx"]) {
-  const tree = views.find((v) => v.id === "supervisor-navigation")!;
+  const tree = extension.views.find((v) => v.id === "supervisor-navigation")!;
   if (tree.body.kind !== "tree") throw new Error("Missing Supervisor navigation");
-  return (await tree.body.body(ctx))[0]?.nodes[0]?.children;
+  return (await tree.body.body(ctx, { renderer: { rendererId: tree.id } }))[0]?.nodes[0]?.children;
 }
 
 test("Activity is available before first open and remains alongside the saved settings", async () => {
@@ -157,9 +156,11 @@ test("native opening respects assigned-device access and retains On/Off on the s
   await openProjectAgent.run(f.ctx, {});
   expect(targets.pop()).toMatchObject({ kind: "page", page: activityPage.ref });
   const renderer = { resource: { id: agent.id } } as never;
-  expect((await agentStateView.body.query(f.ctx, { renderer })).params[0]?.defaultValue).toBe(true);
-  await agentStateView.body.onValueChange(f.ctx, { renderer, controlId: "enabled", value: false, values: {} });
-  expect((await agentStateView.body.query(f.ctx, { renderer })).params[0]?.defaultValue).toBe(false);
+  const state = extension.views.find((view) => view.id === "agent-state")?.body;
+  if (state?.kind !== "controls" || !state.onValueChange) throw new Error("Missing the Supervisor switch");
+  expect((await state.query(f.ctx, { renderer })).params?.[0]).toMatchObject({ defaultValue: true });
+  await state.onValueChange(f.ctx, { renderer, controlId: "enabled", value: false, values: {} });
+  expect((await state.query(f.ctx, { renderer })).params?.[0]).toMatchObject({ defaultValue: false });
   await expect(createAgent(f.context(), input)).rejects.toThrow("already has Supervisor");
   const recordId = f.storage.records.id(agentKey(agent.id));
   await f.storage.records.commit({

@@ -2,7 +2,6 @@ import {
   contributionRefId,
   type PageLocation,
   type PageRef,
-  pagePlaceholderView,
   type RelatedResourceOpening,
   resourceKey,
 } from "@pstdio/sdk/extensions";
@@ -17,34 +16,17 @@ import {
 import { getPageLocationPreparation } from "../../model/controllers/page-location/page-location-preparation";
 import type { PanelLocation } from "../../model/registries/layout/layout-types";
 import { isWorkbenchModePanelAvailable } from "../../model/registries/modes/mode-layout";
-import { replacedPageSlot } from "../../model/registries/modes/placement-replacement";
 import { placementItemViewId } from "../../model/registries/placements/owned-placement-lifecycle";
-import { resourceMatchesConstraint } from "../../model/shared/contributions/reference-id";
 import { createRelatedPanelLifetime } from "./related-panel-lifetime";
 import { relatedResourcePageKey } from "./related-resource-page-key";
 
 const findPage = (ctx: WorkbenchModuleContext, ref: PageRef) =>
   ctx.pages.listPages().find((page) => page.ref.id === ref.id && page.ref.extensionId === ref.extensionId);
-const resolvePanelReference = (ctx: WorkbenchModuleContext, panel: NavigationTargetPanel["panel"]) =>
-  panel.kind === "page-slot" ? (replacedPageSlot(ctx.modePlacements, panel)?.ref ?? panel) : panel;
 const findOpenResource = (ctx: WorkbenchModuleContext, resource: ResourceRef) =>
   workbenchPanelRegions
     .map((region) => ctx.layout.getLayout().regions[region])
     .flatMap((region) => region.widgets.map((panel) => ({ region: region.id, panel })))
     .find(({ panel }) => panel.resource && resourceKey(panel.resource) === resourceKey(resource));
-const pagePreviewView = (ctx: WorkbenchModuleContext, pageRef: PageRef, resource: ResourceRef) => {
-  const page = findPage(ctx, pageRef);
-  if (!page) return;
-  if (page.main.kind === "view") return contributionRefId(page.main.view);
-  const slot = page.slots.find(
-    (slot) =>
-      slot.region === "main" && slot.item.kind === "binding" && resourceMatchesConstraint(slot.item.binding, resource),
-  );
-  if (slot?.item.kind === "binding") return contributionRefId(slot.item.binding.view);
-  const empty = pagePlaceholderView(page.main.empty);
-  if (empty) return contributionRefId(empty);
-};
-
 // Owner views render related resources without changing the routed parent page.
 export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
   const panels = createRelatedPanelLifetime(ctx);
@@ -103,15 +85,8 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
     options: RelatedResourceOpening,
     location?: PanelLocation,
   ) => {
-    const panel = resolvePanelReference(ctx, target.panel);
+    const { panel } = target;
     const { region, open = "preview" } = options;
-    if (panel.kind === "page-slot") {
-      const slot = findPage(ctx, panel.page)?.slots.find((slot) => slot.id === panel.id);
-      return (
-        slot?.item.kind === "binding" &&
-        openView(contributionRefId(slot.item.binding.view), resource, source, options, location)
-      );
-    }
     const placement =
       panel.kind === "shell-placement"
         ? ctx.shellPlacements.getPlacement(panel.id)
@@ -158,7 +133,7 @@ export const createResourcePreviewOpener = (ctx: WorkbenchModuleContext) => {
     } catch {
       return false;
     }
-    const viewId = pagePreviewView(ctx, target.page, resource);
+    const viewId = page.view && contributionRefId(page.view);
     const panel = page.panelView && ctx.modePlacements.getPlacement(page.panelView);
     const viewLocation: PanelLocation = {
       section: location.section,

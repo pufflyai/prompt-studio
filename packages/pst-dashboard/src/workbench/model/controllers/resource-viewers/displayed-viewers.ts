@@ -1,7 +1,7 @@
-import type { PlacementIdentity, ResourceConstraint, ResourceRef } from "@pstdio/sdk/extensions";
+import type { ResourceConstraint, ResourceRef } from "@pstdio/sdk/extensions";
 import type { WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
-import { pageSlots } from "../../registries/pages/page-main";
 import type { WorkbenchCore } from "../../workbench-core-types";
 
 export const resourceViewerBinding = (core: WorkbenchCore, identity: PlacementIdentity) => {
@@ -9,9 +9,9 @@ export const resourceViewerBinding = (core: WorkbenchCore, identity: PlacementId
     return core.modePlacements.listPlacements().find((panel) => panel.id === identity.placementId)?.item;
   if (identity.kind === "shell") return core.shellPlacements.getPlacement(identity.placementId)?.item;
   const page = core.pages.getPage(identity.pageId);
-  const slot = page && pageSlots(page).find((slot) => slot.id === identity.slotId);
-  // Context followers project their source; they do not own an independent resource viewer.
-  return slot?.openOn === "page-resource" ? undefined : slot?.item;
+  return page?.view && page.resource
+    ? { kind: "binding" as const, binding: { ...page.resource, view: page.view } }
+    : undefined;
 };
 export const resourceViewerConstraint = (core: WorkbenchCore, identity: PlacementIdentity) => {
   const item = resourceViewerBinding(core, identity);
@@ -19,14 +19,6 @@ export const resourceViewerConstraint = (core: WorkbenchCore, identity: Placemen
 };
 export const viewerResourceKey = (core: WorkbenchCore, resource: ResourceRef, identity: PlacementIdentity) =>
   core.pages.resourceReferenceKey(resource, resourceViewerConstraint(core, identity));
-export const createResourceViewerRuntime = (getCore: () => WorkbenchCore) => ({
-  isResourceViewer: (identity: PlacementIdentity) => {
-    const core = getCore();
-    return Boolean(core && resourceViewerBinding(core, identity)?.kind === "binding");
-  },
-  resourceViewerKey: (resource: ResourceRef, identity: PlacementIdentity) =>
-    viewerResourceKey(getCore(), resource, identity),
-});
 export interface DisplayedResourceViewer {
   region: WorkbenchPanelRegion;
   widget: WorkbenchWidgetPlacement;

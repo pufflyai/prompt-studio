@@ -1,7 +1,7 @@
 import { ScrollArea } from "@pstdio/ui";
 import { ZiplineDashboard } from "../apps/zipline-dashboard";
 import { createRemixView, type RemixView, useRelease, Waiting } from "../remix/remix-root";
-import { issueResource, openIssuePanel } from "../zipline-refs";
+import { issueResource, showIssue } from "../zipline-refs";
 
 const Insights = ({ remix }: { remix: RemixView }) => {
   const { data, error, refresh } = useRelease(remix);
@@ -10,7 +10,7 @@ const Insights = ({ remix }: { remix: RemixView }) => {
     <ScrollArea h="full">
       <ZiplineDashboard
         issues={data.issues}
-        onOpen={(issue) => remix.navigate(openIssuePanel("insights", issueResource(issue, remix.scope)))}
+        onOpen={(issue) => remix.navigate(showIssue(issueResource(issue, remix.scope)))}
       />
     </ScrollArea>
   );

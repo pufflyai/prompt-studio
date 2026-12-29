@@ -369,10 +369,11 @@ for (const kind of ["panel", "compound"] as const) {
     });
     runtime.__PSTDIO_CONFIG__ = { apiBaseUrl: server.url.origin };
     const workbench = projectWorkbench();
+    const workspaceResource = { type: "workspace", id: "workspace-a" };
     workbench.pageLocations.navigate({
       kind: "page",
       page: workspacePages.workspace,
-      resource: { type: "workspace", id: "workspace-a" },
+      resource: workspaceResource,
     });
     const errors: string[] = [];
     const handler = createSessionLinkHandler({
@@ -387,9 +388,10 @@ for (const kind of ["panel", "compound"] as const) {
       expect(await handler.resolveResource!(candidate)).toEqual({ href: null });
       await handler.open(candidate);
       expect(errors).toEqual([]);
-      expect(workbench.layout.getActivePanel("main")?.placementIdentity).toMatchObject({
-        kind: "page",
-        slotId: "files",
+      expect(workbench.pages.store.getState().location).toMatchObject({
+        page: workspacePages.workspace,
+        resource: workspaceResource,
+        tab: "files",
       });
     } finally {
       workbench.dispose();

@@ -42,7 +42,7 @@ test("a pinned text presentation remains editable after leaving and returning to
     f.workbench.pinPlacement(f.placement.placementIdentity!, true);
     await f.workbench.navigation.openTarget(navigate("other-workspace"));
     await f.workbench.navigation.openTarget(navigate("workspace"));
-    expect(f.workbench.layout.getActivePanel("main")?.instanceId).toBe(f.placement.instanceId);
+    expect(f.workbench.layout.getActivePanel("side")?.instanceId).toBe(f.placement.instanceId);
     session.transact((text) => text.insert(text.length, " moved"));
     await session.flush();
     expect(f.document.getText("content").toString()).toBe("source moved");
@@ -68,7 +68,7 @@ test("a native text presentation can first connect after its viewer moves", asyn
   }
 });
 
-test("a native text session stays editable when its Main tab opens as a standalone page", async () => {
+test("a native text session stays editable when its tab opens as a standalone page", async () => {
   const f = fixture();
   try {
     const session = await f.presentation.open();
@@ -79,8 +79,7 @@ test("a native text session stays editable when its Main tab opens as a standalo
       modeId: "edit",
       parentId: "workspace",
       resource: { kinds: [{ kind: "resource-kind", id: "file" }] },
-      main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id: "editor" },
     });
     await f.workbench.navigation.openPage({ page: page("file"), resource: f.placement.resource });
     session.transact((text) => text.insert(text.length, " still open"));
@@ -285,7 +284,7 @@ test("departed native views release only their admitted member and keep refused 
     const session = await f.presentation.open();
     const draft = session.createDraft();
     draft.text.insert(draft.text.length, " private");
-    f.workbench.pageLocations.closePlacement(f.placement.placementIdentity!);
+    f.workbench.modePlacements.closePlacement(f.placement.placementIdentity!);
     await expect(f.presentation.close()).rejects.toMatchObject({ code: "draft_active" });
     expect(draft.text.toString()).toBe("source private");
     expect(f.calls).not.toContain("disconnect");

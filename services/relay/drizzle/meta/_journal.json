@@ -43,6 +43,13 @@
       "when": 1795021649410,
       "tag": "0005_handy_susan_delgado",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798540285975,
+      "tag": "0006_dark_clint_barton",
+      "breakpoints": true
     }
   ]
 }

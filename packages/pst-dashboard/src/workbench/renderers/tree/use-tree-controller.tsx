@@ -18,6 +18,7 @@ import { useTreeViewState } from "./tree-presentation-state";
 import { createToggleTreeNode, createToggleTreeSection } from "./tree-view-navigation";
 import { useTreeWorkbenchContext } from "./tree-workbench-context";
 import { useTreeData } from "./use-tree-data";
+import { useTreeMultiSelection } from "./use-tree-multi-selection";
 import { useTreeSelection } from "./use-tree-selection";
 import { useTreeViewCustomization } from "./use-tree-view-customization";
 
@@ -218,6 +219,17 @@ export const useTreeController = (props: WorkbenchTreeViewProps) => {
     stateScope,
   );
 
+  const selection = useTreeMultiSelection({
+    workbench,
+    scope: JSON.stringify([treeViewId, stateScope, projectId, resource?.type, resource?.id]),
+    rows: { sections: body, childrenByNodeId, expandedNodeIds: treeState.expandedNodeIds },
+    sections: visibleSections,
+    activeNodeId: activeNodeSelection,
+    resource,
+    moveNode: isSidenav ? undefined : moveNode,
+    onError: onOpenResourceError,
+  });
+
   useTreeWorkbenchContext(workbench, props.placement?.instanceId, projectId, {
     selectedId: treeState.selectedNodeId,
     sections: [...header, ...body, ...footer],
@@ -272,7 +284,7 @@ export const useTreeController = (props: WorkbenchTreeViewProps) => {
     actionInput,
     visibilityItems,
     resetCustomization,
-    activeNodeSelection,
+    selection: { ...selection, onMoveNode: selection.onMoveNode ?? moveNode },
     levelTransition,
     visibleHeaderSections,
     visibleSections,

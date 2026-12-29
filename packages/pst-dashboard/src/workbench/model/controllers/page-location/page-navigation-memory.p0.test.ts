@@ -11,10 +11,12 @@ const reader = (id: string): WorkbenchPageContribution => ({
   path: id,
   modeId: "project",
   resource: { kinds: [{ kind: "resource-kind", id: "record" }] },
-  main: { kind: "view", view: { kind: "view", id: "reader" }, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: { kind: "view", id: "reader" },
 });
-const pages = [reader("reader"), { ...reader("workspace"), main: { kind: "panels" as const } }];
+const pages = [
+  reader("reader"),
+  { ...reader("workspace"), resource: { kinds: [{ kind: "resource-kind" as const, id: "workspace" }] } },
+];
 const workspace = (id: string): PageLocation => ({ page: ref("workspace"), resource: { type: "workspace", id } });
 const document = (id: string, parent: PageLocation): PageLocation => ({
   page: ref("reader"),
@@ -35,7 +37,7 @@ test("remembered locations separate complete ancestor resource contexts", () => 
   memory.remember(b);
   expect(memory.find({ page: ref("reader"), parent: workspace("a") })).toBe(a);
   expect(memory.find({ page: ref("reader"), parent: workspace("b") })).toBe(b);
-  expect(memory.find(workspace("a"))).toBe(a);
+  expect(memory.find(workspace("a"))).toBeUndefined();
   expect(memory.find(workspace("b"))).toBe(b);
 });
 
@@ -123,14 +125,14 @@ test("consecutive matching removals retire shared ancestors without reindexing s
   expect(memory.find(shared)).toBeUndefined();
   expect(memory.find(third.parent!)).toBeUndefined();
 
-  const next = document("new", workspace("new-parent"));
+  const next: PageLocation = { page: ref("reader"), resource: { type: "record", id: "new" } };
   const remembered = memory.remember(next);
-  expect(remembered.map((entry) => entry.location)).toEqual([keep, next, next]);
+  expect(remembered.map((entry) => entry.location)).toEqual([keep, next]);
   memory.consume(next);
   expect(memory.forgetResource(next.resource!)).toBe(false);
   expect(memory.forgetResource(keep.resource!)).toBe(true);
   memory.load("other", saved);
   expect(memory.forgetResource(second.resource!)).toBe(true);
   expect(memory.find(keep.parent!)).toBe(keep);
-  expect(remembered.map((entry) => entry.location)).toEqual([keep, next, next]);
+  expect(remembered.map((entry) => entry.location)).toEqual([keep, next]);
 });

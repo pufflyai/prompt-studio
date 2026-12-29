@@ -18,7 +18,7 @@ test.beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
 });
 
-test("Notes creates dedicated pages and reclaims Side views into the current tabbed page", async () => {
+test("Notes creates dedicated pages and reclaims Side views as pages", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "pstdio-notes-page-")));
   let child: ChildProcess | null = null;
   let browser: Browser | null = null;
@@ -52,7 +52,7 @@ test("Notes creates dedicated pages and reclaims Side views into the current tab
     const workspace = workspaces.find((workspace) => workspace.is_default)!;
     expect(workspace).toBeDefined();
     const resource = `pst://extension-resource/workspace/${workspace.id}?extensionId=pstdio&projectId=${project.id}`;
-    const tabbedUrl = `${started.baseUrl}/projects/${project.id}/extensions/pstdio.workspaces/workspace?resource=${encodeURIComponent(resource)}`;
+    const workspaceUrl = `${started.baseUrl}/projects/${project.id}/extensions/pstdio.workspaces/workspace?resource=${encodeURIComponent(resource)}`;
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage();
     finishEvidence = await observePackagedNotes(page);
@@ -72,7 +72,7 @@ test("Notes creates dedicated pages and reclaims Side views into the current tab
     await palette.getByRole("option", { name: /New note/, selected: true }).click();
     await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("New note");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await verifyNotesPageIsolation(page, tabbedUrl);
+    await verifyNotesPageIsolation(page, workspaceUrl);
     failed = false;
   } finally {
     await finishEvidence?.(folder, failed);

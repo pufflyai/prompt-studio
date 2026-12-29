@@ -75,14 +75,14 @@ test("deleting a retained source cancels its related lookup without closing its 
   const s = setup();
   const declaration = Promise.withResolvers<RelatedResourceOpenings>();
   s.setResolver(() => declaration.promise);
-  const identity = s.workbench.layout.getActivePanel("main")!.placementIdentity!;
+  const identity = s.workbench.pages.getContent()!.placementIdentity!;
   const retain = s.workbench.resources.onWillRemove(() => [identity]);
   const pending = s.controller.open(s.source);
   s.workbench.resources.removed(s.source);
   declaration.resolve([opening("stale")]);
   await pending;
   expect(s.workbench.layout.listPanelInstances("side")).toEqual([]);
-  expect(s.workbench.layout.getActivePanel("main")?.placementIdentity).toEqual(identity);
+  expect(s.workbench.pages.getContent()?.placementIdentity).toEqual(identity);
   retain.dispose();
   s.controller.dispose();
 });

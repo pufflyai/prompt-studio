@@ -32,8 +32,8 @@ const resourceMenuVisible = (
   const candidates = pages.filter(
     (candidate) =>
       candidate.modeId === workbench.modes.getActiveModeId() &&
-      candidate.main.kind === "view" &&
-      contributionRefId(candidate.main.view) === menu.ownerViewId &&
+      candidate.view &&
+      contributionRefId(candidate.view) === menu.ownerViewId &&
       candidate.resource &&
       resourceMatchesConstraint(candidate.resource, selected.resource!),
   );

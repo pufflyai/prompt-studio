@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { accountEvents, type ExtensionConnectionsApi, type NavigationTarget } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import extension from "../extension";
 import { deployedName, deployedStatus, workspaceAccess, workspaceSignIn } from "./deployed-controller";
 import { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import {
@@ -282,8 +283,8 @@ test("native workspace logs discard data across a Cloud sign-in switch", async (
     deviceId: "device-a",
     generation,
   });
-  const body = deployedWorkspaceLogsView.body;
-  if (body.kind !== "file") throw new Error("Expected the native log view");
+  const body = extension.views.find((view) => view.id === deployedWorkspaceLogsView.id)?.body;
+  if (body?.kind !== "file") throw new Error("Expected the native log view");
   expect(body.refreshEvents).toContain(accountEvents.changed);
   let reads = 0;
   f.ctx.account.workspaceRequest = async () => {

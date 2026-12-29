@@ -23,9 +23,9 @@ export const canvasView = defineView({
 export const canvasPanel = definePlacement({
   id: "canvas-tabs",
   mode: workbenchModes.project,
-  region: "main",
+  region: "side",
   mountStrategy: "keep-mounted",
-  item: { kind: "binding", binding: { kinds: [canvasResource.ref], view: canvasView.ref, cardinality: "many" } },
+  item: { kind: "binding", binding: { kinds: [canvasResource.ref], view: canvasView.ref } },
 });
 export const homePage = definePage({
   id: "canvases",
@@ -33,8 +33,7 @@ export const homePage = definePage({
   icon: canvasResource.icon,
   path: "canvases",
   mode: workbenchModes.project,
-  main: { kind: "view", view: canvasView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: canvasView.ref,
 });
 export const canvasPage = definePage({
   id: "canvas",
@@ -44,15 +43,9 @@ export const canvasPage = definePage({
   mode: workbenchModes.project,
   resource: { kinds: [canvasResource.ref] },
   parent: homePage.ref,
-  main: {
-    kind: "view",
-    view: canvasView.ref,
-    cardinality: "one",
-    presentation: "page",
-    reuseViewForResources: true,
-  },
+  view: canvasView.ref,
+  reuseViewForResources: true,
   panelView: canvasPanel.ref,
-  slots: [],
 });
 export const canvasTarget = (id: string, label: string, projectId?: string) => ({
   kind: "page" as const,

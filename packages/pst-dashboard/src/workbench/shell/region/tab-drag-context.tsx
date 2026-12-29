@@ -15,7 +15,6 @@ import { DragImage, lockToAxis, ReorderSettle } from "@pstdio/ui";
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabPosition } from "../../model";
-import { openPanelAsPage, panelPageDropTarget } from "../../model/controllers/composition/panel-page-drop";
 import { findPlacementByWidgetId } from "../../model/registries/layout/layout-operations";
 import {
   resolvePanelPosition,
@@ -23,7 +22,7 @@ import {
   type WorkbenchPositionedRegion,
 } from "../../model/registries/layout/panel-positions";
 import { planTrayDrop } from "../../model/registries/layout/tray-tabs";
-import { reportUserActionError } from "../../model/shared/run-user-action";
+import { runUserAction } from "../../model/shared/run-user-action";
 import { batchWorkbenchChanges } from "../../model/shared/store/workbench-batch";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { DockedPanelPreview } from "./docked-panel-preview";
@@ -204,13 +203,9 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
           }
           const target = resolveDrop(event);
           finish();
-          if (
-            target?.region === "main" &&
-            !workbench.shell.getPanelPolicy("main").acceptsTabs &&
-            panelPageDropTarget(workbench, String(event.active.id))
-          ) {
-            void openPanelAsPage(workbench, String(event.active.id)).catch((error) =>
-              reportUserActionError(workbench, translate("openPage"), error),
+          if (target?.region === "main") {
+            void runUserAction(workbench, translate("openPage"), () =>
+              workbench.movePanel(String(event.active.id), "main", target.position),
             );
             return;
           }

@@ -232,7 +232,7 @@ const NodeRow = (props: TreeListNodeRowProps) => {
     isExpanded: expanded,
     showExpandToggle: hasChildren,
     showClippedLabel: true,
-    expandOnClick: !selection && !opensPage,
+    expandOnClick: (!selection || selection.modifierOnly) && !opensPage,
     tabIndex,
     "data-tree-list-focus-id": node.id,
     "aria-level": level + 1,
@@ -241,7 +241,7 @@ const NodeRow = (props: TreeListNodeRowProps) => {
     onFocus,
     onClick: selection
       ? (event: MouseEvent<HTMLElement>) => {
-          if (!isDisabled) selection.select(node.id, event);
+          if (!isDisabled) selection.click(node.id, event);
         }
       : undefined,
     onKeyDown:

@@ -1,7 +1,8 @@
-import { contributionRefId, type PlacementIdentity, sessionBrowser, workbenchPanels } from "@pstdio/sdk/extensions";
+import { contributionRefId, sessionBrowser, workbenchPanels } from "@pstdio/sdk/extensions";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { openSessionsPage } from "@/shared/workbench/page-navigation";
 import {
+  type PlacementIdentity,
   type ResourceRef,
   type WorkbenchCommandExecutionContext,
   type WorkbenchModuleContext,

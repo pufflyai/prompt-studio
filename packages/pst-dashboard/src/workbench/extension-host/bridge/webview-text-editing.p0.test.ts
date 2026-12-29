@@ -208,7 +208,7 @@ const fixture = async (options: { prepareSessionClose?: () => Promise<void> } = 
   const workbench = harness();
   workbench.navigation.openTarget(navigate("workspace"));
   workbench.navigation.openTarget(openFile("document"));
-  const placement = workbench.layout.getActivePanel("main")!;
+  const placement = workbench.layout.getActivePanel("side")!;
   const events = createHostEventPublisher();
   const delivered: unknown[] = [];
   events.bind((event) => delivered.push(event));
@@ -777,7 +777,7 @@ test("a retained webview rebound to a new source cannot reuse its old public con
   const f = await fixture();
   await f.frame()();
   f.workbench.navigation.openTarget(openFile("successor"));
-  const successor = f.workbench.layout.getActivePanel("main")!;
+  const successor = f.workbench.layout.listPanelInstances("side").find((tab) => tab.resource?.id === "successor")!;
   expect(successor.resource?.id).toBe("successor");
   await f.frame(successor)();
   expect(f.scopes).toHaveLength(2);
@@ -866,9 +866,9 @@ test("late cleanup from a departed viewer generation cannot release its same-sco
   const memberId = crypto.randomUUID();
   await old({ operation: "register", memberId });
   await old({ operation: "open", memberId, input: { grant: { token: "selected" } } });
-  f.workbench.pageLocations.closePlacement(f.placement.placementIdentity!);
+  f.workbench.modePlacements.closePlacement(f.placement.placementIdentity!);
   await f.workbench.navigation.openTarget(openFile("document"));
-  const placement = f.workbench.layout.getActivePanel("main")!;
+  const placement = f.workbench.layout.getActivePanel("side")!;
   const next = f.frame(placement);
   await next({ operation: "register", memberId });
   const opened = (await next({

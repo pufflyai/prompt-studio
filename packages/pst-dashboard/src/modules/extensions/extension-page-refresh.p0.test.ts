@@ -35,15 +35,10 @@ test("restores an open extension page after a transient metadata gap", async () 
     title: "Fallback",
     path: "landing",
     modeId: "project",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "fallback",
-      },
-      cardinality: "one",
+      id: "fallback",
     },
-    slots: [],
   });
   selectDashboardProject(workbench, { id: projectId, name: "Extension page refresh" });
   const extensions = workbench.registerModule(

@@ -3,7 +3,7 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { createWorkbench } from "../../../model/index";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
-const createEmptyWorkbench = (pageEntries = false) => {
+const createEmptyWorkbench = () => {
   const workbench = createWorkbench({ initialSidePanelMode: "attached" });
   workbench.modes.registerMode({
     id: "tools",
@@ -30,32 +30,12 @@ const createEmptyWorkbench = (pageEntries = false) => {
     });
   }
   const page = { kind: "page", extensionId: "example", id: "tools" } as const;
-  if (pageEntries)
-    for (const [id, title] of [
-      ["changes", "Changes"],
-      ["new-page", "New page"],
-    ]) {
-      workbench.views.registerView({
-        id,
-        title,
-        icon: "FilePlus",
-        body: { kind: "react", render: () => <Text p="md">{title} content</Text> },
-      });
-    }
   workbench.pages.registerPage({
     id: "tools",
     ref: page,
     title: "Tools",
     path: "tools",
     modeId: "tools",
-    main: { kind: "panels" },
-    slots: pageEntries
-      ? ["changes", "new-page"].map((id) => ({
-          id,
-          region: "main" as const,
-          item: { kind: "view" as const, view: { kind: "view" as const, id }, presence: "closed" as const },
-        }))
-      : [],
   });
   workbench.pageLocations.setProject("preview-empty-panels");
   workbench.pageLocations.navigate({ kind: "page", page });
@@ -76,25 +56,6 @@ export const AvailableTabs: Story = {
 };
 export const NarrowPanel: Story = {
   id: "pstdio-workbench-reference-core-api-empty-panel--narrow-panel",
-  args: { workbench: createEmptyWorkbench() },
-};
-export const PageEntries: Story = {
-  id: "pstdio-workbench-reference-core-api-empty-panel--page-entries",
-  args: { workbench: createEmptyWorkbench(true) },
-};
-export const TopAlignedCards: Story = {
-  id: "pstdio-workbench-reference-core-api-empty-panel--top-aligned-cards",
-  args: {
-    workbench: (() => {
-      const workbench = createEmptyWorkbench(true);
-      workbench.shell.setRegionOpen("side", false);
-      workbench.shell.setRegionOpen("secondary", false);
-      return workbench;
-    })(),
-  },
-};
-export const OpenInMain: Story = {
-  id: "pstdio-workbench-reference-core-api-empty-panel--open-in-main",
   args: { workbench: createEmptyWorkbench() },
 };
 export const ShortcutPreview: Story = {

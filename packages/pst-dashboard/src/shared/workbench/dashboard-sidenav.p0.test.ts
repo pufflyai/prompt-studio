@@ -26,8 +26,7 @@ const registerModePage = (workbench: WorkbenchCore, modeId: string, pageId: stri
           resource: { kinds: [{ kind: "resource-kind" as const, id: resourceKind }] },
         }
       : {}),
-    main: { kind: "panels", empty: { kind: "view", id: viewId } },
-    slots: [],
+    view: { kind: "view", id: viewId },
   });
   return page;
 };
@@ -149,15 +148,10 @@ describe("registerDashboardSidenav", () => {
       title: "Ticket",
       path: "ticket",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "ticket",
-        },
-        cardinality: "one",
+        id: "ticket",
       },
-      slots: [],
     });
     workbench.navigationTrees.registerContribution({
       id: "test.ticket-files",
@@ -255,8 +249,6 @@ test("the project header preserves contribution order and retains unrelated entr
     ref: homeRef,
     path: "home",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   registerDashboardSidenav(core);
   core.pageLocations.setProject("one");

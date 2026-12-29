@@ -3,7 +3,6 @@ import { Tabs } from "@chakra-ui/react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench } from "../../model";
 import { createMemoryWorkbenchPageLocationBrowser } from "../../model/controllers/page-location/page-location-memory";
-import { PAGE_MAIN_SLOT_ID } from "../../model/registries/pages/page-main";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
 import { TestEnvironment } from "../environment.fixture";
 import { installViewPanelPage } from "../view-panel-page.fixture";
@@ -54,8 +53,6 @@ test("a file behind the open one keeps its section when both belong to one resou
     ref: home,
     path: "",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.pages.registerPage({
     id: "files",
@@ -65,8 +62,7 @@ test("a file behind the open one keeps its section when both belong to one resou
     modeId: "project",
     resource: { kinds: [{ kind: "resource-kind", extensionId: "acme.shop", id: "workspace" }] },
     document: { metadataKey: "file" },
-    main: { kind: "view", view: { kind: "view", id: "file" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "file" },
   });
   workbench.pageLocations.boot("p1");
   workbench.pageLocations.navigate({ kind: "page", page, resource: file("a.ts") });
@@ -85,7 +81,7 @@ test("a file behind the open one keeps its section when both belong to one resou
           viewId: "file",
           closable: true,
           resource: file(path),
-          placementIdentity: { kind: "page", pageId: "files", slotId: PAGE_MAIN_SLOT_ID, instanceKey: path },
+          placementIdentity: { kind: "page", pageId: "files", instanceKey: path },
         },
         refresh() {},
       }}

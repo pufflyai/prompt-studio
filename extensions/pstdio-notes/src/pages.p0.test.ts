@@ -1,13 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { createMemoryStorage as createIdStorage } from "@pstdio/sdk/testing";
+import extension from "../extension";
 import { parseNoteDocument } from "./note-frontmatter";
 import { createNote, deleteNote, listNotes, renameNote } from "./notes";
-import { editor, notePage } from "./pages";
 import { createNotesMount } from "./test-mount";
 import { noteText } from "./text-source";
 
 const coreIds = createIdStorage().ids;
 
+const editor = extension.views.find((view) => view.id === "note-editor");
+if (editor?.body.kind !== "file") throw new Error("Expected the note editor");
+const { load: loadEditor } = editor.body;
+const tab = extension.pages.find((page) => page.id === "note")?.main.tab;
+if (!tab) throw new Error("Expected a live note title");
 const createContext = (files = "write") => {
   const mount = createNotesMount();
   return {
@@ -28,7 +33,7 @@ const createContext = (files = "write") => {
 };
 
 const load = async (ctx: unknown, id?: string) => {
-  const result = await editor.body.load(
+  const result = await loadEditor(
     ctx as never,
     { renderer: { rendererId: "notes", ...(id ? { resource: { type: "note", id } } : {}) } } as never,
   );
@@ -65,7 +70,7 @@ describe("note editor", () => {
     };
     expect(await load(ctx, note.id)).toMatchObject({ mimeType: "text/markdown", content: "" });
     expect(
-      await notePage.main.tab.query(ctx as never, { renderer: { resource: { type: "note", id: note.id } } }),
+      await tab.query(ctx as never, { renderer: { rendererId: "notes", resource: { type: "note", id: note.id } } }),
     ).toEqual({ label: "Release checklist" });
   });
 
@@ -87,10 +92,9 @@ describe("note editor", () => {
     const { ctx, mount } = createContext();
     const note = await createNote(mount, coreIds.create(), "Original");
     await renameNote(mount, note.id, "Renamed");
-    const query = notePage.main.tab.query;
     expect(
-      await query(ctx as never, {
-        renderer: { resource: { type: "note", id: note.id, label: "Original" } },
+      await tab.query(ctx as never, {
+        renderer: { rendererId: "notes", resource: { type: "note", id: note.id, label: "Original" } },
       }),
     ).toMatchObject({
       label: "Renamed",

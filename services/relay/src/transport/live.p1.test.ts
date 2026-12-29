@@ -11,11 +11,12 @@ afterEach(() => {
 });
 const fixture = (limits = defaultRelayLimits) => {
   const hub = createLiveHub(limits, () => true);
-  const connect = (deviceId: string, accountId = "owner", projectKey = "project") => {
+  const connect = (deviceId: string, accountId = "owner", projectKey = "project", userId?: string) => {
     const messages: LiveServerMessage[] = [];
     const codes: number[] = [];
     const socket = hub.connect({
       projectKey,
+      userId,
       accountId,
       deviceId,
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
@@ -191,4 +192,81 @@ test("active calls are bounded on the caller and callee and completion frees cap
   b.send({ type: "result", id: invocation.id, payload, done: true });
   call("three");
   expect(b.messages.at(-1)).toMatchObject({ type: "invocation" });
+});
+
+test("resource messages identify the signed-in person within a shared account and reject claims", () => {
+  const { connect } = fixture();
+  const sender = connect("sender", "team", "project", "member");
+  const reader = connect("reader", "team", "project", "owner");
+  const address = { spaceOwner: null, topic: "resource_live_v1_opaque123456" };
+  reader.send({ type: "subscribe", ...address });
+  sender.send({ type: "publish", ...address, payload });
+  expect(reader.messages).toEqual([{ type: "event", ...address, deviceId: "sender", personId: "member", payload }]);
+  sender.send({ type: "publish", ...address, personId: "other", payload });
+  expect(reader.messages).toHaveLength(1);
+  expect(sender.codes).toHaveLength(1);
+});
+
+test("a slow access check drops disposable publications before they fill the ordinary queue", async () => {
+  const gate = Promise.withResolvers<void>();
+  let calls = 0;
+  const hub = createLiveHub(
+    { ...defaultRelayLimits, requestBurst: 3 },
+    () => true,
+    async (_, dispatch) => {
+      if (++calls === 2) await gate.promise;
+      dispatch();
+    },
+  );
+  const messages: unknown[] = [],
+    closes: number[] = [];
+  const socket = hub.connect({
+    deviceId: "a",
+    accountId: "account",
+    projectKey: "project",
+    expiresAt: new Date(Date.now() + 30000).toISOString(),
+  });
+  socket.open({
+    send: (data) => {
+      messages.push(JSON.parse(String(data)));
+      return 1;
+    },
+    close: (code) => {
+      closes.push(code!);
+    },
+  });
+  cleanup.push(socket.close);
+  for (let i = 0; i < 20; i++)
+    socket.message(JSON.stringify({ type: "publish", topic: "resource_live_v1_topic", payload, spaceOwner: null }));
+  socket.message(JSON.stringify({ type: "subscribe", topic, spaceOwner: null, requestId: "ordinary" }));
+  await Bun.sleep(5);
+  expect(closes).toEqual([]);
+  expect(messages.at(-1)).toMatchObject({ type: "control-result", requestId: "ordinary", retryAfterMs: 0 });
+  gate.resolve();
+});
+
+test("a retiring resource slot cannot disconnect a document subscriber at capacity", () => {
+  const { connect } = fixture({ ...defaultRelayLimits, maxLiveSubscriptions: 1 });
+  const reader = connect("client");
+  const resource = "resource_live_v1_opaque123456";
+  reader.send({ type: "subscribe", spaceOwner: null, topic: resource });
+  // A document admission can finish before the resource unsubscribe on the other queue.
+  reader.send({ type: "subscribe", spaceOwner: null, topic, requestId: "ordinary" });
+  reader.send({ type: "unsubscribe", spaceOwner: null, topic: resource });
+  expect(reader.codes).toEqual([]);
+  expect(reader.messages.at(-1)).toMatchObject({ type: "control-result", requestId: "ordinary", retryAfterMs: 0 });
+});
+
+test("resource followers see existing readers and subsequent departures and arrivals", () => {
+  const { connect } = fixture();
+  const follower = connect("follower");
+  const reader = connect("reader");
+  const address = { spaceOwner: null, topic: "resource_live_v1_opaque123456" };
+  reader.send({ type: "subscribe", ...address });
+  follower.send({ type: "follow", ...address });
+  expect(follower.messages.pop()).toMatchObject({ type: "subscribers", active: true });
+  reader.send({ type: "unsubscribe", ...address });
+  expect(follower.messages.pop()).toMatchObject({ type: "subscribers", active: false });
+  reader.send({ type: "subscribe", ...address });
+  expect(follower.messages.pop()).toMatchObject({ type: "subscribers", active: true });
 });
