@@ -3,17 +3,16 @@ import { isDeepStrictEqual } from "node:util";
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { timestampSortKey } from "../schemas/iso-timestamp";
 
-// Only for generated current-version snapshots in the closed-switch test.
-// A production upgrade also needs release catalog and external file checks.
-const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
-type Field = { name: string; kind: string; enumeration: boolean };
+// Work exclusively on a private, closed clone. Reject differences in the table or column set.
+export const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
+export type Field = { name: string; kind: string; enumeration: boolean };
 
 function integer(text: string) {
   const value = Number(text);
   if (!Number.isSafeInteger(value)) throw Error("Unsafe sequence or integer");
   return value;
 }
-function encode(field: Field, text: string | null) {
+export function encode(field: Field, text: string | null) {
   if (text === null) return null;
   if (field.enumeration) return text;
   switch (field.kind) {
@@ -36,7 +35,7 @@ function encode(field: Field, text: string | null) {
       throw Error(`Unhandled type ${field.kind}`);
   }
 }
-function projection(field: Field) {
+export function projection(field: Field) {
   const name = quote(field.name);
   if (field.kind === "bytea") return `encode(${name},'hex') AS ${name}`;
   if (field.kind === "_text") return `to_json(${name})::text AS ${name}`;
@@ -45,7 +44,7 @@ function projection(field: Field) {
   return `${name}::text AS ${name}`;
 }
 
-async function transfer(tx: Transaction, db: Database, table: string) {
+export async function tableFields(tx: Transaction, db: Database, table: string) {
   const { rows: fields } = await tx.query<Field>(
     `SELECT column_name AS name,udt_name AS kind,
  EXISTS(SELECT 1 FROM pg_type WHERE typname=udt_name AND typtype='e') AS enumeration
@@ -59,6 +58,10 @@ async function transfer(tx: Transaction, db: Database, table: string) {
     .map((row) => row.name);
   if (!isDeepStrictEqual(actual.sort(), fields.map((f) => f.name).sort())) throw Error(`Column mismatch for ${name}`);
   const columns = fields.map((f) => quote(f.name)).join(",");
+  return { fields, columns, name };
+}
+async function transfer(tx: Transaction, db: Database, table: string) {
+  const { fields, columns, name } = await tableFields(tx, db, table);
   const insert = db.prepare(`INSERT INTO ${name}(${columns}) VALUES (${fields.map(() => "?").join(",")})`);
   const check = db.prepare(`SELECT ${columns} FROM ${name} WHERE rowid=?`);
   try {

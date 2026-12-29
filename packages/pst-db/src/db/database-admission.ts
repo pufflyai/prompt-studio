@@ -16,7 +16,7 @@ type Turn = () => void;
  * Orders top-level database work: core first, extensions in turn, and an event-loop turn before
  * extension work once a slice of continuous work has run. Order within one owner stays first-in, first-out.
  */
-export const createDatabaseAdmission = ({ sliceMs = DEFAULT_SLICE_MS } = {}) => {
+export const createDatabaseAdmission = ({ sliceMs = DEFAULT_SLICE_MS, closedMessage = "PGlite is closed" } = {}) => {
   const core: Turn[] = [];
   // Map order is the round-robin order. An extension leaves the map when its queue empties.
   const extensions = new Map<string, Turn[]>();
@@ -82,7 +82,7 @@ export const createDatabaseAdmission = ({ sliceMs = DEFAULT_SLICE_MS } = {}) => 
   const run = <T>(extensionId: string | undefined, work: () => Promise<T>) =>
     new Promise<T>((resolve, reject) => {
       if (closing) {
-        reject(new Error("PGlite is closed"));
+        reject(new Error(closedMessage));
         return;
       }
       // A database left idle for a slice has already given the event loop its turn.

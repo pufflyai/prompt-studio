@@ -1,17 +1,21 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { cp, mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
+import { rejects } from "node:assert/strict";
+import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sql } from "drizzle-orm";
 import { createDocumentStorageDBService } from "../../services/extension-storage/document-storage";
 import { createDb, type DbClient } from "../connection.pglite";
 import { openPglite } from "../open-pglite";
 import { pgliteIdentity } from "../pglite-identity";
 import { acquirePgliteLock } from "../pglite-lock";
-import { copySnapshot } from "./closed-switch.fixture";
 import { sqliteRead } from "./driver";
+import { migrateBackup } from "./migrate-backup";
 import { createSqliteDb } from "./open";
+import { createDb as openWorker } from "./remote";
 import { initialize } from "./schema";
+import { copySnapshot } from "./snapshot";
 
 // All paths are private and generated here. No input path, installed home
 // or upgrade hook. Changing the application default would bypass this test.
@@ -176,6 +180,49 @@ test("a full SQLite stage can retry from a closed generated backup and roll back
   const root = await mkdtemp(join(tmpdir(), "ps-closed-"));
   try {
     await generatedSwitch(root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("offline upgrade and reverse migration preserve files, unsent work, and later edits", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ps-offline-"));
+  try {
+    const source = join(root, "backup");
+    const file = (home: string) => join(home, "pstdio.db");
+    await mkdir(source);
+    await seed(file(source));
+    await writeFile(join(source, "local-file"), "original");
+    const out = join(root, "migration");
+    const next = await migrateBackup("upgrade", source, out);
+    await rejects(migrateBackup("upgrade", source, out), /EEXIST/);
+    const connection = await openWorker({ path: file(next) });
+    try {
+      await retry(connection.db);
+      await connection.db.execute(sql`UPDATE projects SET name='After'`);
+      await connection.db.execute(sql`INSERT INTO owners(project_id,extension_id) VALUES('p','example.new')`);
+      await rejects(migrateBackup("rollback", next, join(root, "active")), /Close/);
+    } finally {
+      await connection.close();
+    }
+    await writeFile(join(next, "local-file"), "updated");
+    const legacy = await migrateBackup("rollback", next, join(root, "rollback"));
+    expect(await readFile(join(source, "local-file"), "utf8")).toBe("original");
+    expect(await readFile(join(legacy, "local-file"), "utf8")).toBe("updated");
+    const restored = await createDb({ path: file(legacy) });
+    try {
+      await retry(restored.db);
+      expect((await restored.pglite.query("SELECT name FROM projects")).rows).toEqual([{ name: "After" }]);
+      expect(
+        (
+          await restored.pglite.query(
+            "INSERT INTO owners(project_id,extension_id) VALUES('p','example.after') RETURNING id",
+          )
+        ).rows,
+      ).toEqual([{ id: 502 }]);
+    } finally {
+      await restored.close();
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

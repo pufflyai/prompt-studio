@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./test-fixtures": "./src/test-fixtures.ts",
-    "./legacy": "./src/db/open-database.ts"
+    "./legacy": "./src/db/open-database.ts",
+    "./migrate-backup": "./src/db/sqlite/migrate-backup.ts"
   },
   "nx": {
     "targets": {
@@ -24,6 +25,7 @@
     "build": "bun build ./src/index.ts --outdir ./dist --target bun",
     "analyze-bundle": "bun build ./src/index.ts --outdir ./dist --target bun --metafile=./dist/bundle-meta.json --metafile-md=./dist/bundle-meta.md",
     "db:generate": "bun scripts/generate-database.ts",
+    "db:convert": "bun scripts/migrate-backup.ts",
     "db:migrate": "bun scripts/migrate-database.ts",
     "diagnose:resource-numbers": "bun src/services/resource-number-scale.diagnostic.ts",
     "typecheck": "bun check -p ./tsconfig.json",

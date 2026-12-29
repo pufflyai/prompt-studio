@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -71,5 +71,35 @@ test("worker death rejects in-flight and future statements and alerts the host o
     expect(errors).toHaveLength(1);
   } finally {
     await close();
+  }
+}, 30000);
+
+test("failed host publication drains initialization, while interrupted legacy recovery prevents creation", async () => {
+  const root = mkdtempSync(join(tmpdir(), "worker-"));
+  const path = join(root, "pstdio.db");
+  try {
+    const options = {
+      path,
+      onUnexpectedExit: () => {
+        throw Error("unexpected exit");
+      },
+    };
+    await rejects(
+      openSqliteWorker({
+        ...options,
+        onLocked() {
+          throw Error("publish failed");
+        },
+      }),
+      /publish failed/,
+    );
+    const connection = await createDb({ path });
+    await connection.close();
+    const legacy = join(root, "legacy");
+    mkdirSync(`${legacy}.before-0.49`);
+    await rejects(createDb({ path: legacy }), /recovery files/);
+    expect(existsSync(legacy)).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 }, 30000);

@@ -1,0 +1,124 @@
+import { Database } from "bun:sqlite";
+import { lstat, mkdir, open, readFile, realpath, rename } from "node:fs/promises";
+import { dirname, join, resolve, sep } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { createDb as openLegacy } from "../open-database";
+import { openPglite } from "../open-pglite";
+import { engineFile, engineIdentity, flushDirectory } from "../pglite-home-recovery";
+import { pgliteIdentity } from "../pglite-identity";
+import { assertClosed, inventory, lockBackup } from "./backup";
+import { openFile } from "./open";
+import { restoreLegacy } from "./restore-legacy";
+import { initialize } from "./schema";
+import { copySnapshot } from "./snapshot";
+
+async function upgrade(source: string, destination: string) {
+  const legacy = await openPglite(source, pgliteIdentity);
+  try {
+    await legacy.waitReady;
+    const target = new Database(destination, { create: true, readwrite: true, strict: true });
+    try {
+      target.exec("PRAGMA foreign_keys=ON");
+      initialize(target);
+      await copySnapshot(legacy, target);
+    } finally {
+      target.close(true);
+    }
+  } finally {
+    await legacy.close();
+  }
+}
+
+async function rollback(source: string, destination: string) {
+  const { sqlite, dispose } = openFile({ path: source });
+  try {
+    if (
+      sqlite.query("PRAGMA foreign_key_check").get() ||
+      !isDeepStrictEqual(sqlite.query("PRAGMA integrity_check").values(), [["ok"]])
+    )
+      throw Error("Invalid SQLite backup");
+    const legacy = await openLegacy({ path: destination, deferCleanup: true });
+    try {
+      await restoreLegacy(sqlite, legacy.pglite);
+    } finally {
+      await legacy.close();
+    }
+  } finally {
+    dispose();
+  }
+}
+
+// The output directory is exclusively reserved. A killed attempt leaves only
+// private staging data. Only a verified, closed home is published as "ready".
+export async function migrateBackup(direction: "upgrade" | "rollback", input: string, output: string) {
+  const backup = await realpath(input);
+  if (backup !== resolve(input)) throw Error("Backup must be a physical directory");
+  const destination = resolve(output);
+  const parent = await realpath(dirname(destination));
+  if (parent !== dirname(destination) || destination === backup || destination.startsWith(backup + sep))
+    throw Error("Use a separate physical output directory");
+  await assertClosed(backup, direction);
+  const release = await lockBackup(backup);
+  try {
+    await mkdir(destination, { mode: 0o700 });
+    const stage = join(destination, "staging");
+    await mkdir(stage, { mode: 0o700 });
+    const original = await inventory(backup, stage);
+    await assertClosed(stage, direction);
+    const file = join(stage, "pstdio.db");
+    const previous = join(destination, "input.db");
+    if (direction === "upgrade") await prepareLegacy(file, stage);
+    await rename(file, previous);
+    for (const suffix of ["-wal", "-shm"])
+      if (original.has(`pstdio.db${suffix}`)) await rename(file + suffix, previous + suffix);
+    if (direction === "upgrade") await upgrade(previous, file);
+    else await rollback(previous, file);
+    const check = await inventory(backup);
+    if (!isDeepStrictEqual(original, check)) throw Error("Backup changed during migration");
+    // The converter may create a lock, but must never edit other home files.
+    await checkExternalFiles(stage, original);
+    await assertClosed(stage, direction === "upgrade" ? "rollback" : "upgrade");
+    if ((await lstat(file)).isFile()) {
+      const handle = await open(file, "r");
+      try {
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+    }
+    await flushDirectory(stage);
+    const ready = join(destination, "ready");
+    await rename(stage, ready);
+    await flushDirectory(destination);
+    await flushDirectory(parent);
+    return ready;
+  } finally {
+    release();
+  }
+}
+
+async function prepareLegacy(file: string, stage: string) {
+  const identity = JSON.parse(await readFile(join(file, engineFile), "utf8"));
+  if (!isDeepStrictEqual(identity, engineIdentity)) {
+    if (!isDeepStrictEqual(identity, { ...engineIdentity, baseline: "0.46" }))
+      throw Error("Unsupported PGlite release");
+    // Use the previous release's schema and sync admission on the clone only.
+    const released = await openLegacy({
+      path: file,
+      deferCleanup: true,
+      storageRoot: join(stage, "storage"),
+      onLegacyConversionError: ({ error }) => {
+        throw error;
+      },
+    });
+    await released.close();
+  }
+}
+
+async function checkExternalFiles(stage: string, original: Map<string, string>) {
+  const staged = await inventory(stage);
+  for (const [name, hash] of original) {
+    if (["pstdio.db", "pstdio.db-wal", "pstdio.db-shm"].includes(name) || name.startsWith(`pstdio.db${sep}`)) continue;
+    if (staged.get(name) !== hash) throw Error("An external file changed during migration");
+  }
+}

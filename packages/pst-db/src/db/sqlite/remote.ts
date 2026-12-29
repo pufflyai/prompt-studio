@@ -27,6 +27,7 @@ export async function openSqliteWorker(options: {
   // Exactly one reply can be outstanding, even while opening and draining.
   let pending: ReturnType<typeof Promise.withResolvers<unknown>> | undefined;
   let failure: Error | undefined;
+  let publicationError: Error | undefined;
   let ready = false;
   let closed = false;
   function fail(error: Error) {
@@ -45,7 +46,8 @@ export async function openSqliteWorker(options: {
       try {
         options.onLocked?.();
       } catch (error) {
-        fail(error instanceof Error ? error : Error(String(error)));
+        // Do not kill a worker halfway through creating a new file.
+        publicationError = error instanceof Error ? error : Error(String(error));
       }
       return;
     }
@@ -80,6 +82,7 @@ export async function openSqliteWorker(options: {
   }
   try {
     await call({ type: "open", path });
+    if (publicationError) throw publicationError;
     const connection = attachConnection(
       path,
       { send: <T extends Request>(request: T) => call(request) as Promise<Response<T>> },

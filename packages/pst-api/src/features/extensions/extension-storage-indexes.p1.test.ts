@@ -207,7 +207,7 @@ test("a candidate superseded during index commit restores the last published ind
     expect(published).toEqual([original.generation]);
     const storage = await service.open({ owner: { workbenchId: project.id, extensionId: "example.index-0" } });
     expect((await storage.records.query({ index: "old" })).records).toEqual([]);
-    await expect(storage.records.query({ index: "new" })).rejects.toThrow();
+    await expectRejection(storage.records.query({ index: "new" })).toThrow();
   } finally {
     await connection.close();
     await rm(root, { recursive: true, force: true });

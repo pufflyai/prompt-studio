@@ -1,11 +1,12 @@
+import { Database } from "bun:sqlite";
 import { beforeAll, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { join } from "node:path";
+import { createDb as openSqlite, sql } from "pst-db";
 import { createDb } from "pst-db/legacy";
+import { migrateBackup } from "pst-db/migrate-backup";
 
 import { createTextLogOwnerFixture, readDocumentHistory, seedDocumentHistory } from "pst-db/test-fixtures";
 import { editResourceDocument } from "pst-sync/records";
@@ -22,7 +23,9 @@ test(
   "the compiled host opens while legacy conversation sync data waits for background cleanup",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "packaged-db-maintenance-"));
-    const path = join(root, "db.sqlite");
+    const backup = join(root, "backup");
+    await mkdir(backup);
+    const path = join(backup, "pstdio.db");
     let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
     try {
       const seed = await createDb({ path });
@@ -52,7 +55,9 @@ test(
         await seed.close();
       }
       const log = join(root, "startup.jsonl");
-      host = await startPackagedServe(root, { PSTDIO_LOG_PATH: log });
+      const ready = await migrateBackup("upgrade", backup, join(root, "migration"));
+      const target = join(ready, "pstdio.db");
+      host = await startPackagedServe(ready, { PSTDIO_DB_PATH: target, PSTDIO_LOG_PATH: log });
       const projects = await fetch(`${host.baseUrl}/v1/projects/query`, {
         headers: { authorization: `Bearer ${host.descriptor.token}` },
       });
@@ -72,12 +77,12 @@ test(
       expect(phases).not.toContain("database_cleaning");
       expect(phases).not.toContain("database_compacting");
       // Closing before the scheduled pass leaves its work pending for the next runtime.
-      const inspect = await createDb({ path, deferCleanup: true });
+      const inspect = await openSqlite({ path: target });
       try {
         const history = await readDocumentHistory(inspect.db);
         expect(history.updates.map(({ document_id }) => ({ document_id }))).toEqual([{ document_id: "transcript" }]);
         expect(history.updates[0]!.update.byteLength).toBe(2 * 1024 * 1024);
-        expect((await inspect.pglite.query("SELECT title FROM sessions")).rows).toEqual([
+        expect((await inspect.db.execute(sql`SELECT title FROM sessions`)).rows).toEqual([
           { title: "Keep this conversation" },
         ]);
       } finally {
@@ -98,7 +103,9 @@ test.each([
   "the compiled host preserves a pending $release edit and its expected sync state across restart",
   async ({ lastMigration, retainsSync }) => {
     const root = await mkdtemp(join(tmpdir(), "packaged-record-admission-"));
-    const previous = await createTextLogOwnerFixture(root, lastMigration);
+    const backup = join(root, "backup");
+    await mkdir(backup);
+    const previous = await createTextLogOwnerFixture(backup, lastMigration);
     let previousClosed = false;
     let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
     try {
@@ -127,9 +134,12 @@ test.each([
       );
       await previous.close();
       previousClosed = true;
+      await rename(previous.path, join(backup, "pstdio.db"));
+      const ready = await migrateBackup("upgrade", backup, join(root, "migration"));
+      const path = join(ready, "pstdio.db");
       let expected: unknown[] = [];
       for (let open = 0; open < 2; open++) {
-        host = await startPackagedServe(root, { PSTDIO_DB_PATH: previous.path });
+        host = await startPackagedServe(ready, { PSTDIO_DB_PATH: path });
         const response = await fetch(`${host.baseUrl}/v1/projects/query`, {
           headers: { authorization: `Bearer ${host.descriptor.token}` },
         });
@@ -138,35 +148,33 @@ test.each([
         );
         await stopProcess(host.child);
         host = undefined;
-        // Inspect the closed home directly: source admission must not repair a missing packaged conversion.
-        const require = createRequire(import.meta.url);
-        const icu = join(dirname(require.resolve("@electric-sql/pglite-icu-full")), "icu.76.tgz");
-        const inspect = new PGlite(previous.path, {
-          database: "template1",
-          username: "postgres",
-          icuDataDir: Bun.file(icu),
-        });
+        const inspect = new Database(path, { readonly: true });
         try {
           expect(
-            (
-              await inspect.query(`SELECT to_regclass('storage_record_sync') AS sync,
-            to_regclass('storage_record_outbox') AS outbox,to_regclass('storage_ordered_owners') AS ordered`)
-            ).rows,
-          ).toEqual([{ sync: null, outbox: null, ordered: null }]);
-          const saved = (
-            await inspect.query(`SELECT r.value,o.joined,o.epoch FROM records r
-            JOIN owners o ON o.id=r.owner_id WHERE o.extension_id='example.upgrade' AND r.revision IS NOT NULL`)
-          ).rows;
-          expect(saved).toEqual([{ value: { title: "kept" }, joined: retainsSync, epoch: null }]);
-          const pending = (
-            await inspect.query(`SELECT encode(envelope,'hex') AS bytes,operation_id,local_sequence
-            FROM operations WHERE envelope IS NOT NULL ORDER BY local_sequence`)
-          ).rows;
+            inspect
+              .query(
+                "SELECT name FROM sqlite_schema WHERE name IN ('storage_record_sync','storage_record_outbox','storage_ordered_owners')",
+              )
+              .all(),
+          ).toEqual([]);
+          const saved = inspect
+            .query(
+              `SELECT json(r.value) AS value,o.joined,o.epoch FROM records r JOIN owners o ON o.id=r.owner_id WHERE o.extension_id='example.upgrade' AND r.revision IS NOT NULL`,
+            )
+            .all();
+          expect(saved).toEqual([
+            { value: JSON.stringify({ title: "kept" }), joined: Number(retainsSync), epoch: null },
+          ]);
+          const pending = inspect
+            .query(
+              `SELECT hex(envelope) AS bytes,operation_id,local_sequence FROM operations WHERE envelope IS NOT NULL ORDER BY local_sequence`,
+            )
+            .all();
           expect(pending).toHaveLength(retainsSync ? 1 : 0);
           if (open === 0) expected = pending;
           else expect(pending).toEqual(expected);
         } finally {
-          await inspect.close();
+          inspect.close();
         }
       }
     } finally {

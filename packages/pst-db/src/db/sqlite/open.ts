@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
-import { closeSync, lstatSync, mkdirSync, openSync, readSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { isLocaleQueryText } from "pst-sync/records";
 
@@ -26,7 +26,17 @@ function verifyFile(path: string) {
   for (const suffix of ["-wal", "-shm", "-journal"]) {
     if (regularFile(path + suffix) && !exists) throw Error("Orphaned SQLite sidecar");
   }
-  if (!exists) return false;
+  if (!exists) {
+    const name = basename(path);
+    const related = readdirSync(dirname(path)).some(
+      (file) =>
+        file.startsWith(`${name}-`) ||
+        (file.startsWith(`${name}.`) && file !== `${name}.lock` && !file.startsWith(`${name}.lock.sqlite`)),
+    );
+    if (related)
+      throw Error("Existing database recovery files detected. Restore the backup before opening a new home.");
+    return false;
+  }
   const header = Buffer.alloc(100);
   const fd = openSync(path, "r");
   try {
@@ -55,7 +65,7 @@ export function openFile(options: { path: string; onLocked?: () => void }) {
   let database: Database | undefined;
   function dispose() {
     try {
-      database?.close();
+      database?.close(true);
     } finally {
       release();
     }

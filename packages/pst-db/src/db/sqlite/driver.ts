@@ -9,7 +9,10 @@ import {
   type SelectedFieldsOrdered,
 } from "drizzle-orm/pg-core";
 import { PgRemoteSession } from "drizzle-orm/pg-proxy";
+import { currentRuntimeOperationOrigin } from "pst-diagnostics";
 import type { QueryResult } from "../client";
+import { createDatabaseAdmission } from "../database-admission";
+import { observeStatement } from "../query-operation";
 import type * as schema from "../schemas.pg";
 import { SqliteDialect } from "./dialect";
 import type { Connection, Request, Response } from "./requests";
@@ -50,22 +53,15 @@ function decodeColumns(rows: unknown[][], columns: number[], decode: (value: unk
   for (const i of columns) for (const row of rows) if (row[i] !== null) row[i] = decode(row[i]);
 }
 
-class Queue {
-  private tail = Promise.resolve();
-  private closed = false;
-  run<T>(job: () => T | Promise<T>): Promise<T> {
-    if (this.closed) return Promise.reject(Error("SQLite session closed"));
-    const next = this.tail.then(job);
-    this.tail = next.then(
-      () => {},
-      () => {},
-    );
-    return next;
-  }
-  finish() {
-    this.closed = true;
-    return this.tail;
-  }
+function sessionQueue(nested: boolean) {
+  const admission = createDatabaseAdmission({ closedMessage: "SQLite session closed" });
+  return {
+    run<T>(job: () => T | Promise<T>): Promise<T> {
+      const owner = nested ? undefined : currentRuntimeOperationOrigin()?.extensionId;
+      return admission.run(owner, async () => job());
+    },
+    finish: admission.close,
+  };
 }
 
 class Transaction extends PgTransaction<QueryResult, Schema, Tables> {
@@ -79,12 +75,13 @@ class Transaction extends PgTransaction<QueryResult, Schema, Tables> {
 }
 
 class Session extends PgSession<QueryResult, Schema, Tables> {
-  readonly queue = new Queue();
+  readonly queue: ReturnType<typeof sessionQueue>;
   constructor(
     readonly connection: Connection,
     private depth = 0,
   ) {
     super(dialect);
+    this.queue = sessionQueue(depth > 0);
   }
 
   override prepareQuery<T extends PreparedQueryConfig>(
@@ -98,13 +95,15 @@ class Session extends PgSession<QueryResult, Schema, Tables> {
     if (!fields && !mapper) {
       return new (class extends PgPreparedQuery<T> {
         override execute(variables = {}) {
-          return queue.run(() => {
-            return connection.send({
-              type: "execute",
-              sql: query.sql,
-              params: fillPlaceholders(query.params, variables).map(binding),
-            });
-          });
+          return observeStatement(query.sql, () =>
+            queue.run(() => {
+              return connection.send({
+                type: "execute",
+                sql: query.sql,
+                params: fillPlaceholders(query.params, variables).map(binding),
+              });
+            }),
+          );
         }
       })(query, undefined, undefined);
     }
@@ -115,12 +114,14 @@ class Session extends PgSession<QueryResult, Schema, Tables> {
       fields?.flatMap(({ field }, i) => ("dataType" in field && field.dataType === "boolean" ? [i] : [])) ?? [];
     const session = new PgRemoteSession(
       (sql, params) =>
-        queue.run(async () => {
-          const rows = await connection.send({ type: "values", sql, params: params.map(binding) });
-          decodeColumns(rows, arrays, (value) => JSON.parse(String(value)));
-          decodeColumns(rows, booleans, Boolean);
-          return { rows };
-        }),
+        observeStatement(sql, () =>
+          queue.run(async () => {
+            const rows = await connection.send({ type: "values", sql, params: params.map(binding) });
+            decodeColumns(rows, arrays, (value) => JSON.parse(String(value)));
+            decodeColumns(rows, booleans, Boolean);
+            return { rows };
+          }),
+        ),
       dialect,
       undefined,
     );
