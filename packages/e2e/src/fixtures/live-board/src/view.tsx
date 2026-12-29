@@ -113,9 +113,11 @@ const Board = ({ host }: { host: GuestHost }) => {
   useEffect(() => {
     for (const listener of listeners.current) listener();
   });
-  const [open] = useState<Parameters<typeof LiveBoard>[0]["open"]>(
-    () => (onUpdate) => openResourceLive<BoardState, BoardEvents>(host, { visible: true, onUpdate }),
-  );
+  const [open] = useState(() => {
+    const connect: Parameters<typeof LiveBoard>[0]["open"] = (onUpdate) =>
+      openResourceLive<BoardState, BoardEvents>(host, { visible: true, onUpdate });
+    return connect;
+  });
   // End the live preview on release, but keep the card at the drop point while
   // storage commits. A slower earlier save must not undo the next drag.
   const drop = (position: CanvasPoint) => {
