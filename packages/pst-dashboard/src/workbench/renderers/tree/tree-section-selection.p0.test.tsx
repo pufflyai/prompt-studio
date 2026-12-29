@@ -28,8 +28,7 @@ test("the row of an extension page's default section is selected when the addres
     title: "Depot",
     path: "depot",
     modeId: "project",
-    main: { kind: "view", view, cardinality: "one", presentation: "page" },
-    slots: [],
+    view,
   });
   let selected: ReturnType<typeof useTreeSelection>;
   const Capture = (props: { tab?: string }) => {

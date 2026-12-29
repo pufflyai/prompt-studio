@@ -163,8 +163,7 @@ const createExample = (
     title: name,
     path: "editor",
     modeId: name,
-    main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "editor" },
   });
   workbench.pageLocations.boot(name);
   return workbench;

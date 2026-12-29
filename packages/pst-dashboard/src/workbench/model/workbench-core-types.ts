@@ -33,6 +33,7 @@ import type {
   WorkbenchRegionSettings,
   WorkbenchWidgetPlacement,
 } from "./registries/layout/layout-model";
+import type { PlacementIdentity } from "./registries/layout/placement-identity";
 import type { MenuRegistry } from "./registries/menus/menu-registry";
 import type { WorkbenchModePlacementRegistry } from "./registries/modes/mode-placement-registry";
 import type { WorkbenchModeRegistry } from "./registries/modes/mode-registry";
@@ -91,7 +92,7 @@ export type WorkbenchTreeViews = Pick<
 export interface WorkbenchCoreContributionContext {
   activation: WorkbenchActivation;
   viewers: WorkbenchViewerController;
-  pinPlacement(identity: import("@pstdio/sdk/extensions").PlacementIdentity, pinned?: boolean): void;
+  pinPlacement(identity: PlacementIdentity, pinned?: boolean): void;
   getPanelDestinations(instanceId: string): import("./registries/layout/layout-types").WorkbenchPanelRegion[];
   movePanel(
     instanceId: string,
@@ -100,7 +101,7 @@ export interface WorkbenchCoreContributionContext {
   ): void;
   resetLayout(): void;
   onDidResetLayout(listener: () => void): Disposable;
-  closePlacement(identity: import("@pstdio/sdk/extensions").PlacementIdentity): void | Promise<void>;
+  closePlacement(identity: PlacementIdentity): void | Promise<void>;
   breadcrumbs: WorkbenchBreadcrumbController;
   commandPalette: WorkbenchCommandPaletteController;
   commandPaletteResources: CommandPaletteResourceRegistry;

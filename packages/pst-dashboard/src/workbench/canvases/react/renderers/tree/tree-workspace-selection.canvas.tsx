@@ -78,8 +78,6 @@ const FileNavigation = () => {
       path: "files",
       resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
       document: { metadataKey: "filePath" },
-      main: { kind: "panels" },
-      slots: [],
     });
     return core;
   });

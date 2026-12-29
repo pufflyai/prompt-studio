@@ -30,15 +30,10 @@ describe("workbench core pages", () => {
       title: "Tickets",
       path: "tickets",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "tickets-view",
-        },
-        cardinality: "one",
+        id: "tickets-view",
       },
-      slots: [],
     });
     getWorkbenchPageRegistryInternals(workbench.pages).activateLocation({
       pageId: "pstdio.planner.page.tickets",
@@ -46,21 +41,12 @@ describe("workbench core pages", () => {
       location: { page: { extensionId: "pstdio.planner", kind: "page", id: "tickets" } },
       action: "testOpenPage",
     });
-    expect(workbench.layout.getLayout().regions.main.widgets).toEqual([
-      expect.objectContaining({
-        contributionId: "workbench.page-placement.pstdio.planner.page.tickets.%24main",
-        placementIdentity: {
-          kind: "page",
-          pageId: "pstdio.planner.page.tickets",
-          slotId: "$main",
-          instanceKey: "default",
-        },
-        role: "location",
-        viewId: "tickets-view",
-      }),
-    ]);
+    expect(workbench.pages.getContent()).toMatchObject({
+      placementIdentity: { kind: "page", pageId: "pstdio.planner.page.tickets" },
+      viewId: "tickets-view",
+    });
   });
-  test("updates renderer section input without opening a second resource placement", () => {
+  test("updates renderer section input in the open page", () => {
     const workbench = createWorkbench();
     workbench.modes.registerMode({ id: "project", activate: () => undefined });
     registerView(workbench, { id: "ticket-detail", title: "Ticket" });
@@ -78,15 +64,10 @@ describe("workbench core pages", () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "ticket-detail",
-        },
-        cardinality: "one",
+        id: "ticket-detail",
       },
-      slots: [],
     });
     const internals = getWorkbenchPageRegistryInternals(workbench.pages);
     const resource = { type: "ticket", id: "PS-326" };
@@ -114,13 +95,7 @@ describe("workbench core pages", () => {
       },
       action: "testOpenTicketAcceptance",
     });
-    expect(workbench.layout.getLayout().regions.main.widgets).toEqual([
-      expect.objectContaining({
-        contributionId: "workbench.page-placement.pstdio.planner.page.ticket.%24main",
-        section: { anchors: [{ id: "acceptance", heading: "Acceptance" }] },
-      }),
-    ]);
-    expect(workbench.layout.getActivePanel("main")?.section).toEqual({
+    expect(workbench.pages.getContent()?.section).toEqual({
       anchors: [{ id: "acceptance", heading: "Acceptance" }],
     });
   });
@@ -141,15 +116,10 @@ describe("workbench core pages", () => {
           title: "Start",
           path: "start",
           modeId: "project",
-          main: {
+          view: {
             kind: "view",
-            view: {
-              kind: "view",
-              id: "start-view",
-            },
-            cardinality: "one",
+            id: "start-view",
           },
-          slots: [],
         });
       },
     });
@@ -173,15 +143,10 @@ describe("workbench core pages", () => {
       title: "Start",
       path: "",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "start-view",
-        },
-        cardinality: "one",
+        id: "start-view",
       },
-      slots: [],
     });
     const lab = registerResourcePage(workbench, {
       id: "lab",
@@ -189,15 +154,10 @@ describe("workbench core pages", () => {
       title: "Lab",
       path: "lab",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "lab-view",
-        },
-        cardinality: "one",
+        id: "lab-view",
       },
-      slots: [],
     });
     workbench.pageLocations.setProject("project-1");
     workbench.pageLocations.navigate({ kind: "page", page: { extensionId: "pstdio.lab", kind: "page", id: "lab" } });
@@ -218,15 +178,10 @@ describe("workbench core mode placement pages", () => {
       title: "Tickets",
       path: "tickets",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "tickets-view",
-        },
-        cardinality: "one",
+        id: "tickets-view",
       },
-      slots: [],
     });
     getWorkbenchPageRegistryInternals(workbench.pages).activateLocation({
       pageId: "pstdio.planner.page.tickets",
@@ -279,15 +234,10 @@ describe("workbench core mode placement pages", () => {
       title: "Project",
       path: "",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "project-view",
-        },
-        cardinality: "one",
+        id: "project-view",
       },
-      slots: [],
     });
     registerResourcePage(workbench, {
       id: "test.sessions",
@@ -295,15 +245,10 @@ describe("workbench core mode placement pages", () => {
       title: "Sessions",
       path: "sessions",
       modeId: "sessions",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "sessions-view",
-        },
-        cardinality: "one",
+        id: "sessions-view",
       },
-      slots: [],
     });
     workbench.modePlacements.registerPlacement({
       id: "test.session",
@@ -335,9 +280,7 @@ describe("workbench core mode placement pages", () => {
       open: "preview",
     });
     expect(workbench.pages.store.getState().activePageId).toBe("test.project");
-    expect(workbench.layout.getLayout().regions.main.widgets.map((item) => item.contributionId)).toEqual([
-      "workbench.page-placement.test.project.%24main",
-    ]);
+    expect(workbench.pages.getContent()?.placementIdentity).toMatchObject({ pageId: "test.project" });
     expect(workbench.layout.getLayout().regions.side.widgets[0]).toMatchObject({
       contributionId: "workbench.mode-placement.test.session",
       resource: { type: "session", id: "session-1" },
@@ -345,9 +288,7 @@ describe("workbench core mode placement pages", () => {
     });
     expect(workbench.sidePanel.getMode()).toBe("attached");
     await workbench.navigation.openTarget({ kind: "page", page: sessionsPage });
-    expect(workbench.layout.getLayout().regions.main.widgets.map((item) => item.contributionId)).toEqual([
-      "workbench.page-placement.test.sessions.%24main",
-    ]);
+    expect(workbench.pages.getContent()?.placementIdentity).toMatchObject({ pageId: "test.sessions" });
     expect(workbench.layout.getLayout().regions.side.widgets).toEqual([]);
   });
   test("publishes the page mode before notifying primary-resource listeners", async () => {
@@ -369,15 +310,10 @@ describe("workbench core mode placement pages", () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "ticket",
-        },
-        cardinality: "one",
+        id: "ticket",
       },
-      slots: [],
     });
     workbench.pageLocations.setProject("project-1");
     const observedModes: Array<string | undefined> = [];

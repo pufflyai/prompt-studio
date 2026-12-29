@@ -32,14 +32,8 @@ const createTablessWorkbench = (withMenu: boolean) => {
     title: "Board",
     path: "board",
     modeId: "board",
-    slots: [],
-    main: {
-      kind: "view",
-      presentation: "page",
-      view: { kind: "view", id: "board" },
-      cardinality: "one",
-      tab: { getSnapshot: () => ({ label: "Current board" }) },
-    },
+    view: { kind: "view", id: "board" },
+    tab: { getSnapshot: () => ({ label: "Current board" }) },
   });
   workbench.pageLocations.switchProject("page-menu-header-stories");
   return workbench;

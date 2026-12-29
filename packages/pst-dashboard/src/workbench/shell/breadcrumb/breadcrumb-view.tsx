@@ -99,16 +99,16 @@ export const WorkbenchBreadcrumbView = (props: WorkbenchBreadcrumbViewProps) => 
   const active = useContext(ViewActivityContext);
   const changes = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   const items = useWorkbenchStore(workbench.breadcrumbs.store, (state) => state.items) ?? [];
-  const { placement, content, snapshot, resourcePresentation } = useBreadcrumbPlacement(workbench);
+  const { content, snapshot, resourcePresentation } = useBreadcrumbPlacement(workbench);
   useWorkbenchReadNotice(workbench, "page controls", {
     visible: active,
-    scope: JSON.stringify([placement?.placementIdentity, placement?.resource?.id]),
+    scope: JSON.stringify([content?.placementIdentity, content?.resource?.id]),
     failed: snapshot.loadState === "failed",
     waiting: snapshot.loadState === "pending",
   });
   useWorkbenchResourceActionResolver(workbench);
   if (items.length === 0) return null;
-  const resource = placement?.resource;
+  const resource = content?.resource;
   const crumbs = items.flatMap<WorkbenchBreadcrumbItem>((item) => {
     if (!item.resource) return [item];
     const projected = resolveResourcePreview(item.resource, changes);
@@ -167,15 +167,15 @@ export const WorkbenchBreadcrumbView = (props: WorkbenchBreadcrumbViewProps) => 
                 !resource && item === crumbs.at(-1)
                   ? snapshot
                   : breadcrumbSnapshot(item, crumbs.at(-1), resource, snapshot, workbench.pages.resourceReferenceKey),
-                item === crumbs.at(-1) ? placement : undefined,
+                item === crumbs.at(-1) ? content : undefined,
               )
             : []),
-          ...(item === crumbs.at(-1) ? createWorkbenchViewMenu(workbench, placement) : []),
+          ...(item === crumbs.at(-1) ? createWorkbenchViewMenu(workbench, content) : []),
           ...placementMenuActions(
             workbench,
             { menu: item.menu },
             item.resource,
-            item === crumbs.at(-1) ? placement : undefined,
+            item === crumbs.at(-1) ? content : undefined,
           ),
         ],
         Boolean(content),

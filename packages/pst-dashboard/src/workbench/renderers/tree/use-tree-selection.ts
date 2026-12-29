@@ -11,7 +11,7 @@ const useOpenSection = (workbench: WorkbenchCore, location: PageLocation | undef
     const page = Object.values(pages).find(
       ({ ref }) => ref.id === location?.page.id && ref.extensionId === location.page.extensionId,
     );
-    return page?.main.kind === "view" ? contributionRefId(page.main.view) : undefined;
+    return page?.view && contributionRefId(page.view);
   });
   const body = useWorkbenchStore(workbench.views.store, ({ views }) => views[viewId ?? ""]?.body);
   if (body?.kind !== "tabs") return location?.tab;
@@ -37,7 +37,6 @@ export const useTreeSelection = (
   const context = JSON.stringify([
     treeViewId,
     input.activeNodeId,
-    input.activeSlot?.id,
     input.activeResource ? getWorkbenchSelectionResourceKeys(input.activeResource) : input.activeLocation,
     input.activeResource || input.activeLocation ? undefined : ids,
   ]);

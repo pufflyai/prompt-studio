@@ -16,8 +16,7 @@ import { executeWorkbenchExtensionCommand } from "./workbench-extension-command"
 import type { RegisterWorkbenchExtensionContributionsInput } from "./workbench-extension-host-types";
 
 type MetadataPlacement = WorkbenchExtensionMetadata["placements"][number];
-type MetadataPageSlot = WorkbenchExtensionMetadata["pages"][number]["slots"][number];
-export type WorkbenchExtensionTabMetadata = NonNullable<MetadataPlacement["tab"] | MetadataPageSlot["tab"]> & {
+export type WorkbenchExtensionTabMetadata = NonNullable<MetadataPlacement["tab"]> & {
   extensionId: string;
   placementId: string;
   liveContent?: boolean;

@@ -25,7 +25,7 @@ test("legacy URLs and saved panels reuse the provider view without duplicate Add
     body: { kind: "react", render: () => null },
   });
   for (const ref of [workbenchPages.session, workbenchPages.newSession, workbenchPages.sessionComposer]) {
-    expect(wb.pages.getPage(ref.id)?.main).toMatchObject({ kind: "view", view: sessionBrowser.views.conversation });
+    expect(wb.pages.getPage(ref.id)?.view).toEqual(sessionBrowser.views.conversation);
   }
   expect(wb.modePlacements.getPlacement(workbenchPanels.projectSession)).toMatchObject({
     id: "dashboard.session-bubble.project",
@@ -41,7 +41,7 @@ test("legacy URLs and saved panels reuse the provider view without duplicate Add
     title: "Session",
     body: { kind: "react", render: () => null },
   });
-  expect(wb.pages.getPage(workbenchPages.session.id)?.main).toMatchObject({ view: sessionBrowser.views.conversation });
+  expect(wb.pages.getPage(workbenchPages.session.id)?.view).toEqual(sessionBrowser.views.conversation);
   module.dispose();
   enabledAgain.dispose();
 });
@@ -245,15 +245,15 @@ test("legacy saved panel and page use the installed provider's title, and its vi
       },
     } as import("@/workbench/public/index").WorkbenchPanelInstance;
     const tab = wb.modePlacements.getPlacement(workbenchPanels.projectSession)?.tab;
-    const main = wb.pages.getPage(workbenchPages.session.id)?.main;
+    const pageTab = wb.pages.getPage(workbenchPages.session.id)?.tab;
     expect(tab).toBeDefined();
-    expect(main?.kind === "view" && main.tab).toBeDefined();
+    expect(pageTab).toBeDefined();
     const subscriptions = [tab!.subscribe?.(() => {})];
     try {
       tab!.getSnapshot(instance);
       // The provider's handler answers from its extension worker, which may need to start first.
       for (let attempt = 0; !tab!.getSnapshot(instance).label && attempt < 200; attempt++) await Bun.sleep(25);
-      for (const presentation of [tab, main?.kind === "view" ? main.tab : undefined]) {
+      for (const presentation of [tab, pageTab]) {
         expect(presentation!.getSnapshot(instance)).toMatchObject({ label: "Saved" });
       }
       const { children } = wb.views.getView("pstdio.session-browser.view.conversation")!.content!;
@@ -293,12 +293,7 @@ test("legacy session opening keeps the active extension page and uses its Side p
       ref: page,
       modeId: "notes",
       path: "notes",
-      main: {
-        kind: "view",
-        view: { kind: "view", id: "notes" },
-        cardinality: "one",
-      },
-      slots: [],
+      view: { kind: "view", id: "notes" },
     });
     await wb.navigation.openTarget({ kind: "page", page });
     const main = wb.layout.getActivePanel("main");

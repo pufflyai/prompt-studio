@@ -81,6 +81,9 @@ the 0.7.0 SDK, change these declarations:
 | A target that names `page.panels.changes` | `{ kind: "page", page, tab: "changes" }` |
 | A page param named `tab` | Another name, because the URL keeps the selected section there |
 
+Prompt Studio shows a page in the old form as one view. The page's tabs in Main become sections of that view, and its
+panels in Side or Secondary become panels at the right side of the view. A placement in Main opens in Side.
+
 Commands cannot add entries to the menus of projects or of other extensions' resources.
 
 API 0.7.0 adds `ctx.sessions.generateText`, which asks a model for a short text without creating a session. Harnesses
@@ -692,7 +695,7 @@ changes during a drag. Existing providers and older hosts can use `direction` an
 
 ## Fixed tabs in Main (API 0.6.3)
 
-Panel pages can set `main.fixedTabs` to keep their declared static slots open. Extensions that require this behavior should declare `engines.pstdio: "^0.6.3"`. See [Main panel tabs](0009-modes-and-layout.md).
+Panel pages can set `main.fixedTabs` to keep their declared static slots open. Extensions that require this behavior should declare `engines.pstdio: "^0.6.3"`.
 
 ## Cloud project folder choice (API 0.6.3)
 

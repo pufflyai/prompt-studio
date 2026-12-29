@@ -1,11 +1,7 @@
 import type { NavigationTargetPage } from "@pstdio/sdk/extensions";
-import { findPlacementByWidgetId } from "../../registries/layout/layout-operations";
 import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
-import type { PlacementDestination } from "../../registries/layout/placement-reconciliation";
-import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import type { NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
 import { resolvePageContent } from "../../registries/pages/page-content";
-import { pageSlots } from "../../registries/pages/page-main";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import type { OwnedPlacementState } from "../../registries/placements/owned-placement-lifecycle";
@@ -16,48 +12,6 @@ import { pageLocationTarget } from "../page-location/page-location-target";
 import { portablePagePanel } from "../page-runtime/portable-page-panel";
 import { viewerTargetBinding } from "../resource-viewers/viewer-target-binding";
 import { preparePageNavigation } from "./page-navigation-preparation";
-
-const panelRegion = (
-  core: WorkbenchCore,
-  target: NavigationTargetPanel,
-  state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  destinations: ReadonlyMap<string, PlacementDestination>,
-) => {
-  if (target.region) return target.region;
-  const ref = target.panel;
-  let declaration: { id: string; region: string } | undefined;
-  let matches: (
-    identity: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>["placements"][number]["identity"],
-  ) => boolean;
-  if (ref.kind === "placement") {
-    declaration = core.modePlacements.getPlacement(ref);
-    matches = (identity) => identity.kind === "mode" && identity.placementId === declaration?.id;
-  } else if (ref.kind === "shell-placement") {
-    declaration = core.shellPlacements.getPlacement(ref.id);
-    matches = (identity) => identity.kind === "shell" && identity.placementId === ref.id;
-  } else {
-    const page = Object.values(state.pages).find(
-      (page) => page.ref.id === ref.page.id && page.ref.extensionId === ref.page.extensionId,
-    );
-    declaration = page && pageSlots(page).find((slot) => slot.id === ref.id);
-    matches = (identity) => identity.kind === "page" && identity.pageId === page?.id && identity.slotId === ref.id;
-  }
-  const existing = state.placements.find(
-    (entry) =>
-      matches(entry.identity) &&
-      (!target.resource ||
-        (entry.value.resource &&
-          core.pages.resourceReferenceKey(entry.value.resource, viewerTargetBinding(core, target, state)) ===
-            core.pages.resourceReferenceKey(target.resource, viewerTargetBinding(core, target, state)))),
-  );
-  if (existing)
-    return (
-      destinations.get(placementIdentityKey(existing.identity))?.region ??
-      findPlacementByWidgetId(core.layout.getLayout(), existing.value.widgetId)?.regionId ??
-      existing.region
-    );
-  return declaration?.region;
-};
 
 const fallbackTarget = (core: WorkbenchCore, state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>) => {
   const locations = getPageLocationPreparation(core.pageLocations);
@@ -85,10 +39,9 @@ export const planMainDeparture = (
   core: WorkbenchCore,
   target: NavigationTargetPage | NavigationTargetPanel,
   state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  destinations: ReadonlyMap<string, PlacementDestination>,
 ) => {
   const source = resolvePageContent(state);
-  if (!source || target.kind !== "panel" || panelRegion(core, target, state, destinations) === "main") return;
+  if (!source || target.kind !== "panel") return;
   const page = state.pages[state.activePageId!];
   const portable = page && portablePagePanel(page, core.modePlacements);
   const sameResource =
@@ -112,9 +65,8 @@ export const prepareMainDeparture = (
   page: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
   mode: OwnedPlacementState,
   shell: OwnedPlacementState,
-  destinations: ReadonlyMap<string, PlacementDestination>,
 ) => {
-  const departure = planMainDeparture(core, target, page, destinations);
+  const departure = planMainDeparture(core, target, page);
   if (!departure) return { page, mode, shell };
   if (departure.target) {
     const prepared = preparePageNavigation(core, departure.target, page, mode, shell);

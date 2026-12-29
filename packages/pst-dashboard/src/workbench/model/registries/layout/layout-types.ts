@@ -3,19 +3,18 @@ import type {
   FileSourcePosition,
   ModeRegionSettings,
   PageLocation,
-  PlacementIdentity,
   ViewLocation,
 } from "@pstdio/sdk/extensions";
 import type { ContributionSource, RegisteredContributionMetadata } from "../../shared/contributions/metadata";
 import type { NavigationTarget } from "../navigation/navigation-registry";
 import type { ResourceRef } from "../resources/resource-registry";
-
 import type {
   WorkbenchPanelMenuRegion,
   WorkbenchPanelMenuSide,
   WorkbenchPanelRegion,
   WorkbenchRegion,
 } from "./layout-regions";
+import type { PlacementIdentity } from "./placement-identity";
 
 export { createDefaultWorkbenchLayout, mergeWithDefaultRegions } from "./layout-defaults";
 export * from "./layout-regions";

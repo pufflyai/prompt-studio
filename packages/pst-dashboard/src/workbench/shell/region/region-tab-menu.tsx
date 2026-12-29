@@ -4,14 +4,10 @@ import { useContext, useId, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../model";
 import { createWorkbenchTabTarget } from "../../model/controllers/composition/open-workbench-tab";
-import { openPanelAsPage, panelPageDropTarget } from "../../model/controllers/composition/panel-page-drop";
 import { closeWorkbenchTab, reopenClosedTabCommandId } from "../../model/controllers/composition/reopen-tab";
-import { pageLocationTarget } from "../../model/controllers/page-location/page-location-target";
 import { findPlacementByWidgetId } from "../../model/registries/layout/layout-operations";
 import { workbenchPanelRegions } from "../../model/registries/layout/layout-regions";
-import { PAGE_MAIN_SLOT_ID } from "../../model/registries/pages/page-main";
 import { runUserAction } from "../../model/shared/run-user-action";
-import { createTreeCopyLinkAction } from "../../renderers/tree/tree-copy-link";
 import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
 import { createWorkbenchResourceMenu, createWorkbenchViewMenu } from "../menus/resource-menu";
 import { WorkbenchIcon } from "../shared/icon";
@@ -36,8 +32,6 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
   const currentRegion = findPlacementByWidgetId(workbench.layout.getLayout(), placement.widgetId)?.regionId;
   const panel = workbenchPanelRegions.find((region) => region === currentRegion);
   const destinations = workbench.getPanelDestinations(placement.widgetId).filter((region) => region !== currentRegion);
-  // Main shows one full page and takes no tabs. A tab moves there as its page, like a tab that is dropped on Main.
-  const opensAsPage = !destinations.includes("main") && panelPageDropTarget(workbench, placement.widgetId);
   const pin = () => {
     const pinned = placement.tabRetention === "preview";
     if (placement.placementIdentity) workbench.pinPlacement(placement.placementIdentity, pinned);
@@ -61,13 +55,6 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
   });
   const reopenContext = { region, projectId: workbench.pages.store.getState().projectId };
   const canReopen = region && workbench.commands.isCommandEnabled(reopenClosedTabCommandId, undefined, reopenContext);
-  // Only a page's own tab has an address. A tab beside the page shares the page's.
-  const identity = placement.placementIdentity;
-  const { location } = createWorkbenchTabTarget(workbench, placement, region ?? "main");
-  const link =
-    identity?.kind === "page" && identity.slotId === PAGE_MAIN_SLOT_ID && location
-      ? createTreeCopyLinkAction(workbench, pageLocationTarget(location))
-      : undefined;
   const actions = [
     ...createWorkbenchResourceMenu(workbench, placement.resource, { menu: groups }, placement),
     ...createWorkbenchViewMenu(workbench, placement),
@@ -77,18 +64,11 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
         translate({ side: "moveToSide", secondary: "moveToSecondary", main: "moveToMain" }[region]),
         "ArrowRight",
         {
-          onClick: () => workbench.movePanel(placement.widgetId, region),
+          onClick: () =>
+            runUserAction(workbench, translate("moveTab"), () => workbench.movePanel(placement.widgetId, region)),
         },
       ),
     ),
-    ...(opensAsPage
-      ? [
-          tabAction("move-main", translate("moveToMain"), "ArrowRight", {
-            onClick: () =>
-              runUserAction(workbench, translate("openPage"), () => openPanelAsPage(workbench, placement.widgetId)),
-          }),
-        ]
-      : []),
     ...(openWindow && panel
       ? [
           tabAction("open-new-window", translate("openNewWindow"), "AppWindow", {
@@ -118,16 +98,6 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
         ]
       : []),
     tabAction("reset-layout", translate("resetLayout"), "RotateCcw", { onClick: () => workbench.resetLayout() }),
-    ...(link
-      ? [
-          {
-            ...tabAction("copy-link", link.label, link.icon, {
-              onSelect: () => runUserAction(workbench, link.label, () => navigator.clipboard.writeText(link.copyText)),
-            }),
-            group: { id: "location", label: translate("location") },
-          },
-        ]
-      : []),
   ];
   return (
     <Menu.RootProvider

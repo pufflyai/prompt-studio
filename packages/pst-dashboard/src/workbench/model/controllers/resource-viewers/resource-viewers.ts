@@ -1,12 +1,8 @@
-import type {
-  NavigationTargetViewer,
-  PlacementIdentity,
-  ResourceRef,
-  ViewLocation,
-} from "pst-api-contracts/extension-kernel";
+import type { NavigationTargetViewer, ResourceRef, ViewLocation } from "pst-api-contracts/extension-kernel";
 import type { WorkbenchPanelInstance } from "../../registries/layout/layout-model";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import type { NavigationInvocationContext } from "../../registries/navigation/navigation-registry";
-import { isPageContent, PAGE_MAIN_SLOT_ID } from "../../registries/pages/page-main";
+import { isPageContent } from "../../registries/pages/page-content";
 import { authorizeResourceReopen, captureResourceReadAuthority } from "../../registries/resources/resource-reopen";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
@@ -24,7 +20,6 @@ import {
   viewerResourceKey,
 } from "./displayed-viewers";
 import { presentedWidgetId } from "./presented-widget";
-import { replaceMainViewerTab } from "./replace-main-viewer-tab";
 import { captureRetainedViewer } from "./retained-viewer-source";
 import {
   capturePlacementViewerInvocation,
@@ -84,22 +79,16 @@ const updateViewerReference = (
   const identity = viewer.identity;
   if (identity.kind === "mode") core.modePlacements.updatePlacement(identity, { resource, location });
   else if (identity.kind === "shell") core.shellPlacements.updatePlacement(identity, { resource, location });
-  else if (core.pages.getContent()?.widgetId === viewer.widget.widgetId) {
+  else {
     const current = core.pages.store.getState().location!;
-    const result = core.pageLocations.select({
+    const result = core.pageLocations.updateLocation({
       ...current,
       resource,
       section: location.section,
       position: location.position,
     });
     if (!result.ok) throw new Error(result.diagnostic.message);
-  } else
-    core.pages.refreshPlacement(identity, {
-      resource,
-      section: location.section,
-      position: location.position,
-      pageContext: location.pageContext,
-    });
+  }
 };
 type ViewerChange = Omit<NavigationTargetViewer, "kind">;
 type ViewerSource = Omit<DisplayedResourceViewer, "resource"> & { resource?: ResourceRef };
@@ -155,7 +144,7 @@ const validateViewerChange = (core: WorkbenchCore, identity: PlacementIdentity, 
   const compatibleHint =
     hinted &&
     hinted.modeId === core.modes.getActiveModeId() &&
-    hinted.main.kind === "view" &&
+    hinted.view &&
     hinted.resource &&
     resourceMatchesConstraint(hinted.resource, request.resource);
   const landingChange = request.page && !request.from && (content || (item?.kind === "view" && compatibleHint));
@@ -172,7 +161,7 @@ const consumeMainDraft = (core: WorkbenchCore) => {
   if (!state.location?.resource) return;
   const page = state.pages[state.activePageId!];
   const { resource: _resource, section: _section, position: _position, ...location } = state.location!;
-  const landing = page?.main.empty ? location : location.parent;
+  const landing = page?.empty ? location : location.parent;
   if (!landing) throw new Error("The Main viewer does not have a landing page");
   const result = core.pageLocations.replay(landing);
   if (!result.ok) throw new Error(result.diagnostic.message);
@@ -206,8 +195,6 @@ const updateViewerResource = (core: WorkbenchCore, viewer: ViewerSource, request
   )
     return;
   if (content) replaceMainResource(core, request);
-  else if (identity.kind === "page" && identity.slotId === PAGE_MAIN_SLOT_ID && viewer.region === "main")
-    replaceMainViewerTab(core, { ...viewer, identity }, request);
   else if (identity.kind === "mode")
     core.modePlacements.updatePlacement(identity, {
       resource: request.resource,
@@ -220,7 +207,6 @@ const updateViewerResource = (core: WorkbenchCore, viewer: ViewerSource, request
       title: request.resource.label,
       location: request,
     });
-  else updateViewerReference(core, { ...viewer, resource: request.resource }, request.resource, request);
   if (request.operation !== "switch") return;
   const next =
     displayedResourceViewers(core).find((candidate) => sameViewer(candidate.identity, identity)) ??

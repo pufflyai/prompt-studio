@@ -26,6 +26,8 @@ export type RegistryIndex = {
   translationIds: Map<string, RuntimeTranslationRecord>;
   keybindingDedupe: Map<string, RuntimeKeybindingRecord>;
   viewIds: Map<string, RuntimeViewRecord>;
+  /** Modes with a placement that moved from Main to Side. */
+  sideModeIds: Set<string>;
 };
 
 export const createAccumulator = (initialDiagnostics: ExtensionDiagnostic[]): Accumulator => ({
@@ -77,6 +79,7 @@ export const createRegistryIndex = (): RegistryIndex => ({
   translationIds: new Map(),
   keybindingDedupe: new Map(),
   viewIds: new Map(),
+  sideModeIds: new Set(),
 });
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>

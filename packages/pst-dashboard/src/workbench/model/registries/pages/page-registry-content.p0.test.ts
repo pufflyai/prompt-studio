@@ -7,21 +7,16 @@ import {
   registerPage,
 } from "./page-registry-test-helpers";
 
-describe("page primary slot lifecycle", () => {
+describe("page content lifecycle", () => {
   test("resolves static and resource pages explicitly", () => {
     const registry = createRegistry();
     registerPage(registry, {
       id: "static",
       modeId: "project",
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "list",
-        },
-        cardinality: "one",
+        id: "list",
       },
-      slots: [],
     });
     registerPage(registry, {
       id: "bound",
@@ -35,38 +30,25 @@ describe("page primary slot lifecycle", () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "detail",
-        },
-        cardinality: "one",
+        id: "detail",
       },
-      slots: [],
     });
     expect(() => activatePage(registry, { pageId: "static", resource: { type: "ticket", id: "one" } })).toThrow(
       /does not accept a resource/,
     );
     expect(() => activatePage(registry, { pageId: "bound" })).toThrow(/requires a resource/);
     activatePage(registry, { pageId: "static" });
-    expect(activePagePlacements(registry, "$main")[0]?.identity.instanceKey).toBe("default");
-    expect(activePagePlacements(registry, "$main")[0]?.value.identity).toEqual(
-      pageIdentity("static", "$main", "default"),
-    );
+    expect(activePagePlacements(registry)[0]?.identity.instanceKey).toBe("default");
+    expect(activePagePlacements(registry)[0]?.value.identity).toEqual(pageIdentity("static", "default"));
     activatePage(registry, { pageId: "bound", resource: { type: "ticket", id: "one" } });
-    expect(activePagePlacements(registry, "$main").map((candidate) => candidate.identity.instanceKey)).toEqual([
-      "ticket:one",
-    ]);
-    expect(registry.store.getState().reconciliation.activate[0]?.identity).toEqual(
-      pageIdentity("bound", "$main", "ticket:one"),
-    );
+    expect(activePagePlacements(registry).map((candidate) => candidate.identity.instanceKey)).toEqual(["ticket:one"]);
+    expect(registry.store.getState().reconciliation.activate[0]?.identity).toEqual(pageIdentity("bound", "ticket:one"));
     activatePage(registry, { pageId: "static" });
-    expect(registry.store.getState().reconciliation.activate[0]?.identity).toEqual(
-      pageIdentity("static", "$main", "default"),
-    );
+    expect(registry.store.getState().reconciliation.activate[0]?.identity).toEqual(pageIdentity("static", "default"));
   });
-  test("replaces the primary resource of a one-cardinality page", () => {
+  test("replaces the resource of a page", () => {
     const registry = createRegistry();
     registerPage(registry, {
       id: "sessions",
@@ -79,59 +61,21 @@ describe("page primary slot lifecycle", () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "session",
-        },
-        cardinality: "one",
+        id: "session",
       },
-      slots: [],
     });
     activatePage(registry, { pageId: "sessions", resource: { type: "session", id: "one" } });
-    const first = activePagePlacements(registry, "$main")[0]!;
+    const first = activePagePlacements(registry)[0]!;
     expect(first.value.resource?.id).toBe("one");
     activatePage(registry, { pageId: "sessions", resource: { type: "session", id: "two" } });
-    const next = activePagePlacements(registry, "$main");
+    const next = activePagePlacements(registry);
     expect(next).toHaveLength(1);
     expect(next[0]?.value.resource?.id).toBe("two");
     expect(next[0]?.identity).not.toEqual(first.identity);
     expect(registry.store.getState().reconciliation.remove).toEqual([first]);
     expect(registry.store.getState().reconciliation.add).toEqual(next);
-  });
-  test("restores each routed resource's own Main instance and pin intent", () => {
-    const registry = createRegistry();
-    registerPage(registry, {
-      id: "files",
-      modeId: "project",
-      resource: {
-        kinds: [
-          {
-            kind: "resource-kind",
-            id: "file",
-          },
-        ],
-      },
-      main: {
-        kind: "view",
-        view: {
-          kind: "view",
-          id: "editor",
-        },
-        cardinality: "many",
-      },
-      slots: [],
-    });
-    activatePage(registry, { pageId: "files", resource: { type: "file", id: "A" } });
-    activatePage(registry, { pageId: "files", resource: { type: "file", id: "B" } });
-    activatePage(registry, { pageId: "files", resource: { type: "file", id: "B" }, open: "pin" });
-    activatePage(registry, { pageId: "files", resource: { type: "file", id: "C" } });
-    const placements = activePagePlacements(registry, "$main");
-    expect(placements.map((candidate) => candidate.identity.instanceKey)).toEqual(["file:C"]);
-    expect(placements.map((candidate) => candidate.value.open)).toEqual(["preview"]);
-    activatePage(registry, { pageId: "files", resource: { type: "file", id: "B" } });
-    expect(activePagePlacements(registry, "$main").map((candidate) => candidate.value.open)).toEqual(["pin"]);
   });
   test("updates one existing resource instance when metadata or section changes", () => {
     const registry = createRegistry();
@@ -146,15 +90,10 @@ describe("page primary slot lifecycle", () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "detail",
-        },
-        cardinality: "many",
+        id: "detail",
       },
-      slots: [],
     });
     activatePage(registry, {
       pageId: "ticket",
@@ -166,7 +105,7 @@ describe("page primary slot lifecycle", () => {
       section: { anchors: [{ id: "acceptance", heading: "Acceptance" }] },
     });
     const state = registry.store.getState();
-    expect(activePagePlacements(registry, "$main")).toHaveLength(1);
+    expect(activePagePlacements(registry)).toHaveLength(1);
     expect(state.reconciliation.add).toEqual([]);
     expect(state.reconciliation.remove).toEqual([]);
     expect(state.reconciliation.update).toHaveLength(1);

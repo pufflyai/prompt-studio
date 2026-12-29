@@ -3,7 +3,7 @@ import { createLocalStorageWorkbenchPersistence } from "../../../persistence/loc
 import { createWorkbench } from "../../workbench-core";
 
 for (const owner of ["shell", "mode", "host"] as const) {
-  test(`a restored ${owner} Main tab uses its live presentation after JSON persistence`, () => {
+  test(`a restored ${owner} tab uses its live presentation after JSON persistence`, () => {
     const persistence = createLocalStorageWorkbenchPersistence({ namespace: "tabs", debounceMs: 0 });
     const w = createWorkbench(persistence);
     w.views.registerView({ id: "document", title: "Document", body: { kind: "react", render: () => null } });
@@ -15,8 +15,7 @@ for (const owner of ["shell", "mode", "host"] as const) {
         ref: ref(id),
         path: id,
         modeId: "project",
-        main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one" },
-        slots: [],
+        view: { kind: "view", id: "document" },
       });
     let label = "Before";
     const tab = { getSnapshot: () => ({ label }), subscribe: () => () => undefined };
@@ -44,11 +43,11 @@ for (const owner of ["shell", "mode", "host"] as const) {
       w.layout.openPanel("sessions", { resource, strategy: { kind: "persistent" } });
     }
     const panel = w.layout.getActivePanel("side")!;
-    w.movePanel(panel.instanceId, "main");
+    w.movePanel(panel.instanceId, "secondary");
     navigate("planner");
     label = "After";
     navigate("tickets");
-    const restored = w.layout.listPanelInstances("main").find((p) => p.instanceId === panel.instanceId)!;
+    const restored = w.layout.listPanelInstances("secondary").find((p) => p.instanceId === panel.instanceId)!;
     expect(restored.tab!.getSnapshot(restored)).toEqual({ label: "After" });
     expect(restored.tab!.subscribe).toBeFunction();
     persistence.layoutPersistence.dispose?.();

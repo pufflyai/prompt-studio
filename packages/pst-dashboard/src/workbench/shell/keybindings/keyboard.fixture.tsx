@@ -34,7 +34,7 @@ export const createKeyboardWorkbench = (count = 4) => {
   workbench.layout.registerWidget({
     id: "ticket",
     title: "Ticket",
-    region: "main",
+    region: "side",
     rendererId: "keyboard-editor",
     closable: true,
     singleton: false,
@@ -42,9 +42,7 @@ export const createKeyboardWorkbench = (count = 4) => {
     mountStrategy: "keep-mounted",
   });
   for (let number = 1; number <= count; number++) {
-    let region: "main" | "secondary" | "side" = "main";
-    if (number === count) region = "secondary";
-    else if (number === count - 1) region = "side";
+    const region = number === count ? "secondary" : "side";
     workbench.layout.setRegionVisible(region, true);
     workbench.layout.openWidget("ticket", {
       region,

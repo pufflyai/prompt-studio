@@ -1,4 +1,5 @@
-import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import type {
   WorkbenchPageRegistryStoreState,
   WorkbenchPageResourceCodec,

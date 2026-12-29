@@ -1,4 +1,4 @@
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import {
   createWorkbenchPageRegistry,
   type WorkbenchPageContribution,
@@ -7,10 +7,9 @@ import {
 } from "./page-registry";
 import { getWorkbenchPageRegistryInternals } from "./page-registry-internals";
 
-export const pageIdentity = (pageId: string, slotId: string, instanceKey: string): PlacementIdentity => ({
+export const pageIdentity = (pageId: string, instanceKey: string): PlacementIdentity => ({
   kind: "page",
   pageId,
-  slotId,
   instanceKey,
 });
 export const createRegistry = () =>
@@ -33,11 +32,7 @@ export const registerPage = (registry: ReturnType<typeof createRegistry>, page: 
     ref: { extensionId: "pstdio.test", kind: "page", id: page.id },
     path: page.id,
   });
-export const activatePage = (
-  registry: ReturnType<typeof createRegistry>,
-  target: WorkbenchPageOpenInput,
-  pageStates?: ReturnType<typeof registry.store.getState>["pageStates"],
-) => {
+export const activatePage = (registry: ReturnType<typeof createRegistry>, target: WorkbenchPageOpenInput) => {
   const page = registry.getPage(target.pageId);
   if (!page) throw new Error(`Unknown test page: ${target.pageId}`);
   getWorkbenchPageRegistryInternals(registry).activateLocation({
@@ -48,16 +43,8 @@ export const activatePage = (
       ...(target.resource ? { resource: target.resource } : {}),
       ...(target.section ? { section: target.section } : {}),
     },
-    pageStates,
     action: "testActivatePage",
   });
 };
-export const closePlacement = (registry: ReturnType<typeof createRegistry>, identity: PlacementIdentity) => {
-  const internals = getWorkbenchPageRegistryInternals(registry);
-  const result = internals.resolveClosePlacement(identity);
-  activatePage(registry, result.target, result.pageStates);
-};
-export const activePagePlacements = (registry: ReturnType<typeof createRegistry>, slotId: string) =>
-  registry.store
-    .getState()
-    .placements.filter((candidate) => candidate.identity.kind === "page" && candidate.identity.slotId === slotId);
+export const activePagePlacements = (registry: ReturnType<typeof createRegistry>) =>
+  registry.store.getState().placements.filter((candidate) => candidate.identity.kind === "page");

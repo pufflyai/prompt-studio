@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { defaultPageResourceCodec } from "pst-api-contracts";
 import type { WorkbenchPageContribution } from "./page-registry-types";
-import { ownsStaticPageInstance, pageStateKey, staticPageInstanceKey } from "./page-state-key";
+import { pageStateKey, pageStateOwnerKey } from "./page-state-key";
 
-test("static page views use the document identity across section and parent changes", () => {
+test("a page's state follows its document across section changes", () => {
   const page: WorkbenchPageContribution = {
     id: "file",
     ref: { kind: "page", extensionId: "test", id: "file" },
@@ -11,12 +11,11 @@ test("static page views use the document identity across section and parent chan
     modeId: "project",
     resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
     document: { metadataKey: "file" },
-    main: { kind: "panels", empty: { kind: "view", id: "file" } },
-    slots: [],
+    view: { kind: "view", id: "file" },
   };
   const resource = { type: "workspace", id: "one", metadata: { file: "a.ts" } };
-  const owner = staticPageInstanceKey(page, resource, defaultPageResourceCodec);
-  const other = staticPageInstanceKey(page, { ...resource, metadata: { file: "b.ts" } }, defaultPageResourceCodec);
+  const owner = pageStateOwnerKey(page, resource, defaultPageResourceCodec);
+  const other = pageStateOwnerKey(page, { ...resource, metadata: { file: "b.ts" } }, defaultPageResourceCodec);
   expect(owner).toBe('file|["pstdio://extension-resource/workspace/one","a.ts"]');
   expect(defaultPageResourceCodec.toUri(resource)).toBe("pst://extension-resource/workspace/one");
   expect(owner).not.toBe(other);
@@ -26,7 +25,6 @@ test("static page views use the document identity across section and parent chan
       { page: page.ref, resource, section: { anchors: [{ id: section, heading: section }] } },
       defaultPageResourceCodec,
     );
-    expect(ownsStaticPageInstance(key, page.id, owner)).toBe(true);
-    expect(ownsStaticPageInstance(key, page.id, other)).toBe(false);
+    expect(key).toBe(owner);
   }
 });

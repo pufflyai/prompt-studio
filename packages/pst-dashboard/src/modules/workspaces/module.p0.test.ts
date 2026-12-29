@@ -33,8 +33,6 @@ test("workspace search follows the configured ordinary opener while core retains
       path: "custom-destination",
       modeId: "project",
       resource: { kinds: [{ kind: "resource-kind", extensionId: "pstdio", id: "workspace" }] },
-      main: { kind: "panels" },
-      slots: [],
     });
     expect(w.resources.listResources("")).toContainEqual(
       expect.objectContaining({ resource: expect.objectContaining({ id: row.id }) }),

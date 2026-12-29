@@ -1,5 +1,6 @@
-import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
 import type { WorkbenchPanelInstance } from "../../registries/layout/layout-model";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { observeWorkbenchStoreTransitions } from "../../shared/store/workbench-store";
 import type { WorkbenchCore } from "../../workbench-core-types";

@@ -11,7 +11,6 @@ import {
   workbenchRegionTabLeadingMenuPath,
 } from "../../model";
 import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
-import { isSingleViewPage } from "../../model/registries/pages/page-main";
 import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
 import { listWorkbenchMenuItemsFromState } from "../menus/menu-items";
 import { useWorkbenchPanelMenus } from "../panel-menu/use-panel-menu";
@@ -76,7 +75,8 @@ const resolveTabs = (
   const modeId = workbench.modes.getActiveModeId();
   const panelRegion = isWorkbenchPanelRegion(region) ? region : undefined;
   const regionState = layoutState.layout.regions[region];
-  const pageContent = region === "main" && isSingleViewPage(pageState.pages[pageState.activePageId ?? ""]);
+  // Main shows one page or one host view, never a tab strip.
+  const acceptsTabs = region !== "main";
   const subPanelPlacements = regionState.widgets.filter(
     (placement) =>
       placement.role === "sub-panel" &&
@@ -98,9 +98,9 @@ const resolveTabs = (
   );
   const eligibleSubPanels = compositionPanels.addable;
   const showTabs =
-    !pageContent && !suppressesSidenavTabStrip(region, visiblePlacements) && shouldShowRegionTabs(visiblePlacements);
+    acceptsTabs && !suppressesSidenavTabStrip(region, visiblePlacements) && shouldShowRegionTabs(visiblePlacements);
   const hasActions =
-    !pageContent &&
+    acceptsTabs &&
     (leadingItems.length > 0 || (eligibleSubPanels.length > 0 && (visiblePlacements.length === 0 || showTabs)));
   const hasTrailingActions =
     region === "main" &&
