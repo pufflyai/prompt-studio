@@ -57,21 +57,15 @@ test("adding a tool keeps the other empty panel open", async () => {
     phase("Home ready; reopen project");
     await page.goto(`${started.baseUrl}/projects/${project.id}/`);
     await expect(homePage(page)).toBeVisible();
-    await expect(
-      page.locator('[data-workbench-panel="main"]').getByLabel("Available tabs", { exact: true }),
-    ).toHaveCount(0);
     await verifyPageHeaders(page);
     await expect(page.getByRole("button", { name: /Bottom Panel/ })).toHaveCount(0);
     await page.goto(`${started.baseUrl}/projects/${project.id}/extensions/test.menu/tools`);
-    await expect(page.getByRole("tab", { name: "Menu content", exact: true })).toBeVisible();
+    await expect(
+      page.locator('[data-workbench-panel="main"] [data-workbench-view="test.menu.view.content"]'),
+    ).toBeVisible();
     phase("fixture mode ready; check panel additions");
     await test.step("Add tools while preserving the other empty panel", () => verifyEmptyPanelAddition(page));
     phase("panel additions checked");
-    await page
-      .locator('[data-workbench-panel="main"]')
-      .getByRole("tab", { name: "Menu content", exact: true })
-      .getByRole("button", { name: "Close Menu content", exact: true })
-      .click();
     await test.step("Place panels and cancel from the grab point", () => verifyPanelInsertionTargets(page));
   } finally {
     phase("cleanup");

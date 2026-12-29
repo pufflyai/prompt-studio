@@ -5,7 +5,7 @@
     "": {
       "name": "notes",
       "dependencies": {
-        "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+        "@pstdio/sdk": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
         "react": "19.2.4",
       },
       "devDependencies": {
@@ -18,7 +18,7 @@
   "packages": {
     "@noble/hashes": ["@noble/hashes@2.4.0", "", {}, "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="],
 
-    "@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-SPWP1G4uPNn7PoaKThajMpFPa+qBLlHF34Ccsi+5/18/LscLVipP+MPDQMRgx2WuKRN0RcA/o9X8nTvwxTFAcw=="],
+    "@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-Z6qbdPtwg7SCMIwtSAUcSMIX5PUiR3VDBN5pdkP+dravt++uX3CMbRidYiKlxvC5o0289/XLj2+JZUt/6w2DuQ=="],
 
     "@tanstack/query-core": ["@tanstack/query-core@5.90.20", "", {}, "sha512-OMD2HLpNouXEfZJWcKeVKUgQ5n+n3A2JFmBaScpNDUqSrQSjiveC7dKMe53uJUg1nDG16ttFPz2xfilz6i2uVg=="],
 

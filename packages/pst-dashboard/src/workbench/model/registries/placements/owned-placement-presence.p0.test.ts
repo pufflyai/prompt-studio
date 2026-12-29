@@ -12,30 +12,20 @@ const setup = () => {
     ref: { extensionId: "pstdio", kind: "page", id: "start" },
     modeId: "project",
     path: "",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "start",
-      },
-      cardinality: "one",
+      id: "start",
     },
-    slots: [],
   });
   workbench.pages.registerPage({
     id: "other-start",
     ref: { extensionId: "pstdio", kind: "page", id: "other-start" },
     modeId: "other",
     path: "other",
-    main: {
+    view: {
       kind: "view",
-      view: {
-        kind: "view",
-        id: "other-start",
-      },
-      cardinality: "one",
+      id: "other-start",
     },
-    slots: [],
   });
   workbench.pageLocations.setProject("project-1");
   const open = (pageId: string) => {

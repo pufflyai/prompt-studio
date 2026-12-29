@@ -1,17 +1,11 @@
-import type {
-  ModeContribution,
-  PageContribution,
-  PageSlot,
-  ViewRef,
-  WebviewCapabilityDeclaration,
-} from "@pstdio/sdk/extensions";
+import type { ModeContribution, PageContribution, ViewRef, WebviewCapabilityDeclaration } from "@pstdio/sdk/extensions";
 import {
   defineMode,
   defineNavigationItem,
   definePage,
-  defineReactView,
   defineResourceKind,
   defineTheme,
+  defineView,
   l10n,
   packageAsset,
   workbenchModes,
@@ -20,18 +14,21 @@ import { exampleResources } from "./state-defaults";
 
 const baseUrl = new URL("../extension.ts", import.meta.url).href;
 export const webview = (id: string, title: string, capabilities: WebviewCapabilityDeclaration[] = []) =>
-  defineReactView({
+  defineView({
     id,
     title: l10n(`views.${id}`, title),
-    entry: packageAsset(`./src/views/${id}.tsx`, baseUrl),
-    capabilities: [
-      "commands.execute",
-      "navigation.open",
-      "page.params.update",
-      "editing.session",
-      "controls.live",
-      ...capabilities,
-    ],
+    body: {
+      kind: "webview",
+      entry: packageAsset(`./src/views/${id}.tsx`, baseUrl),
+      capabilities: [
+        "commands.execute",
+        "navigation.open",
+        "page.params.update",
+        "editing.session",
+        "controls.live",
+        ...capabilities,
+      ],
+    },
   });
 interface ExampleEnvironment {
   name: keyof typeof exampleResources;
@@ -47,7 +44,6 @@ interface ExampleEnvironment {
 }
 interface ExampleDefinition extends ExampleEnvironment {
   primary: ViewRef;
-  slots?: PageSlot[];
   params?: PageContribution["params"];
 }
 export const defineExampleEnvironment = (input: ExampleEnvironment) => {
@@ -89,8 +85,7 @@ export const definePageExample = (input: ExampleDefinition) => {
     path: name,
     mode: mode.ref,
     params: input.params,
-    main: { kind: "view", view: input.primary, cardinality: "one", presentation: "page" },
-    slots: input.slots ?? [],
+    view: input.primary,
   });
   const navigation = defineNavigationItem({
     id: name,

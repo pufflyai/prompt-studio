@@ -42,8 +42,7 @@ const setup = async () => {
       title: ref.id,
       path: ref.id,
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "content" }, cardinality: "one", presentation: "page" },
-      slots: [],
+      view: { kind: "view", id: "content" },
     });
   workbench.pageLocations.setProject("project");
   await workbench.navigation.openPage({ page: source });

@@ -2,11 +2,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 export const verifyPanelInsertionTargets = async (page: Page) => {
   const main = page.locator('[data-workbench-panel="main"]');
-  const mainHeader = page.locator('[data-workbench-tab-tray="main"]');
-  await expect(mainHeader).toBeVisible();
-  await mainHeader.getByRole("button", { name: "Add panel", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
-  await expect(main.getByRole("tab", { selected: true })).toBeVisible();
+  const content = main.locator('[data-workbench-view="test.menu.view.content"]');
+  await expect(content).toBeVisible();
   for (const [region, edge] of [
     ["side", "left"],
     ["secondary", "top"],
@@ -44,20 +41,8 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await page.mouse.up();
     await expect.poll(async () => Math.abs((await panel.boundingBox())![axis] - original[axis])).toBeLessThan(2);
   }
-  // The header that names the page is above it, in the App header.
-  const mainDragHeader = page.locator('[data-workbench-panel-drag="main"]:visible');
-  await expect(mainDragHeader).toBeVisible();
-  const source = (await mainDragHeader.boundingBox())!;
-  await expect(mainDragHeader).toHaveCSS("cursor", "grab");
-  await page.mouse.move(source.x + 3, source.y + source.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(source.x + 23, source.y + source.height / 2, { steps: 4 });
-  await expect(page.locator("[data-workbench-panel-drag-shield]")).toHaveCSS("cursor", "grabbing");
-  await expect(page.locator("[data-workbench-edge-drop][data-drop-active]")).toHaveCount(0);
-  await page.mouse.up();
   await page.reload();
-  // The collection must restore its tab policy before its placement menu is ready.
-  await expect(main.getByRole("tab", { selected: true })).toBeVisible();
+  await expect(content).toBeVisible();
   for (const region of ["side", "secondary"] as const) {
     const panel = page.locator(`[data-workbench-panel="${region}"]:visible`);
     await expect(panel).toBeVisible();
@@ -99,31 +84,21 @@ const verifyNearbyTabTargets = async (page: Page) => {
   await navToggle.click();
   await expect(navToggle).toHaveAccessibleName("Show Sidenav");
   await page.reload();
-  await expect(page.locator('[data-workbench-panel="main"]').getByRole("tab", { selected: true })).toBeVisible();
+  const main = page.locator('[data-workbench-panel="main"]');
+  const content = main.locator('[data-workbench-view="test.menu.view.content"]');
+  await expect(content).toBeVisible();
   await expect(navToggle).toHaveAccessibleName("Show Sidenav");
   await expect(navToggle.locator(".chakra-icon")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
   await page.keyboard.press("Alt+Shift+E");
   await page.getByRole("button", { name: "Hide Bottom Panel", exact: true }).click();
   await expect(page.locator('[data-workbench-panel="side"]:visible')).toHaveCount(0);
   await expect(page.locator('[data-workbench-panel="secondary"]:visible')).toHaveCount(0);
-  const main = page.locator('[data-workbench-panel="main"]');
   await expect(page.locator('[data-workbench-region="nav"]')).not.toHaveAttribute("data-panel-draggable");
-  const tab = main.getByRole("tab", { selected: true });
-  await tab.hover();
-  await main.hover();
-  const closedBounds = (await main.boundingBox())!;
-  await beginTabDrag(page, tab);
-  await page.mouse.move(closedBounds.x + 3, closedBounds.y + closedBounds.height / 2, { steps: 6 });
-  await expect(page.locator("[data-workbench-edge-hit]")).toHaveCount(0);
-  await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
-  await expect.poll(() => main.boundingBox()).toEqual(closedBounds);
-  await page.keyboard.press("Escape");
-  await page.mouse.up();
-  await expect(tab).toBeVisible();
-  // Explicit moves can reveal a closed panel. Auxiliary tabs still exercise closed-edge insertion.
-  await tab.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Move to Secondary", exact: true }).click();
   const bottomHeader = page.locator('[data-workbench-panel-header="secondary"]');
+  await page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
+  // The session is already open here, so the terminal is the only choice and opens directly.
+  await bottomHeader.getByRole("button", { name: "Add panel", exact: true }).click();
+  await expect(bottomHeader.getByRole("tab", { name: "Open terminal", exact: true })).toBeVisible();
   const terminalId = await bottomHeader
     .getByRole("tab", { selected: true })
     .locator("xpath=ancestor::*[@data-workbench-tab]")
@@ -176,11 +151,7 @@ const verifyNearbyTabTargets = async (page: Page) => {
   await page.reload();
   const bottom = page.locator('[data-workbench-panel="secondary"]:visible');
   await expect(bottom.getByRole("tab", { selected: true })).toBeVisible();
-  // The closed fixture view stays closed after reload; its card can reopen it.
-  await expect(main.getByRole("tab")).toHaveCount(0);
-  await expect(
-    main.getByRole("group", { name: "Available tabs" }).getByRole("button", { name: "Menu content", exact: true }),
-  ).toBeVisible();
+  await expect(content).toBeVisible();
   await expect.poll(async () => (await bottom.boundingBox())!.y < (await main.boundingBox())!.y).toBe(true);
 };
 

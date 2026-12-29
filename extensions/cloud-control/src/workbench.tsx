@@ -1,15 +1,12 @@
-import type { ViewContribution } from "@pstdio/sdk/extensions";
 import {
   defineNavigationItem,
   definePage,
   defineView,
-  type Localizable,
   l10n,
-  type PlacementTabPresentation,
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { Live, NavigationAction, renderView, Section } from "@pstdio/sdk/extensions/components";
+import { Action, Include, Live, Section, Tab, Tabs } from "@pstdio/sdk/extensions/components";
 import { catalogView } from "./catalog-view";
 import { psxTitle, psxView, usersTitle, usersView } from "./deployed-directory";
 import { deployedMachinesView, deployedTemplatesView } from "./deployed-workbench";
@@ -22,86 +19,6 @@ import { machinesView, templatesView, workspacesView } from "./native-tables";
 import { changed, deployedInstanceKind, instanceKind } from "./resources";
 
 import { workspaceMonitoringView } from "./workspace-monitoring-view";
-
-export const renderInstances = <V extends ViewContribution>(view: V) =>
-  renderView(view, (body) => (
-    <>
-      <Live refreshEvents={[changed]}>
-        {async (ctx, { renderer }) => {
-          const instances = await instancesFor(ctx.projectId).list();
-          const current = renderer.resource?.id;
-          return (
-            <>
-              <Section id="instances" label={l10n("cloud-workspaces.pocketcoder-instances", "PocketCoder instances")}>
-                {instances
-                  .filter((instance) => instance.state === "running" || instance.id === current)
-                  .sort((a, b) => Number(b.state === "running") - Number(a.state === "running"))
-                  .map((instance) => (
-                    <NavigationAction
-                      key={instance.id}
-                      id={instance.id}
-                      label={instance.state === "running" ? instance.name : `${instance.name} (stopped)`}
-                      icon="server"
-                      selected={instance.id === current}
-                      action={{
-                        kind: "command",
-                        target: { command: labCommands["lab.select"].ref, params: { instance: instance.id } },
-                      }}
-                    />
-                  ))}
-              </Section>
-              <Section id="manage">
-                <NavigationAction
-                  id="browse"
-                  label={l10n("cloud-workspaces.manage-instances", "Manage instances")}
-                  icon="server"
-                  action={{ kind: "page", page: instancesPageRef }}
-                />
-                {current ? (
-                  <>
-                    <NavigationAction
-                      id="start"
-                      label={l10n("cloud-workspaces.start-instance", "Start instance")}
-                      icon="play"
-                      action={{
-                        kind: "command",
-                        target: { command: startInstance.ref, params: { instanceId: current } },
-                      }}
-                    />
-                    <NavigationAction
-                      id="stop"
-                      label={l10n("cloud-workspaces.stop-instance", "Stop instance")}
-                      icon="square"
-                      action={{
-                        kind: "command",
-                        target: { command: stopInstance.ref, params: { instanceId: current } },
-                      }}
-                    />
-                    {instances.find((instance) => instance.id === current)?.state === "stopped" && (
-                      <NavigationAction
-                        id="remove"
-                        label={l10n("cloud-workspaces.remove-instance", "Remove instance")}
-                        icon="trash-2"
-                        action={{
-                          kind: "command",
-                          target: { command: removeInstance.ref, params: { instanceId: current } },
-                        }}
-                      />
-                    )}
-                  </>
-                ) : null}
-              </Section>
-            </>
-          );
-        }}
-      </Live>
-      {body}
-    </>
-  ));
-const instanceTab = (label: Localizable<string>) => ({ query: () => ({ label }) }) satisfies PlacementTabPresentation;
-
-// The deployment page is resource-backed, so untitled tabs would all show the controller name.
-const deploymentTab = (label: Localizable<string>) => ({ query: () => ({ label }) }) satisfies PlacementTabPresentation;
 
 export const relayMonitoringView = defineView({
   id: "relay-monitoring",
@@ -136,44 +53,71 @@ export const cloudLogsView = defineView({
   },
 });
 
+export const instancesView = defineView({
+  id: "instances",
+  title: l10n("cloud-workspaces.control", "Cloud Control"),
+  icon: "cloud",
+  body: {
+    kind: "composed",
+    render: () => (
+      <Tabs>
+        <Tab id="workspaces" title={l10n("cloud-workspaces.title", "Cloud Workspaces")} icon={workspacesView.icon}>
+          <Include view={workspacesView} />
+        </Tab>
+        <Tab id="relay" title={relayMonitoringView.title} icon={relayMonitoringView.icon}>
+          <Include view={relayMonitoringView} />
+        </Tab>
+        <Tab id="service-logs" title={cloudLogsView.title} icon={cloudLogsView.icon}>
+          <Include view={cloudLogsView} />
+        </Tab>
+        <Tab id="devices" title={cloudDevicesView.title} icon={cloudDevicesView.icon}>
+          <Include view={cloudDevicesView} />
+        </Tab>
+      </Tabs>
+    ),
+  },
+});
+
 export const instancesPage = definePage({
   id: "instances",
   title: l10n("cloud-workspaces.control", "Cloud Control"),
   icon: "cloud",
   path: "cloud-control",
   mode: workbenchModes.project,
-  main: { kind: "panels", landing: "workspaces" },
-  slots: [
-    {
-      id: "workspaces",
-      region: "main",
-      order: 0,
-      tab: { query: () => ({ label: l10n("cloud-workspaces.title", "Cloud Workspaces") }) },
-      item: { kind: "view", view: workspacesView.ref, presence: "open" },
-    },
-    {
-      id: "relay",
-      region: "main",
-      order: 1,
-      tab: { query: () => ({ label: relayMonitoringView.title }) },
-      item: { kind: "view", view: relayMonitoringView.ref, presence: "open" },
-    },
-    {
-      id: "service-logs",
-      region: "main",
-      order: 2,
-      tab: { query: () => ({ label: cloudLogsView.title }) },
-      item: { kind: "view", view: cloudLogsView.ref, presence: "open" },
-    },
-    {
-      id: "devices",
-      region: "main",
-      order: 3,
-      tab: { query: () => ({ label: cloudDevicesView.title }) },
-      item: { kind: "view", view: cloudDevicesView.ref, presence: "open" },
-    },
-  ],
+  view: instancesView.ref,
 });
+export const deployedView = defineView({
+  id: "deployed",
+  title: l10n("cloud-workspaces.workspace-deployment", "Workspace deployment"),
+  icon: "cloud",
+  body: {
+    kind: "composed",
+    render: () => (
+      <Tabs>
+        <Tab
+          id="monitoring"
+          title={l10n("cloud-workspaces.monitoring", "Monitoring")}
+          icon={workspaceMonitoringView.icon}
+        >
+          <Include view={workspaceMonitoringView} />
+        </Tab>
+        <Tab id="machines" title={l10n("cloud-workspaces.machines", "Machines")} icon={deployedMachinesView.icon}>
+          <Include view={deployedMachinesView} />
+        </Tab>
+        <Tab id="templates" title={l10n("cloud-workspaces.templates", "Templates")} icon={deployedTemplatesView.icon}>
+          <Include view={deployedTemplatesView} />
+        </Tab>
+        <Tab id="psx" title={psxTitle} icon={psxView.icon}>
+          <Include view={psxView} />
+        </Tab>
+        <Tab id="users" title={usersTitle} icon={usersView.icon}>
+          <Include view={usersView} />
+        </Tab>
+      </Tabs>
+    ),
+  },
+});
+
 export const deployedPage = definePage({
   id: "deployed",
   title: l10n("cloud-workspaces.workspace-deployment", "Workspace deployment"),
@@ -183,44 +127,7 @@ export const deployedPage = definePage({
   parent: instancesPageRef,
   params: { "monitoring-range": { type: "string", default: "day" } },
   resource: { kinds: [deployedInstanceKind.ref] },
-  main: { kind: "panels", landing: "monitoring" },
-  slots: [
-    {
-      id: "monitoring",
-      region: "main",
-      order: 0,
-      tab: deploymentTab(l10n("cloud-workspaces.monitoring", "Monitoring")),
-      item: { kind: "view", view: workspaceMonitoringView.ref, presence: "open" },
-    },
-    {
-      id: "machines",
-      region: "main",
-      order: 1,
-      tab: deploymentTab(l10n("cloud-workspaces.machines", "Machines")),
-      item: { kind: "view", view: deployedMachinesView.ref, presence: "open" },
-    },
-    {
-      id: "templates",
-      region: "main",
-      order: 2,
-      tab: deploymentTab(l10n("cloud-workspaces.templates", "Templates")),
-      item: { kind: "view", view: deployedTemplatesView.ref, presence: "open" },
-    },
-    {
-      id: "psx",
-      region: "main",
-      order: 3,
-      tab: deploymentTab(psxTitle),
-      item: { kind: "view", view: psxView.ref, presence: "open" },
-    },
-    {
-      id: "users",
-      region: "main",
-      order: 4,
-      tab: deploymentTab(usersTitle),
-      item: { kind: "view", view: usersView.ref, presence: "open" },
-    },
-  ],
+  view: deployedView.ref,
 });
 export const catalogPage = definePage({
   id: "catalog",
@@ -229,9 +136,90 @@ export const catalogPage = definePage({
   path: "cloud-control-templates",
   mode: workbenchModes.project,
   parent: instancesPageRef,
-  main: { kind: "view", presentation: "page", view: catalogView.ref, cardinality: "one" },
-  slots: [],
+  view: catalogView.ref,
 });
+export const instanceView = defineView({
+  id: "instance",
+  title: l10n("cloud-workspaces.pocketcoder-instance", "PocketCoder instance"),
+  icon: "server",
+  body: {
+    kind: "composed",
+    render: () => (
+      <>
+        <Live refreshEvents={[changed]}>
+          {async (ctx, { renderer }) => {
+            const instances = await instancesFor(ctx.projectId).list();
+            const current = renderer.resource?.id;
+            return (
+              <>
+                <Section id="instances" label={l10n("cloud-workspaces.pocketcoder-instances", "PocketCoder instances")}>
+                  {instances
+                    .filter((instance) => instance.state === "running" || instance.id === current)
+                    .sort((a, b) => Number(b.state === "running") - Number(a.state === "running"))
+                    .map((instance) => (
+                      <Action
+                        key={instance.id}
+                        id={instance.id}
+                        label={instance.state === "running" ? instance.name : `${instance.name} (stopped)`}
+                        icon="server"
+                        selected={instance.id === current}
+                        command={labCommands["lab.select"].ref}
+                        params={{ instance: instance.id }}
+                      />
+                    ))}
+                </Section>
+                <Section id="manage">
+                  <Action
+                    id="browse"
+                    label={l10n("cloud-workspaces.manage-instances", "Manage instances")}
+                    icon="server"
+                    open={{ kind: "page", page: instancesPageRef }}
+                  />
+                  {current ? (
+                    <>
+                      <Action
+                        id="start"
+                        label={l10n("cloud-workspaces.start-instance", "Start instance")}
+                        icon="play"
+                        command={startInstance.ref}
+                        params={{ instanceId: current }}
+                      />
+                      <Action
+                        id="stop"
+                        label={l10n("cloud-workspaces.stop-instance", "Stop instance")}
+                        icon="square"
+                        command={stopInstance.ref}
+                        params={{ instanceId: current }}
+                      />
+                      {instances.find((instance) => instance.id === current)?.state === "stopped" && (
+                        <Action
+                          id="remove"
+                          label={l10n("cloud-workspaces.remove-instance", "Remove instance")}
+                          icon="trash-2"
+                          command={removeInstance.ref}
+                          params={{ instanceId: current }}
+                        />
+                      )}
+                    </>
+                  ) : null}
+                </Section>
+              </>
+            );
+          }}
+        </Live>
+        <Tabs>
+          <Tab id="machines" title={l10n("cloud-workspaces.machines", "Machines")} icon={machinesView.icon}>
+            <Include view={machinesView} />
+          </Tab>
+          <Tab id="templates" title={l10n("cloud-workspaces.templates", "Templates")} icon={templatesView.icon}>
+            <Include view={templatesView} />
+          </Tab>
+        </Tabs>
+      </>
+    ),
+  },
+});
+
 export const instancePage = definePage({
   id: "instance",
   title: l10n("cloud-workspaces.pocketcoder-instance", "PocketCoder instance"),
@@ -240,23 +228,7 @@ export const instancePage = definePage({
   mode: workbenchModes.project,
   parent: instancesPageRef,
   resource: { kinds: [instanceKind.ref] },
-  main: { kind: "panels", landing: "machines" },
-  slots: [
-    {
-      id: "machines",
-      region: "main",
-      order: 0,
-      tab: instanceTab(l10n("cloud-workspaces.machines", "Machines")),
-      item: { kind: "view", view: machinesView.ref, presence: "open" },
-    },
-    {
-      id: "templates",
-      region: "main",
-      order: 1,
-      tab: instanceTab(l10n("cloud-workspaces.templates", "Templates")),
-      item: { kind: "view", view: templatesView.ref, presence: "open" },
-    },
-  ],
+  view: instanceView.ref,
 });
 export const navigation = defineNavigationItem({
   id: "cloud-control",

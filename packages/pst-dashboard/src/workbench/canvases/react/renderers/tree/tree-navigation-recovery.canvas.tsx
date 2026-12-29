@@ -46,8 +46,7 @@ const createFixture = (initialFailure: boolean) => {
     ref: { kind: "page", extensionId: "preview", id: "guide" },
     modeId: "project",
     path: "",
-    main: { kind: "view", view: { kind: "view", id: "guide" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "guide" },
   });
   workbench.shellPlacements.registerPlacement({
     id: "navigation",

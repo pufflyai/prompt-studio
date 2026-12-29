@@ -70,8 +70,8 @@ const addEventAliases = (runtime: ExtensionRuntime, aliases: Map<string, string>
   for (const provider of runtime.commandPaletteResources)
     add(provider.contribution.refreshEvents, provider.extensionId);
   for (const placement of runtime.placements) add(placement.contribution.tab?.refreshEvents, placement.extensionId);
-  for (const page of runtime.pages)
-    for (const slot of page.contribution.slots) add(slot.tab?.refreshEvents, page.extensionId);
+  for (const { contribution, extensionId } of runtime.pages)
+    if (contribution.main.kind === "view") add(contribution.main.tab?.refreshEvents, extensionId);
   addHookEventAliases(runtime, aliases);
 };
 

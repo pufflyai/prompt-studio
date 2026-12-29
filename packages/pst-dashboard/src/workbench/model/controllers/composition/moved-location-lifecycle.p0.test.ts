@@ -40,8 +40,7 @@ test("a pinned page resource stays in its chosen region when another resource op
     ref: page("workspace"),
     path: "workspace",
     modeId: "edit",
-    main: { kind: "panels", empty: { kind: "view", id: "editor" } },
-    slots: [],
+    view: { kind: "view", id: "editor" },
   });
   w.pages.registerPage({
     id: "docs",
@@ -50,13 +49,12 @@ test("a pinned page resource stays in its chosen region when another resource op
     path: "docs",
     modeId: "edit",
     resource: { kinds: [{ kind: "resource-kind", id: "file" }] },
-    main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "many" },
-    slots: [],
+    view: { kind: "view", id: "editor" },
   });
   w.pageLocations.setProject("project");
   await w.navigation.openTarget({ kind: "page", page: page("docs"), resource: resource("a"), open: "pin" });
-  const a = w.layout.getLayout().regions.main.widgets[0]!;
-  w.movePanel(a.widgetId, "secondary");
+  w.movePanel(w.pages.getContent()!.widgetId, "secondary");
+  const a = w.layout.getLayout().regions.secondary.widgets[0]!;
   w.layout.registerPanel({ id: "derived", title: "Derived", rendererId: "noop", region: "secondary" });
   const derived = w.layout.openWidget("derived", { resource: resource("derived"), role: "content" });
   await w.navigation.openTarget({ kind: "page", page: page("docs"), resource: resource("b"), open: "pin" });

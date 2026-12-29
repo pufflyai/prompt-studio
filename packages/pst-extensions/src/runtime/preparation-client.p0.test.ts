@@ -1724,8 +1724,7 @@ test.each([
   // Control: only the restoration's waiter is cancelled, so the edit runs first.
   ["single-cancel", 1_550],
   // A restoration occupies the edit's slot and another restoration waits on the held job.
-  ["busy", 1_550],
-  // As busy, with the edit's admission closed by an urgent continuation.
+  // An urgent continuation closes the edit's admission.
   ["busy-preserved", 1_550],
   // Control: no earlier barred request; the restoration's request retires the lower-ranked overflow job.
   ["head-clear", 550],
@@ -1799,15 +1798,7 @@ test.each([
       // Keep the occupant's scheduling from retiring the overflow job while the primary still retires.
       const keepPeer = new AbortController();
       track(wait("G", overflow.url, "/g", { signal: keepPeer.signal }));
-      track(
-        edit(() =>
-          client.run(
-            "value",
-            { name: "J" },
-            { resources: ["/r"], preserveActiveContinuation: mode === "busy-preserved" },
-          ),
-        ),
-      );
+      track(edit(() => client.run("value", { name: "J" }, { resources: ["/r"], preserveActiveContinuation: true })));
       await occupant.entered.promise;
       expect(lost).toBe(1);
       keepPeer.abort();

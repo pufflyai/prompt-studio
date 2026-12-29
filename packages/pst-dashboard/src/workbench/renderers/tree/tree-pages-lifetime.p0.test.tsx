@@ -400,8 +400,6 @@ test("opening a session from a later Sidenav page keeps all loaded rows visible"
       modeId: "project",
       parentId: id === "conversation" ? "sessions" : undefined,
       resource: id === "conversation" ? { kinds: [{ kind: "resource-kind", id: "session" }] } : undefined,
-      main: { kind: "panels" },
-      slots: [],
     });
   }
   workbench.navigationTrees.registerContribution({

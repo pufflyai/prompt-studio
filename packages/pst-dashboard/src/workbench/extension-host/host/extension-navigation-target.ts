@@ -1,7 +1,12 @@
-import { type NavigationTarget as ExtensionNavigationTarget, isNavigationTarget } from "@pstdio/sdk/extensions";
+import {
+  type NavigationTarget as ExtensionNavigationTarget,
+  isNavigationTarget,
+  type PlacementRef,
+} from "@pstdio/sdk/extensions";
 import { qualifyNavigationTarget } from "pst-api-contracts";
 import { canonicalNavigationOwners } from "pst-extensions/workbench";
 import type { NavigationTarget, NavigationTargetCommand, WorkbenchPanelRegion } from "../../model";
+import type { NavigationTargetCompound } from "../../model/registries/navigation/navigation-registry";
 
 export interface ToWorkbenchNavigationTargetInput {
   commandIdOf?(
@@ -34,9 +39,9 @@ const toCommandTarget = (
 
 // The return type stays explicit: the compound branch recurses, and TypeScript
 // cannot infer the return type of a self-referencing function.
-type NavigationOperation = Extract<ExtensionNavigationTarget, { kind: "page" | "panel" }>;
+type NavigationOperation = NavigationTargetCompound["targets"][number];
 export function toWorkbenchNavigationTarget(
-  target: NavigationOperation,
+  target: Extract<ExtensionNavigationTarget, { kind: "page" | "panel" }>,
   input?: ToWorkbenchNavigationTargetInput,
 ): NavigationOperation;
 export function toWorkbenchNavigationTarget(
@@ -56,7 +61,9 @@ export function toWorkbenchNavigationTarget(
   if (target.kind === "dialog") return target;
   if (target.kind === "status") return target;
   if (target.kind === "viewer") return target;
-  if (target.kind === "panel") return { ...target, ...(input.region ? { region: input.region } : {}) };
+  // Owner canonicalization has turned a tab of a page into a section of it, so only placements are left.
+  if (target.kind === "panel")
+    return { ...target, panel: target.panel as PlacementRef, ...(input.region ? { region: input.region } : {}) };
   return {
     kind: "compound",
     targets: target.targets.map((item) => toWorkbenchNavigationTarget(item, input)),

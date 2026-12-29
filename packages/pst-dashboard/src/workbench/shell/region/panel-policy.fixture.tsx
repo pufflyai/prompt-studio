@@ -36,8 +36,7 @@ export const createPolicyWorkbench = (settings: WorkbenchRegionSettings = {}, le
     ref: page,
     path: "policy",
     modeId: "policy",
-    main: { kind: "view", view: { kind: "view", id: "main" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "main" },
   });
   for (const region of ["side", "secondary"] as const) {
     w.modePlacements.registerPlacement({

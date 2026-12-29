@@ -47,7 +47,7 @@ const openWorkspace = async (page: Page, shorthand: string) => {
   await expect(row).toBeVisible();
   await row.click();
   await expect(
-    page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Files", exact: true }),
+    page.getByRole("region", { name: "Main", exact: true }).getByRole("tab", { name: "Files", exact: true }),
   ).toBeVisible();
 };
 

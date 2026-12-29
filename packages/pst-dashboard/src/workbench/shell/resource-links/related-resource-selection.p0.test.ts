@@ -51,14 +51,13 @@ test.each(
             ? { kind: "panel", resource, panel: { kind: "shell-placement", id: "native" } }
             : { kind: "panel", resource, panel },
       }));
-  s.workbench.layout.activateWidget(s.workbench.layout.listPanelInstances("main")[0]!.instanceId);
-  const active = s.workbench.layout.getLayout().activeWidgetId;
+  s.workbench.focus.setActiveRegion("main");
   s.workbench.shell.setRegionOpen(region, open);
   await s.controller.open(s.source);
   expect(s.workbench.shell.getRegionState(region).open).toBe(true);
   expect(s.workbench.layout.getActivePanel(region)?.resource?.id).toBe(open && selected === "pin" ? "kept" : "related");
   expect(s.workbench.layout.listPanelInstances(region).map((panel) => panel.resource?.id)).toEqual(["related", "kept"]);
-  expect(s.workbench.layout.getLayout().activeWidgetId).toBe(active);
+  expect(s.workbench.getActiveResource()?.id).toBe(s.source.id);
   expect(s.workbench.pages.store.getState().location?.resource?.id).toBe(s.source.id);
   s.controller.dispose();
 });
@@ -81,7 +80,7 @@ test.each([
   });
   for (const id of ["related", "kept"])
     s.workbench.shellPlacements.openPlacement({ placementId: "native", resource: ref("document", id), open: "pin" });
-  s.workbench.layout.activateWidget(s.workbench.layout.listPanelInstances("main")[0]!.instanceId);
+  s.workbench.focus.setActiveRegion("main");
   s.workbench.shell.setRegionOpen(region, false);
   await s.controller.open(s.source);
   expect(s.workbench.shell.getRegionState(region).open).toBe(true);

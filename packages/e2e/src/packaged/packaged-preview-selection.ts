@@ -71,9 +71,9 @@ export const verifyPackagedPreviewSelection = async (page: Page, projectId: stri
       .click();
     logTestPhase("Preview selection workspace opened");
     await expect(isolated).toHaveURL(sourceUrl);
-    const files = header.getByRole("tab", { name: "Files", exact: true });
-    await expect(files).toHaveAttribute("aria-selected", "true");
-    await expect(files).toHaveCSS("font-style", "italic");
+    const workspaceTab = header.getByRole("tab", { name: new RegExp(workspace.workspace_shorthand) });
+    await expect(workspaceTab).toHaveAttribute("aria-selected", "true");
+    await expect(workspaceTab).toHaveCSS("font-style", "italic");
     await expect(kept).toBeVisible();
     await expect(kept).toHaveCSS("font-style", "normal");
   } finally {

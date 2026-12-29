@@ -266,9 +266,7 @@ test.describe(() => {
       main.getByRole("button", { name: "Edit queued message: Readable offline queue", exact: true }),
     ).toBeVisible();
     await expect(main.getByText(/Laptop is offline/).filter({ visible: true })).toHaveCount(0);
-    await page.goto(
-      `${fixture.origin}/projects/${fixture.projectId}/extensions/pstdio.session-browser/conversations/compose`,
-    );
+    await page.goto(`${fixture.origin}/projects/${fixture.projectId}/extensions/pstdio.session-browser/conversations`);
     // Drafts browse devices in the workspace menu; choosing one lists that device's workspaces.
     await expect(main.getByRole("button", { name: "Open workspace", exact: true })).toHaveCount(0);
     const workspaceMenu = main.getByRole("button", { name: "Select workspace", exact: true });

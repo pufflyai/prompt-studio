@@ -1,6 +1,5 @@
 import type { PageOpenIntent, PlacementItem } from "@pstdio/sdk/extensions";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
-import type { PageSlotItem } from "pst-api-contracts/extension-kernel";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import { type PanelLocation, type WorkbenchRegion, workbenchPanelRegions } from "../layout/layout-types";
 import type { ResourceRef } from "../resources/resource-registry";
@@ -12,9 +11,6 @@ export const placementItemForRegion = (item: PlacementItem, region: WorkbenchReg
   return { ...item };
 };
 export const staticPlacementClosable = (item: PlacementItem) => item.kind !== "view" || item.presence !== "fixed";
-/** Panels open each resource in its own tab. A panel of a page in the old form can keep to a single one. */
-export const opensTabPerResource = (item: PlacementItem | PageSlotItem | undefined) =>
-  item?.kind === "binding" && !("cardinality" in item.binding && item.binding.cardinality === "one");
 export const placementItemViewId = (item: PlacementItem) =>
   contributionRefId(item.kind === "view" ? item.view : item.binding.view);
 /** A user's explicit open or close of an optional static placement. */

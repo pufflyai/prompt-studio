@@ -19,10 +19,7 @@ import { createBootstrapModule } from "./bootstrap";
 import { createExtensionsModule } from "./extensions/module";
 import { emptyAppearance, flushMicrotasks, metadata } from "./extensions/module-test-fixtures";
 
-const activeViewId = (workbench: ReturnType<typeof createWorkbench>) => {
-  const region = workbench.layout.getLayout().regions.main;
-  return region.widgets.find((placement) => placement.widgetId === region.activeWidgetId)?.viewId;
-};
+const activeViewId = (workbench: ReturnType<typeof createWorkbench>) => workbench.pages.getContent()?.viewId;
 
 const browserAt = (url: string): WorkbenchPageLocationBrowser => {
   let current = { url };
@@ -263,8 +260,6 @@ for (const navigateAway of [false, true]) {
       ref: tools,
       path: "tools",
       modeId: "project",
-      main: { kind: "panels" },
-      slots: [],
     });
     const extensions = workbench.registerModule(
       createExtensionsModule({
@@ -322,8 +317,6 @@ test("delayed boot preserves the active project recovery overlay", () => {
     ref: { kind: "page", extensionId: "pstdio", id: "tools" },
     path: "tools",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.views.registerView({
     id: "opening",

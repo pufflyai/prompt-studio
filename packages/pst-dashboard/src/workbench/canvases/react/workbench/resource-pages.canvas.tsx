@@ -6,8 +6,7 @@ import { Workbench } from "../../../shell/workbench/workbench";
 
 export default {
   title: "Product/Workbench/Panels/Movable resource pages",
-  description:
-    "Open Collection to switch views in its tab tray beneath the page breadcrumb. Open a record from Home to compare the standalone page.",
+  description: "Open a record from Home or by its link, then move it between Main, Side and Bottom.",
   fullscreen: true,
 } satisfies CanvasMeta;
 
@@ -19,8 +18,8 @@ export const Interactive = () => {
         <Button size="xs" onClick={example.home}>
           Open Home
         </Button>
-        <Button size="xs" onClick={example.tabs}>
-          Open tabbed page
+        <Button size="xs" onClick={example.collection}>
+          Open Collection
         </Button>
         <Button size="xs" onClick={() => example.open("A")}>
           Open A in Main

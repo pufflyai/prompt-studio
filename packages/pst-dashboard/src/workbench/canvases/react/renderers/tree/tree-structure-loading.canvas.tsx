@@ -44,8 +44,7 @@ const StructureLoading = () => {
       title: "Ticket",
       path: "ticket",
       modeId: "project",
-      slots: [],
-      main: { kind: "view", view: { kind: "view", id: "controls" }, cardinality: "one" },
+      view: { kind: "view", id: "controls" },
     });
     workbench.shellPlacements.registerPlacement({
       id: "navigation",

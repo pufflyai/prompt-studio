@@ -227,6 +227,18 @@ const inheritedParent = (
   resources: WorkbenchPageResourceCodec,
 ) => (active?.parent && sharesPageResource(candidate, active, resources) ? active.parent : undefined);
 
+// Naming only a section of the open page keeps the resource and the parameters it shows.
+const shownContent = (
+  target: NavigationTargetPage,
+  active: PageLocation | undefined,
+  resources: WorkbenchPageResourceCodec,
+) => {
+  if (!target.tab || !active || workbenchPageRefKey(active.page) !== workbenchPageRefKey(target.page)) return;
+  const { resource = active.resource } = target;
+  const same = sharesPageResource({ page: active.page, ...(resource ? { resource } : {}) }, active, resources);
+  return { resource, params: same ? active.params : undefined };
+};
+
 const normalizePageTarget = (input: {
   target: NavigationTargetPage;
   pages: readonly WorkbenchPageContribution[];
@@ -236,13 +248,15 @@ const normalizePageTarget = (input: {
 }): { pageId: string; location: PageLocation; open?: NavigationTargetPage["open"] } => {
   const page = pageForRef(input.pages, input.target.page);
   if (!page) throw new Error(`Unknown page: ${workbenchPageRefKey(input.target.page)}`);
+  const shown = shownContent(input.target, input.active, input.resources);
+  const resource = input.target.resource ?? shown?.resource;
   const candidate = createLocation({
     page,
     resources: input.resources,
-    ...(input.target.resource ? { resource: input.target.resource } : {}),
+    ...(resource ? { resource } : {}),
     ...(input.target.section ? { section: input.target.section } : {}),
     ...(input.target.position ? { position: { ...input.target.position } } : {}),
-    params: normalizePageParams(page.params, input.target.params),
+    params: normalizePageParams(page.params, input.target.params ?? shown?.params),
     ...(input.target.tab ? { tab: input.target.tab } : {}),
   });
   const routeKey = workbenchPageLocationRouteKey(candidate, input.resources, input.pages);

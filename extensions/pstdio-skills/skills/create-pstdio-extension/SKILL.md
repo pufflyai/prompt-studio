@@ -2,7 +2,7 @@
 name: create-pstdio-extension
 description: "Create or edit a Prompt Studio extension. Use for extension commands, hooks, schedules, templates, skills, pages, native editors, file trees, settings, themes, artifact storage, workspaces, agent harnesses, and validation."
 metadata:
-  version: 0.0.7
+  version: 0.0.8
 ---
 
 # Create a Prompt Studio extension
@@ -17,8 +17,10 @@ For a new extension, follow the public walkthrough first: [Write an extension](h
    - Commands do the work. Expose them with `cli: true` so people and agents use the same action. See [Make actions CLI-ready](https://prompt.studio/docs/guides/extensions/cli-ready-actions/).
    - Use middlewares to check or change a command call before it runs, hooks to react to events, and schedules for cron. See [Lifecycle automation](https://prompt.studio/docs/references/extensions/lifecycle-automation/).
    - Use `ctx.automation.enqueue(...)` for work that outlives a request. See [Durable work](https://prompt.studio/docs/references/extensions/durable-automation/).
-   - Use `resourceKinds` for domain identity. Compose resource actions inside the owning view with `renderView` and `Action`.
-   - Use `views` for table, board, tree, controls, file, and webview bodies; `pages` for routed screens; `navigationItems` and `navigationTrees` for the sidebar; `Panel` inside `renderView` for attached content and `placements` for mode-wide panels. Choose with [Pages and panels](references/pages.md).
+   - Use `resourceKinds` for domain identity, and list what a resource offers in its `actions`.
+   - Use `views` for content, `pages` for routed screens, `navigationItems` for the sidebar and `placements` for panels that stay across pages. Choose with [Pages and panels](references/pages.md).
+   - Give a view `body: { kind: "composed", render }` and build it from `Table`, `Kanban`, `List`, `Tree`, `Controls`, `File`, `Chat` or `Terminal`. Put `Action`, `Live`, `Panel` and `Tabs` around them. See [Composed views](https://prompt.studio/docs/references/extensions/composed-views/).
+   - Be economical with vertical space. Tabs, search, filters and actions share one row, and the host lays it out. Do not add a header or a toolbar for one or two buttons, and do not repeat the page title in the content. See [Keep to one row of controls](references/pages.md#keep-to-one-row-of-controls).
    - Use templates, skills, themes, and file icon themes for packaged static assets.
    - Use a groupable single-select field for ordinary swimlanes. For a companion row above a board, see [Tables and boards](https://prompt.studio/docs/references/extensions/tables-and-boards/#board-swimlanes) and the [offline rules](references/extension-api.md#board-lanes).
    - For workflow states on a board, return enum attributes from the collection query and own the editor through commands and a settings panel. See [Workflow states](https://prompt.studio/docs/references/extensions/workflow-states/).
@@ -28,8 +30,8 @@ For a new extension, follow the public walkthrough first: [Write an extension](h
    - **Records are for small structured data only**: names, states, settings, links, positions, and IDs. Never put large files or large values in a record. This includes file bodies, images, base64 data, long logs, transcripts, and generated HTML.
    - The host refuses a save over a limit. One record may hold at most **256 KiB** of JSON, counting its value and shared text, list, or map. One commit may write at most **4 MiB** of JSON, counting every record in the group.
    - Store large content as a file instead: `ctx.storage.files` (blobs), `ctx.extensionFiles`, or a declared artifact mount. Keep only the file's ID or path in the record. Do not split one large value across many records to fit under the limits. See [Keep records small](references/host-storage-and-workspaces.md#keep-records-small).
-5. **Wire native actions and navigation.** Toolbar, row, and selection actions call commands. Row and selection actions pass `rowId` or `rowIds`; `onRowActivate` receives the `row`. See [Native actions](references/native-actions.md) and [Table and board actions](references/extension-api.md#table-and-board-actions-receive-ids-activation-receives-the-row). Request navigation with `ctx.navigation.open(target)` and give every target an explicit page or panel.
-6. **Use a webview only when native views cannot express the content.** Read [Webviews](references/webviews.md).
+5. **Wire actions and navigation.** An `Action` runs a command. Its `subject` says what it works on: the view, a row or the selected rows. Row and selection actions pass `rowId` or `rowIds`; `onRowActivate` receives the `row`. See [Native actions](references/native-actions.md) and [Table and board actions](references/extension-api.md#table-and-board-actions-receive-ids-activation-receives-the-row). Request navigation with `ctx.navigation.open(target)` and give every target an explicit page or panel.
+6. **Use a webview only when no component can show the content.** Its body is `kind: "webview"`. Read [Webviews](references/webviews.md).
    For typed clients, host props, structured errors, query refresh, outcomes, and resource pages, read [Client contracts](references/client-contracts.md).
 7. **Implement the smallest useful change.**
    - Keep identity in `package.json`. Export one default `defineExtension({ ... })` from `extension.ts`.
@@ -51,8 +53,8 @@ Links inside a skill must work after the folder is copied alone. Link files insi
 - [Extension API routing index](references/extension-api.md): version checks, where each contract lives, and offline essentials.
 - [Scope and source location](references/scope.md): source versus installed copies, user or repo scope, installing.
 - [Storage and workspace APIs](references/host-storage-and-workspaces.md): data, files, harness state, and workspaces.
-- [Pages and panels](references/pages.md): composition, navigation, closing, and sidenav levels.
-- [Native actions](references/native-actions.md): toolbar commands and command-backed choices.
+- [Pages and panels](references/pages.md): views, sections, panels, navigation, and closing.
+- [Actions](references/native-actions.md): commands on views, rows and resources, and command-backed choices.
 - [Webviews](references/webviews.md): bounded custom content, typed commands, and shared state.
 - [Examples](references/examples.md): typechecked examples for common tools.
 - [Validation](references/validation.md): targeted checks, check modes, and result shapes.

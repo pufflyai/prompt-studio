@@ -26,12 +26,7 @@ const fontEditorPage = definePage({
   title: l10n("panels.fontEditor.title", "Icon Set editor"),
   path: "font-editor",
   mode: workbenchModes.project,
-  main: {
-    kind: "view",
-    view: fontEditor.ref,
-    cardinality: "one",
-  },
-  slots: [],
+  view: fontEditor.ref,
 });
 const extension = defineExtension({
   commands: fontCommands,

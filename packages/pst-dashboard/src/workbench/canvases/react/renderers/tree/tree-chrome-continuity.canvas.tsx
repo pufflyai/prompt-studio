@@ -40,8 +40,7 @@ const createFixture = () => {
       title: id,
       path: id,
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id },
     });
   }
   for (const slot of ["header", "footer"] as const) {

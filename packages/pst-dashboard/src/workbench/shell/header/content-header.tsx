@@ -43,7 +43,7 @@ export const WorkbenchContentHeader = (props: {
   const { items } = useWorkbenchHeaderItems(workbench, menuPath, placement);
   const groups = resolveWorkbenchHeaderActionGroups(items);
   const defaults = [
-    ...(header && !menuState.tabActions ? [{ id: "contribution", label: translate("viewControls") }] : []),
+    ...(header ? [{ id: "contribution", label: translate("viewControls") }] : []),
     ...groups.inlineItems.map((item) => ({ id: item.id, label: item.label })),
     ...(groups.overflowItems.length ? [{ id: "overflow", label: translate("moreHeaderActions") }] : []),
   ];

@@ -10,66 +10,6 @@ const registerView = (
   },
 ) => workbench.views.registerView({ ...view, body: { kind: "react", render: () => null } });
 describe("workbench core page-owned panel transitions", () => {
-  test("reveals the Side Panel when a page-owned side slot opens", async () => {
-    const workbench = createWorkbench({ initialSidePanelMode: "closed" });
-    const page = { extensionId: "pstdio.test", kind: "page" as const, id: "lab" };
-    const detailPanel = { kind: "page-slot" as const, page, id: "detail" };
-    workbench.modes.registerMode({ id: "lab", activate: () => undefined });
-    registerView(workbench, { id: "overview", title: "Overview" });
-    registerView(workbench, { id: "detail", title: "Detail" });
-    registerResourcePage(workbench, {
-      id: "test.lab",
-      ref: page,
-      title: "Lab",
-      path: "lab",
-      modeId: "lab",
-      main: {
-        kind: "view",
-        view: {
-          kind: "view",
-          id: "overview",
-        },
-        cardinality: "one",
-      },
-      slots: [
-        {
-          id: "detail",
-          region: "side",
-          item: {
-            kind: "binding",
-            binding: {
-              kinds: [
-                {
-                  kind: "resource-kind",
-                  id: "artifact",
-                },
-              ],
-              view: {
-                kind: "view",
-                id: "detail",
-              },
-              cardinality: "many",
-            },
-          },
-        },
-      ],
-    });
-    workbench.pageLocations.setProject("project-1");
-    await workbench.navigation.openTarget({ kind: "page", page });
-    await workbench.navigation.openTarget({
-      kind: "panel",
-      panel: detailPanel,
-      resource: { type: "artifact", id: "artifact-1", label: "Artifact" },
-      open: "preview",
-    });
-    expect(workbench.sidePanel.getMode()).toBe("attached");
-    expect(workbench.layout.getLayout().regions.side.widgets).toEqual([
-      expect.objectContaining({
-        contributionId: "workbench.page-placement.test.lab.detail",
-        resource: expect.objectContaining({ id: "artifact-1" }),
-      }),
-    ]);
-  });
   test("retains a mode panel opened by a primary-resource listener", async () => {
     const workbench = createWorkbench();
     const page = { extensionId: "pstdio.test", kind: "page" as const, id: "workspace" };
@@ -91,15 +31,10 @@ describe("workbench core page-owned panel transitions", () => {
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: "workspace",
-        },
-        cardinality: "one",
+        id: "workspace",
       },
-      slots: [],
     });
     workbench.modePlacements.registerPlacement({
       id: "test.session",

@@ -21,7 +21,6 @@ import {
 } from "./page-location-normalization";
 import { setPageLocationPreparation } from "./page-location-preparation";
 import {
-  createMainViewSelector,
   createPageLocationPreparer,
   createPageLocationPublisher,
   createPageLocationReplayer,
@@ -38,7 +37,6 @@ import type {
 import { clearMissingPage, createUnavailablePagePublisher, replayUnavailablePage } from "./page-location-unavailable";
 import { createPageNavigationMemory } from "./page-navigation-memory";
 import { connectPageOwnerRemoval } from "./page-owner-removal";
-import { createPagePlacementCloser } from "./page-placement-closer";
 import { createPageResourceRemover } from "./page-resource-remover";
 import { createPageUrlResolver } from "./page-url-resolver";
 
@@ -130,7 +128,7 @@ export const createWorkbenchPageLocationController = <Value>(
     history: "push" | "replace" | "none",
     action: string,
   ) =>
-    publish(projectId, prepareState.open(projectId, resolved, action), history, action, () =>
+    publish(projectId, prepareState(projectId, resolved, action), history, action, () =>
       memory.consume(resolved.consumeRemembered),
     );
 
@@ -210,15 +208,6 @@ export const createWorkbenchPageLocationController = <Value>(
     fail,
   });
 
-  const closeActivePlacement = createPagePlacementCloser({
-    commit,
-    fail,
-    getCurrent: () => input.registry.store.getState(),
-    getPageRef: (pageId) => input.registry.getPage(pageId)?.ref,
-    normalizeStored,
-    resolveClosePlacement: internals.resolveClosePlacement,
-  });
-
   const controller = createPageLocationControllerActions({
     input,
     historyStore: history.store,
@@ -241,14 +230,12 @@ export const createWorkbenchPageLocationController = <Value>(
     replay: (projectId, resolved) =>
       createPageLocationReplayer({
         registry: input.registry,
-        prepare: prepareState.open,
+        prepare: prepareState,
         publish,
         consumeRemembered: memory.consume,
       })(projectId, restoreResolved(resolved, projectId)),
-    replaceParams: createPageParamsUpdater({ registry: input.registry, prepare: prepareState.open, publish }),
-    select: createMainViewSelector({ prepare: prepareState.select, publish }),
+    replaceParams: createPageParamsUpdater({ registry: input.registry, prepare: prepareState, publish }),
     fail,
-    closePlacement: closeActivePlacement,
     removeResource: createPageResourceRemover({
       getState: input.registry.store.getState,
       resources,

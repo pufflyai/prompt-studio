@@ -1,6 +1,7 @@
-import type { PageLocation, PageOpenIntent, PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { PageLocation, PageOpenIntent, ResourceRef } from "@pstdio/sdk/extensions";
 import type { Disposable } from "../../shared/disposable";
 import type { PanelLocation, WorkbenchRegion, WorkbenchWidgetPlacement } from "../layout/layout-types";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { PlacementDestination, ResolvedOwnedPlacement } from "../layout/placement-reconciliation";
 import {
   type OwnedPlacementState,

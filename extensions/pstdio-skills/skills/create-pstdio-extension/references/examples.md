@@ -2,33 +2,32 @@
 
 Use these TypeScript and TSX files as the source for authoring snippets. They are compiled by the skills package's typecheck and shipped with this skill. All use public SDK imports. Copy each example with its local imports; the resource reviewer is a folder, not a single-file snippet.
 
-- [Resource reviewer](examples/resource-reviewer/extension.ts) combines a searchable catalog, native tree, custom preview, attached native inspector, and event-driven refresh. Start here for a review or editing tool.
+- [Resource reviewer](examples/resource-reviewer/extension.ts) combines a searchable catalog, a tree, a custom preview, an inspector panel, and event-driven refresh. Start here for a review or editing tool.
 - [Commands and resource actions](examples/commands.ts) shows typed parameters and commands independent of rendering.
-- [Scribble documents](examples/scribble.tsx) shows an editable native file view, note bodies stored as files in an artifact mount, routed resources, pinned tabs, and a navigation tree.
-- [Zipline inspector](examples/zipline.tsx) shows a native board, the layout of its cards, and a Side resource binding.
-- [Pigeon reader](examples/pigeon.tsx) shows a table, explicit row activation, and a resource-bound reader.
+- [Scribble documents](examples/scribble.tsx) shows a list of notes, a page with an editor for each note, and note bodies stored as files in an artifact mount.
+- [Zipline inspector](examples/zipline.tsx) shows a board, the layout of its cards, and the details of a card in a panel beside it.
+- [Pigeon reader](examples/pigeon.tsx) shows a table, explicit row activation, and a reader in a panel beside the table.
+- [Panel view](examples/panel-view.tsx) shows notes that open in Side and stay there across pages, with live buttons that switch between them.
 
-These are the existing instruction examples updated to the current contracts. The full Extension Lab package supplies complete applications, state commands, webviews, custom modes, and themes. Copy that whole directory when trying its examples; its modules import shared files.
+The full Extension Lab package supplies complete applications, state commands, webviews, custom modes, and themes. Copy that whole directory when trying its examples; its modules import shared files.
 
-These single-file examples declare native views with `defineComponentView` and arrange their parts with `composeView`. Use each part exactly once. The layout is read once, when the extension loads, so keep hooks and event handlers out of it. Webviews use `defineReactView`. For controls and attached panels inside a view, wrap it with `renderView` and place `Action`, `Live`, or `Panel` beside the body. [Commands and resource actions](examples/commands.ts) shows the command side. The [panel view](examples/panel-view.tsx) shows `Live`, and the resource reviewer's [content](examples/resource-reviewer/content.tsx) shows `Panel`. `defineView` still works and keeps the default layout.
+These examples define composed views. `render` is read once, when the extension loads, so keep hooks out of it. Leave out the parts of a component unless their order must change; Zipline writes them out to put the title first on its cards. A panel can hold a component of its own, or show another view with `Include`.
 
-The helpers come from `@pstdio/sdk/extensions/components`. Declare `react` 19 as a dependency, set `jsx: "react-jsx"`, and [check the versions](extension-api.md#apis-that-depend-on-the-version) first.
+The components come from `@pstdio/sdk/extensions/components`. Declare `react` 19 as a dependency, set `jsx: "react-jsx"`, and [check the versions](extension-api.md#apis-that-depend-on-the-version) first.
 
-A page declares `resource` independently from `main`. Its extra `slots` and a mode's placements share the same `item` union. Use `main.kind: "panels"` with an `empty` view for peer Main editors. This preserves the routed workspace while files open as panels.
+A page names one `view`. `Panel` in that view holds content that belongs to the page. A placement holds content that stays open across pages; a panel target opens it and preserves the current route. A compound target contains only page and panel steps and commits only after all steps resolve.
 
-`page.panels.inspector` names a generated panel reference. A panel target preserves the current route. `openOn: "page-resource"` opens a matching inspector during page navigation. A compound target contains only page and panel steps and commits only after all steps resolve.
-
-Native views declare `refreshEvents` to reload after matching events. Save through `ctx.storage`, emit the event after persistence completes, and return the saved value. Controls query results contain `params` or typed `groups`, together with `values`.
+Components take `refreshEvents` to reload after matching events. Save through `ctx.storage`, emit the event after persistence completes, and return the saved value. The query of `Controls` returns `params` or typed `groups`, together with `values`.
 
 Omit custom mode chrome to retain host navigation. A view ref replaces that chrome; `false` hides it. Do not create a duplicate sidebar to make navigation items appear.
 
-Provider contract modules export `qualifyRef(owner, ref)` results. Register local definitions in the provider. Import its qualified refs from a consumer; this preserves command types and page-panel ownership across installations.
+Provider contract modules export `qualifyRef(owner, ref)` results. Register local definitions in the provider. Import its qualified refs from a consumer; this preserves command types across installations.
 
-A webview declares `placement.close` and calls `client.placement.close()` to close itself. See the [typed client contracts](client-contracts.md). The host supplies its placement identity and protects fixed panels. Native tabs use the same controller. Single-resource Main views are fixed. Closing the last tab on a page supporting multiple resources follows the page's declared parent.
+A webview declares `placement.close` and calls `client.placement.close()` to close itself. See the [typed client contracts](client-contracts.md). The host supplies its placement identity and protects fixed panels. Native tabs use the same controller. A page in Main cannot close itself.
 
 See [pages](pages.md) for ownership and [validation](validation.md) for the installation loop.
 
-Native [controls.tsx](./examples/controls.tsx) shows typed text and read-only fields, storage, refresh events, and command outcomes. [table-navigation.tsx](./examples/table-navigation.tsx) shows a typed callback that refers to a page defined later. These files compile with the skill package.
+[controls.tsx](./examples/controls.tsx) shows typed text and read-only fields, storage, refresh events, and command outcomes. [table-navigation.tsx](./examples/table-navigation.tsx) shows a typed callback that refers to a page defined later. These files compile with the skill package.
 
 ## Resource reviewer
 
@@ -37,9 +36,10 @@ Copy the complete `examples/resource-reviewer` folder into an extension package.
 | File | Responsibility |
 | --- | --- |
 | [catalog.ts](examples/resource-reviewer/catalog.ts) | Synthetic items, defaults, and a typed change-event reference |
-| [extension.ts](examples/resource-reviewer/extension.ts) | Resource page, tree, palette provider, navigation, and [inline panels](examples/resource-reviewer/content.tsx) |
+| [extension.ts](examples/resource-reviewer/extension.ts) | Pages, palette provider, and navigation |
+| [content.tsx](examples/resource-reviewer/content.tsx) | The views: the item tree, the preview, and both panels around it |
 | [commands.ts](examples/resource-reviewer/commands.ts) | Read and save settings by resource ID; emit after saving |
-| [inspector.ts](examples/resource-reviewer/inspector.ts) | Native grouped controls, information, and explicit Apply |
+| [inspector.tsx](examples/resource-reviewer/inspector.tsx) | Grouped controls, information, and explicit Apply |
 | [style-types.ts](examples/resource-reviewer/style-types.ts) | TypeScript declaration for the shared CSS import |
 | [preview-entry.tsx](examples/resource-reviewer/preview-entry.tsx) | Shared UI styles, theme provider, mount, and disposal |
 | [preview.tsx](examples/resource-reviewer/preview.tsx) | Scrollable preview with a fixed local toolbar and resource rebinding |

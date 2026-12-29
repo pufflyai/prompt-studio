@@ -30,13 +30,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
     return saved;
   };
   const openTab = (id: string, term?: string) =>
-    client.navigation.open({
-      kind: "compound",
-      targets: [
-        { ...bookTarget, params: { term: term ?? "" } },
-        { kind: "panel", panel: { kind: "page-slot", page: bookTarget.page, id } },
-      ],
-    });
+    client.navigation.open({ ...bookTarget, params: { term: term ?? "" }, tab: id });
   return (
     <DecisionBoard
       chapter={chapter}

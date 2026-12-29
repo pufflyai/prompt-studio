@@ -40,15 +40,15 @@ const WindowControlsOverlayStory = () => {
       ref: page,
       path: "project",
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "project" }, cardinality: "one" },
-      // Main fullscreen is available only when there is another panel to cover.
-      slots: [
-        {
-          id: "output",
-          region: "secondary",
-          item: { kind: "view", view: { kind: "view", id: "output" }, presence: "open" },
-        },
-      ],
+      view: { kind: "view", id: "project" },
+    });
+    // Main fullscreen is available only when there is another panel to cover.
+    workbench.modePlacements.registerPlacement({
+      id: "output",
+      ref: { kind: "placement", extensionId: "preview", id: "output" },
+      modeId: "project",
+      region: "secondary",
+      item: { kind: "view", view: { kind: "view", id: "output" }, presence: "open" },
     });
     selectDashboardProject(workbench, { id: "project", name: "Project" });
     workbench.pageLocations.switchProject("project");
