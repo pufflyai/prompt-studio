@@ -87,7 +87,7 @@ export function liveStateSocket(options: ClientOptions, project: string, token: 
   return {
     ready: ready.promise,
     close,
-    async state(value: ResourceLiveValue | null): Promise<ResourceLiveResult> {
+    async state(value: ResourceLiveValue | null) {
       if (!opened || closed) return "unavailable";
       const parsed = resourceLiveMessageSchema.safeParse({ kind: "state", value });
       if (!parsed.success || parsed.data.kind !== "state") return "invalid";

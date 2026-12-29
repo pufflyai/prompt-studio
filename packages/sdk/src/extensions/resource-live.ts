@@ -1,9 +1,4 @@
-import type {
-  ResourceLiveMessage,
-  ResourceLiveResult,
-  ResourceLiveUpdate,
-  ResourceLiveValue,
-} from "pst-api-contracts/extension-kernel";
+import type { ResourceLiveMessage, ResourceLiveUpdate, ResourceLiveValue } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 
 /** Opt in to presence on the current resource. Close on unmount or when switching to private mode. */
@@ -25,7 +20,7 @@ export const openResourceLive = <
   void ready.then((result) => {
     if (!closed && result !== "sent") input.onUpdate({ kind: "unavailable" });
   });
-  const send = async (message: ResourceLiveMessage): Promise<ResourceLiveResult> => {
+  const send = async (message: ResourceLiveMessage) => {
     if (closed || (await ready) !== "sent" || closed) return "unavailable";
     return host.call("resources.live", { operation: "send", id, message }).catch(unavailable);
   };
