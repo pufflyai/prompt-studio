@@ -48,7 +48,7 @@ Create `package.json` in `~/reading-list`.
     "lint": "bun check"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.54.0-preview.sha-3462cf4e011e8ea7743a82a58985d7c26cb6fffe",
+    "@pstdio/sdk": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
     "react": "19.2.4"
   },
   "devDependencies": {

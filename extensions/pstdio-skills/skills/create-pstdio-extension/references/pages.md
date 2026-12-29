@@ -43,6 +43,7 @@ const reviewPage = definePage({
 Space above the content is scarce. One row holds the tabs, saved views, search, filters, `Live` buttons and actions of a view. The host builds it.
 
 - Write actions beside the main component, or in the `Tab` they belong to. Do not write a header or a toolbar for one or two buttons.
+- Give an action a button only when people use it often on this view. Otherwise set `placement="menu"`, so that it is only in the menu of the page or tab.
 - Do not repeat the page title in the content.
 - Write the parts of a component, such as `Kanban.Toolbar`, only when their order must differ from the default.
 - In a webview, put its own controls in one compact bar with `xs` buttons.
