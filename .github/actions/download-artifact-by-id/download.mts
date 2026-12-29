@@ -7,6 +7,7 @@ import { attempts, pause, readBody, request, type TransferOptions, TransientTran
 
 export interface DownloadOptions extends TransferOptions {
   artifactIds: string;
+  expectedDigest?: string;
   runId: string;
   runAttempt?: string;
   currentRunId?: string;
@@ -150,6 +151,21 @@ const downloadArtifact = async (options: DownloadOptions, id: string, headers: R
   }
 };
 
+const verifyDigest = (options: DownloadOptions, id: string, artifact: Awaited<ReturnType<typeof downloadArtifact>>) => {
+  const { name, digest, zip, sameRunRerun } = artifact;
+  if (sameRunRerun && !digest) throw new Error(`REST does not provide a digest for rerun artifact ${id}`);
+  if (!digest && options.expectedDigest === undefined) return;
+  const actual = `sha256:${createHash("sha256").update(zip).digest("hex")}`;
+  if (options.expectedDigest !== undefined && options.expectedDigest !== actual)
+    throw new Error(`Artifact ${id} (${name}) does not match the frozen candidate digest`);
+  if (!digest || digest === actual) return;
+  if (sameRunRerun || options.expectedDigest !== undefined)
+    throw new Error(`Artifact ${id} (${name}) digest validation failed`);
+  (options.log ?? console.log)(
+    `::warning::Artifact '${name}' digest validation failed. Please verify the integrity of the artifact.`,
+  );
+};
+
 export const downloadArtifacts = async (options: DownloadOptions) => {
   const log = options.log ?? console.log;
   const headers = {
@@ -160,13 +176,13 @@ export const downloadArtifacts = async (options: DownloadOptions) => {
   };
   const destination = resolve(options.path);
   const downloaded: Array<{ id: string; name: string; path: string; files: number }> = [];
-  for (const id of parseArtifactIds(options.artifactIds)) {
-    const { name, digest, runId, zip, sameRunRerun } = await downloadArtifact(options, id, headers);
-    if (sameRunRerun && !digest) throw new Error(`REST does not provide a digest for rerun artifact ${id}`);
-    if (digest && digest !== `sha256:${createHash("sha256").update(zip).digest("hex")}`) {
-      if (sameRunRerun) throw new Error(`Artifact ${id} (${name}) digest validation failed`);
-      log(`::warning::Artifact '${name}' digest validation failed. Please verify the integrity of the artifact.`);
-    }
+  const ids = parseArtifactIds(options.artifactIds);
+  if (options.expectedDigest !== undefined && ids.length !== 1)
+    throw new Error("An expected digest requires exactly one artifact ID");
+  for (const id of ids) {
+    const artifact = await downloadArtifact(options, id, headers);
+    verifyDigest(options, id, artifact);
+    const { name, runId, zip } = artifact;
     const target = options.mergeMultiple ? destination : join(destination, name);
     const files = extractZip(zip, target);
     log(`Downloaded ${name} (ID ${id}, run ${runId}, ${files} files) to ${target}`);

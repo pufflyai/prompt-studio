@@ -6,6 +6,7 @@ const input = (name: string) => process.env[`INPUT_${name.toUpperCase()}`]?.trim
 try {
   await downloadArtifacts({
     artifactIds: input("artifact-ids"),
+    expectedDigest: input("expected-digest") || undefined,
     runId: input("run-id"),
     runAttempt: process.env.GITHUB_RUN_ATTEMPT,
     currentRunId: process.env.GITHUB_RUN_ID,

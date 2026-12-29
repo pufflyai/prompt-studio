@@ -9,7 +9,7 @@ export function activityExcerpt(text: string, limit = 4096) {
 
 type Messages = Awaited<ReturnType<ExtensionContextBase["sessions"]["getConversation"]>>["messages"];
 
-export function openingOf(messages: Messages, final?: string) {
+export function openingOf(messages: Messages, final?: string, limit?: number) {
   for (const message of messages) {
     if (message.role === "tool") return;
     if (message.role !== "assistant") continue;
@@ -19,7 +19,7 @@ export function openingOf(messages: Messages, final?: string) {
     if (text === final?.trim() || text === "NO_SLACK_REPLY") return;
     return {
       id: message.id,
-      ...activityExcerpt(text),
+      ...activityExcerpt(text, limit),
       ...(message.createdAt == null ? {} : { createdAt: message.createdAt }),
     };
   }

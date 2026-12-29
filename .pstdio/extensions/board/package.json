@@ -20,8 +20,8 @@
   "dependencies": {
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "^11.0.0",
-    "@pstdio/sdk": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
-    "@pstdio/ui": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
+    "@pstdio/sdk": "0.54.0-preview.sha-f1a9fc30b0d78d526cf3df0d848bdd4b06c00c2f",
+    "@pstdio/ui": "0.54.0-preview.sha-f1a9fc30b0d78d526cf3df0d848bdd4b06c00c2f",
     "@tanstack/react-query": "^5.90.21",
     "react": "19.2.4",
     "react-dom": "19.2.4",

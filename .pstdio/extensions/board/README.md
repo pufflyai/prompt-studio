@@ -1,6 +1,6 @@
 # Board
 
-Board is a repository-only prototype for trying the live APIs. It needs published SDK and UI versions with live resources and shared board controls before the prototype can run from a clean install. Keep it out of PSX until it is complete and approved for release.
+Board is a repository-only prototype for trying the live APIs. It uses the SDK and UI previews pinned in its package manifest. Keep it out of PSX until it is complete and approved for release.
 
 Choose **Board** in the project sidebar or run `pst pstdio.board open`. Each project has one shared board. The starting rectangle is editable. Open **Shapes** to search and add a shape, or insert a note, text or arrow from the toolbar. Double-click an item to edit its text. Press Enter to save, Shift+Enter for another line or Escape to cancel. Drag a corner to resize. Use the selection toolbar for color, duplicate and delete. Choose **Pan** to move the viewport over shapes.
 

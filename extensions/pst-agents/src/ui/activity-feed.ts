@@ -27,21 +27,33 @@ export function activityFeed(items: ActivityTurn[], linked: PlannerChange[] = []
 
 export type ThreadRow = { item: ActivityTurn; part: string; post?: RunMessage };
 
-export function threadRows(turns: ActivityTurn[], expansion?: boolean, focus?: ActivitySource) {
+export const rowKey = ({ item, part }: ThreadRow) => JSON.stringify([item.id, part]);
+
+/** A one-time wake can finish before its reply is saved with the run. Its row reads the reply from the session. */
+const hasUnsavedReply = (item: ActivityTurn) => item.isScheduled && item.status === "completed" && item.canOpen;
+
+/** Rows in `opened` were expanded by the reader and never collapse with the rest of the thread. */
+export function threadRows(
+  turns: ActivityTurn[],
+  expansion?: boolean,
+  focus?: ActivitySource,
+  opened?: ReadonlySet<string>,
+) {
   const rows: ThreadRow[] = [];
   for (const item of turns) {
     if (!item.isAutomated) rows.push({ item, part: "prompt" });
     if (item.opening) rows.push({ item, part: "opening", post: item.opening });
     for (const post of item.posts ?? []) rows.push({ item, part: `post-${post.id}`, post });
-    if (item.answer) rows.push({ item, part: "answer" });
+    if (item.answer || hasUnsavedReply(item)) rows.push({ item, part: "answer" });
     if (!item.answer || item.status !== "completed") rows.push({ item, part: "status" });
   }
   const messages = rows.filter((row) => row.part !== "status");
   if (messages.length <= 6) return { rows, expanded: false, additionalCount: 0 };
+  const inner = messages.slice(2, -2);
   // A message that was not sent waits for the reader, so it never collapses.
-  const middle = messages.slice(2, -2).filter((row) => !row.item.unsent);
+  const middle = inner.filter((row) => !row.item.unsent && !opened?.has(rowKey(row)));
   // Restoring a link reveals its message until the person explicitly collapses the thread.
-  const expanded = expansion ?? middle.some((row) => row.item.id === focus?.id && row.part === focus.part);
+  const expanded = expansion ?? inner.some((row) => row.item.id === focus?.id && row.part === focus.part);
   if (expanded) return { rows, expanded, additionalCount: middle.length };
   const hidden = new Set(middle);
   const visible = rows.flatMap((row) => {
