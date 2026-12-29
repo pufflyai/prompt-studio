@@ -78,7 +78,9 @@ const resolveTabs = (
   const regionState = layoutState.layout.regions[region];
   const pageContent =
     region === "main" &&
-    (pageState.activePageId ? isSingleViewPage(pageState.pages[pageState.activePageId]) : !!pageState.activeModeId);
+    (pageState.activePageId
+      ? isSingleViewPage(pageState.pages[pageState.activePageId])
+      : !!pageState.activeModeId && !regionState.widgets.length);
   const subPanelPlacements = regionState.widgets.filter(
     (placement) =>
       placement.role === "sub-panel" &&

@@ -426,6 +426,7 @@
   "extensionControls": "擴充功能控制項",
   "openExtensions": "開啟擴充功能",
   "openInNewWindow": "在新視窗中開啟",
+  "switchProject": "切換專案",
   "projectSettings": "專案設定",
   "openProjectSettings": "開啟專案設定"
 }

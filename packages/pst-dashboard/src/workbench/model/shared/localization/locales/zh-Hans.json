@@ -426,6 +426,7 @@
   "extensionControls": "扩展控件",
   "openExtensions": "打开扩展",
   "openInNewWindow": "在新窗口中打开",
+  "switchProject": "切换项目",
   "projectSettings": "项目设置",
   "openProjectSettings": "打开项目设置"
 }

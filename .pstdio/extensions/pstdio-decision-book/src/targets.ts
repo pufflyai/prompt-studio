@@ -7,6 +7,11 @@ export const bookTarget = {
   kind: "page" as const,
   page: { kind: "page" as const, id: "book", extensionId: "pstdio.decision-book" },
 };
+export const bookSectionTarget = (tab: "glossary" | "pending", term = "") => ({
+  ...bookTarget,
+  tab,
+  params: { term },
+});
 export const resourceTarget = (type: BookResourceType, id: string, label: string, projectId: string) => ({
   kind: "page" as const,
   page: { kind: "page" as const, id: type, extensionId: "pstdio.decision-book" },

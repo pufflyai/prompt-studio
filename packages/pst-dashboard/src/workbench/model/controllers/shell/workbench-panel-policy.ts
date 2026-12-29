@@ -18,6 +18,7 @@ export const workbenchPanelPolicy = (
   const settings = core.layout.getRegionSettings(region, modeId);
   // Deprecated extension API: alwaysShowTabs false keeps hiding a tabbed Main header until its batched removal.
   const legacyHiddenTabs = settings?.showHeader === undefined && settings?.alwaysShowTabs === false;
+  const panel = getWorkbenchPanelLayout(core, modeId, proposed).regions[region];
   const policy = resolvePanelPolicy({
     region,
     mode,
@@ -26,11 +27,11 @@ export const workbenchPanelPolicy = (
       page && page.modeId === modeId
         ? page.regionSettings?.[region as "main" | "side" | "secondary"]?.showHeader
         : undefined,
-    state: getWorkbenchPanelLayout(core, modeId, proposed).regions[region],
+    state: panel,
     legacyFloatable: core.sidePanel.canFloat(),
   });
   // Moving away the last page leaves Main available for page navigation only.
-  const vacant = region === "main" && !page && !!modeId && state.activeModeId === modeId;
+  const vacant = region === "main" && !page && !!modeId && state.activeModeId === modeId && !panel.widgets.length;
   const acceptsTabs =
     !vacant &&
     policy.acceptsTabs &&

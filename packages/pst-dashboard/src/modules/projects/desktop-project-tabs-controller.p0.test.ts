@@ -115,6 +115,21 @@ test("selecting a project inside a workbench shows that project's tab and leaves
   expect(first.activation.isActive()).toBe(false);
 });
 
+test("a failed project picker can return to a live project", () => {
+  const { tabs } = setup({
+    openIds: ["first"],
+    selected: "first",
+    beforeCreate(id) {
+      if (!id) throw new Error("picker unavailable");
+    },
+  });
+  const first = tabs.getActiveWorkbench();
+  tabs.clear();
+  expect(tabs.getActiveWorkbench()).toBeUndefined();
+  tabs.select(tabs.recoveryProjectId()!);
+  expect(tabs.getActiveWorkbench()).toBe(first);
+});
+
 test("a workbench that fails during creation can be retried while the other project stays loaded", () => {
   let fail = true;
   const failure = new Error("could not create second workbench");

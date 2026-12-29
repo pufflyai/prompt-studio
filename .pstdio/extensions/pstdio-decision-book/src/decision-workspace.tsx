@@ -5,7 +5,7 @@ import { DecisionBoard } from "./decision-board";
 import { decisionKind, decisionLabel } from "./decision-list";
 import type { Decision, DecisionView } from "./decisions";
 import type { BookData } from "./read";
-import { bookTarget, openTarget, resourceTarget } from "./targets";
+import { bookSectionTarget, openTarget, resourceTarget } from "./targets";
 import type { useAuthoring } from "./use-authoring";
 
 interface Props {
@@ -29,14 +29,6 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
     state.cacheDecision(saved);
     return saved;
   };
-  const openTab = (id: string, term?: string) =>
-    client.navigation.open({
-      kind: "compound",
-      targets: [
-        { ...bookTarget, params: { term: term ?? "" } },
-        { kind: "panel", panel: { kind: "page-slot", page: bookTarget.page, id } },
-      ],
-    });
   return (
     <DecisionBoard
       chapter={chapter}
@@ -45,7 +37,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
       revisit={revisit}
       glossary={(term) =>
         state.run(async () => {
-          await openTab("glossary", term);
+          await client.navigation.open(bookSectionTarget("glossary", term));
           await state.closeDialog();
         })
       }
@@ -85,7 +77,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
             const { resource, page } = resourceTarget(kind, row.id, label, projectId);
             await client.navigation.open({ kind: "viewer", operation: "replace", from: state.source, resource, page });
           }
-          if (reviewAmendment) await openTab("pending");
+          if (reviewAmendment) await client.navigation.open(bookSectionTarget("pending"));
         })
       }
       items={data.decisions}
@@ -105,7 +97,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
             bookDigest: data.bookDigest,
             alternative: change.type === "discard-alternative",
           });
-          await openTab("pending");
+          await client.navigation.open(bookSectionTarget("pending"));
           await state.closeDialog();
         });
       }}

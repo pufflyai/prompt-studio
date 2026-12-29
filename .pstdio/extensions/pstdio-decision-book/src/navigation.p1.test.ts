@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { bookFixture } from "./model.fixture";
-import { ruleSelectionTarget, ruleTarget } from "./targets";
+import { bookSectionTarget, ruleSelectionTarget, ruleTarget } from "./targets";
 
 test("rule navigation retains book and chapter breadcrumbs for each selected rule", () => {
   const chapter = { id: 16, title: "Planner", group: "Extensions" as const };
@@ -52,4 +52,14 @@ test("the book moves as one page with five sections and shared actions", async (
   };
   const items = await actions.query(ctx as never, {} as never);
   expect(JSON.stringify(items)).toContain("--workspace-id book-workspace");
+});
+
+test("glossary links and staged changes open the corresponding book section", () => {
+  expect(bookSectionTarget("glossary", "panel")).toMatchObject({
+    kind: "page",
+    page: { id: "book" },
+    tab: "glossary",
+    params: { term: "panel" },
+  });
+  expect(bookSectionTarget("pending")).toMatchObject({ kind: "page", page: { id: "book" }, tab: "pending" });
 });

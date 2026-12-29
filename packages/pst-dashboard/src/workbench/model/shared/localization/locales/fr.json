@@ -426,6 +426,7 @@
   "extensionControls": "Commandes des extensions",
   "openExtensions": "Ouvrir les extensions",
   "openInNewWindow": "Ouvrir dans une nouvelle fenêtre",
+  "switchProject": "Changer de projet",
   "projectSettings": "Paramètres du projet",
   "openProjectSettings": "Ouvrir les paramètres du projet"
 }

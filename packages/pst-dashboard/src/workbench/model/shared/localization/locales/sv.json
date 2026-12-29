@@ -426,6 +426,7 @@
   "extensionControls": "Kontroller för tillägg",
   "openExtensions": "Öppna tillägg",
   "openInNewWindow": "Öppna i nytt fönster",
+  "switchProject": "Byt projekt",
   "projectSettings": "Projektinställningar",
   "openProjectSettings": "Öppna projektinställningar"
 }

@@ -426,6 +426,7 @@
   "extensionControls": "확장 기능 컨트롤",
   "openExtensions": "확장 기능 열기",
   "openInNewWindow": "새 창에서 열기",
+  "switchProject": "프로젝트 전환",
   "projectSettings": "프로젝트 설정",
   "openProjectSettings": "프로젝트 설정 열기"
 }
