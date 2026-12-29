@@ -6,7 +6,7 @@ import { type DbOpenPhase, openLockedDatabase } from "../connection.pglite";
 import { engineFile, engineIdentity, flushDirectory } from "../pglite-home-recovery";
 import { renamePgliteHome as move } from "../rename-pglite-home";
 
-import { digest } from "./backup";
+import { digest, verifyCleanControl } from "./backup";
 import { exportUnmarked, retiredDirectory } from "./retire-unmarked";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
@@ -38,6 +38,41 @@ async function checkLegacy(path: string) {
     ![engineIdentity.baseline, "0.46"].includes(id.baseline)
   )
     throw Error("Unrecognized database release");
+}
+
+// A power cut can persist PGlite's PID directory entry without its contents.
+// Under the home lock, quarantine only a zero-byte artifact from an earlier
+// conversion whose original control file still matches a clean shutdown.
+async function prepareConversion(path: string, work: string) {
+  const pid = join(path, "postmaster.pid");
+  const marker = "source-control.sha256";
+  const hash = await digest(join(path, "global", "pg_control"));
+  if (stat(pid)?.size === 0) {
+    requirePrivateFile(pid);
+    await verifyCleanControl(path);
+    const parent = dirname(path);
+    for (const name of await readdir(parent)) {
+      if (!name.startsWith(`${basename(path)}.converting-`)) continue;
+      const prior = join(parent, name);
+      const proof = join(prior, marker);
+      if (!stat(prior)?.isDirectory() || stat(join(prior, "postmaster.pid"))) continue;
+      const entry = stat(proof);
+      if (!entry?.isFile() || entry.nlink !== 1 || entry.size !== hash.length) continue;
+      if ((await readFile(proof, "utf8")) !== hash) continue;
+      await move(pid, join(prior, "postmaster.pid"));
+      await flushDirectory(prior);
+      await flushDirectory(path);
+      break;
+    }
+    if (stat(pid))
+      throw Error("Cannot verify interrupted PGlite conversion. Preserve the home and restore a closed backup.");
+  }
+  const proof = join(work, marker);
+  await Bun.write(proof, hash);
+  await syncFile(proof);
+  await flushDirectory(work);
+  await flushDirectory(dirname(path));
+  return proof;
 }
 
 type UpgradeOptions = { storageRoot?: string; onPhase?: (phase: DbOpenPhase) => void };
@@ -122,7 +157,11 @@ export async function upgradeInstalled(path: string, options: UpgradeOptions) {
     if (!stat(join(path, engineFile))) {
       options.onPhase?.("database_retiring");
       retired = await exportUnmarked(path, file);
-    } else await convert(path, file, options);
+    } else {
+      const proof = await prepareConversion(path, work);
+      await convert(path, file, options);
+      await rm(proof);
+    }
     await syncFile(file);
     const record = join(work, "receipt.json");
     await Bun.write(record, JSON.stringify({ format: 1, name: basename(path), retired, sha256: await digest(file) }));

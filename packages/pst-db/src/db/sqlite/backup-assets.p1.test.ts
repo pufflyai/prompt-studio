@@ -1,12 +1,13 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { encodeOrderedJson } from "../../services/extension-storage/ordered-sql";
 import { createRecoveryFiles, prepareRecoveryBytes } from "../../services/extension-storage/recovery-files";
+import { digest, inventory } from "./backup";
 import { initialize } from "./schema";
 import { verifyReferences } from "./verify-references";
 
@@ -58,6 +59,35 @@ test.each([
     );
   } finally {
     db.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("released webview assets can share bytes only within their backed-up revision", async () => {
+  const root = await mkdtemp(join(tmpdir(), "released-asset-"));
+  try {
+    const source = join(root, "home");
+    const stage = join(root, "stage");
+    const revision = join("cache", "extension-revisions", "revisions", "4a7accc141c34ee0");
+    const published = join(revision, "webviews", "0");
+    const view = join(published, "style.css");
+    await mkdir(join(source, revision, "assets"), { recursive: true });
+    await mkdir(join(source, published), { recursive: true });
+    await mkdir(stage);
+    await writeFile(join(source, view), "published");
+    const asset = join(revision, "assets", await digest(join(source, view)));
+    await link(join(source, view), join(source, asset));
+    await link(join(source, view), join(source, published, "shared.css"));
+    const before = await inventory(source, stage);
+    expect(await inventory(stage)).toEqual(before);
+    await writeFile(join(stage, asset), "trial only");
+    expect(await readFile(join(source, view), "utf8")).toBe("published");
+    await link(join(source, view), join(root, "external"));
+    await rejects(inventory(source), /outside/);
+    await rm(join(root, "external"));
+    await link(join(source, view), join(source, "unrelated"));
+    await rejects(inventory(source), /unsupported hard links/);
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });

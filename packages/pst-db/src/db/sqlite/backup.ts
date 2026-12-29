@@ -5,7 +5,6 @@ import { copyFile, link, lstat, mkdir, open, readdir, realpath } from "node:fs/p
 import { join, resolve, sep } from "node:path";
 import { flushDirectory } from "../pglite-home-recovery";
 
-const control = join("pstdio.db", "global", "pg_control");
 const database = "pstdio.db";
 export async function assertClosed(root: string, direction: "upgrade" | "rollback") {
   if ((await realpath(root)) !== resolve(root)) throw Error("Expected a physical backup directory");
@@ -25,11 +24,11 @@ export async function assertClosed(root: string, direction: "upgrade" | "rollbac
   }
   if (!stat.isDirectory() || (await readdir(file)).includes("postmaster.pid"))
     throw Error("Expected a closed PGlite backup");
-  await verifyControl(root);
+  await verifyCleanControl(file);
 }
 
-async function verifyControl(root: string) {
-  const path = join(root, control);
+export async function verifyCleanControl(databasePath: string) {
+  const path = join(databasePath, "global", "pg_control");
   if ((await realpath(path)) !== path || !(await lstat(path)).isFile()) throw Error("Unsafe control file");
   const handle = await open(path, "r");
   try {
@@ -60,8 +59,8 @@ export async function inventory(root: string, copy?: string) {
   async function visitFile(id: string, file: string, stat: import("node:fs").Stats) {
     if (!stat.isFile()) throw Error("Backup contains links or special files");
     const original = attachmentSource(id);
-    if (stat.nlink !== 1) trackAttachmentLink(linked, id, original, stat);
     const hash = await digest(file);
+    if (stat.nlink !== 1) trackBackupLink(linked, id, original, stat, hash);
     entries.set(id, hash);
     if (original && entries.get(original) !== hash) throw Error("Readable attachment does not match stored bytes");
     if (copy) await copyEntry(copy, id, file, hash, original);
@@ -86,7 +85,7 @@ export async function inventory(root: string, copy?: string) {
     if (copy) await flushDirectory(join(copy, relative));
   }
   await visit("");
-  if ([...linked.values()].some((count) => count !== 0)) throw Error("Attachment has links outside its backup");
+  if ([...linked.values()].some((count) => count !== 0)) throw Error("File has links outside its backup group");
   return entries;
 }
 
@@ -137,18 +136,32 @@ function attachmentSource(id: string) {
   return join(storage, files, project, canonical);
 }
 
-function trackAttachmentLink(
+// Published bundles hard-link each webview resource to its content-addressed asset.
+// Copy these as regular files, just as bundle extraction does without hard-link support.
+function releaseAsset(id: string, hash: string) {
+  const [cache, revisions, directory, revision, kind, file, ...rest] = id.split(sep);
+  if (cache !== "cache" || revisions !== "extension-revisions" || directory !== "revisions" || !revision) return;
+  if (kind === "assets" && file === hash && rest.length === 0) return id;
+  if (kind === "webviews" && file && rest.length) return join(cache, revisions, directory, revision, "assets", hash);
+}
+
+function trackBackupLink(
   linked: Map<string, number>,
   id: string,
   original: string | undefined,
   stat: { dev: number; ino: number; nlink: number },
+  hash: string,
 ) {
-  const canonical = original ?? id;
+  const asset = releaseAsset(id, hash);
+  const canonical = asset ?? original ?? id;
   const parts = canonical.split(sep);
-  if (parts.length !== 4 || parts[0] !== "storage" || parts[1] !== "files")
+  if (!asset && (parts.length !== 4 || parts[0] !== "storage" || parts[1] !== "files"))
     throw Error("Backup contains unsupported hard links");
   const key = JSON.stringify([canonical, stat.dev, stat.ino]);
-  linked.set(key, (linked.get(key) ?? stat.nlink) - 1);
+  // Sorted traversal visits the canonical asset or upload before its aliases.
+  const remaining = id === canonical ? stat.nlink : linked.get(key);
+  if (!remaining) throw Error("Backup contains unsupported hard links");
+  linked.set(key, remaining - 1);
 }
 
 async function copyEntry(copy: string, id: string, file: string, hash: string, original?: string) {

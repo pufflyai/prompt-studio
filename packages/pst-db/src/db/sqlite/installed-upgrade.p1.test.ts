@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { acquirePgliteLock } from "../pglite-lock";
+import { digest } from "./backup";
 import { retry, seed } from "./closed-switch.fixture";
 import { createDb } from "./remote";
 
@@ -330,6 +331,38 @@ test("an interrupted 0.45 retirement resumes from its export and verified candid
     expect(JSON.parse(await readFile(join(backup, "export", "tables", "public.projects.jsonl"), "utf8"))).toEqual({
       id: "preserved",
     });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("only an interrupted conversion of this clean home can recover an empty PGlite PID file", async () => {
+  const root = mkdtempSync(join(tmpdir(), "upgrade-power-loss-"));
+  const path = join(root, "pstdio.db");
+  try {
+    await seed(path);
+    const pid = join(path, "postmaster.pid");
+    const work = mkdtempSync(path + ".converting-");
+    const proof = join(work, "source-control.sha256");
+    writeFileSync(pid, "");
+    writeFileSync(proof, "0".repeat(64));
+    await rejects(createDb({ path }), /postmaster|PGlite/);
+    expect(existsSync(pid)).toBe(true);
+    writeFileSync(proof, await digest(join(path, "global", "pg_control")));
+    const release = acquirePgliteLock(path);
+    try {
+      await rejects(createDb({ path }), /in use/);
+      expect(existsSync(pid)).toBe(true);
+    } finally {
+      release();
+    }
+    const recovered = await createDb({ path });
+    try {
+      await retry(recovered.db);
+      expect(statSync(join(work, "postmaster.pid")).size).toBe(0);
+    } finally {
+      await recovered.close();
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
