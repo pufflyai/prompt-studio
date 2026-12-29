@@ -5,6 +5,7 @@ import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "./account-errors";
 import { cloudMembershipUnverified } from "./account-status";
 import { createLocalProjectStore } from "./local-project-store";
+import { ManagerRequestDenied } from "./manager-client";
 import type { createNativeManagerCall } from "./native-manager-call";
 import { type DeviceLogin, type ScopedDeviceLogin, scopedAccountId, signedInIdentity } from "./native-store";
 import { serializeNativeWrite } from "./private-file";
@@ -28,7 +29,10 @@ export const writeProjectMembership = (
     undefined,
     signedInIdentity(login),
     Boolean(login.userId),
-  );
+  ).catch((error) => {
+    if (!remove || !(error instanceof ManagerRequestDenied) || error.status !== 409) throw error;
+    throw new AccountRequestError("This project is still moving to another place. Try again when it is there");
+  });
 };
 
 export const createProjectMembership = (input: {

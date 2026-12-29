@@ -103,6 +103,7 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       return { state: "moved" };
     },
     "DELETE ": (_body, url) => {
+      if (state.refuseMoves) return Response.json({ error: state.refuseMoves }, { status: 400 });
       delete state.places[projectIn(url)];
       return { ok: true };
     },
