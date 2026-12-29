@@ -47,8 +47,6 @@ test.each([
       );
     await rejects(
       verifyReferences(db, path, {
-        upload: () => "",
-        extensionHash: () => "",
         version: (_, owner, sha) => {
           expect(owner.extensionId).toBe("example.records");
           expect(sha).toBe(asset.sha256);
@@ -75,7 +73,7 @@ test("released webview assets can share bytes only within their backed-up revisi
     await mkdir(join(source, published), { recursive: true });
     await mkdir(stage);
     await writeFile(join(source, view), "published");
-    const asset = join(revision, "assets", await digest(join(source, view)));
+    const asset = join(revision, "assets", digest(join(source, view)));
     await link(join(source, view), join(source, asset));
     await link(join(source, view), join(source, published, "shared.css"));
     const before = await inventory(source, stage);
@@ -89,5 +87,20 @@ test("released webview assets can share bytes only within their backed-up revisi
     await rejects(inventory(source), /unsupported hard links/);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("backup digests cover complete files including empty and partial final blocks", async () => {
+  const root = await mkdtemp(join(tmpdir(), "backup-digests-"));
+  const file = join(root, "bytes");
+  try {
+    for (const n of [1_048_579, 0, 1, 262_144]) {
+      const content = Buffer.alloc(n, 0x71);
+      if (n) content[n - 1] = 0x20;
+      await writeFile(file, content);
+      expect(digest(file)).toEqual(new Bun.CryptoHasher("sha256").update(content).digest("hex"));
+    }
+  } finally {
+    await rm(root, { force: true, recursive: true });
   }
 });

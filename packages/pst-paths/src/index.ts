@@ -98,3 +98,5 @@ export { applyRuntimeEnvironment, reservedRuntimeTokens } from "./runtime-enviro
 
 // Short enough for sockaddr_un even with a long home directory.
 export const invocationSocket = (pid: number) => `/tmp/pst-cli-${process.getuid!()}/${pid}.sock`;
+
+export { type AssetBytesOwner, assetBytePaths, projectAssetByteRoot } from "./asset-byte-paths";

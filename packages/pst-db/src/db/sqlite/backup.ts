@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { constants, createReadStream } from "node:fs";
+import { closeSync, constants, openSync, readSync } from "node:fs";
 import { copyFile, link, lstat, mkdir, open, readdir, realpath } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { flushDirectory } from "../pglite-home-recovery";
@@ -46,10 +46,24 @@ export async function verifyCleanControl(databasePath: string) {
   }
 }
 
-export async function digest(file: string) {
+// Conversion runs on the database worker or in the offline CLI. Reuse one
+// bounded read buffer instead of scheduling a stream per referenced version.
+// The buffer never crosses an await or escapes the hash update.
+let buffer: Buffer | undefined;
+export function digest(file: string) {
   const hash = createHash("sha256");
-  for await (const chunk of createReadStream(file)) hash.update(chunk);
-  return hash.digest("hex");
+  buffer ??= Buffer.allocUnsafe(256 * 1024);
+  const block = buffer;
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    for (;;) {
+      const n = readSync(fd, block, 0, block.length, null);
+      if (!n) return hash.digest("hex");
+      hash.update(block.subarray(0, n));
+    }
+  } finally {
+    closeSync(fd);
+  }
 }
 
 // The source stays read-only. Recheck its complete inventory before publication.
@@ -59,7 +73,7 @@ export async function inventory(root: string, copy?: string) {
   async function visitFile(id: string, file: string, stat: import("node:fs").Stats) {
     if (!stat.isFile()) throw Error("Backup contains links or special files");
     const original = attachmentSource(id);
-    const hash = await digest(file);
+    const hash = digest(file);
     if (stat.nlink !== 1) trackBackupLink(linked, id, original, stat, hash);
     entries.set(id, hash);
     if (original && entries.get(original) !== hash) throw Error("Readable attachment does not match stored bytes");
@@ -110,7 +124,7 @@ async function copyVerified(file: string, target: string, hash: string) {
   await copyFile(file, target, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
   const out = await open(target, process.platform === "win32" ? "r+" : "r");
   try {
-    if (hash !== (await digest(target))) throw Error("Backup copy mismatch");
+    if (hash !== digest(target)) throw Error("Backup copy mismatch");
     await out.sync();
   } finally {
     await out.close();

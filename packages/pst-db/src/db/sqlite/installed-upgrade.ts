@@ -2,15 +2,16 @@ import { Database } from "bun:sqlite";
 import { lstatSync } from "node:fs";
 import { mkdtemp, open, readdir, readFile, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { assetBytePaths } from "pst-paths";
 import { type DbOpenPhase, openLockedDatabase } from "../connection.pglite";
 import { engineFile, engineIdentity, flushDirectory } from "../pglite-home-recovery";
 import { renamePgliteHome as move } from "../rename-pglite-home";
 
 import { digest, verifyCleanControl } from "./backup";
-import { migrateReceiptGraphs, verifyReceiptGraphs } from "./receipt-migration";
 import { exportUnmarked, retiredDirectory } from "./retire-unmarked";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
+import { verifyReferences } from "./verify-references";
 
 const stat = (path: string) => lstatSync(path, { throwIfNoEntry: false });
 function requirePrivateFile(path: string) {
@@ -47,7 +48,7 @@ async function checkLegacy(path: string) {
 async function prepareConversion(path: string, work: string) {
   const pid = join(path, "postmaster.pid");
   const marker = "source-control.sha256";
-  const hash = await digest(join(path, "global", "pg_control"));
+  const hash = digest(join(path, "global", "pg_control"));
   if (stat(pid)?.size === 0) {
     requirePrivateFile(pid);
     await verifyCleanControl(path);
@@ -77,6 +78,12 @@ async function prepareConversion(path: string, work: string) {
 }
 
 type UpgradeOptions = { storageRoot?: string; onPhase?: (phase: DbOpenPhase) => void };
+function installedAssets({ storageRoot }: UpgradeOptions) {
+  return {
+    version: (root: string, owner: { workbenchId: string; extensionId: string }, sha: string) =>
+      assetBytePaths(storageRoot ?? root, owner).version(sha),
+  };
+}
 async function convert(path: string, target: string, options: UpgradeOptions) {
   // Use the released admission machinery for older schema journals, files and
   // pending recovery snapshots. The worker keeps the outer lock until SQLite closes.
@@ -92,7 +99,7 @@ async function convert(path: string, target: string, options: UpgradeOptions) {
       db.exec("PRAGMA foreign_keys=ON;PRAGMA synchronous=FULL");
       initialize(db);
       await copySnapshot(source.pglite, db);
-      await migrateReceiptGraphs(db, path);
+      await verifyReferences(db, path, installedAssets(options), "upgrade");
     } finally {
       db.close(true);
     }
@@ -110,10 +117,10 @@ async function syncFile(file: string) {
   }
 }
 
-async function verifyPendingReceipts(candidate: string, path: string) {
+async function verifyPendingFiles(candidate: string, path: string, options: UpgradeOptions) {
   const pending = new Database(candidate, { readonly: true });
   try {
-    await verifyReceiptGraphs(pending, path);
+    await verifyReferences(pending, path, installedAssets(options));
   } finally {
     pending.close(true);
   }
@@ -124,7 +131,7 @@ async function verifyPendingReceipts(candidate: string, path: string) {
 function retainedPath(path: string, archive: string, retired: unknown) {
   return retired === undefined ? join(archive, "pglite") : join(retiredDirectory(path, retired), "database");
 }
-async function recover(path: string, archive: string, candidate: string) {
+async function recover(path: string, archive: string, candidate: string, options: UpgradeOptions) {
   const parent = dirname(path);
 
   const receipt = join(archive, "receipt.json");
@@ -141,10 +148,10 @@ async function recover(path: string, archive: string, candidate: string) {
     if ((await readdir(archive)).some((n) => !["receipt.json", "candidate", "pglite"].includes(n)))
       throw Error("Unexpected migration recovery files");
     if (!stat(path)) {
-      if (!stat(retained)?.isDirectory() || proof.sha256 !== (await digest(candidate)))
+      if (!stat(retained)?.isDirectory() || proof.sha256 !== digest(candidate))
         throw Error("Invalid migration recovery files");
       await checkLegacy(retained);
-      await verifyPendingReceipts(candidate, path);
+      await verifyPendingFiles(candidate, path, options);
       await move(candidate, path);
       await flushDirectory(parent);
       await flushDirectory(archive);
@@ -162,7 +169,7 @@ export async function upgradeInstalled(path: string, options: UpgradeOptions) {
   const archive = path + ".before-sqlite";
   let retired: string | undefined;
   const candidate = join(archive, "candidate");
-  if (await recover(path, archive, candidate)) return;
+  if (await recover(path, archive, candidate, options)) return;
   await checkLegacy(path);
   const work = await mkdtemp(path + ".converting-");
   try {
@@ -177,7 +184,7 @@ export async function upgradeInstalled(path: string, options: UpgradeOptions) {
     }
     await syncFile(file);
     const record = join(work, "receipt.json");
-    await Bun.write(record, JSON.stringify({ format: 1, name: basename(path), retired, sha256: await digest(file) }));
+    await Bun.write(record, JSON.stringify({ format: 1, name: basename(path), retired, sha256: digest(file) }));
     await syncFile(record);
     await flushDirectory(work);
     await move(work, archive);

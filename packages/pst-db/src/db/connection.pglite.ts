@@ -155,7 +155,10 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
     options?.signal?.throwIfAborted();
     const deferCleanup = !!options?.deferCleanup && dbPath !== ":memory:";
     const nodesPath = path.resolve(options?.indexNodesPath ?? `${dbPath}-index-nodes`);
-    const proof = deferCleanup ? await openAdmissionProof(dbPath, nodesPath) : undefined;
+    // A conversion must validate the journal before consuming the optional
+    // startup checkpoint or running any data admission, including reimport.
+    const converting = options?.onLegacyConversionError === "abort";
+    const proof = deferCleanup && !converting ? await openAdmissionProof(dbPath, nodesPath) : undefined;
     pglite = await openPglite(dbPath, pgliteOpts, onImageRestored);
     await pglite.waitReady;
     const releasedJournal = await hasReleasedJournal(pglite);
@@ -164,6 +167,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       const source = pglite;
       let staged = false;
       await withMigrationsFolder(async (folder) => {
+        if (converting) await verifyReleasedJournal(source, folder);
         staged = await stageBatchReimport(source, dbPath, pgliteOpts, folder, options?.signal, options?.storageRoot);
       }, true);
       if (staged) {
@@ -187,7 +191,8 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
     let current = false;
     let finishArtifactProjectionUpgrade: (() => Promise<void>) | undefined;
     await withMigrationsFolder(async (migrationsFolder) => {
-      if (!fs.existsSync(migrationsFolder)) return;
+      if (!converting && !fs.existsSync(migrationsFolder)) return;
+      if (converting && !fresh && !releasedJournal) await verifyReleasedJournal(openedPglite, migrationsFolder);
       const prefix = releasedJournal ? (await verifyReleasedJournal(openedPglite, migrationsFolder)).applied : 0;
       const finishLegacyAdmission = async () => {
         if (

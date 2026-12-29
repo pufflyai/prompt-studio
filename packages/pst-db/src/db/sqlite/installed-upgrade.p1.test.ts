@@ -98,11 +98,11 @@ test("resume a released reimport between publication renames before converting t
   const path = join(root, "pstdio.db");
   const { beginBatchHome, batchBackup, batchWork } = await import("../batch-reimport-home");
   try {
+    // Only the engine directory moves. Document files stay beside the active path.
+    await seed(path);
     const staged = await beginBatchHome(join(realpathSync.native(root), "pstdio.db"));
-    const generated = join(root, "seed");
-    await seed(generated);
     rmSync(staged, { recursive: true });
-    renameSync(generated, staged);
+    renameSync(path, staged);
     mkdirSync(batchBackup(path));
     writeFileSync(join(batchWork(path), "ready"), "ready");
     const connection = await createDb({ path });
@@ -348,7 +348,7 @@ test("only an interrupted conversion of this clean home can recover an empty PGl
     writeFileSync(proof, "0".repeat(64));
     await rejects(createDb({ path }), /postmaster|PGlite/);
     expect(existsSync(pid)).toBe(true);
-    writeFileSync(proof, await digest(join(path, "global", "pg_control")));
+    writeFileSync(proof, digest(join(path, "global", "pg_control")));
     const release = acquirePgliteLock(path);
     try {
       await rejects(createDb({ path }), /in use/);

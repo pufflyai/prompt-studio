@@ -7,7 +7,9 @@ import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/e
 import { createDocumentFiles } from "../../services/extension-storage/document-files";
 import { decodeOrderedJson } from "../../services/extension-storage/ordered-sql";
 import { createRecoveryFiles, decompressRecoveryBytes } from "../../services/extension-storage/recovery-files";
-import { readRetainedRecord } from "../../services/extension-storage/retained-records";
+import { retainedPageKey } from "../../services/extension-storage/retained-page-format";
+import { createRetainedPages } from "../../services/extension-storage/retained-pages";
+import { type RetainedRecord, validateRetainedRecord } from "../../services/extension-storage/retained-records";
 import { attachFiles } from "../attach-files";
 import { digest } from "./backup";
 import { client } from "./driver";
@@ -19,6 +21,7 @@ export type HomeStorage = {
   version(root: string, owner: { workbenchId: string; extensionId: string }, sha256: string): string;
   extensionHash(directory: string): string;
 };
+type AssetStorage = Pick<HomeStorage, "version">;
 type DocumentRow = {
   project_id: string;
   id: number;
@@ -35,7 +38,7 @@ type RecoveryRow = Owner & { joined: number; hours: number; sha256: string; byte
 export async function verifyReferences(
   db: Database,
   path: string,
-  storage: HomeStorage,
+  storage: AssetStorage,
   direction: "upgrade" | "rollback" = "rollback",
 ) {
   if (direction === "upgrade") await migrateReceiptGraphs(db, path);
@@ -106,11 +109,7 @@ async function verifiedUpload(row: Upload, stage: string, storage: HomeStorage) 
   if (!row.storage_path.endsWith(sep + relative)) throw Error("Unsupported upload location");
   const staged = join(stage, relative);
   const stat = await lstat(staged);
-  if (
-    !stat.isFile() ||
-    stat.size !== Number(row.size_bytes) ||
-    (row.hash !== null && (await digest(staged)) !== row.hash)
-  )
+  if (!stat.isFile() || stat.size !== Number(row.size_bytes) || (row.hash !== null && digest(staged) !== row.hash))
     throw Error("Upload content mismatch");
   return relative;
 }
@@ -161,7 +160,7 @@ function referencedAssets(value: unknown, ordered: boolean) {
 
 // Match the runtime's renamed-owner lookup. Only absence can select the old
 // location. An invalid current file must still fail integrity verification.
-async function locateAsset(storage: HomeStorage, path: string, row: Owner, sha: string) {
+async function locateAsset(storage: AssetStorage, path: string, row: Owner, sha: string) {
   const version = (extensionId: string) =>
     storage.version(join(dirname(path), "storage"), { workbenchId: row.project_id, extensionId }, sha);
   let file = version(row.extension_id);
@@ -174,39 +173,54 @@ async function locateAsset(storage: HomeStorage, path: string, row: Owner, sha: 
   return { file, stat };
 }
 
-async function requireAssets(storage: HomeStorage, path: string, row: Owner, value: unknown, ordered = false) {
+async function requireAssets(storage: AssetStorage, path: string, row: Owner, value: unknown, ordered = false) {
   for (const sha of referencedAssets(value, ordered)) {
     const { file, stat } = await locateAsset(storage, path, row, sha);
-    if (!stat.isFile() || (await digest(file)) !== sha) throw Error("Referenced asset content mismatch");
+    if (!stat.isFile() || digest(file) !== sha) throw Error("Referenced asset content mismatch");
   }
 }
 
 // Deleted records may keep their only canonical body in retained pages.
 // A pending overlay may also hide a different confirmed asset in its base.
-async function verifyLocalHistory(db: Database, path: string, storage: HomeStorage) {
-  type History = Owner & { record_id: string; value: string | null; base: Uint8Array | null; retained: number };
+async function verifyLocalHistory(db: Database, path: string, storage: AssetStorage) {
+  type History = Owner & { value: string | null; base: Uint8Array | null; retained: number };
   const rows = db.query<
     History,
     []
-  >(`SELECT o.project_id,o.extension_id,r.record_id,r.value,r.base,json_extract(r.meta,'$.retained') AS retained
+  >(`SELECT o.project_id,o.extension_id,r.value,r.base,json_extract(r.meta,'$.retained') AS retained
  FROM records r JOIN owners o ON o.id=r.owner_id WHERE NOT o.joined AND
  (r.base IS NOT NULL OR json_extract(r.meta,'$.retained')=1 OR instr(r.value,'sha256')>0)`);
-  const reader = client({ local: db, send: (request) => execute(db, request) });
-  attachFiles(reader.db, path);
+  let outstanding = 0;
   for (const row of rows.iterate()) {
     if (row.value) await requireAssets(storage, path, row, JSON.parse(row.value));
     if (row.base) await requireAssets(storage, path, row, decodeOrderedJson(row.base));
-    else if (row.retained === 1) {
-      const owner = { workbenchId: row.project_id, extensionId: row.extension_id };
-      const saved = await reader.db.transaction((tx) => readRetainedRecord(tx, owner, row.record_id));
-      if (!saved) throw Error("Missing retained record");
-      await requireAssets(storage, path, row, saved.record);
-    }
+    else if (row.retained === 1) outstanding++;
   }
+
+  // Local tombstones outlive their SQL rows. Walk every reachable page once,
+  // accounting for compact rows as we go without retaining every ID in memory.
+  const roots = db.query<Owner & { id: number }, [string]>(`SELECT o.id,o.project_id,o.extension_id FROM owners o
+    JOIN documents d ON d.owner_id=o.id WHERE NOT o.joined AND d.key=?`);
+  const compact = db.query(`SELECT 1 FROM records WHERE owner_id=? AND record_id=?
+    AND base IS NULL AND json_extract(meta,'$.retained')=1`);
+  const reader = client({ local: db, send: (request) => execute(db, request) });
+  attachFiles(reader.db, path);
+  for (const row of roots.iterate(retainedPageKey("tombstones", ""))) {
+    const owner = { workbenchId: row.project_id, extensionId: row.extension_id };
+    await reader.db.transaction(async (tx) => {
+      const pages = createRetainedPages<RetainedRecord>(tx, owner, "tombstones");
+      for await (const { key, value } of pages.entries()) {
+        const saved = await validateRetainedRecord(key, value);
+        await requireAssets(storage, path, row, saved.record);
+        if (outstanding && compact.get(row.id, key)) outstanding--;
+      }
+    });
+  }
+  if (outstanding) throw Error("Missing retained record");
 }
 
 type Asset = { project_id: string; extension_id: string; asset: string; required: number };
-async function verifyPendingAssets(db: Database, path: string, storage: HomeStorage) {
+async function verifyPendingAssets(db: Database, path: string, storage: AssetStorage) {
   // A joined owner can have undownloaded remote bytes. A pending local
   // operation cannot rely on the relay to restore a missing version.
   const pending = db.query<
@@ -222,7 +236,7 @@ async function verifyPendingAssets(db: Database, path: string, storage: HomeStor
     }
   }
 }
-async function verifyAssets(db: Database, path: string, storage: HomeStorage) {
+async function verifyAssets(db: Database, path: string, storage: AssetStorage) {
   await verifyPendingAssets(db, path, storage);
   await verifyLocalHistory(db, path, storage);
   const versions = db.query<Asset, []>(`SELECT o.project_id,o.extension_id,r.asset,
@@ -238,7 +252,7 @@ async function verifyAssets(db: Database, path: string, storage: HomeStorage) {
     const bytes = await locateAsset(storage, path, row, sha256).catch((error) => {
       if (error.code !== "ENOENT" || row.required) throw error;
     });
-    if (bytes && (!bytes.stat.isFile() || bytes.stat.size !== byteLength || (await digest(bytes.file)) !== sha256))
+    if (bytes && (!bytes.stat.isFile() || bytes.stat.size !== byteLength || digest(bytes.file) !== sha256))
       throw Error("Asset content mismatch");
   }
 }
