@@ -11,4 +11,4 @@ Choose **Board** in the project sidebar or run `pst pstdio.board open`. Each pro
 3. Choose **Share my view**. In the other window choose **Follow**, **Stop following**, then **Return to my view**. Try hiding pointers. Leave and rejoin without reloading. The old highlight should not replay.
 4. Saved shapes use extension storage. Moving a shape changes only its position. Resizing commits the new bounds on release. Text and color are saved separately. Edits to the same field can replace each other. Live cursors, selections and cameras are temporary. Local projects can edit without live access.
 
-Run `bun install --frozen-lockfile` from the repository root and open this checkout with a host that supports live resources. In `.pstdio/extensions/board`, run `bun run typecheck` and `bun test ./src`. The Canvas example is `src/board.canvas.tsx`.
+Run `bun install --frozen-lockfile` from the repository root and open this checkout with a host that supports live resources. In `.pstdio/extensions/board`, run `bun run typecheck`. The Canvas example is `src/board.canvas.tsx`.

@@ -96,7 +96,7 @@ export const commands = {
   }),
   "layout.watch": defineCommand({
     id: "layout.watch",
-    title: "Watch saved frame positions",
+    title: l10n("command.watchLayout", "Watch saved frame positions"),
     params: canvasParam,
     stream: streamOf<{ changed: true }>(),
     async run(ctx, input) {

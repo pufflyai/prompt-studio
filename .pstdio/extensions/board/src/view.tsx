@@ -59,9 +59,9 @@ const Board = (props: ReturnType<typeof connect>) => {
       try {
         const shapes = await client.commands.save({ change: edit });
         if (revision.current === version) accept(shapes);
-        report("Saved");
+        report((value) => (value === "Reconnecting" ? value : ""));
       } catch {
-        report("Save refused");
+        report("Couldn’t save this change. Check your connection and try again.");
       } finally {
         stage((list) => list.filter((item) => item !== edit));
       }
@@ -70,15 +70,7 @@ const Board = (props: ReturnType<typeof connect>) => {
   const shapes = new Map(stored?.map((s) => [s.id, s]));
   for (const edit of staged) applyChange(shapes, edit);
   if (!stored) return <div role="status">{notice || "Opening board…"}</div>;
-  return (
-    <Surface
-      active={active}
-      open={open}
-      items={[...shapes.values()]}
-      change={change}
-      status={staged.length ? "Saving…" : notice}
-    />
-  );
+  return <Surface active={active} open={open} items={[...shapes.values()]} change={change} status={notice} />;
 };
 export default defineExtensionView({
   render({ mount, host }) {

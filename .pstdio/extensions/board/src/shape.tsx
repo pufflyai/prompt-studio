@@ -1,4 +1,5 @@
-import { Box, Flex, IconButton, Textarea } from "@chakra-ui/react";
+import { Box, Flex, IconButton, Textarea, useSlotRecipe } from "@chakra-ui/react";
+import { psTheme } from "@pstdio/ui";
 import { Copy, Pencil, Trash2 } from "lucide-react";
 import { type PointerEvent, useRef } from "react";
 import { type Action, type Change, colors, corners, type Shape } from "./model";
@@ -16,8 +17,8 @@ const Glyph = (props: { item: Shape }) => {
   const { item } = props;
   const style = {
     fill: "currentColor",
-    stroke: "var(--chakra-colors-gray-700)",
-    strokeWidth: 1.5,
+    stroke: psTheme.token("colors.gray.700"),
+    strokeWidth: psTheme.token("borderWidths.selection"),
     vectorEffect: "non-scaling-stroke",
   };
   const line = item.kind === "Arrow" || item.kind === "Line";
@@ -41,7 +42,7 @@ const Glyph = (props: { item: Shape }) => {
       {line && (
         <path
           {...style}
-          strokeWidth={2}
+          strokeWidth={psTheme.token("borderWidths.liveOutline")}
           fill="none"
           d={item.kind === "Arrow" ? "M1 88 L98 12 M86 9 L98 12 L97 43" : "M1 88 L98 12"}
         />
@@ -60,6 +61,7 @@ interface Props {
 }
 export function ShapeView(props: Props) {
   const { item, selected, editing, hand, begin, edit, save } = props;
+  const marks = useSlotRecipe({ key: "liveBoardMarks" })();
   const canceled = useRef(false);
   const original = useRef("");
   if (!editing) canceled.current = false;
@@ -141,7 +143,7 @@ export function ShapeView(props: Props) {
       </Flex>
       {selected && !editing && (
         <>
-          <Box position="absolute" inset="0" borderWidth="2px" borderColor="blue.500" pointerEvents="none" />
+          <Box css={marks.outline} inset="0" pointerEvents="none" />
           {corners.map((corner) => (
             <Box
               key={corner}
@@ -149,8 +151,8 @@ export function ShapeView(props: Props) {
               boxSize="3"
               bg="white"
               borderRadius="xs"
-              borderColor="blue.500"
-              borderWidth="2px"
+              borderColor="border.accent"
+              borderWidth="liveOutline"
               style={{
                 cursor: `${corner}-resize`,
                 left: corner.endsWith("w") ? 0 : "100%",
@@ -183,7 +185,7 @@ export function Options(props: OptionsProps) {
       data-board-revision=""
       bg="bg"
       shadow="md"
-      borderWidth="1px"
+      borderWidth="selection"
       position="absolute"
       borderRadius="lg"
       align="center"
@@ -202,11 +204,9 @@ export function Options(props: OptionsProps) {
           minW="5"
           boxSize="5"
           bg={fills[color]}
-          borderWidth="1px"
-          borderColor="gray.300"
+          borderWidth={item.color === color ? "liveOutline" : "selection"}
+          borderColor={item.color === color ? "border.accent" : "border"}
           borderRadius="full"
-          outline={item.color === color ? "2px solid" : "none"}
-          outlineColor="blue.500"
           onClick={() => save({ id: item.id, patch: { color } })}
         />
       ))}

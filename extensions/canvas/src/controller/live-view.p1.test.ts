@@ -26,13 +26,21 @@ test("following and interrupted frame drags never reach the saved layout", () =>
       readLayout(null, [item]),
       (c) => changes.push(c),
     );
+    runtime.register(item.id, {
+      offsetWidth: item.width,
+      offsetHeight: item.height,
+      querySelector: () => null,
+    } as unknown as HTMLElement);
+    runtime.measure();
     runtime.board.previewCamera({ zoom: 2, x: 30, y: 20 });
     runtime.beginDrag(item.id);
     runtime.dragBy({ x: 10, y: 15 });
     runtime.flush();
     expect(runtime.get().positions.card).toEqual({ x: 1, y: 2 });
     expect(runtime.board.read().drag).toEqual({ id: "card", x: 11, y: 17 });
+    expect(runtime.board.bounds(item.id)).toEqual({ x: 11, y: 17, width: 240, height: 180 });
     runtime.board.cancelDrag();
+    expect(runtime.board.bounds(item.id)).toEqual({ x: 1, y: 2, width: 240, height: 180 });
     runtime.endDrag();
     expect(runtime.board.read().drag).toBeUndefined();
     expect(changes).toEqual([]);

@@ -1,4 +1,5 @@
 import { Box, Flex, Icon, IconButton, Input, Text } from "@chakra-ui/react";
+import { EmptyState } from "@pstdio/ui";
 import {
   ArrowUpRight,
   Circle,
@@ -77,7 +78,7 @@ export function Tools(props: ToolsProps) {
           top="16"
           width="min(226px,92%)"
           bg="bg"
-          borderWidth="1px"
+          borderWidth="selection"
           borderRadius="xl"
           shadow="md"
           p="sm"
@@ -100,7 +101,7 @@ export function Tools(props: ToolsProps) {
               onChange={(e) => filter(e.target.value)}
             />
           </Flex>
-          {!choices.length && <Text textStyle="body-sm">No matching shapes</Text>}
+          {!choices.length && <EmptyState title="No matching shapes" />}
           <Box display="grid" gridTemplateColumns="repeat(4,1fr)" gap="xs" py="xs">
             {choices.map((kind) => (
               <Tool key={kind} label={kind} icon={icons[kind]} click={() => place(kind)} />
@@ -116,7 +117,7 @@ export function Tools(props: ToolsProps) {
         transform="translateX(-50%)"
         bottom={{ base: "16", md: "4" }}
         bg="bg"
-        borderWidth="1px"
+        borderWidth="selection"
         borderRadius="xl"
         shadow="md"
         zIndex="4"
@@ -141,7 +142,7 @@ export function Tools(props: ToolsProps) {
             show(false);
           }}
         />
-        <Box borderLeftWidth="1px" mx="2xs" />
+        <Box borderLeftWidth="selection" mx="2xs" />
         <Tool label="Shapes" icon={Shapes} active={library} click={() => show(!library)} />
         {(["Note", "Text", "Arrow"] as const).map((kind) => (
           <Tool key={kind} label={`Add ${kind}`} icon={icons[kind]} click={() => place(kind)} />

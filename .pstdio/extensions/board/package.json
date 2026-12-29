@@ -14,8 +14,7 @@
     "scope": "repo"
   },
   "scripts": {
-    "typecheck": "bun check",
-    "test": "bun test ./src"
+    "typecheck": "bun check"
   },
   "dependencies": {
     "@chakra-ui/react": "3.32.0",
