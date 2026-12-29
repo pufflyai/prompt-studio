@@ -54,7 +54,7 @@ export const DecisionForm = (props: Props) => {
   };
 
   return (
-    <Stack gap="xs" borderTopWidth="1px" borderColor="border.subtle" pt="sm">
+    <Stack gap="xs">
       {error && (
         <Text role="alert" color="fg.error">
           {error}
@@ -66,7 +66,7 @@ export const DecisionForm = (props: Props) => {
             <Stack gap="xs">
               <Text role="alert">
                 {evidenceChanged
-                  ? "This demo changed while you were writing."
+                  ? "This PR changed while you were writing."
                   : `Review status changed to ${statusLabel(decision)}.`}
               </Text>
               {prior && <Text overflowWrap="anywhere">{prior}</Text>}
@@ -99,7 +99,7 @@ export const DecisionForm = (props: Props) => {
             </Button>
             <Button
               size="sm"
-              colorPalette={draft.status === "rejected" ? "red" : undefined}
+              variant={draft.status === "rejected" ? "destructive" : "primary"}
               loading={saving}
               disabled={!draft.comment.trim() || changed}
               onClick={() => save({ status: draft.status, comment: draft.comment.trim() })}
@@ -135,6 +135,7 @@ export const DecisionForm = (props: Props) => {
           })}
           <Button
             size={{ base: "xs", md: "sm" }}
+            variant="primary"
             loading={saving}
             disabled={!canApprove || decision?.status === "approved"}
             onClick={() => save({ status: "approved" })}

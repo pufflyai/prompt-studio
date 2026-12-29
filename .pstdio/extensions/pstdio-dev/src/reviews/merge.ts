@@ -3,8 +3,8 @@ import type { Entry } from "./reviews";
 
 const mergePrompt = ({ pr, title, source }: Entry) =>
   [
-    `The user approved PR #${pr} (${title}) in Visual reviews. The approved evidence is "${source}". Merge the PR now without asking again.`,
-    "Follow the hand-off-visual-review skill, section After approval.",
+    `The user approved PR #${pr} (${title}) in Reviews. The approved evidence is "${source}". Merge the PR now without asking again.`,
+    "Follow the hand-off-review skill, section After approval.",
   ].join("\n");
 
 // Approval is the go-ahead to merge. Give it to the session that handed off the review.

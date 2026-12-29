@@ -2,9 +2,10 @@ import { defineCommand, type ExtensionContextBase, params } from "@pstdio/sdk/ex
 import { reviewsChanged } from "./events";
 import { key, listReviews, snapshot } from "./history";
 import { requestMerge } from "./merge";
+import { answerRequest, listRequests } from "./planner";
 import { readPreview } from "./preview";
 import { catalog, decisionFor, imagePath, manifest, screenshot } from "./reviews";
-import { type Decision, historyLimit, type Review } from "./types";
+import { type Decision, historyLimit, type RequestResponse, type Review } from "./types";
 
 const gallery = async (ctx: ExtensionContextBase) => {
   const files = ctx.extensionFiles;
@@ -30,35 +31,53 @@ const saveDecision = async (ctx: ExtensionContextBase, fingerprint: string, choi
 };
 
 export const reviewCommands = {
-  "visual-reviews.list": defineCommand({
-    id: "visual-reviews.list",
-    title: "List visual reviews",
+  "reviews.list": defineCommand({
+    id: "reviews.list",
+    title: "List PRs that need human approval",
     readOnly: true,
     cli: true,
     async run(ctx): Promise<Review[]> {
       return listReviews(ctx, await gallery(ctx));
     },
   }),
-  "visual-reviews.sync": defineCommand({
-    id: "visual-reviews.sync",
-    title: "Verify a visual handoff and refresh open galleries",
+  "reviews.decisions": defineCommand({
+    id: "reviews.decisions",
+    title: "List ticket decisions that need an answer",
+    readOnly: true,
+    cli: true,
+    run: (ctx) => listRequests(ctx),
+  }),
+  "reviews.answer": defineCommand({
+    id: "reviews.answer",
+    title: "Answer a ticket decision",
+    params: {
+      requestId: params.text({ required: true }),
+      response: params.json<RequestResponse, { required: true }>({ required: true }),
+    },
+    run: (ctx, { requestId, response }) => answerRequest(ctx, requestId, response),
+  }),
+  "reviews.sync": defineCommand({
+    id: "reviews.sync",
+    title: "Verify a review handoff and refresh open pages",
     cli: true,
     params: { pr: params.number({ required: true }) },
     async run(ctx, { pr }) {
       const row = (await gallery(ctx)).find((item) => item.pr === pr);
-      if (!row) throw new Error("No review for this PR. Check the project and publish its screenshots first.");
+      if (!row) throw new Error("No review for this PR. Check the project and publish the review first.");
       await ctx.events.emit(reviewsChanged, {});
       return {
         pr,
         source: row.source,
+        reasons: row.reasons ?? ["visual"],
         screenshots: row.images.length,
+        brief: !!row.brief,
         fingerprint: row.fingerprint,
         previewExpiresAt: row.preview?.expiresAt,
       };
     },
   }),
-  "visual-reviews.open-preview": defineCommand({
-    id: "visual-reviews.open-preview",
+  "reviews.open-preview": defineCommand({
+    id: "reviews.open-preview",
     title: "Open live preview",
     params: { fingerprint: params.text({ required: true }) },
     async run(ctx, { fingerprint }) {
@@ -66,12 +85,12 @@ export const reviewCommands = {
       const row = (await gallery(ctx)).find((item) => item.fingerprint === fingerprint);
       const preview = readPreview(row?.preview, activeManagerOrigin ?? managerOrigin);
       if (!preview || Date.parse(preview.expiresAt) <= Date.now())
-        throw new Error("This preview is unavailable. Reopen Visual reviews for the latest screenshots.");
+        throw new Error("This preview is unavailable. Reopen Reviews for the latest screenshots.");
       ctx.navigation.open({ kind: "href", href: preview.url });
     },
   }),
-  "visual-reviews.image": defineCommand({
-    id: "visual-reviews.image",
+  "reviews.image": defineCommand({
+    id: "reviews.image",
     title: "Read a review screenshot",
     readOnly: true,
     params: { hash: params.text({ required: true }) },
@@ -79,13 +98,13 @@ export const reviewCommands = {
       const path = imagePath(hash);
       const rows = await gallery(ctx);
       if (!ctx.extensionFiles || !rows.some((row) => row.images.some((image) => image.hash === hash)))
-        throw new Error("Reopen Visual reviews to load the latest gallery.");
+        throw new Error("Reopen Reviews to load the latest screenshots.");
       return screenshot(await ctx.extensionFiles.readText(path), hash);
     },
   }),
-  "visual-reviews.decide": defineCommand({
-    id: "visual-reviews.decide",
-    title: "Save a visual review decision",
+  "reviews.decide": defineCommand({
+    id: "reviews.decide",
+    title: "Save a review decision",
     params: {
       fingerprint: params.text({ required: true }),
       revision: params.text({ required: true }),
@@ -100,8 +119,8 @@ export const reviewCommands = {
       return choice;
     },
   }),
-  "visual-reviews.implemented": defineCommand({
-    id: "visual-reviews.implemented",
+  "reviews.implemented": defineCommand({
+    id: "reviews.implemented",
     title: "Mark an approved review implemented after its PR merges",
     cli: true,
     params: { pr: params.number({ required: true }) },
