@@ -366,7 +366,7 @@ test("an idle view answers a new member once and local motion survives an exhaus
       projectId: "p",
       resource: "board",
       participant: { personId: "human", deviceId: "a", displayName: "alias", actor: { kind: "human" } },
-      definition: { state: { x: "number" }, events: {} },
+      definition: { state: { x: "number" }, events: { point: { x: "number" } } },
       receive: (update) => updates.push(update),
     });
   const advance = async (ms: number) => {
@@ -402,6 +402,12 @@ test("an idle view answers a new member once and local motion survives an exhaus
     await advance(50);
     expect(JSON.stringify(updates)).toContain('"x":40');
     expect(JSON.stringify(updates)).not.toContain('"x":39');
+    expect(sent.length).toBe(12);
+    // State traffic consumed every relay slot. Four local highlights still fit
+    // the event limit, without borrowing a slot from the pending departure.
+    const event = { kind: "event", name: "point", value: { x: 1 } } as const;
+    for (let i = 0; i < 4; i++) expect(await first.send(event)).toBe("sent");
+    expect(await first.send(event)).toBe("limited");
     expect(sent.length).toBe(12);
     first.close();
     expect(sent.length).toBe(12);

@@ -11,6 +11,7 @@ import {
 } from "pst-api-contracts";
 import type { ResourceParticipant } from "pst-api-contracts/extension-kernel";
 import { openParticipantView, participantIdentity } from "../account/participant-identity";
+import { createLiveBudget } from "./resource-live-budget";
 
 type Channel = { available(): boolean; send(frame: ResourceLiveFrame): Promise<boolean>; close(): void };
 type Connect = (
@@ -172,24 +173,24 @@ export const createResourceLive = () => {
     string,
     { projectId: string; send: (message: ResourceLiveMessage) => Promise<ResourceLiveResult> }
   >();
-  let remaining = 12;
-  let refill = Date.now();
-  const take = (reserve = 0) => {
-    const now = Date.now();
-    if (now - refill >= 1000) {
-      remaining = 12;
-      refill = now;
-    }
-    if (remaining <= reserve) return false;
-    remaining--;
-    return true;
-  };
+  const { take, takeEvent } = createLiveBudget();
   const send = async (room: Room, viewId: string, message: ResourceLiveFrame["message"]) => {
     const sequence = ++room.sequence;
     const recipients = message.kind === "event" ? Array.from(room.peers.values(), (peer) => peer.viewId) : undefined;
     const channel = await room.channel;
     if (message.kind !== "leave" && !room.views.has(viewId)) return false;
     return channel.send({ version: 1, sequence, recipients, viewId, message, at: Date.now() }).catch(() => false);
+  };
+  const publishEvent = async (
+    room: Room,
+    view: View,
+    message: Extract<ResourceLiveMessage, { kind: "event" }>,
+  ): Promise<ResourceLiveResult> => {
+    if (!takeEvent()) return "limited";
+    const local = shareEvent(room, view, message);
+    if (!room.peers.size && local) return "sent";
+    if (!take()) return local ? "sent" : "limited";
+    return (await send(room, view.viewId, message)) || local ? "sent" : "unavailable";
   };
   // An announcement burst can use the last slot just before a drag ends or a tab closes.
   // Keep the channel open for the departure, but never send it after the project unbinds.
@@ -327,11 +328,7 @@ export const createResourceLive = () => {
           updateState(room, view, parsed.data.value);
           return "sent";
         }
-        // Even 64 idle views can refresh within their lease under continuous event traffic.
-        if (!take(8)) return "limited";
-        const local = shareEvent(room, view, parsed.data);
-        const sent = await send(room, viewId, parsed.data);
-        return sent || local ? "sent" : "unavailable";
+        return publishEvent(room, view, parsed.data);
       };
       senders.set(token, { projectId, send: publish });
       try {
