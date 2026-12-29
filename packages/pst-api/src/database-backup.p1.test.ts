@@ -1,13 +1,14 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb as openWorker, sql } from "pst-db";
 import { createLegacyDb as createDb, retryPendingEdit as retry, seedClosedHome as seed } from "pst-db/tools";
 import { hashExtensionSource } from "pst-extensions/authoring";
-import { createFilesStorageService, readableFilePath, resolveFileStoragePath } from "pst-storage";
+import { assetBytePaths, createFilesStorageService, readableFilePath, resolveFileStoragePath } from "pst-storage";
 import { migrateBackup } from "./database-backup";
 
 test("offline upgrade and reverse migration preserve files, unsent work, and later edits", async () => {
@@ -180,6 +181,48 @@ test("rollback of a closed installed upgrade carries subsequent SQLite edits bac
     } finally {
       await again.close();
     }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("backup verification follows renamed asset owners only when current bytes are absent", async () => {
+  const root = await mkdtemp(join(tmpdir(), "asset-rename-"));
+  const home = join(root, "home");
+  const path = join(home, "pstdio.db");
+  try {
+    await (await openWorker({ path })).close();
+    const data = Buffer.from("preserved");
+    const sha256 = createHash("sha256").update(data).digest("hex");
+    const db = new Database(path);
+    try {
+      db.exec(
+        "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','example','P','2026-01-02T03:04:05Z','2026-01-02T03:04:05Z');INSERT INTO owners(project_id,extension_id) VALUES('p','pstdio.notes')",
+      );
+      db.run(
+        "INSERT INTO records(owner_id,record_id,deleted,revision,asset) SELECT id,'example',false,'r',? FROM owners",
+        [JSON.stringify({ sha256, byteLength: data.length, mediaType: "text/plain" })],
+      );
+    } finally {
+      db.close();
+    }
+    const put = async (extensionId: string, bytes: Buffer) => {
+      const paths = assetBytePaths(join(home, "storage"), { workbenchId: "p", extensionId });
+      await mkdir(paths.versions, { recursive: true });
+      await writeFile(paths.version(sha256), bytes);
+    };
+    await put("pstdio.pstdio-notes", data);
+    const ready = await migrateBackup("rollback", home, join(root, "reverse"));
+    expect(
+      await readFile(
+        assetBytePaths(join(ready, "storage"), { workbenchId: "p", extensionId: "pstdio.pstdio-notes" }).version(
+          sha256,
+        ),
+      ),
+    ).toEqual(data);
+    await put("pstdio.notes", Buffer.alloc(data.length));
+    await rejects(migrateBackup("rollback", home, join(root, "bad")), /asset content mismatch/i);
+    await rejects(stat(join(root, "bad", "ready")), /ENOENT/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

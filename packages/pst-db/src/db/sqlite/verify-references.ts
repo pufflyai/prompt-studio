@@ -3,7 +3,7 @@ import { lstat, readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { assetReferenceSchema } from "pst-api-contracts";
-import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
 import { createDocumentFiles } from "../../services/extension-storage/document-files";
 import { decodeOrderedJson } from "../../services/extension-storage/ordered-sql";
 import { createRecoveryFiles, decompressRecoveryBytes } from "../../services/extension-storage/recovery-files";
@@ -150,14 +150,25 @@ function referencedAssets(value: unknown, ordered: boolean) {
   return found;
 }
 
+// Match the runtime's renamed-owner lookup. Only absence can select the old
+// location. An invalid current file must still fail integrity verification.
+async function locateAsset(storage: HomeStorage, path: string, row: Owner, sha: string) {
+  const version = (extensionId: string) =>
+    storage.version(join(dirname(path), "storage"), { workbenchId: row.project_id, extensionId }, sha);
+  let file = version(row.extension_id);
+  const stat = await lstat(file).catch((error) => {
+    const previous = historicalExtensionId(row.extension_id);
+    if (error.code !== "ENOENT" || previous === row.extension_id) throw error;
+    file = version(previous);
+    return lstat(file);
+  });
+  return { file, stat };
+}
+
 async function requireAssets(storage: HomeStorage, path: string, row: Owner, value: unknown, ordered = false) {
   for (const sha of referencedAssets(value, ordered)) {
-    const file = storage.version(
-      join(dirname(path), "storage"),
-      { workbenchId: row.project_id, extensionId: row.extension_id },
-      sha,
-    );
-    if (!(await lstat(file)).isFile() || (await digest(file)) !== sha) throw Error("Referenced asset content mismatch");
+    const { file, stat } = await locateAsset(storage, path, row, sha);
+    if (!stat.isFile() || (await digest(file)) !== sha) throw Error("Referenced asset content mismatch");
   }
 }
 
@@ -215,18 +226,10 @@ async function verifyAssets(db: Database, path: string, storage: HomeStorage) {
     const { sha256, byteLength } = JSON.parse(row.asset);
     if (!/^[a-f0-9]{64}$/.test(sha256) || !Number.isSafeInteger(byteLength) || byteLength < 0)
       throw Error("Invalid asset reference");
-    const bytes = storage.version(
-      join(dirname(path), "storage"),
-      {
-        workbenchId: row.project_id,
-        extensionId: row.extension_id,
-      },
-      sha256,
-    );
-    const stat = await lstat(bytes).catch((error) => {
+    const bytes = await locateAsset(storage, path, row, sha256).catch((error) => {
       if (error.code !== "ENOENT" || row.required) throw error;
     });
-    if (stat && (!stat.isFile() || stat.size !== byteLength || (await digest(bytes)) !== sha256))
+    if (bytes && (!bytes.stat.isFile() || bytes.stat.size !== byteLength || (await digest(bytes.file)) !== sha256))
       throw Error("Asset content mismatch");
   }
 }
