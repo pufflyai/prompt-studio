@@ -426,9 +426,6 @@
   "extensionControls": "拡張機能の操作",
   "openExtensions": "拡張機能を開く",
   "openInNewWindow": "新しいウィンドウで開く",
-  "moveProjectToNewWindow": "プロジェクトを新しいウィンドウに移動",
   "projectSettings": "プロジェクトの設定",
-  "openProjectSettings": "プロジェクトの設定を開く",
-  "projectTabs": "プロジェクトタブ",
-  "openOrCreateProject": "プロジェクトを開くか作成する"
+  "openProjectSettings": "プロジェクトの設定を開く"
 }

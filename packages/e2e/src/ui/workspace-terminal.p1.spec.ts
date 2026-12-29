@@ -4,6 +4,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { homePage } from "../helpers/home-loading";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { desktopProject, switchDesktopProject } from "./helpers/desktop-project";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
 
 const prepareDashboard = async (page: import("@playwright/test").Page, projectId: string) => {
@@ -438,7 +439,7 @@ const expectTerminalAnswers = async (page: import("@playwright/test").Page, prev
 };
 
 // A hidden React Activity disposes the xterm but keeps component state; the returning xterm must rebind its session.
-test("keeps a terminal connected after another desktop project tab was shown", async ({ page, request }) => {
+test("keeps a terminal connected after switching desktop projects", async ({ page, request }) => {
   const projects = await Promise.all(
     ["Desktop terminal return", "Desktop other project"].map(async (name) => {
       const created = await request.post(`${apiBase}/v1/projects`, { data: folderProjectInput({ name }) });
@@ -447,7 +448,6 @@ test("keeps a terminal connected after another desktop project tab was shown", a
     }),
   );
   const [first, second] = projects;
-  const projectTab = (name: string) => page.getByRole("tab", { name, exact: true });
 
   try {
     await prepareDashboard(page, first.id);
@@ -467,14 +467,14 @@ test("keeps a terminal connected after another desktop project tab was shown", a
       [first.id, second.id],
     );
     await page.goto(`/projects/${first.id}`);
-    await expect(projectTab(first.name)).toHaveAttribute("aria-selected", "true");
+    await expect(desktopProject(page, first.name)).toBeVisible();
     await expect(homePage(page)).toBeVisible();
     await openHomeTerminal(page, "__desktop_terminal__");
 
-    await projectTab(second.name).click();
-    await expect(projectTab(second.name)).toHaveAttribute("aria-selected", "true");
-    await projectTab(first.name).click();
-    await expect(projectTab(first.name)).toHaveAttribute("aria-selected", "true");
+    await switchDesktopProject(page, second.name);
+    await expect(desktopProject(page, second.name)).toBeVisible();
+    await switchDesktopProject(page, first.name);
+    await expect(desktopProject(page, first.name)).toBeVisible();
     await expectTerminalAnswers(page, "__desktop_terminal__", "__desktop_terminal_back__");
   } finally {
     await Promise.all(projects.map((project) => request.delete(`${apiBase}/v1/projects/${project.id}`)));

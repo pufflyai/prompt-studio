@@ -3,6 +3,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { fakeHarnessId } from "../helpers/session-side-panel";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
+import { desktopProject, switchDesktopProject } from "./helpers/desktop-project";
 
 // A session with a live host question, independent of the shared benchmark harness.
 const questionHarness = () => {
@@ -37,7 +38,7 @@ const questionHarness = () => {
   return upload;
 };
 
-// A real waiting request must survive live sync and switch the right desktop tab
+// A real waiting request must survive live sync and switch to the right project
 // without losing the draft in the foreground project. Only Electron is simulated.
 test("opens a waiting question from another project and preserves the draft", async ({ page, request }) => {
   const createProject = async (name: string) => {
@@ -110,11 +111,9 @@ test("opens a waiting question from another project and preserves the draft", as
   const waiting = await start(second, "Ask me", "e2e.waiting-agent.harness.worker");
   await expect(page.locator("body")).toHaveAttribute("data-alert", waiting, { timeout: 20000 });
   await page.evaluate(() => window.dispatchEvent(new Event("fixture-click")));
-  await expect(page.getByRole("tab", { name: "Waiting project", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(desktopProject(page, "Waiting project")).toBeVisible();
   await expect(page.getByRole("radio", { name: "TypeScript" })).toBeVisible();
-  await page.getByRole("tab", { name: "Draft project", exact: true }).click();
+  await switchDesktopProject(page, "Draft project");
+  await expect(desktopProject(page, "Draft project")).toBeVisible();
   await expect(editor).toHaveText("Keep my draft");
 });

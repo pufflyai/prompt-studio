@@ -1,7 +1,7 @@
 import { mergeRefs } from "@chakra-ui/react";
 import { useDraggable } from "@dnd-kit/core";
 import { Header } from "@pstdio/ui";
-import { type ComponentProps, type MouseEvent, type TouchEvent, useState } from "react";
+import { type ComponentProps, createContext, type MouseEvent, type TouchEvent, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
@@ -61,7 +61,7 @@ const interactive =
 const PANEL_TOP_PX = 40;
 
 /**
- * Only unused space at the top of a panel starts a whole-panel drag. Tab and control gestures keep their owners.
+ * Main starts only on its breadcrumb. Other panels start on unused space at the top.
  * A surface that includes the panel's content sets `includesContent`, so a press lower down leaves the panel alone.
  */
 export const usePanelDragSurface = (
@@ -99,13 +99,14 @@ export const usePanelDragSurface = (
     const { clientY } = "touches" in event ? event.touches[0]! : event;
     return includesContent && clientY - event.currentTarget.getBoundingClientRect().top > PANEL_TOP_PX;
   };
-  const empty = (event: MouseEvent | TouchEvent) => {
+  const canStart = (event: MouseEvent | TouchEvent) => {
     if (inContent(event)) return false;
     const target = event.target as Element;
     if (!event.currentTarget.contains(target)) return false;
     const control = target.closest(interactive);
-    const handle = content && target.closest("[data-workbench-page-drag-handle]");
-    return handle ? !control || !handle.contains(control) : !control;
+    if (region !== "main") return !control;
+    const handle = target.closest("[data-workbench-page-drag-handle]");
+    return Boolean(handle && (!control || !handle.contains(control)));
   };
   return {
     ref: drag.setNodeRef,
@@ -124,16 +125,19 @@ export const usePanelDragSurface = (
     "data-panel-draggable": !disabled || undefined,
     "data-panel-dragging": drag.isDragging || undefined,
     // The grab cursor shows only where a press would move the panel.
-    layerStyle: overContent && !drag.isDragging ? undefined : "panelDragSurface",
+    layerStyle: region === "main" || (overContent && !drag.isDragging) ? undefined : "panelDragSurface",
     onMouseMove: includesContent ? (event: MouseEvent<HTMLElement>) => setOverContent(inContent(event)) : undefined,
     onMouseDown: (event: MouseEvent<HTMLElement>) => {
-      if (empty(event)) drag.listeners?.onMouseDown?.(event);
+      if (canStart(event)) drag.listeners?.onMouseDown?.(event);
     },
     onTouchStart: (event: TouchEvent<HTMLElement>) => {
-      if (empty(event)) drag.listeners?.onTouchStart?.(event);
+      if (canStart(event)) drag.listeners?.onTouchStart?.(event);
     },
   };
 };
+
+// Measure Main by its breadcrumb so the drag image follows the grabbed label.
+export const MainDragRef = createContext<((node: HTMLElement | null) => void) | undefined>(undefined);
 
 interface PanelDragHeaderProps extends ComponentProps<typeof Header> {
   workbench: WorkbenchCore;
@@ -143,8 +147,8 @@ export const PanelDragHeader = (props: PanelDragHeaderProps) => {
   const { workbench, region, children, ref, ...rest } = props;
   const drag = usePanelDragSurface(workbench, region);
   return (
-    <Header {...drag} {...rest} ref={mergeRefs(drag.ref, ref)}>
-      {children}
+    <Header {...drag} {...rest} ref={region === "main" ? ref : mergeRefs(drag.ref, ref)}>
+      {region === "main" ? <MainDragRef value={drag.ref}>{children}</MainDragRef> : children}
     </Header>
   );
 };

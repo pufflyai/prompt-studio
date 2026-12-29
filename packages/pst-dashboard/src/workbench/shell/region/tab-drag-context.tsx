@@ -79,6 +79,7 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
   useWorkbenchStore(workbench.modes.store, (state) => dragging && state.activeModeId);
   const [panelDrop, setPanelDrop] = useState<WorkbenchPanelPosition>();
   const [drop, setDrop] = useState<TabDrop>();
+  const pointerX = useRef<number | undefined>(undefined);
   const origin = useRef<{ x: number; y: number } | undefined>(undefined);
   const traveled = useRef({ x: 0, y: 0 });
   const carry = useRef<PanelCarry | undefined>(undefined);
@@ -88,6 +89,7 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
   );
   const destinationsFor = (id: string) => tabDragDestinations(workbench, id);
   const finish = (commit = false) => {
+    pointerX.current = undefined;
     origin.current = undefined;
     traveled.current = { x: 0, y: 0 };
     carry.current?.release(commit);
@@ -111,8 +113,10 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
     const region = data.region as WorkbenchPanelRegion;
     const widgets = layout.regions[region].widgets;
     const widgetId = data.widgetId as string | undefined;
-    const rect = event.active.rect.current.translated;
-    const before = rect && event.over && rect.left + rect.width / 2 < event.over.rect.left + event.over.rect.width / 2;
+    const before =
+      event.over &&
+      pointerX.current !== undefined &&
+      pointerX.current < event.over.rect.left + event.over.rect.width / 2;
     let position: WorkbenchTabPosition = "end";
     if (widgetId) position = before ? { beforeWidgetId: widgetId } : { afterWidgetId: widgetId };
     const plan = planTrayDrop(widgets, placement, position);
@@ -149,6 +153,7 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
             if (pointer && from) traveled.current = { x: pointer.x - from.x, y: pointer.y - from.y };
             return panelDropCollision(args, from);
           }
+          pointerX.current = args.pointerCoordinates?.x;
           const destinations = destinationsFor(String(args.active.id));
           const tabs = tabHeaderDropCollisions(args).filter((collision) =>
             destinations.includes(collision.data?.droppableContainer.data.current?.region),

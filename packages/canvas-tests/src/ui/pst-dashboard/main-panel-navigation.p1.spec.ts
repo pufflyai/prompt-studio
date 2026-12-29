@@ -29,11 +29,18 @@ test("the navigation header moves Main and preserves its live content", async ({
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 28 * scale, { steps: 3 });
+  await expect(nav).not.toHaveAttribute("data-panel-dragging", "true");
+  await page.mouse.up();
+  const crumb = nav.locator("[data-workbench-page-drag-handle]");
+  const handle = (await crumb.boundingBox())!;
+  const x = handle.x + handle.width / 2;
+  await page.mouse.move(x, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, start.y + start.height / 2 + 28 * scale, { steps: 3 });
   // Main stays under the pointer.
   expect((await nav.boundingBox())!.y).toBeCloseTo(start.y + 28 * scale, 0);
   const travel = (await secondary.boundingBox())!.height;
-  const moveToBottom = () =>
-    page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + travel, { steps: 12 });
+  const moveToBottom = () => page.mouse.move(x, start.y + start.height / 2 + travel, { steps: 12 });
   await moveToBottom();
   // Bottom makes room above it before the release.
   await expect
@@ -44,7 +51,7 @@ test("the navigation header moves Main and preserves its live content", async ({
   await expect.poll(async () => (await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
   await expect(draft).toHaveValue("Keep Main's unsaved content");
   await main.evaluate((element) => Reflect.deleteProperty(element.parentElement!.parentElement!, "moveBefore"));
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.move(x, start.y + start.height / 2);
   await page.mouse.down();
   await moveToBottom();
   await page.mouse.up();

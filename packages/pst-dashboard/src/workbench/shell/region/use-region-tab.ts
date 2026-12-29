@@ -6,6 +6,7 @@ import { useTabContextMenu } from "./use-tab-context-menu";
 
 export interface WorkbenchRegionTabProps {
   shift?: number;
+  dropEdge?: "before" | "after";
   shortcut?: string;
   keyboardSelected?: boolean;
   workbench: WorkbenchCore;

@@ -4,8 +4,8 @@ import type { DesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
 import { DesktopStartupAppearance } from "@/modules/desktop/desktop-startup-appearance";
+import { AppHeader } from "@/modules/projects/components/app-header";
 import { DesktopProjectRecovery } from "@/modules/projects/components/desktop-project-recovery";
-import { DesktopProjectTabs } from "@/modules/projects/components/desktop-project-tabs";
 import type { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
 import { DesktopUpgradeConfirmation, type DesktopUpgradeController } from "@/modules/updates/desktop-upgrade";
 import { getDashboardExtensionsReadyProjectId } from "@/shared/extensions/extension-readiness";
@@ -48,7 +48,7 @@ const ConfirmProjectWindow = ({
   return null;
 };
 
-/** Keeps each loaded project tab mounted; the workbench hides the inactive ones. */
+/** Keep drafts and terminals alive while switching between projects. */
 export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps) => {
   const {
     controller,
@@ -96,9 +96,9 @@ export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps)
               storage={storage}
               titleBar={
                 <>
-                  <DesktopProjectTabs
+                  <AppHeader
                     workbench={entry.workbench}
-                    controller={controller}
+                    onCloseProject={(id) => controller.close(id)}
                     platform={platform}
                     onOpenWindow={onOpenProjectWindow}
                   />

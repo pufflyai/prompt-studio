@@ -6,6 +6,7 @@ import { resolveResourcePreview } from "../../model/registries/resources/resourc
 import { useWorkbenchReadNotice } from "../../renderers/use-workbench-read-notice";
 import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
 import { createWorkbenchResourceMenu } from "../menus/resource-menu";
+import { MainDragRef } from "../region/panel-position-controls";
 import { WorkbenchIcon } from "../shared/icon";
 import { placementMenuActions } from "../shared/placement-menu-actions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -33,6 +34,7 @@ const WorkbenchBreadcrumbIcon = (props: { item: WorkbenchBreadcrumbItem }) => {
 };
 const WorkbenchBreadcrumbTitle = (props: { item: WorkbenchBreadcrumbItem; draggable?: boolean }) => {
   const { item, draggable } = props;
+  const dragRef = useContext(MainDragRef);
   const title = item.title as ReactNode;
   const labelRef = useRef<HTMLSpanElement>(null);
   const [clippedByTrail, setClippedByTrail] = useState(false);
@@ -62,12 +64,17 @@ const WorkbenchBreadcrumbTitle = (props: { item: WorkbenchBreadcrumbItem; dragga
         alignItems="center"
         gap="2xs"
         minW="0"
+        ref={draggable ? dragRef : undefined}
         data-workbench-page-drag-handle={draggable || undefined}
         css={
           draggable
             ? {
-                "[data-workbench-page-drag][data-panel-draggable] &": { cursor: "grab", userSelect: "none" },
-                "[data-workbench-page-drag][data-panel-dragging] &": { cursor: "grabbing" },
+                "[data-workbench-panel-drag=main][data-panel-draggable] &": {
+                  cursor: "grab",
+                  userSelect: "none",
+                  WebkitAppRegion: "no-drag",
+                },
+                "[data-workbench-panel-drag=main][data-panel-dragging] &": { cursor: "grabbing" },
               }
             : undefined
         }
@@ -83,12 +90,11 @@ const WorkbenchBreadcrumbTitle = (props: { item: WorkbenchBreadcrumbItem; dragga
 export const buildWorkbenchBreadcrumbItems = (
   items: WorkbenchBreadcrumbItem[] | undefined,
   actionsForResource?: (item: WorkbenchBreadcrumbItem) => ResourceContextAction[] | undefined,
-  draggable = false,
 ) =>
   (items ?? []).map((item, index) => {
     const actions = actionsForResource?.(item);
     return {
-      title: <WorkbenchBreadcrumbTitle item={item} draggable={draggable && index === items!.length - 1} />,
+      title: <WorkbenchBreadcrumbTitle item={item} draggable={index === items!.length - 1} />,
       url: item.url,
       onClick: item.onClick,
       ...(actions?.length ? { contextMenuActions: actions } : {}),
@@ -157,28 +163,24 @@ export const WorkbenchBreadcrumbView = (props: WorkbenchBreadcrumbViewProps) => 
         const handle = "[data-workbench-page-drag-handle]";
         if (target.closest(handle) || target.querySelector(handle)) event.preventDefault();
       }}
-      items={buildWorkbenchBreadcrumbItems(
-        crumbs,
-        (item) => [
-          ...(item.resource || item === crumbs.at(-1)
-            ? createWorkbenchResourceMenu(
-                workbench,
-                item.resource,
-                !resource && item === crumbs.at(-1)
-                  ? snapshot
-                  : breadcrumbSnapshot(item, crumbs.at(-1), resource, snapshot, workbench.pages.resourceReferenceKey),
-                item === crumbs.at(-1) ? placement : undefined,
-              )
-            : []),
-          ...placementMenuActions(
-            workbench,
-            { menu: item.menu },
-            item.resource,
-            item === crumbs.at(-1) ? placement : undefined,
-          ),
-        ],
-        Boolean(content),
-      )}
+      items={buildWorkbenchBreadcrumbItems(crumbs, (item) => [
+        ...(item.resource || item === crumbs.at(-1)
+          ? createWorkbenchResourceMenu(
+              workbench,
+              item.resource,
+              !resource && item === crumbs.at(-1)
+                ? snapshot
+                : breadcrumbSnapshot(item, crumbs.at(-1), resource, snapshot, workbench.pages.resourceReferenceKey),
+              item === crumbs.at(-1) ? placement : undefined,
+            )
+          : []),
+        ...placementMenuActions(
+          workbench,
+          { menu: item.menu },
+          item.resource,
+          item === crumbs.at(-1) ? placement : undefined,
+        ),
+      ])}
       separator="/"
       separatorGap="xs"
       display="flex"

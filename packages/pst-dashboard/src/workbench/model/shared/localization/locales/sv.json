@@ -426,9 +426,6 @@
   "extensionControls": "Kontroller för tillägg",
   "openExtensions": "Öppna tillägg",
   "openInNewWindow": "Öppna i nytt fönster",
-  "moveProjectToNewWindow": "Flytta projektet till ett nytt fönster",
   "projectSettings": "Projektinställningar",
-  "openProjectSettings": "Öppna projektinställningar",
-  "projectTabs": "Projektflikar",
-  "openOrCreateProject": "Öppna eller skapa projekt"
+  "openProjectSettings": "Öppna projektinställningar"
 }

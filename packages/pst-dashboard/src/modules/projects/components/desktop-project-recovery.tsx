@@ -1,10 +1,8 @@
 import { Button, Center, Flex } from "@chakra-ui/react";
-import { EmptyState, WindowTabs, WindowTitleBar } from "@pstdio/ui";
-import { Folder } from "lucide-react";
+import { EmptyState, WindowTitleBar } from "@pstdio/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
-import { findDashboardProjectRow } from "../data/project-data";
 import type { DesktopProjectTabsController, DesktopProjectWorkbench } from "../desktop-project-tabs-controller";
 
 interface DesktopProjectRecoveryProps {
@@ -38,29 +36,17 @@ export const ProjectRecoveryMessage = (props: { canSwitch: boolean; retry: () =>
 export const DesktopProjectRecovery = (props: DesktopProjectRecoveryProps) => {
   const { children, controller, entry, platform, storage, visible } = props;
   if (!visible) return null;
-  // Recovery reads just the tab's plain text label. It can also render while its project row is unavailable.
-  const tabs = controller.getProjectIds().map((id) => {
-    const name = findDashboardProjectRow(id)?.name;
-    return {
-      id,
-      label: typeof name === "string" && name ? name : "Project",
-      icon: <Folder aria-hidden="true" />,
-      closable: id === entry.projectId,
-    };
-  });
   return (
     <WorkbenchThemeProvider themeStorage={storage}>
       <Flex direction="column" h="100dvh" minW="0" bg="bg" color="fg">
         <WindowTitleBar platform={platform}>
-          <WindowTabs
-            aria-label="Project tabs"
-            tabs={tabs}
-            selectedId={entry.projectId}
-            onSelect={(id) => controller.select(id)}
-            onClose={(id) => controller.close(id)}
-          />
+          {entry.projectId && (
+            <Button variant="ghost" size="xs" onClick={() => controller.clear()}>
+              Switch project
+            </Button>
+          )}
         </WindowTitleBar>
-        <ProjectRecoveryMessage canSwitch={tabs.length > 1} retry={() => controller.retry(entry)} />
+        <ProjectRecoveryMessage canSwitch={Boolean(entry.projectId)} retry={() => controller.retry(entry)} />
         {children}
       </Flex>
     </WorkbenchThemeProvider>

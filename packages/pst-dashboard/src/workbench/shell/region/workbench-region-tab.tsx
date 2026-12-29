@@ -92,6 +92,19 @@ const tabDescription = (labelId: string, activity: boolean, unsaved: boolean) =>
   );
 };
 
+const TabDropPreview = ({ edge }: { edge?: "before" | "after" }) =>
+  edge ? (
+    <Box
+      aria-hidden
+      data-tab-drop-preview={edge}
+      layerStyle="dropIndicator"
+      insetY="0"
+      insetInlineStart={edge === "before" ? "0" : undefined}
+      insetInlineEnd={edge === "after" ? "0" : undefined}
+      w="1"
+    />
+  ) : null;
+
 export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, activeWidgetId, disabled = false, sortable = false } = props;
@@ -123,6 +136,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
         maxW="fit-content"
         className="group"
       >
+        <TabDropPreview edge={props.dropEdge} />
         <RegionTabTooltip label={label} detail={snapshot.tooltip} labelRef={labelRef}>
           <Tabs.Trigger
             id={triggerId}

@@ -1,25 +1,15 @@
-import { Box, Center, Flex } from "@chakra-ui/react";
+import { Box, Button, Center, Flex } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { EmptyState, WindowTabs, WindowTitleBar } from "@pstdio/ui";
+import { EmptyState, WindowTitleBar } from "@pstdio/ui";
 import { useState } from "react";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
 import { createWorkbench } from "@/workbench/public/index";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
-import { DesktopProjectTabsController } from "../desktop-project-tabs-controller";
+import { ProjectStoryFixture } from "../data/project-story-fixture";
+import { AppHeader } from "./app-header";
 import { ProjectRecoveryMessage } from "./desktop-project-recovery";
-import { DesktopProjectTabs } from "./desktop-project-tabs";
-
-const ProjectTabsStory = () => {
-  const [workbench] = useState(() => {
-    const workbench = createWorkbench();
-    selectDashboardProject(workbench, { id: "project", name: "Project" });
-    return workbench;
-  });
-  const [controller] = useState(() => new DesktopProjectTabsController([], async () => {}));
-  return <DesktopProjectTabs workbench={workbench} controller={controller} platform="darwin" />;
-};
 
 const WindowControlsOverlayStory = () => {
   const [workbench] = useState(() => {
@@ -55,43 +45,33 @@ const WindowControlsOverlayStory = () => {
     workbench.pageLocations.navigate({ kind: "page", page });
     return workbench;
   });
-  const [controller] = useState(() => new DesktopProjectTabsController(["project"], async () => {}));
+  const [opened, setOpened] = useState(false);
   return (
-    <WorkbenchThemeProvider>
-      <Box h="100dvh" css={{ "--pstdio-title-bar-area-width": "calc(100% - 140px)" }}>
-        <DashboardWorkbenchView
-          workbench={workbench}
-          panelControlsPlacement="host"
-          storage={undefined}
-          titleBar={
-            <DesktopProjectTabs
-              workbench={workbench}
-              controller={controller}
-              platform="linux"
-              onOpenWindow={async () => {}}
-            />
-          }
-        />
-      </Box>
-    </WorkbenchThemeProvider>
+    <ProjectStoryFixture>
+      <WorkbenchThemeProvider>
+        <Box h="100dvh" css={{ "--pstdio-title-bar-area-width": "calc(100% - 140px)" }}>
+          <DashboardWorkbenchView
+            workbench={workbench}
+            panelControlsPlacement="host"
+            storage={undefined}
+            titleBar={<AppHeader workbench={workbench} platform="linux" onOpenWindow={async () => setOpened(true)} />}
+          />
+          {opened && <Box role="status">Project opened in a new window</Box>}
+        </Box>
+      </WorkbenchThemeProvider>
+    </ProjectStoryFixture>
   );
 };
 const meta = {
-  title: "Product/Projects/Tabs",
-  component: ProjectTabsStory,
+  title: "Product/Projects/Desktop header",
+  component: WindowControlsOverlayStory,
   fullscreen: true,
-} satisfies CanvasMeta<typeof ProjectTabsStory>;
+} satisfies CanvasMeta<typeof WindowControlsOverlayStory>;
 export default meta;
 type Story = CanvasFrame<typeof meta>;
-export const OpenProjectHover: Story = {
-  id: "dashboard-project-tabs--open-project-hover",
-};
-export const OpenProjectFocus: Story = {
-  id: "dashboard-project-tabs--open-project-focus",
-};
 export const WindowControlsOverlay: Story = {
   name: "Window controls overlay",
-  description: "Open in new window moves the project tab out of its source window.",
+  description: "Right-click the project name to open another window.",
   render: () => <WindowControlsOverlayStory />,
 };
 
@@ -101,16 +81,9 @@ const ProjectRecoveryPreview = () => {
   return (
     <Flex direction="column" h="100dvh" minW="0" bg="bg">
       <WindowTitleBar platform="darwin">
-        <WindowTabs
-          aria-label="Project tabs"
-          tabs={[
-            { id: "lab", label: "Lab", closable: false },
-            { id: "notes", label: "Notes", closable: false },
-          ]}
-          selectedId={project}
-          onSelect={setProject}
-          onClose={() => {}}
-        />
+        <Button size="xs" variant="ghost" onClick={() => setProject("notes")}>
+          Switch project
+        </Button>
       </WindowTitleBar>
       {project === "lab" && failed ? (
         <ProjectRecoveryMessage canSwitch retry={() => setFailed(false)} />

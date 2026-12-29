@@ -10,14 +10,11 @@ import {
   WorkbenchThemeProvider,
 } from "@/workbench/public/react";
 import { ProjectStoryFixture } from "../data/project-story-fixture";
-import { DesktopProjectTabsController } from "../desktop-project-tabs-controller";
 import { createProjectsModule } from "../module";
-import { BrowserAppHeader } from "./browser-app-header";
-import { DesktopProjectTabs } from "./desktop-project-tabs";
+import { AppHeader } from "./app-header";
 
 const ProjectSelectionStory = (props: { platform?: string }) => {
   const { platform } = props;
-  const [controller] = useState(() => new DesktopProjectTabsController([], async () => {}));
   const [workbench] = useState(() => {
     // The preview has no browser session or persistent storage.
     if (window.origin === "null") Object.defineProperty(window, "localStorage", { value: undefined });
@@ -28,7 +25,7 @@ const ProjectSelectionStory = (props: { platform?: string }) => {
     ]);
     const workbench = createWorkbench();
     workbench.registerModule(createWorkbenchTerminalModule());
-    workbench.registerModule(createProjectsModule({ projectTabs: platform ? controller : undefined }));
+    workbench.registerModule(createProjectsModule());
     workbench.registerModule(createWorkbenchSettingsModule());
     workbench.views.registerView({
       id: "settings.general",
@@ -58,13 +55,7 @@ const ProjectSelectionStory = (props: { platform?: string }) => {
           <Workbench
             workbench={workbench}
             panelControlsPlacement="host"
-            titleBar={
-              platform ? (
-                <DesktopProjectTabs workbench={workbench} controller={controller} platform={platform} />
-              ) : (
-                <BrowserAppHeader workbench={workbench} />
-              )
-            }
+            titleBar={<AppHeader workbench={workbench} platform={platform} />}
           />
         </Box>
       </WorkbenchThemeProvider>

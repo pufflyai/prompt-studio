@@ -8,12 +8,12 @@ import { Workbench, WorkbenchThemeProvider } from "@/workbench/public/react";
 import { createHeadersModule } from "../../headers/module";
 import { ProjectStoryFixture } from "../data/project-story-fixture";
 import { createProjectsModule } from "../module";
-import { BrowserAppHeader } from "./browser-app-header";
+import { AppHeader } from "./app-header";
 
 export default {
   title: "Product/Projects/Web app header",
   description:
-    "Project selection and panel controls stay above all workbench panels, matching the desktop shell. Page history and breadcrumbs stay with Main.",
+    "Project selection and panel controls stay above all workbench panels, matching the desktop shell. Page history and breadcrumbs share the app header.",
   fullscreen: true,
 } satisfies CanvasMeta;
 
@@ -52,7 +52,7 @@ export const AppAndPageHeaders = () => {
             workbench={workbench}
             panelControlsPlacement="host"
             keepTitleBarInFullscreen
-            titleBar={<BrowserAppHeader workbench={workbench} />}
+            titleBar={<AppHeader workbench={workbench} />}
           />
         </Box>
       </WorkbenchThemeProvider>

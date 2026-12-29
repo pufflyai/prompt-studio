@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import type { WorkbenchCore } from "pst-dashboard/testing";
 import { folderProjectInput } from "../helpers/folder-project";
+import { desktopProject, switchDesktopProject } from "./helpers/desktop-project";
 
 type Project = { id: string; name: string };
 type DashboardWindow = Window & {
@@ -15,7 +16,7 @@ const createProject = async (request: APIRequestContext, name: string): Promise<
   return response.json();
 };
 
-const useDesktopTabs = async (page: Page, ids: string[]) => {
+const useDesktopProjects = async (page: Page, ids: string[]) => {
   await page.addInitScript(
     ({ ids }) => {
       if (window.top !== window) return;
@@ -33,30 +34,30 @@ const useDesktopTabs = async (page: Page, ids: string[]) => {
   );
 };
 
-test.describe("project tab recovery", () => {
+test.describe("project recovery", () => {
   let healthy: Project;
   let failing: Project;
 
   test.beforeAll(async ({ request }) => {
-    // Each folder has independent setup. Prepare both before timing the tab interactions.
+    // Each folder has independent setup. Prepare both before switching projects.
     [healthy, failing] = await Promise.all([
       createProject(request, "Healthy project"),
       createProject(request, "Failing project"),
     ]);
   });
 
-  // Critical risk: a project render failure must leave the other tabs and their workbench usable.
-  test("keeps the desktop tab bar usable after a project throws and retries only that project", async ({ page }) => {
-    await useDesktopTabs(page, [healthy.id, failing.id]);
+  // Critical risk: a project render failure must leave other projects usable.
+  test("can switch away from a failed desktop project and retry it", async ({ page }) => {
+    await useDesktopProjects(page, [healthy.id, failing.id]);
     await page.goto(`/projects/${healthy.id}`);
-    const tab = (name: string) => page.getByRole("tab", { name, exact: true });
-    await expect(tab(healthy.name)).toHaveAttribute("aria-selected", "true");
+
+    await expect(desktopProject(page, healthy.name)).toBeVisible();
     await page.evaluate(() => {
       const target = window as DashboardWindow;
       target.healthyWorkbench = target.__pstdioDashboardWorkbench;
     });
-    await tab(failing.name).click();
-    await expect(tab(failing.name)).toHaveAttribute("aria-selected", "true");
+    await switchDesktopProject(page, failing.name);
+    await expect(desktopProject(page, failing.name)).toBeVisible();
     await page.evaluate(() => {
       const target = window as DashboardWindow;
       const core = target.__pstdioDashboardWorkbench;
@@ -84,15 +85,15 @@ test.describe("project tab recovery", () => {
       if (!result.ok) throw new Error(result.diagnostic.message);
     });
     await expect(page.getByText("Project ready for failure")).toBeVisible();
-    await tab(healthy.name).click();
+    await switchDesktopProject(page, healthy.name);
     await page.evaluate(() => {
       (window as DashboardWindow).failProjectRender = true;
     });
-    await tab(failing.name).click();
+    await switchDesktopProject(page, failing.name);
     const retry = page.getByRole("button", { name: "Retry project" });
     await expect(retry).toBeVisible();
     expect(await page.evaluate(() => (window as DashboardWindow).__pstdioDashboardWorkbench)).toBeUndefined();
-    await tab(healthy.name).click();
+    await switchDesktopProject(page, healthy.name);
     await expect(retry).toHaveCount(0);
     expect(
       await page.evaluate(() => {
@@ -100,10 +101,10 @@ test.describe("project tab recovery", () => {
         return target.healthyWorkbench === target.__pstdioDashboardWorkbench;
       }),
     ).toBe(true);
-    await tab(failing.name).click();
+    await switchDesktopProject(page, failing.name);
     await retry.click();
-    await expect(tab(failing.name)).toHaveAttribute("aria-selected", "true");
+    await expect(desktopProject(page, failing.name)).toBeVisible();
     await expect(retry).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Open / create project" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Switch project" })).toBeVisible();
   });
 });

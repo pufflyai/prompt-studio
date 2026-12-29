@@ -426,9 +426,6 @@
   "extensionControls": "Commandes des extensions",
   "openExtensions": "Ouvrir les extensions",
   "openInNewWindow": "Ouvrir dans une nouvelle fenêtre",
-  "moveProjectToNewWindow": "Déplacer le projet vers une nouvelle fenêtre",
   "projectSettings": "Paramètres du projet",
-  "openProjectSettings": "Ouvrir les paramètres du projet",
-  "projectTabs": "Onglets de projets",
-  "openOrCreateProject": "Ouvrir ou créer un projet"
+  "openProjectSettings": "Ouvrir les paramètres du projet"
 }

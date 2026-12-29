@@ -3,7 +3,7 @@ import { getRuntimeCollections, isInitialCollectionsSyncComplete } from "@/lib/s
 import type { DashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { createWorkbenchStore, type WorkbenchCore } from "@/workbench/public/index";
 import { findDashboardProjectRow, listVisibleDashboardProjectIds } from "./data/project-data";
-import { closeProjectTab, openProjectTab, reconcileProjectTabs, reorderProjectTab } from "./desktop-project-tabs";
+import { closeProjectTab, openProjectTab, reconcileProjectTabs } from "./desktop-project-tabs";
 import type { DesktopProjectTabs } from "./project-selection-sync";
 
 const persistenceErrorId = "dashboard.project-tabs.persistence-error";
@@ -30,7 +30,7 @@ interface StartDesktopProjectTabsInput {
 }
 
 /**
- * Owns the desktop window's project tabs and one workbench per visited open tab. Only this
+ * Keeps a workbench for each open project so switching preserves drafts and terminals. Only this
  * controller changes which workbench is visible; a workbench never switches to another project.
  */
 export class DesktopProjectTabsController {
@@ -42,7 +42,6 @@ export class DesktopProjectTabsController {
   #start: StartDesktopProjectTabsInput | undefined;
   #nextKey = 0;
   #stopWaiting: (() => void) | undefined;
-  readonly #moving = new Map<string, symbol>();
   // Released workbenches are disposed after React stops rendering them.
   #released: DesktopProjectWorkbench[] = [];
 
@@ -52,12 +51,11 @@ export class DesktopProjectTabsController {
   }
 
   getProjectIds = () => this.#store.getState().projectIds;
-  subscribe = (listener: () => void) => this.#store.subscribeSelector((state) => state.projectIds, listener);
   getState = () => this.#store.getState();
   subscribeState = (listener: () => void) => this.#store.subscribe(listener);
   getActiveWorkbench = () => this.#store.getState().active?.workbench;
 
-  /** Creates the visible workbench. Restored tabs load when first selected. */
+  /** Creates the visible workbench. Restored projects load when first selected. */
   start(input: StartDesktopProjectTabsInput) {
     this.#start = input;
     const active = this.#create(input.projectId, true);
@@ -72,7 +70,7 @@ export class DesktopProjectTabsController {
       this.#show(projectId);
       return;
     }
-    // A project created in this window is selected before its row syncs; open its tab once it arrives.
+    // A project created in this window is selected before its row syncs; switch once it arrives.
     const selection = createCollectionSelection(getRuntimeCollections(), { tables: ["projects"] });
     const unsubscribe = selection.subscribe(() => {
       if (findDashboardProjectRow(projectId)) this.select(projectId);
@@ -94,22 +92,6 @@ export class DesktopProjectTabsController {
     if (selected !== projectId) this.#release((entry) => entry.projectId === projectId);
     else if (next.selectedProjectId) this.select(next.selectedProjectId);
     else this.#show(undefined);
-  }
-
-  async moveToWindow(projectId: string, openWindow: (projectId: string) => Promise<void>) {
-    if (!this.getProjectIds().includes(projectId) || this.#moving.has(projectId)) return;
-    const move = Symbol();
-    this.#moving.set(projectId, move);
-    try {
-      await openWindow(projectId);
-      if (this.#moving.get(projectId) === move) this.close(projectId);
-    } finally {
-      if (this.#moving.get(projectId) === move) this.#moving.delete(projectId);
-    }
-  }
-
-  reorder(projectId: string, targetId: string) {
-    this.#updateTabs(reorderProjectTab(this.getProjectIds(), projectId, targetId));
   }
 
   retry(entry: DesktopProjectWorkbench) {
@@ -157,7 +139,6 @@ export class DesktopProjectTabsController {
   }
 
   dispose() {
-    this.#moving.clear();
     this.#stopWaiting?.();
     this.#stopWaiting = undefined;
     for (const entry of this.#store.getState().workbenches) this.#queueRelease(entry);
@@ -168,7 +149,7 @@ export class DesktopProjectTabsController {
   #create(projectId: string | undefined, active: boolean): DesktopProjectWorkbench {
     if (!this.#start) throw new Error("Desktop project tabs have not started");
     const key = this.#nextKey++;
-    // A background or replaced workbench can finish async work after its tab loses ownership.
+    // A background or replaced workbench can finish async work after it loses ownership.
     const visible = () => {
       const { active } = this.#store.getState();
       return active?.key === key && active.workbench?.activation.isActive();
@@ -246,10 +227,6 @@ export class DesktopProjectTabsController {
   #updateTabs(projectIds: readonly string[]) {
     const current = this.getProjectIds();
     if (projectIds.length === current.length && projectIds.every((id, index) => current[index] === id)) return;
-    // Closing a tab invalidates its move, even if the same project is opened again.
-    for (const projectId of this.#moving.keys()) {
-      if (!projectIds.includes(projectId)) this.#moving.delete(projectId);
-    }
     this.#store.setState({ projectIds }, false, "updateProjectTabs");
     void this.#persist({ projectIds: [...projectIds] }).then(
       () => {
@@ -257,13 +234,13 @@ export class DesktopProjectTabsController {
           entry.workbench?.notifications.dismiss(persistenceErrorId);
       },
       (error: unknown) => {
-        console.error("[dashboard.project-tabs] Could not save project tabs.", error);
+        console.error("[dashboard.project-tabs] Could not save open projects.", error);
         this.getActiveWorkbench()?.notifications.show({
           id: persistenceErrorId,
           level: "error",
-          title: "Could not save project tabs",
+          title: "Could not save open projects",
           message:
-            "Check that Prompt Studio can write to its application data folder, then open or close a tab to try saving again. Your latest tab order may not survive a restart.",
+            "Check that Prompt Studio can write to its application data folder, then open or close a project to try saving again.",
         });
       },
     );

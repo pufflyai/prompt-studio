@@ -29,9 +29,15 @@ test("a resource page moves into tabs and reopening brings the same live editor 
   await page.mouse.move(source.x + source.width * 0.65, source.y + source.height / 2);
   await page.mouse.down();
   await page.mouse.move(source.x + source.width * 0.65, source.y + source.height / 2 + 10, { steps: 3 });
-  await page.mouse.move(target.x + target.width * 0.75, target.y + target.height / 2, { steps: 12 });
+  const previewTab = side.locator("[data-tab-drop-preview]");
+  await page.mouse.move(target.x + target.width * 0.25, target.y + target.height / 2, { steps: 12 });
+  await expect(previewTab).toBeVisible();
+  await expect(previewTab).toHaveAttribute("data-tab-drop-preview", "before");
+  await page.mouse.move(target.x + target.width * 0.75, target.y + target.height / 2, { steps: 4 });
+  await expect(previewTab).toHaveAttribute("data-tab-drop-preview", "after");
   await page.mouse.up();
-  await expect(side.getByRole("tab", { name: /Resource A/ })).toBeVisible();
+  await expect(previewTab).toHaveCount(0);
+  await expect(side.getByRole("tab")).toHaveText([/Companion/, /Resource A/]);
   await expect(side.locator('[data-resource-editor="A"]')).toHaveAttribute("data-editor-mount", mount!);
   await expect(side.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
   await expect(header.getByRole("tab")).toHaveCount(0);

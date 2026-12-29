@@ -10,7 +10,7 @@ import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { setDashboardExtensionsRegisteredProject } from "@/shared/extensions/extension-readiness";
 import { createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
 import { registerWorkspaceProviderViews, workspacePages } from "@/workspaces-provider.test-support";
-import { openProjectTabSettings } from "./components/desktop-project-tabs";
+import { openProjectSettings } from "./components/project-crumb";
 import { getLocalProjectDeletion } from "./data/local-project-deletion";
 import { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
 import { connectDesktopResourceLinks } from "./desktop-resource-links";
@@ -115,47 +115,6 @@ test("selecting a project inside a workbench shows that project's tab and leaves
   expect(first.activation.isActive()).toBe(false);
 });
 
-test("closes a project tab only after the new window is ready", async () => {
-  const { tabs, workbenchOf } = setup({ selected: "first", openIds: ["first", "second"] });
-  const destination = Promise.withResolvers<void>();
-  const moving = tabs.moveToWindow("first", () => destination.promise);
-  expect(tabs.getProjectIds()).toEqual(["first", "second"]);
-  destination.resolve();
-  await moving;
-  expect(tabs.getProjectIds()).toEqual(["second"]);
-  expect(tabs.getActiveWorkbench()).toBe(workbenchOf("second"));
-});
-
-test("a completed move leaves a reopened project tab in its source window", async () => {
-  const { tabs, workbenchOf } = setup({ selected: "first", openIds: ["first", "second"] });
-  const original = workbenchOf("first");
-  const destination = Promise.withResolvers<void>();
-  const moving = tabs.moveToWindow("first", () => destination.promise);
-  tabs.close("first");
-  tabs.select("first");
-  const reopened = workbenchOf("first");
-  expect(reopened).toBeDefined();
-  expect(reopened).not.toBe(original);
-
-  destination.resolve();
-  await moving;
-
-  expect(tabs.getProjectIds()).toEqual(["second", "first"]);
-  expect(tabs.getActiveWorkbench()).toBe(reopened);
-});
-
-test("keeps the original project and workbench if opening its new window fails", async () => {
-  const { tabs, workbenchOf } = setup({ selected: "first", openIds: ["first", "second"] });
-  const first = workbenchOf("first");
-  await expect(
-    tabs.moveToWindow("first", async () => {
-      throw new Error("Window failed");
-    }),
-  ).rejects.toThrow("Window failed");
-  expect(tabs.getProjectIds()).toEqual(["first", "second"]);
-  expect(tabs.getActiveWorkbench()).toBe(first);
-});
-
 test("a workbench that fails during creation can be retried while the other project stays loaded", () => {
   let fail = true;
   const failure = new Error("could not create second workbench");
@@ -233,18 +192,6 @@ test("closing the last tab shows project selection and keeps it when project dat
   expect(tabs.getProjectIds()).toEqual([]);
 });
 
-test("reordering saves the new tab order without changing the visible project", () => {
-  const { tabs, writes, workbenchOf } = setup({
-    projects: ["first", "second", "third"],
-    openIds: ["first", "second", "third"],
-    selected: "second",
-  });
-  tabs.reorder("first", "third");
-  expect(tabs.getProjectIds()).toEqual(["second", "third", "first"]);
-  expect(tabs.getActiveWorkbench()).toBe(workbenchOf("second"));
-  expect(writes.at(-1)).toEqual(["second", "third", "first"]);
-});
-
 test("removes deleted projects' tabs and workbenches and falls back to the next tab", () => {
   const { tabs, disposed, render, workbenchOf } = setup({
     projects: ["first", "second", "third"],
@@ -312,31 +259,21 @@ test("a background workbench cannot change the visible tab", async () => {
   expect(tabs.getActiveWorkbench()).toBe(workbenchOf("second"));
 });
 
-test("a project tab's settings action opens settings in that project's retained workbench", async () => {
-  const { tabs, workbenchOf } = setup({ selected: "first" });
-  const first = workbenchOf("first")!;
-  tabs.select("second");
-  const second = workbenchOf("second")!;
+test("the project breadcrumb opens settings for its own workbench", async () => {
+  const { tabs } = setup({ selected: "first" });
+  const workbench = tabs.getActiveWorkbench()!;
+  workbench.settings.registerPanel({ id: "local", title: "Local", kind: "schema", scope: "project", preferences: [] });
   const opened: string[] = [];
-  for (const [id, workbench] of [
-    ["first", first],
-    ["second", second],
-  ] as const) {
-    workbench.settings.registerPanel({ id, title: id, kind: "schema", scope: "project", preferences: [] });
-    workbench.commands.registerCommand<{ panelId: string }, void>(
-      { id: "workbench.settings.open", label: "Open settings" },
-      {
-        execute: (input) => {
-          opened.push(`${id}:${input.panelId}`);
-        },
+  workbench.commands.registerCommand<{ panelId: string }, void>(
+    { id: "workbench.settings.open", label: "Open settings" },
+    {
+      execute: (input) => {
+        opened.push(input.panelId);
       },
-    );
-  }
-  tabs.select("first");
-  await openProjectTabSettings(tabs, "second");
-  expect(tabs.getActiveWorkbench()).toBe(second);
-  expect(opened).toEqual(["second:second"]);
-  expect(getDashboardSelectedProjectId(first)).toBe("first");
+    },
+  );
+  await openProjectSettings(workbench);
+  expect(opened).toEqual(["local"]);
 });
 
 test("desktop resource links select only available projects and yield to newer tab selections", async () => {

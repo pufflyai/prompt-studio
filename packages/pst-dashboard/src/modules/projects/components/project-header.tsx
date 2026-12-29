@@ -5,10 +5,17 @@ import { dashboardCommandIds } from "@/shared/app/commands";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { ProjectCrumb, projectButtonInteraction } from "./project-crumb";
 
-export const ProjectHeader = ({ workbench }: { workbench: WorkbenchCore }) => {
+interface ProjectHeaderProps {
+  workbench: WorkbenchCore;
+  onOpenWindow?: () => Promise<void>;
+  onCloseProject?: () => void;
+}
+
+export const ProjectHeader = (props: ProjectHeaderProps) => {
+  const { workbench } = props;
   return (
     <HStack gap="2xs" flexShrink={0} minW="0">
-      <ProjectCrumb workbench={workbench} />
+      <ProjectCrumb {...props} />
       <Tooltip content="Switch project">
         <IconButton
           variant="ghost"
