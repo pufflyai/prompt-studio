@@ -7,6 +7,26 @@ const fixture = createAuthorityFixture(implementation);
 beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 
+test("a service open to everyone gives new people and teams Cloud without an operator", async () => {
+  const owner = fixture.owner();
+  const authentication = createAuthenticationFixture(fixture.databaseUrl, { cloudAccess: "everyone" });
+  try {
+    const device = await connectDevice(owner, await provisionAccount(owner, false));
+    const access = authentication.auth.devices;
+    expect((await access.account(device.token)).features).toEqual({ relay: true });
+    await access.addWorkbench(device.token, "own-project");
+    expect(await access.keys(device.token, "own-project")).not.toBeNull();
+
+    const team = await access.createTeam(device.token, "Studio");
+    expect(team.features).toEqual({ relay: true });
+    await access.addWorkbench(device.token, "team-project", team.accountId);
+    expect(await access.workbenches(device.token, team.accountId)).toHaveLength(1);
+    expect((await access.teams(device.token))[0].features).toEqual({ relay: true });
+  } finally {
+    await Promise.all([owner.close(), authentication.close()]);
+  }
+});
+
 test("accounts without early access can manage devices but receive no Cloud projects, keys or relay access", async () => {
   const owner = fixture.owner();
   const authentication = createAuthenticationFixture(fixture.databaseUrl);

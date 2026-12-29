@@ -1,6 +1,7 @@
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
 import { testUtils } from "better-auth/plugins";
+import type { ManagerAuthConfig } from "./auth-config";
 import * as schema from "./auth-schema";
 import { connectManager } from "./database";
 import { createManagerAuthentication } from "./manager-authentication";
@@ -8,10 +9,12 @@ import { googleIdentityClaims } from "./schema";
 
 export const authenticationConfig = (
   databaseUrl: string,
-  addresses = { origin: "https://auth.fixture.test", audience: "https://relay.fixture.test" },
+  overrides: Partial<Pick<ManagerAuthConfig, "origin" | "audience" | "cloudAccess">> = {},
 ) => ({
   databaseUrl,
-  ...addresses,
+  origin: "https://auth.fixture.test",
+  audience: "https://relay.fixture.test",
+  ...overrides,
   secret: "disposable-library-secret-fixture-only-0123456789",
   googleClientId: "fixture-google-client",
   googleClientSecret: "fixture-google-secret",
@@ -22,9 +25,9 @@ export const authenticationConfig = (
 
 export const createAuthenticationFixture = (
   databaseUrl: string,
-  addresses?: Parameters<typeof authenticationConfig>[1],
+  overrides?: Parameters<typeof authenticationConfig>[1],
 ) => {
-  const config = authenticationConfig(databaseUrl, addresses);
+  const config = authenticationConfig(databaseUrl, overrides);
   const connection = connectManager(databaseUrl);
   // Privileged library helpers exist only in this fixture's separate auth instance.
   const library = betterAuth({

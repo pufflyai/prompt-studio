@@ -1,12 +1,29 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
+import { z } from "zod";
+
+/** Who gets Cloud: only accounts an operator granted, or everyone who can sign in. */
+export const cloudAccessSchema = z.enum(["granted", "everyone"]).default("granted");
+export type CloudAccess = z.infer<typeof cloudAccessSchema>;
+export const readCloudAccess = (value: string | undefined) => {
+  const access = cloudAccessSchema.safeParse(value || undefined);
+  if (!access.success) throw new Error("CLOUD_ACCESS must be granted or everyone");
+  return access.data;
+};
+export const cloudAccessSetting = "pstdio.cloud_access";
 
 // The manager shares the database server with the relay; a small pool queues bursts instead of
 // exhausting the server's connection slots.
-export const connectManager = (databaseUrl: string, poolMax = 4) => {
+export const connectManager = (databaseUrl: string, poolMax = 4, cloudAccess: CloudAccess = "granted") => {
   if (!databaseUrl) throw new Error("Account authority requires a private PostgreSQL URL");
-  const pool = new Pool({ connectionString: databaseUrl, max: poolMax });
+  // Every query on this connection sees the operator's choice, so no Cloud check can miss it.
+  // Only "everyone" needs it, because some connection poolers refuse startup options.
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    max: poolMax,
+    ...(cloudAccess === "everyone" && { options: `-c ${cloudAccessSetting}=${cloudAccess}` }),
+  });
   let closing: Promise<void> | undefined;
   return { db: drizzle(pool), close: () => (closing ??= pool.end()) };
 };

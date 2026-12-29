@@ -5,7 +5,7 @@ and the [account manager](0007-account-manager.md). Service code lives under `se
 deployment files live under `infra/`. Neither image needs a source checkout, a runtime
 package install or developer credentials. Both run as the unprivileged Bun user.
 
-Use the [Terraform self-hosting setup](../../../infra/terraform/README.md) for a new Prompt Studio Cloud deployment. This guide documents the service images and the legacy standalone Relay and Account Manager deployments.
+To run Prompt Studio Cloud yourself on one computer, follow [Install with Docker Compose](#install-with-docker-compose). To run it on Kubernetes with Cloud workspaces, use the [Terraform setup](../../../infra/terraform/README.md).
 
 ## Release images
 
@@ -36,48 +36,38 @@ Compose topology, with separate databases and normal runtime roles. It replaces 
 ingress with owned HTTPS fixtures and removes only its disposable containers and volumes.
 The [diagnostics guide](0010-service-diagnostics.md) covers optional telemetry injection.
 
-## Self-hosted Compose
+## Install with Docker Compose
 
-These instructions apply to existing standalone Compose deployments.
+This gives everyone you allow project sync and teams. There is nothing to pay. Cloud workspaces need the Kubernetes setup.
 
-Copy `infra/relay/compose.yaml`, `infra/relay/Caddyfile` and
-`infra/relay/.env.example` to an operator folder; rename the last file `.env`.
-No other repository files are needed. Use Docker with the Compose plugin.
+You need a computer with Docker and the Compose plugin that is always on, two domain names that point to it, and ports 80 and 443 open.
 
-Fill every `REPLACE` value. Database passwords must use URL-safe characters. Generate
-independent random credentials for each database, object storage and Better Auth.
-`BETTER_AUTH_SECRET` must contain at least 32 characters. Generate a recovery key once
-with `bun -e 'console.log(Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64"))'`.
-Keep that key through upgrades and back it up outside relay content. Treat `.env` as
-private operator data: restrict its permissions and keep it out of source control.
+1. Copy these four files from `infra/relay/` to a folder on that computer: `compose.yaml`, `Caddyfile`, `setup.sh` and `.env.example`. Rename the last one `.env`.
+2. Create a [Google](https://console.cloud.google.com/apis/credentials), Microsoft or GitHub sign-in client. For Google, the redirect address is `https://<manager domain>/api/auth/callback/google`. For the others, see [Microsoft](0007-account-manager.md#microsoft-web-application-registration) and [GitHub](0007-account-manager.md).
+3. Fill in the first part of `.env`: your two domains, who can sign in, and the sign-in client.
+4. Run `./setup.sh <version>` with the Prompt Studio release you use, such as `./setup.sh 0.54.0`.
 
-Point two public DNS names at the host. Allow ports 80 and 443 to Caddy, which obtains
-and renews certificates and forwards WebSockets. The databases and object service have
+The script creates the passwords, picks the matching images, starts the services and connects them. Run it again after changing `.env`. It keeps every value that is already there.
+
+On each computer, run the `pst login --manager …` command that the script prints. Then turn on sync for a project.
+
+### Who gets Cloud
+
+Two settings work together:
+
+- `SIGN_IN_ALLOWLIST` decides who can sign in. Without it, anyone with an account at your sign-in provider can, even strangers. See [Restrict sign-in](0007-account-manager.md#restrict-sign-in).
+- `CLOUD_ACCESS` decides who gets sync and teams after signing in. `everyone` covers every account and every team. `granted` waits until an [operator turns on each account](0007-account-manager.md#cloud-early-access).
+
+`.env.example` uses `everyone`. Without the setting, the service uses `granted`. Changing `everyone` back to `granted` stops sync for accounts without a grant. Their projects and keys stay.
+
+### What runs
+
+Caddy obtains and renews certificates and forwards WebSockets. The databases and object service have
 no host ports. The relay cannot reach the manager database's private network, and the
 manager has no object credentials. Containers share a host; this is not protection
 against a host administrator. For stronger isolation use separate hosts or accounts.
 
-For Microsoft sign-in, configure the two optional Microsoft Web application settings on the account manager. [Microsoft registration and callbacks](0007-account-manager.md#microsoft-web-application-registration)
-
-Register a Google OAuth web client for the manager origin. Its redirect URI is
-`https://<manager-domain>/api/auth/callback/google`. Keep the exact public origins in
-`MANAGER_DOMAIN`, `RELAY_DOMAIN` and the relay's trust document.
-
-Bootstrap in this order from the operator folder:
-
-```sh
-docker compose up -d --wait relay-db manager-db objects
-docker compose --profile setup run --rm bucket
-docker compose run --rm manager-migrate
-docker compose up -d --wait manager ingress
-```
-
-The bucket command runs once for a new object store. On later starts use the existing
-bucket. Before starting the relay, fetch the manager's `/api/auth/jwks` through its
-verified HTTPS origin. Place the public response in `RELAY_ACCESS_TRUST` as
-`{"issuer":"https://<manager-domain>","audience":"https://<relay-domain>","jwks":<response>}`.
-Then run `docker compose up -d --wait relay`. The relay migration job completes before
-the listener starts. `/health` is liveness; it does not prove storage or Google login.
+Treat `.env` as private: it holds every password, and `BETTER_AUTH_SECRET` cannot be replaced without losing sign-ins. Back it up away from this computer. `/health` shows that a service runs; it does not prove storage or sign-in.
 
 Check both public `/health` URLs, complete a Google login from a client, sync a project,
 and read it on a second client. Replace the containers with
@@ -103,7 +93,7 @@ Restrict access before running this command. Encrypt and transfer the result to 
 separate key backup store with your existing backup tooling. Capture it after key
 creation and rotation, and before upgrades. A persistent volume alone is not a backup.
 Keep `BETTER_AUTH_SECRET` in a separate secret store so encrypted OAuth and signing
-material can be read after restore. Keep the relay recovery key separately as well.
+material can be read after restore.
 Never put any of these secrets in the relay bucket. The operator owns scheduling and
 verification; this deployment adds no backup worker.
 
