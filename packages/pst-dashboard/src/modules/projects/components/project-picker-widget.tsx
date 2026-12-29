@@ -158,6 +158,7 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
 
   const showAccounts = teamsEnabled && (catalog.teamAccounts.length > 0 || teamUnavailable);
   const accountLabel = teamUnavailable ? "Unavailable" : (team?.name ?? "Personal");
+  const characters = Array.from(accountLabel);
   const accountAction = (name: string, accountId?: string) => ({
     key: accountId ? `team-${accountId}` : "personal",
     label: name,
@@ -211,9 +212,18 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
                 ...catalog.teamAccounts.map(({ accountId, name }) => accountAction(name, accountId)),
               ]}
             >
-              <Button variant="ghost" size="sm" maxW="full" aria-label={`Cloud account, ${accountLabel}`}>
-                <Text as="span" truncate>
-                  {accountLabel}
+              <Button
+                variant="ghost"
+                size="sm"
+                maxW="full"
+                h="auto"
+                minH="8"
+                aria-label={`Cloud account, ${accountLabel}`}
+              >
+                <Text as="span" whiteSpace="normal" overflowWrap="anywhere" title={accountLabel}>
+                  {characters.length > 32
+                    ? `${characters.slice(0, 17).join("")}…${characters.slice(-13).join("")}`
+                    : accountLabel}
                 </Text>
                 <Icon as={ChevronDown} />
               </Button>
