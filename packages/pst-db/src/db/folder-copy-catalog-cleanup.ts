@@ -8,7 +8,7 @@ import { invalidateMaintenance } from "./startup-maintenance";
 export const folderCopyCatalogPrefix = '["pstdio.folder-recovery.catalog-v1",';
 
 /** Deletes the leftover catalog owners once per start; their documents and rows cascade. */
-export const createFolderCopyCatalogCleanup = (db: DbClient, path: string) => {
+export const createFolderCopyCatalogCleanup = (db: DbClient, path: string | null) => {
   let done = false;
   return async (stopped: () => boolean) => {
     if (done || stopped()) return;

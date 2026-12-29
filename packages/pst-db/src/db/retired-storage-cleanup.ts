@@ -46,7 +46,7 @@ const removeRows = async (db: DbClient, filter: SQL, stopped: () => boolean, bef
   return false;
 };
 
-export const createRetiredStorageCleanup = (db: DbClient, path: string, owners: StorageOwner[]) => {
+export const createRetiredStorageCleanup = (db: DbClient, path: string | null, owners: StorageOwner[]) => {
   let nextOwner = 0;
   let historyDone = false;
   let invalidated: Promise<void> | undefined;
@@ -73,7 +73,7 @@ export const createRetiredStorageCleanup = (db: DbClient, path: string, owners: 
 
 export const createStorageCleanup = (
   db: DbClient,
-  path: string,
+  path: string | null,
   owners: StorageOwner[],
   defer: boolean,
   collectFiles: (stopped: () => boolean) => Promise<void>,

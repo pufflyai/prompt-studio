@@ -15,11 +15,10 @@ import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { isLocaleQueryText } from "pst-sync/records";
 
-import { createDeferredDocumentSweep } from "../../services/extension-storage/document-file-retention";
 import { attachFiles, idleCollection } from "../attach-files";
 import { scheduleCleanup } from "../dead-row-cleanup";
 import { acquirePgliteLock as acquireHomeLock } from "../pglite-lock";
-import { retainCurrentStorage } from "../retired-storage-cleanup";
+import { createStorageCleanup } from "../retired-storage-cleanup";
 import { timestampSortKey } from "../schemas/iso-timestamp";
 import { client } from "./driver";
 import { type Connection, execute } from "./requests";
@@ -220,17 +219,15 @@ export function attachConnection(path: string, connection: Connection, dispose: 
     if (closing) throw Error("Database closing");
     if (stop) return stop;
     if (memory) return async () => {};
-    const sweep = createDeferredDocumentSweep(db);
     const files = idleCollection(db, indexNodes);
-    const cancel = scheduleCleanup(isQuiet, onError, async (interrupted) => {
-      await sweep.run(interrupted);
-      await files.run(interrupted);
-      if (!interrupted()) await retainCurrentStorage(db, interrupted);
-    });
+    // Receipt rows have already moved during conversion. SQLite reuses free pages
+    // directly and has no PGlite maintenance marker to invalidate.
+    const cleanup = createStorageCleanup(db, null, [], true, files.run);
+    const cancel = scheduleCleanup(isQuiet, onError, cleanup.run);
     let stopped: Promise<void> | undefined;
     stop = () =>
       (stopped ??= cancel().then(async () => {
-        await sweep.close().finally(files.close);
+        await cleanup.close().finally(files.close);
       }));
     return stop;
   }
