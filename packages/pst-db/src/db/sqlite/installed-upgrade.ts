@@ -7,6 +7,7 @@ import { engineFile, engineIdentity, flushDirectory } from "../pglite-home-recov
 import { renamePgliteHome as move } from "../rename-pglite-home";
 
 import { digest, verifyCleanControl } from "./backup";
+import { migrateReceiptGraphs, verifyReceiptGraphs } from "./receipt-migration";
 import { exportUnmarked, retiredDirectory } from "./retire-unmarked";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
@@ -83,6 +84,7 @@ async function convert(path: string, target: string, options: UpgradeOptions) {
     ...options,
     deferCleanup: true,
     onLegacyConversionError: "abort",
+    deferReceiptTransfer: true,
   });
   try {
     const db = new Database(target, { create: true, readwrite: true, strict: true });
@@ -90,6 +92,7 @@ async function convert(path: string, target: string, options: UpgradeOptions) {
       db.exec("PRAGMA foreign_keys=ON;PRAGMA synchronous=FULL");
       initialize(db);
       await copySnapshot(source.pglite, db);
+      await migrateReceiptGraphs(db, path);
     } finally {
       db.close(true);
     }
@@ -104,6 +107,15 @@ async function syncFile(file: string) {
     await handle.sync();
   } finally {
     await handle.close();
+  }
+}
+
+async function verifyPendingReceipts(candidate: string, path: string) {
+  const pending = new Database(candidate, { readonly: true });
+  try {
+    await verifyReceiptGraphs(pending, path);
+  } finally {
+    pending.close(true);
   }
 }
 
@@ -132,6 +144,7 @@ async function recover(path: string, archive: string, candidate: string) {
       if (!stat(retained)?.isDirectory() || proof.sha256 !== (await digest(candidate)))
         throw Error("Invalid migration recovery files");
       await checkLegacy(retained);
+      await verifyPendingReceipts(candidate, path);
       await move(candidate, path);
       await flushDirectory(parent);
       await flushDirectory(archive);

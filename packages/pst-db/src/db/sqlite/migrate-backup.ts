@@ -29,7 +29,7 @@ async function upgrade(source: string, destination: string, ready: string, stora
       target.exec("PRAGMA foreign_keys=ON");
       initialize(target);
       await copySnapshot(legacy, target);
-      await verifyReferences(target, destination, storage);
+      await verifyReferences(target, destination, storage, "upgrade");
       return await relocateHomeFiles(target, dirname(destination), ready, storage);
     } finally {
       target.close(true);
@@ -156,6 +156,7 @@ async function prepareLegacy(file: string, stage: string, storage: HomeStorage) 
       deferCleanup: true,
       storageRoot: join(stage, "storage"),
       onLegacyConversionError: "abort",
+      deferReceiptTransfer: true,
     });
     await released.close();
   }

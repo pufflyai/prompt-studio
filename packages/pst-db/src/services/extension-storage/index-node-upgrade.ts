@@ -17,7 +17,8 @@ interface StoredNode {
   children: OrderedIndexReference[] | null;
 }
 
-export const legacyNodeRows = '["ordered-index-blob",%';
+export const legacyNodePrefix = '["ordered-index-blob",';
+export const legacyNodeRows = `${legacyNodePrefix}%`;
 // Rows hold up to a few hundred KiB of base64; reading a few at a time bounds memory by bytes, not count.
 const READ_BATCH = 16;
 
@@ -56,7 +57,7 @@ const copyRows = async (db: DbClient, files: IndexNodeFiles, owner: StorageOwner
  * Copies one owner's receipt nodes that its saved roots reach into files before any
  * rows are deleted. Unreachable rows are garbage or a cache of relay data.
  */
-const copyOwnerReceipts = async (db: DbClient, files: IndexNodeFiles, owner: StorageOwner) => {
+export const copyOwnerReceipts = async (db: DbClient, files: IndexNodeFiles, owner: StorageOwner) => {
   const [row] = await db
     .select({ receipt_root: owners.receipt_root })
     .from(owners)

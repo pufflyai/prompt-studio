@@ -17,6 +17,7 @@ export const admitStorageFiles = async ({
   dbPath,
   indexNodes,
   deferCleanup,
+  deferReceiptTransfer,
   onPhase,
   current,
   finishArtifactProjectionUpgrade,
@@ -25,6 +26,7 @@ export const admitStorageFiles = async ({
   dbPath: string;
   indexNodes: IndexNodeFiles;
   deferCleanup: boolean;
+  deferReceiptTransfer?: boolean;
   onPhase: (phase: DbOpenPhase) => void;
   current: boolean;
   finishArtifactProjectionUpgrade?: () => Promise<void>;
@@ -44,20 +46,24 @@ export const admitStorageFiles = async ({
       `${to.publisher}.${to.name}`,
     ]),
   );
-  const movedNodes = await upgradeIndexNodesToFiles(
-    db,
-    indexNodes,
-    undefined,
-    owed,
-    (owner) => {
-      if (!deferCleanup || renamedOwners.has(owner.extensionId)) return false;
-      deferredOwners.push(owner);
-      return true;
-    },
-    () => {
-      complete = false;
-    },
-  );
+  // The SQLite converter transfers from its private candidate after owner renames.
+  // Never retire the source rows or promise to retry on a PGlite restart in that case.
+  const movedNodes =
+    !deferReceiptTransfer &&
+    (await upgradeIndexNodesToFiles(
+      db,
+      indexNodes,
+      undefined,
+      owed,
+      (owner) => {
+        if (!deferCleanup || renamedOwners.has(owner.extensionId)) return false;
+        deferredOwners.push(owner);
+        return true;
+      },
+      () => {
+        complete = false;
+      },
+    ));
   const renamed = await migrateExtensionIdentities(db, {
     beforeChange: owed,
     onConflict: async (error) => {
@@ -74,6 +80,10 @@ export const admitStorageFiles = async ({
     deferredOwners,
     changed: movedNodes || renamed,
     complete:
-      complete && !deferredOwners.length && !unadmittedStorageOwners(db).length && !artifactProjectionRefusals(db),
+      !deferReceiptTransfer &&
+      complete &&
+      !deferredOwners.length &&
+      !unadmittedStorageOwners(db).length &&
+      !artifactProjectionRefusals(db),
   };
 };

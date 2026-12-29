@@ -79,7 +79,7 @@ const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "E
 const inaccessible = (error: unknown) => ["EACCES", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "");
 const exists = (error: unknown) => (error as NodeJS.ErrnoException).code === "EEXIST";
 
-export const createIndexNodeFiles = (root: string): IndexNodeFiles => {
+export const createIndexNodeFiles = (root: string, options?: { preserveDamaged?: boolean }): IndexNodeFiles => {
   const ownerDirectory = (owner: StorageOwner) => join(root, segment(owner.workbenchId), segment(owner.extensionId));
   const kindDirectory = (owner: StorageOwner, kind: IndexNodeKind) => join(ownerDirectory(owner), kind);
   const path = (owner: StorageOwner, kind: IndexNodeKind, id: string) => {
@@ -117,7 +117,7 @@ export const createIndexNodeFiles = (root: string): IndexNodeFiles => {
       error instanceof RangeError ||
       error instanceof SyntaxError ||
       String((error as Error).message).includes("index node");
-    if (!damaged) throw error;
+    if (!damaged || options?.preserveDamaged) throw error;
     await rm(file, { force: true });
     return undefined;
   };

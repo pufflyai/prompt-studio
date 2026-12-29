@@ -13,6 +13,8 @@ export interface DbOpenOptions {
   onLegacyConversionError?: "abort" | ((failure: LegacyConversionFailure) => void);
   /** The runtime vacuums in the background and schedules deletion of retired rows. */
   deferCleanup?: boolean;
+  /** A SQLite conversion transfers legacy receipt rows from its unpublished snapshot. */
+  deferReceiptTransfer?: boolean;
 }
 
 export const createDb = async (options?: DbOpenOptions) => {

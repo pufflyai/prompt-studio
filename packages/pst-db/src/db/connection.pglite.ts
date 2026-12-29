@@ -281,6 +281,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       dbPath,
       indexNodes,
       deferCleanup,
+      deferReceiptTransfer: options?.deferReceiptTransfer,
       onPhase,
       finishArtifactProjectionUpgrade,
       current: current && !releasedJournal && proof?.matched === true,

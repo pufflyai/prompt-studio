@@ -11,6 +11,7 @@ import { readRetainedRecord } from "../../services/extension-storage/retained-re
 import { attachFiles } from "../attach-files";
 import { digest } from "./backup";
 import { client } from "./driver";
+import { migrateReceiptGraphs, verifyReceiptGraphs } from "./receipt-migration";
 import { execute } from "./requests";
 
 export type HomeStorage = {
@@ -31,7 +32,14 @@ type RecoveryRow = Owner & { joined: number; hours: number; sha256: string; byte
 
 // The database records the live set. Comparing directory inventories alone
 // cannot detect a file already missing when the backup was taken.
-export async function verifyReferences(db: Database, path: string, storage: HomeStorage) {
+export async function verifyReferences(
+  db: Database,
+  path: string,
+  storage: HomeStorage,
+  direction: "upgrade" | "rollback" = "rollback",
+) {
+  if (direction === "upgrade") await migrateReceiptGraphs(db, path);
+  else await verifyReceiptGraphs(db, path);
   await verifyAssets(db, path, storage);
   const files = createDocumentFiles(`${path}-documents`);
   for (const row of db
