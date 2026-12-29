@@ -221,7 +221,7 @@ Until the relay starts, a request for another place replaces the move, and a req
 
 When the relay reports that it finished, one transaction changes the project's account, moves its encryption keys, adds a new shared key and grants access in the new place. The old keys travel with it because they open its history. The new key keeps later changes from people who could open the project in the old place. `movedFrom` in `GET /v1/workbenches` lists the earlier accounts, so every device can follow the project.
 
-Starting sync at a place that a project left returns `409`. Deleting a moved project permanently also ends its identity in every earlier place.
+Starting sync at a place that a project left, or where one is about to arrive, returns `409`. Deleting a moved project permanently also ends its identity in every earlier place.
 
 Create a team with `"membersOpenAllProjects": true` to let every member open every project in it. Members get access when they join and when a project is added, and the per-person access routes refuse changes. Teams created without it keep an access list for each project.
 

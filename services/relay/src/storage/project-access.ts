@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import { assertProjectActive } from "./accounts";
+import { assertProjectActive, rejection } from "./accounts";
 import type { connectRelay, RelayTransaction } from "./database";
-import { requireProjectHome } from "./project-homes";
+import { findProjectHome, requireProjectHome } from "./project-homes";
 
 export const projectAdvisoryKey = (key: string) => sql`hashtextextended(${`relay-project:${key}`}, 0)`;
 
@@ -54,31 +54,39 @@ const releaseWithBody = (response: Response, release: () => void, signal: AbortS
 // Use a separate connection pool so a stream holding admission never starves the storage owner
 // that has to finish it. Shared admission holds until the request's work, including a download, drains.
 export const createProjectAccess = (connection: ReturnType<typeof connectRelay>) => {
-  const admit = async (tx: RelayTransaction, key: string) => {
+  const admit = async (tx: RelayTransaction, key: string, placeKey?: string) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${projectAdvisoryKey(key)})`);
+    // The lock can wait for a move, and a request that named the old place must not follow the project out of it.
+    if (placeKey && (await findProjectHome(tx, placeKey)) !== key) throw rejection(410, "project-retired");
     await assertProjectActive(tx, key);
   };
   return {
-    /** The key that holds the data of the project a request names. */
+    /** The key that holds a place's data now. A write also passes the place, which is checked again under its lock. */
     locate: (placeKey: string, signal?: AbortSignal) =>
       connection.run((db) => requireProjectHome(db, placeKey), signal),
-    write: <T>(key: string, handle: () => Promise<T>, signal?: AbortSignal) =>
+    write: <T>(
+      { projectKey, placeKey }: { projectKey: string; placeKey?: string },
+      handle: () => Promise<T>,
+      signal?: AbortSignal,
+    ) =>
       connection.run(
         (db) =>
           db.transaction(async (tx) => {
-            await admit(tx, key);
+            await admit(tx, projectKey, placeKey);
             signal?.throwIfAborted();
             return handle();
           }),
         signal,
       ),
-    async response(key: string, signal: AbortSignal, handle: () => Promise<Response | undefined>) {
+    /** Looks the place up on the connection it already holds. A second one could wait for this one forever. */
+    async response(placeKey: string, signal: AbortSignal, handle: (key: string) => Promise<Response | undefined>) {
       const result = Promise.withResolvers<Response | undefined>();
       const released = Promise.withResolvers<void>();
       const serve = async (tx: RelayTransaction) => {
-        await admit(tx, key);
+        const key = await requireProjectHome(tx, placeKey);
+        await admit(tx, key, placeKey);
         signal.throwIfAborted();
-        const response = await handle();
+        const response = await handle(key);
         if (signal.aborted) {
           await response?.body?.cancel(signal.reason);
           signal.throwIfAborted();

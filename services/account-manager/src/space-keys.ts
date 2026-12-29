@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, inArray, max, notExists, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, max, notExists, notInArray, or, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { SpaceKeys } from "pst-sync-contracts";
 import { readAccountFeatures } from "./account-features";
@@ -101,6 +101,18 @@ export const rotateProjectSharedKeys = (transaction: ManagerTransaction, account
     transaction,
     accountId,
     and(eq(spaceKeys.space, "project"), inArray(spaceKeys.workbenchId, workbenchIds)),
+  );
+
+/** Private keys of other people, whose devices may have been removed while the project was outside a team. */
+export const rotateOtherPrivateKeys = (transaction: ManagerTransaction, input: WorkbenchInput, userId: string) =>
+  rotateMatchingKeys(
+    transaction,
+    input.accountId,
+    and(
+      eq(spaceKeys.space, "personal"),
+      eq(spaceKeys.workbenchId, input.workbenchId),
+      notInArray(spaceKeys.ownerId, ["", userId]),
+    ),
   );
 
 export const hasProjectKeyHistory = async (transaction: ManagerTransaction, accountId: string, workbenchId: string) => {

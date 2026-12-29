@@ -8,7 +8,7 @@ import {
   syncProtocolVersion,
   syncRoute,
 } from "pst-sync-contracts";
-import { projectKey, rejection, type SyncCaller, SyncRejection } from "../storage/accounts";
+import { projectKey, type SyncCaller, SyncRejection } from "../storage/accounts";
 import { relayDeviceKey, verifyBearer } from "./authorization";
 import type { RelayOwners } from "./owners";
 import { relayResponse } from "./responses";
@@ -133,22 +133,13 @@ export const handleSyncRequest = async (
   try {
     if (route.kind === "live") {
       await projectNotices.ready();
-      const key = await projectAccess.locate(place, signal);
-      return await projectAccess.response(key, request.signal, async () => {
-        // A move that finished meanwhile already closed this project's other connections.
-        if ((await projectAccess.locate(place, signal)) !== key) throw rejection(410, "project-retired");
-        return upgradeLive(owners, upgrade, request, {
-          ...caller,
-          userId,
-          projectKey: key,
-          expiresAt: identity.expiresAt,
-        });
-      });
+      return await projectAccess.response(place, request.signal, async (projectKey) =>
+        upgradeLive(owners, upgrade, request, { ...caller, userId, projectKey, expiresAt: identity.expiresAt }),
+      );
     }
-    const key = await projectAccess.locate(place, signal);
-    const handle = () => handleSyncOperation(owners, route, { ...caller, key }, request, signal);
-    if (isWrite(route)) return await handle();
-    return await projectAccess.response(key, signal, handle);
+    const handle = (key: string) => handleSyncOperation(owners, route, { ...caller, key, place }, request, signal);
+    if (isWrite(route)) return await handle(await projectAccess.locate(place, signal));
+    return await projectAccess.response(place, signal, handle);
   } catch (error) {
     return transportFailure(route, report, signal, expiry, error);
   }

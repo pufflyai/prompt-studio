@@ -106,8 +106,12 @@ For each move, the relay:
 
 `relay_project_moves` records finished moves, so a slow replica never repeats one.
 Every step can run again after a crash. The project syncs in its old place until
-step 3. If a long download holds the project, the relay tries again two seconds
-later. Failures emit the fixed `project_move_handoff_failed` diagnostic.
+step 3. If a long download or upload holds the project, the relay tries again two
+seconds later. Failures emit the fixed `project_move_handoff_failed` diagnostic.
+
+After the first move, do not go back to a relay version without
+`relay_project_homes`. It would look for moved projects under the wrong key and
+split their data.
 
 ## Build and validation
 

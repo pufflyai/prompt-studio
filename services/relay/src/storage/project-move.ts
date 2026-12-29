@@ -8,6 +8,9 @@ import { createProjectPurge, type DeletionOwners } from "./project-deletion";
 import { findProjectHome } from "./project-homes";
 import { projectRetiredChannel } from "./project-notices";
 
+const isLockTimeout = (error: unknown): boolean =>
+  error instanceof Error && ((error as { code?: unknown }).code === "55P03" || isLockTimeout(error.cause));
+
 const setHome = (tx: RelayTransaction, placeKey: string, key: string | null) =>
   tx
     .insert(projectHomes)
@@ -17,10 +20,11 @@ const setHome = (tx: RelayTransaction, placeKey: string, key: string | null) =>
 /**
  * Gives a project's stored data to another account. Nothing is copied or rewritten, so its history, positions and
  * logs stay valid for every device. Requests at the old place get the same answer as for a retired project.
+ * Returns false while the project is in use, for example by a long download. The next run tries again.
  */
 export const createProjectMove = (owners: DeletionOwners) => {
   const purge = createProjectPurge(owners);
-  return async (job: ProjectMoveJob, signal: AbortSignal) => {
+  return async (job: ProjectMoveJob, signal: AbortSignal): Promise<boolean> => {
     const from = projectKey(job.fromAccountId, job.workbenchId);
     const to = projectKey(job.toAccountId, job.workbenchId);
     const found = await owners.control.run(async (db) => {
@@ -38,16 +42,17 @@ export const createProjectMove = (owners: DeletionOwners) => {
         : [];
       return { source, target, stale: Boolean(stale || purging) };
     }, signal);
-    if (!found) return;
+    if (!found) return true;
     // An unrelated older copy in the new place. The project keeps syncing in its old place until this is gone.
     if (found.source && found.target && found.target !== found.source && found.stale)
       await purge({ key: found.target, accountId: job.toAccountId, operationId: job.operationId }, signal);
 
-    await owners.control.run(
+    const swap = owners.control.run(
       (db) =>
         db.transaction(async (tx) => {
-          // A long download holds its project. Waiting behind it would hold up every new request, so try again later.
-          await tx.execute(sql`SET LOCAL lock_timeout = '5s'`);
+          // Every account shares these few connections, so a move never keeps one while it waits. The short wait
+          // lets the project's running requests finish, which a busy project needs before it can move at all.
+          await tx.execute(sql`SET LOCAL lock_timeout = '200ms'`);
           await tx.execute(
             sql`SELECT pg_advisory_xact_lock(hashtextextended(${`relay-project-move:${job.workbenchId}`}, 0))`,
           );
@@ -65,6 +70,13 @@ export const createProjectMove = (owners: DeletionOwners) => {
           await tx.insert(projectMoves).values({ operationId: job.operationId });
         }),
       signal,
+    );
+    return swap.then(
+      () => true,
+      (error) => {
+        if (isLockTimeout(error)) return false;
+        throw error;
+      },
     );
   };
 };

@@ -56,6 +56,21 @@ export const assertProjectNotMoved = async (transaction: ManagerTransaction, inp
     throw new ProjectRefused("This project moved to another place. Move it back to sync it here", 409);
 };
 
+/** The arriving project replaces what the relay has in the new place, so nothing may start syncing there first. */
+export const assertNoProjectArriving = async (transaction: ManagerTransaction, input: WorkbenchInput) => {
+  const [move] = await transaction
+    .select({ state: projectMoves.state })
+    .from(projectMoves)
+    .where(
+      and(
+        eq(projectMoves.toAccountId, input.accountId),
+        eq(projectMoves.workbenchId, input.workbenchId),
+        ne(projectMoves.state, "finished"),
+      ),
+    );
+  if (move) throw new ProjectRefused("This project is moving here. Try again in a moment", 409);
+};
+
 /** A person changed their mind before the relay started. */
 export const cancelProjectMove = (transaction: ManagerTransaction, input: WorkbenchInput) =>
   transaction.delete(projectMoves).where(and(moveFrom(input), eq(projectMoves.state, "requested")));
@@ -117,7 +132,13 @@ export const startProjectDeletion = async (
   // Devices still know the project in its earlier places. Its identity ends there too.
   const earlier = await transaction
     .delete(projectMoves)
-    .where(and(eq(projectMoves.toAccountId, input.accountId), eq(projectMoves.workbenchId, input.workbenchId)))
+    .where(
+      and(
+        eq(projectMoves.toAccountId, input.accountId),
+        eq(projectMoves.workbenchId, input.workbenchId),
+        eq(projectMoves.state, "finished"),
+      ),
+    )
     .returning({ accountId: projectMoves.fromAccountId });
   if (earlier.length)
     await transaction

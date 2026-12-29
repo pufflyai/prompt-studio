@@ -56,6 +56,8 @@ const openProject = async () => {
   };
   const worker = { managerUrl, token: serviceToken, request: context.managerHandler };
   return {
+    url: server.url,
+    headers,
     context,
     replica,
     accountId,
@@ -110,10 +112,11 @@ const openProject = async () => {
       const socket = new WebSocket(url, {
         headers: { ...headers(token), [liveProtocolHeader]: String(liveProtocolVersion) },
       });
-      const [ready, closed] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
-      socket.addEventListener("message", () => ready.resolve(), { once: true });
-      socket.addEventListener("close", () => closed.resolve(), { once: true });
-      return { ready: ready.promise, closed: closed.promise };
+      const [opened, ready, closed] = Array.from({ length: 3 }, () => Promise.withResolvers<void>());
+      socket.addEventListener("open", () => opened!.resolve(), { once: true });
+      socket.addEventListener("message", () => ready!.resolve(), { once: true });
+      socket.addEventListener("close", () => closed!.resolve(), { once: true });
+      return { opened: opened!.promise, ready: ready!.promise, closed: closed!.promise };
     },
     async close() {
       await server.stop(true);
@@ -212,6 +215,75 @@ test("two relays share an interrupted move, and an unrelated copy in the new pla
     expect(await (await relay(member, { ...doc, operation: "read" }, { after: 0 })).json()).toMatchObject({
       lastSequence: 1,
     });
+  } finally {
+    await project.close();
+  }
+});
+
+test("a project in use moves later, and a write that began before the move is refused after it", async () => {
+  const project = await openProject();
+  const { context, replica, accountId, projectId, doc, relay, move, runMoves } = project;
+  try {
+    expect((await relay(context.token, { ...doc, operation: "updates" }, write())).status).toBe(200);
+    const team = await project.createTeam();
+    expect(await move(team)).toBe("moving");
+    const job = await project.job();
+
+    // Someone downloads a large file from the project.
+    const { projectAccess } = context.sync;
+    const download = await projectAccess.response(projectKey(accountId, projectId), timeout(), async () => {
+      const body = new ReadableStream({ start: (controller) => controller.enqueue(new Uint8Array([1])) });
+      return new Response(body, { headers: { "content-type": "application/octet-stream" } });
+    });
+    const waiting = context.sync.moveProject(job, timeout());
+    const started = performance.now();
+    expect((await relay(context.token, { ...doc, operation: "read" }, { after: 0 })).status).toBe(200);
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(await waiting).toBe(false);
+    await runMoves(timeout());
+    expect(await move(team)).toBe("moving");
+    await download!.body!.cancel();
+
+    // The body of a write arrives slowly.
+    const body = JSON.stringify(write());
+    const rest = Promise.withResolvers<void>();
+    const slow = fetch(new URL(syncPath({ ...doc, operation: "updates" }), project.url), {
+      method: "POST",
+      headers: project.headers(context.token),
+      body: new ReadableStream({
+        async start(controller) {
+          controller.enqueue(new TextEncoder().encode(body.slice(0, 10)));
+          await rest.promise;
+          controller.enqueue(new TextEncoder().encode(body.slice(10)));
+          controller.close();
+        },
+      }),
+    });
+    await Bun.sleep(100);
+    await runMoves(timeout());
+    expect(await move(team)).toBe("moved");
+    rest.resolve();
+    expect((await slow).status).toBe(410);
+    const member = await project.teamToken(team);
+    expect(await (await relay(member, { ...doc, operation: "read" }, { after: 0 })).json()).toMatchObject({
+      lastSequence: 1,
+    });
+    expect((await relay(replica.token, { ...doc, operation: "updates" }, write())).status).toBe(200);
+  } finally {
+    await project.close();
+  }
+});
+
+// Every request shares a pool of two connections, so one request may never need two of them.
+test("many devices can connect at the same moment", async () => {
+  const project = await openProject();
+  try {
+    const { token } = project.context;
+    const answered = Array.from({ length: 8 }, () => project.live(token).opened);
+    const blocked = Bun.sleep(3_000).then(() => {
+      throw new Error("The live connections block each other");
+    });
+    await Promise.race([Promise.all(answered), blocked]);
   } finally {
     await project.close();
   }

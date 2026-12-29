@@ -202,6 +202,67 @@ test("deleting a moved project permanently ends its identity in every place", as
   }
 });
 
+test("a project that comes back brings its members' private history, also through a backup", async () => {
+  const { owner, manager, move, createTeam, join, close } = open();
+  try {
+    const accountId = await provisionAccount(owner);
+    const device = await connectDevice(owner, accountId, "journal");
+    const team = await createTeam(device.token);
+    const member = await join(device.token, team);
+    await move(device.token, "journal", team);
+    const read = async (token: string) => {
+      const [project] = await manager.devices.workbenches(token, team);
+      return (await manager.devices.keys(token, "journal", team, project!.grantId))!.personal;
+    };
+    const before = await read(member.token);
+    await move(device.token, "journal");
+
+    const snapshot = await owner.snapshot();
+    expect(snapshot.keys).toContainEqual(expect.objectContaining({ accountId, ownerId: member.accountId }));
+
+    // A lost device must not hold the current key once the project is shared again.
+    const other = { accountId: member.accountId, ...deviceProfile() };
+    const next = await owner.registerDevice(other);
+    await manager.devices.remove(next.token, member.deviceId);
+    await move(device.token, "journal", team);
+    const after = await read(next.token);
+    expect(after).toHaveLength(before.length + 1);
+    expect(after[0]).toEqual(before[0]);
+
+    await owner.restore(crypto.randomUUID(), await owner.snapshot());
+    expect((await owner.snapshot()).keys).toContainEqual(expect.objectContaining({ ownerId: member.accountId }));
+  } finally {
+    await close();
+  }
+});
+
+test("nothing can start syncing where a project is about to arrive", async () => {
+  const { owner, manager, send, ask, job, step, move, createTeam, close } = open();
+  try {
+    const accountId = await provisionAccount(owner);
+    const device = await connectDevice(owner, accountId, "sketch");
+    await manager.devices.keys(device.token, "sketch");
+    const team = await createTeam(device.token);
+    await ask(device.token, "sketch", team);
+    const early = await send(`/v1/workbenches/sketch?accountId=${team}`, device.token, {});
+    expect(early.status).toBe(409);
+    const { operationId } = (await job("sketch"))!;
+    await step(operationId, "start");
+    await step(operationId, "finish");
+    expect((await ask(device.token, "sketch", team)).body).toEqual({ state: "moved" });
+
+    // A project without any keys yet can be paused in its new place and still come back.
+    const empty = await connectDevice(owner, accountId, "empty");
+    await owner.setFeature({ accountId, feature: "relay", enabled: true });
+    await ask(empty.token, "empty", team);
+    await move(empty.token, "empty", team);
+    expect((await send(`/v1/workbenches/empty/remove?accountId=${team}`, empty.token, {})).status).toBe(200);
+    expect(await move(empty.token, "empty")).toEqual({ status: 200, body: { state: "moved" } });
+  } finally {
+    await close();
+  }
+});
+
 test("only the owner can move a project, and only to a place with Cloud", async () => {
   const { owner, manager, send, move, createTeam, join, close } = open();
   try {

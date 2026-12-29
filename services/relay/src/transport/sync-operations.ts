@@ -70,7 +70,7 @@ const bytes = (body: ReadableStream<Uint8Array>, headers: Record<string, string>
 export const handleSyncOperation = async (
   owners: RelayOwners,
   route: Exclude<SyncRoute, { kind: "live" }>,
-  { key, ...caller }: SyncCaller & { key: string },
+  { key, place, ...caller }: SyncCaller & { key: string; place: string },
   request: Request,
   signal: AbortSignal = request.signal,
 ) => {
@@ -78,7 +78,7 @@ export const handleSyncOperation = async (
   const { limits } = owners;
   if (route.kind === "capabilities")
     return relayResponse({ protocolVersion: syncProtocolVersion, features: [syncBlobReferencesFeature] });
-  const space = { projectKey: key, spaceOwner: route.spaceOwner };
+  const space = { projectKey: key, placeKey: place, spaceOwner: route.spaceOwner };
   if (route.kind === "document" || route.kind === "state") {
     const address = { ...space, documentId: route.documentId };
     if (route.kind === "state") {

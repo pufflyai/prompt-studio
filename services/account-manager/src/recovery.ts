@@ -170,8 +170,10 @@ const validateKeys = (
     if (keyIds.has(key)) invalid(["keys", index], "Duplicate key identity");
     keyIds.add(key);
     if (!accountIds.has(row.accountId)) invalid(["keys", index], "Unknown key account");
-    const userScoped = row.space === "personal" && teamIds.has(row.accountId);
-    if (userScoped ? row.ownerId === undefined || !users.has(row.ownerId) : row.ownerId !== undefined)
+    // A project that came back from a team brings the private keys of the people who used it there.
+    const ownerRequired = row.space === "personal" && teamIds.has(row.accountId);
+    const ownerAllowed = row.space === "personal" && row.ownerId !== row.accountId;
+    if (row.ownerId === undefined ? ownerRequired : !ownerAllowed || !users.has(row.ownerId))
       invalid(["keys", index], "Invalid space key owner");
   }
 };

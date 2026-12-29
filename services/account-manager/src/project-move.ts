@@ -11,7 +11,7 @@ import {
   ProjectRetired,
 } from "./project-deletion";
 import { projectMoves, spaceKeys, teamMembers, workbenches } from "./schema";
-import { rotateProjectSharedKeys } from "./space-keys";
+import { rotateOtherPrivateKeys, rotateProjectSharedKeys } from "./space-keys";
 import { grantNewTeamProject } from "./team-project-access";
 import { TeamMembershipDenied } from "./teams";
 import { lockAccount, withAccountTransaction } from "./transactions";
@@ -61,6 +61,7 @@ const moveKeys = async (transaction: ManagerTransaction, from: string, to: Workb
     .where(and(eq(spaceKeys.accountId, from), eq(spaceKeys.workbenchId, to.workbenchId)));
   // People who could read it in the old place cannot read what is written from now on.
   await rotateProjectSharedKeys(transaction, to.accountId, [to.workbenchId]);
+  if (from === userId) await rotateOtherPrivateKeys(transaction, to, userId);
 };
 
 const addProject = async (
@@ -103,8 +104,18 @@ export const moveProject = async (
   const { synced, keys } = await findProject(transaction, owned, workbenchId);
   if (synced.includes(accountId)) return { state: "moved" };
   await assertProjectCanSync(transaction, to);
-  // A project that was only paused here still belongs here.
-  const from = synced[0] ?? (keys.includes(accountId) ? undefined : keys[0]);
+  const [left] = await transaction
+    .select({ accountId: projectMoves.toAccountId })
+    .from(projectMoves)
+    .where(
+      and(
+        eq(projectMoves.fromAccountId, accountId),
+        eq(projectMoves.workbenchId, workbenchId),
+        inArray(projectMoves.toAccountId, owned),
+      ),
+    );
+  // A project that was only paused here still belongs here. One that left can be paused before it had any keys.
+  const from = synced[0] ?? left?.accountId ?? (keys.includes(accountId) ? undefined : keys[0]);
   if (!from) {
     await assertProjectNotMoved(transaction, to);
     await addProject(transaction, to, userId);

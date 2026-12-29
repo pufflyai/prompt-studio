@@ -36,7 +36,7 @@ const requireSuccess = async (response: Response) => {
 
 /** Moves projects between accounts. A move that fails stays with the manager for the next run. */
 export const createProjectMoveWorker = (
-  config: ManagerConfig & { moveProject: (job: ProjectMoveJob, signal: AbortSignal) => Promise<void> },
+  config: ManagerConfig & { moveProject: (job: ProjectMoveJob, signal: AbortSignal) => Promise<boolean> },
 ) => {
   const send = createManagerRequest(config, projectMoveServicePath);
   return async (signal: AbortSignal) => {
@@ -52,8 +52,7 @@ export const createProjectMoveWorker = (
     for (const job of jobs) {
       try {
         if (!(await report(job.operationId, "start"))) continue;
-        await config.moveProject(job, signal);
-        await report(job.operationId, "finish");
+        if (await config.moveProject(job, signal)) await report(job.operationId, "finish");
       } catch (error) {
         signal.throwIfAborted();
         failures.push(error);
