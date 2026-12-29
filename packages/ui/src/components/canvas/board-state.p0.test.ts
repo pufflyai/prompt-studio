@@ -92,3 +92,23 @@ test("bunched relay updates keep moving through the next long gap and settle aft
   expect(sample(burst, 400).left).toBe(200);
   expect(sample(receive(5000), 5200).x).toBe(5000);
 });
+
+test("several bunched snapshots do not collapse motion to a single frame between relay ticks", () => {
+  let tracks: ReturnType<typeof retarget> = new Map();
+  for (const now of [0, 130, 140, 150, 160]) {
+    const state = boardState(
+      { camera: { x: 0, y: 0, zoom: 1 }, width: 800, height: 600, drag: { id: "card", x: now, y: 0 } },
+      { x: now, y: 0 },
+      true,
+    );
+    tracks = retarget(
+      [{ personId: "member", displayName: "Alex", views: [{ viewId: "v", deviceId: "d", state }] }],
+      tracks,
+      now,
+    );
+  }
+  const motion = tracks.get("v")!;
+  expect(sample(motion, 260).left!).toBeGreaterThan(sample(motion, 230).left!);
+  expect(sample(motion, 260).x).toBeLessThan(160);
+  expect(sample(motion, 400).x).toBe(160);
+});

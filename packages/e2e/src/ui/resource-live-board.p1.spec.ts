@@ -67,8 +67,27 @@ test("an installed board keeps edits local until drop and remains usable without
     await page.keyboard.press("Escape");
     await page.mouse.up();
     await expect(card).toHaveCSS("left", "100px");
+    let saving = false;
+    const release = Promise.withResolvers<void>();
+    await page.route(
+      "**/extensions/commands/example.live-board.command.save/execute",
+      async (route) => {
+        saving = true;
+        await release.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
     await drag();
     await page.mouse.up();
+    try {
+      await expect.poll(() => saving).toBe(true);
+      await expect(view.getByText("Saving", { exact: true })).toBeVisible();
+      await expect(card).toHaveCSS("transition-duration", "0s");
+      await expect(card).toHaveCSS("left", "150px");
+    } finally {
+      release.resolve();
+    }
     await expect(view.getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
     await expect(card).toHaveCSS("left", "150px");
