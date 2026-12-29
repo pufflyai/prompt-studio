@@ -32,7 +32,7 @@ import { createWorkspaceAccess } from "./workspace-access";
 
 export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: ManagedPackageObjects) => {
   const config = parseManagerAuthConfig(input);
-  const connection = connectManager(config.databaseUrl, config.databasePoolMax);
+  const connection = connectManager(config.databaseUrl, config.databasePoolMax, config.cloudAccess);
   const rememberDirectoryClaim: Parameters<typeof microsoftSignIn>[1] = async (claim) => {
     const [stored] = await connection.db
       .insert(microsoftIdentityClaims)

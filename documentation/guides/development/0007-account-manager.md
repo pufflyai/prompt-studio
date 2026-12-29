@@ -25,9 +25,11 @@ Renewal prepares its signed token before opening the account transaction. Signin
 
 ## Cloud early access
 
-Signing in and managing devices work for every active account. Cloud projects, encryption keys and new relay access require the account's `relay` feature. `manager_account_features` stores one row per account and feature, with `grantedAt`. There is no grant by default, including for existing accounts after migration. Plans and billing are separate future work.
+Signing in and managing devices work for every active account. Cloud projects, encryption keys and new relay access require the account's `relay` feature. `manager_account_features` stores one row per account and feature, with `grantedAt`. With the default setting there is no grant, including for existing accounts after migration. Plans and billing are separate future work.
 
-An operator grants or revokes early access by the verified Google email after the person signs in once. Run these commands with the manager's private `DATABASE_URL` already set in the operator environment:
+To skip grants, set `CLOUD_ACCESS=everyone`. Every active account and team then has the `relay` feature. This is the usual choice for a [self-hosted service](0012-portable-cloud-deployment.md#who-gets-cloud). The default is `granted`; any other value stops the manager from starting. Helm uses `manager.cloudAccess`, and the Terraform app module uses `cloud_access`.
+
+With `granted`, an operator grants or revokes early access by the verified Google email after the person signs in once. Run these commands with the manager's private `DATABASE_URL` already set in the operator environment:
 
 ```sh
 bun run --cwd services/account-manager account-feature grant --email person@example.com --feature relay
@@ -177,7 +179,7 @@ Docker allocates the fixture network automatically. `MANAGER_TEST_SUBNET` remain
 
 A personal account ID remains the stable user ID for existing devices and private spaces. Team accounts have a separate ID and explicit team and project grants. The relay token carries the owning account ID and the signed-in user ID. The relay routes shared data by account and project, and checks private spaces by user.
 
-A team starts with early access disabled. Grant or revoke Cloud relay access for a specific team with `account-feature grant --account-id <team-account-id> --feature relay` or the matching `revoke` command. Email lookup continues to target a verified personal account.
+With `CLOUD_ACCESS=granted`, a team starts with early access disabled. Grant or revoke Cloud relay access for a specific team with `account-feature grant --account-id <team-account-id> --feature relay` or the matching `revoke` command. Email lookup continues to target a verified personal account.
 
 Snapshots keep team ownership, project grants and key history. Restoring an existing team preserves its current membership. Restored accounts remain disabled until operator reconciliation. For a team, reconcile its state without supplying a Google owner.
 

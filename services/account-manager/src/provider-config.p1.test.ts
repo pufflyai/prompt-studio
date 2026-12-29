@@ -1,9 +1,17 @@
 import { expect, test } from "bun:test";
 import { parseManagerAuthConfig } from "./auth-config";
+import { readCloudAccess } from "./database";
 import { authenticationConfig } from "./manager-authentication.fixture";
 import { fixtureMicrosoftClient } from "./oauth-code.fixture";
 
 const base = { ...authenticationConfig("unused"), googleClientId: undefined, googleClientSecret: undefined };
+
+test("Cloud access accepts only the two supported values", () => {
+  expect(readCloudAccess(undefined)).toBe("granted");
+  expect(readCloudAccess("everyone")).toBe("everyone");
+  expect(() => readCloudAccess("yes")).toThrow("CLOUD_ACCESS must be granted or everyone");
+});
+
 const github = { clientId: "github", clientSecret: "secret" };
 test("each provider can stand alone and partial credentials or unpinned organization policies fail closed", () => {
   expect(parseManagerAuthConfig({ ...base, microsoft: fixtureMicrosoftClient }).microsoft).toEqual(

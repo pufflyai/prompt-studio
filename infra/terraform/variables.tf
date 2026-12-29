@@ -142,6 +142,17 @@ variable "manager_secrets" {
   }
 }
 
+variable "cloud_access" {
+  description = "Who gets Cloud. \"everyone\" covers every account and team that can sign in. \"granted\" waits for an operator."
+  type        = string
+  default     = "granted"
+  nullable    = false
+  validation {
+    condition     = contains(["granted", "everyone"], var.cloud_access)
+    error_message = "cloud_access must be granted or everyone."
+  }
+}
+
 variable "manager_managed_packages_enabled" {
   description = "Configure managed-package storage on the account manager. Disable when rolling out another service while retaining an older manager image."
   type        = bool
