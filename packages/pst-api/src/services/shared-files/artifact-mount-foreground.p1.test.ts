@@ -3,6 +3,7 @@ import { mkdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createExtensionStorageDBService } from "pst-db";
 import { PublicationUpdateRequiredError } from "../../features/extensions/publication/types";
+import { expectRejection } from "../../test-utils/expect-rejection";
 import { artifactFilesFixture } from "./artifact-files.fixture";
 import { createSharedArtifactMount } from "./artifact-mount";
 import { storageObserver } from "./storage-observation";
@@ -174,7 +175,7 @@ test("a read-only publication can read shared content when local bytes are unrea
     const stream = spyOn(Blob.prototype, "stream");
     try {
       stream.mockImplementationOnce(unavailable);
-      await expect(f.mount().readText("note.md")).rejects.toThrow("Local file unavailable");
+      await expectRejection(f.mount().readText("note.md")).toThrow("Local file unavailable");
       stream.mockImplementationOnce(unavailable);
       expect(await readOnly.readText("note.md")).toBe("shared");
     } finally {

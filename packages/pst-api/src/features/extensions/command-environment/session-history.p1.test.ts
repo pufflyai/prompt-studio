@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionMessage } from "pst-api-contracts";
 import { createDb, createFilesDBService, createProjectsDBService, createSessionsDBService } from "pst-db";
+import { expectRejection } from "../../../test-utils/expect-rejection";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createSessionHistoryApi } from "./session-history";
 
@@ -94,14 +95,14 @@ test("rejects unauthorized sessions, forged cursors, changed query scope and obs
   const other = await projects.create({ name: "Other" });
   const denied = createSessionHistoryApi(deps, { projectId: other.id, extensionId: "test.reader" });
   const query = { selection: { sessionIds: [f.session.id] }, limit: 1 };
-  await expect(denied.search(query)).rejects.toThrow("Session not found");
+  await expectRejection(denied.search(query)).toThrow("Session not found");
   const first = await f.api.search(query);
-  await expect(f.api.search({ ...query, cursor: `${first.nextCursor}x` })).rejects.toThrow("stale_history_cursor");
-  await expect(f.api.search({ ...query, query: "changed", cursor: first.nextCursor! })).rejects.toThrow(
+  await expectRejection(f.api.search({ ...query, cursor: `${first.nextCursor}x` })).toThrow("stale_history_cursor");
+  await expectRejection(f.api.search({ ...query, query: "changed", cursor: first.nextCursor! })).toThrow(
     "stale_history_cursor",
   );
   await writeFile(f.file.storage_path, JSON.stringify([message("new", "new")]));
-  await expect(f.api.search({ ...query, cursor: first.nextCursor! })).rejects.toThrow("stale_history_cursor");
+  await expectRejection(f.api.search({ ...query, cursor: first.nextCursor! })).toThrow("stale_history_cursor");
 });
 
 test("reports oversized messages as partial and never materializes native history", async () => {
@@ -137,13 +138,13 @@ test("accepts ordered fractional-second bounds and rejects reversed ranges", asy
     createdTo: "1970-01-01T00:00:01.001Z",
   });
   expect(result.items).toMatchObject([{ messageId: "within", excerpt: "saved" }]);
-  await expect(
+  await expectRejection(
     f.api.search({
       selection,
       createdFrom: "1970-01-01T00:00:01.001Z",
       createdTo: "1970-01-01T00:00:01Z",
     }),
-  ).rejects.toThrow("Choose an ordered date range.");
+  ).toThrow("Choose an ordered date range.");
 });
 
 test("accepts zero to three fractional digits without changing inclusive date bounds", async () => {
@@ -174,7 +175,7 @@ test("rejects submillisecond precision in either history date bound instead of r
     { createdFrom: "1970-01-01T00:00:01.0001Z", createdTo: "1970-01-01T00:00:01.001Z" },
     { createdFrom: "1970-01-01T00:00:01Z", createdTo: "1970-01-01T00:00:01.0001Z" },
   ]) {
-    await expect(f.api.search({ selection, ...bounds })).rejects.toThrow(
+    await expectRejection(f.api.search({ selection, ...bounds })).toThrow(
       "History date filters support at most three fractional second digits.",
     );
   }
@@ -195,7 +196,7 @@ test("rejects malformed or outdated continuation when a completed session resume
   const f = await fixture([message("1", "one"), message("2", "two")]);
   const query = { selection: { sessionIds: [f.session.id] }, limit: 1, outcome: "completed" as const };
   const first = await f.api.search(query);
-  await expect(f.api.search({ ...query, cursor: first.nextCursor + "." })).rejects.toThrow("stale_history_cursor");
+  await expectRejection(f.api.search({ ...query, cursor: first.nextCursor + "." })).toThrow("stale_history_cursor");
   await sessions.updateStatus(f.session.id, "in_progress");
-  await expect(f.api.search({ ...query, cursor: first.nextCursor! })).rejects.toThrow("stale_history_cursor");
+  await expectRejection(f.api.search({ ...query, cursor: first.nextCursor! })).toThrow("stale_history_cursor");
 });

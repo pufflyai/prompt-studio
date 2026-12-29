@@ -12,6 +12,7 @@ import {
   createProjectsDBService,
 } from "pst-db";
 import { createAssetBytesStorage } from "pst-storage";
+import { expectRejection } from "../test-utils/expect-rejection";
 import { createAssetTransferService } from "./asset-transfer-service";
 import { uninstallProjectExtension } from "./extension-uninstall";
 
@@ -58,7 +59,7 @@ test("explicit owner purge reclaims orphan content and starts reinstalled transf
     });
     try {
       await entered.promise;
-      await expect(service.begin(owner, "retired-writer", reference("stale"))).rejects.toMatchObject({
+      await expectRejection(service.begin(owner, "retired-writer", reference("stale"))).toMatchObject({
         code: "ASSET_TRANSFER_CANCELLED",
       });
     } finally {
@@ -66,7 +67,7 @@ test("explicit owner purge reclaims orphan content and starts reinstalled transf
       await purge;
     }
     await service.purgeOwner(owner, clear);
-    await expect(service.read(owner, orphan)).rejects.toMatchObject({ code: "ENOENT" });
+    await expectRejection(service.read(owner, orphan)).toMatchObject({ code: "ENOENT" });
     expect(await bytes.progress(owner, "reused")).toBe(0);
     expect(await userData.hasUserData(instance.id)).toBe(false);
     expect(await transfers.get(owner, "reused")).toBeNull();
@@ -132,7 +133,7 @@ test("owner removal keeps its instance after byte cleanup failure and retries be
         },
         { instanceId: instance.id, projectId: project.id, deleteUserData: true },
       );
-    await expect(uninstall()).rejects.toThrow("Synthetic byte cleanup failure");
+    await expectRejection(uninstall()).toThrow("Synthetic byte cleanup failure");
     expect(await instances.get(instance.id)).not.toBeNull();
     expect(await sources.get(source.id)).not.toBeNull();
     expect(await new Response(await service.read(owner, orphan)).text()).toBe("orphan");
@@ -140,8 +141,8 @@ test("owner removal keeps its instance after byte cleanup failure and retries be
     await uninstall();
     expect(await instances.get(instance.id)).toBeNull();
     expect(await sources.get(source.id)).toBeNull();
-    await expect(service.read(owner, orphan)).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(service.append(owner, "orphan", 0, new Blob(["late"]).stream())).rejects.toMatchObject({
+    await expectRejection(service.read(owner, orphan)).toMatchObject({ code: "ENOENT" });
+    await expectRejection(service.append(owner, "orphan", 0, new Blob(["late"]).stream())).toMatchObject({
       code: "ASSET_TRANSFER_NOT_FOUND",
     });
     const reinstalled = await sources.register({

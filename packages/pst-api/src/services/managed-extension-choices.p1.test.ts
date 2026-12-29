@@ -8,6 +8,7 @@ import {
 } from "pst-db";
 import { AlwaysEnabledExtensionError } from "../features/extensions/always-on-extensions";
 import { EventBus } from "../features/sync/event-bus";
+import { expectRejection } from "../test-utils/expect-rejection";
 import { createExtensionService } from "./extension-service";
 import { createProjectService } from "./project-service";
 import { createSyncService } from "./sync-service";
@@ -61,44 +62,44 @@ test("team policy protects a required tool from disable, removal and provider re
   });
   required = true;
 
-  await expect(service.removeProjectExtensionInstance(installed.instance.id)).rejects.toBeInstanceOf(
+  await expectRejection(service.removeProjectExtensionInstance(installed.instance.id)).toBeInstanceOf(
     AlwaysEnabledExtensionError,
   );
-  await expect(service.setProjectExtensionEnabled(installed.instance.id, false)).rejects.toBeInstanceOf(
+  await expectRejection(service.setProjectExtensionEnabled(installed.instance.id, false)).toBeInstanceOf(
     AlwaysEnabledExtensionError,
   );
-  await expect(
+  await expectRejection(
     service.uninstallProjectExtension({ projectId: project.id, instanceId: installed.instance.id }),
-  ).rejects.toBeInstanceOf(AlwaysEnabledExtensionError);
-  await expect(service.setProjectExtensionEnabled(alternateInstance.id, true)).rejects.toBeInstanceOf(
+  ).toBeInstanceOf(AlwaysEnabledExtensionError);
+  await expectRejection(service.setProjectExtensionEnabled(alternateInstance.id, true)).toBeInstanceOf(
     AlwaysEnabledExtensionError,
   );
-  await expect(
+  await expectRejection(
     service.enableInstalledSourceForProject({
       ...source,
       projectId: project.id,
       installName: "new-copy",
       sourcePath: "/managed-extension-test/new-copy",
     }),
-  ).rejects.toBeInstanceOf(AlwaysEnabledExtensionError);
+  ).toBeInstanceOf(AlwaysEnabledExtensionError);
   expect(await sources.getByInstallName("new-copy")).toBeNull();
   expect((await instances.get(installed.instance.id))?.enabled).toBe(true);
   expect((await instances.get(alternateInstance.id))?.enabled).toBe(false);
   expect(await instances.hasProjectDefaultChoice(project.id, source.extensionId)).toBe(false);
   expect(await service.adoptDefaultSourceForProject(project.id, alternate.id)).toBeNull();
-  await expect(service.registerInstalledSource({ ...source, sourceHash: "substitute" })).rejects.toBeInstanceOf(
+  await expectRejection(service.registerInstalledSource({ ...source, sourceHash: "substitute" })).toBeInstanceOf(
     AlwaysEnabledExtensionError,
   );
   expect((await sources.get(installed.installedSource.id))?.source_hash).toBe("original");
-  await expect(
+  await expectRejection(
     service.uninstallProjectExtension({ projectId: personal.id, instanceId: personalInstance.instance.id }),
-  ).rejects.toBeInstanceOf(AlwaysEnabledExtensionError);
-  await expect(service.reloadInstalledSourceBySourcePath(source.sourcePath)).rejects.toBeInstanceOf(
+  ).toBeInstanceOf(AlwaysEnabledExtensionError);
+  await expectRejection(service.reloadInstalledSourceBySourcePath(source.sourcePath)).toBeInstanceOf(
     AlwaysEnabledExtensionError,
   );
 
   // A shared source cannot be changed through a personal project's upgrade either.
-  await expect(service.assertInstalledSourceChoice(installed.installedSource.id)).rejects.toBeInstanceOf(
+  await expectRejection(service.assertInstalledSourceChoice(installed.installedSource.id)).toBeInstanceOf(
     AlwaysEnabledExtensionError,
   );
   expect((await service.setProjectExtensionEnabled(personalInstance.instance.id, false))?.enabled).toBe(false);
