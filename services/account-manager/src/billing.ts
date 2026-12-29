@@ -8,8 +8,7 @@ import { accounts, subscriptions, teamMembers } from "./schema";
 export class BillingRefused extends Error {}
 
 const alreadyPaid = "This account already has a subscription";
-const graceDays = 14;
-const pauseAfterFailure = sql`now() + make_interval(days => ${graceDays})`;
+const graceMs = 14 * 86_400_000;
 
 /** Everyone in the teams that a person owns, and that person. Each one counts once. */
 const countPeople = async (db: Pick<ManagerDatabase, "select">, accountId: string) => {
@@ -41,14 +40,15 @@ export const createBilling = (
   const save = (accountId: string, customerId: string, found: ProviderSubscription | undefined, readAt: Date) => {
     const state: BillingStatus["state"] = found?.state ?? "none";
     const values = { customerId, subscriptionId: found?.subscriptionId ?? null, state, seats: found?.seats ?? 0 };
-    // The first failed payment starts the time that is left. Later failures do not extend it.
-    const pausesOn = state === "late" ? sql`coalesce(${subscriptions.pausesOn}, ${pauseAfterFailure})` : null;
+    // The period that was not paid decides how much time is left, so a restored database does not start it again.
+    // Later failures do not extend it.
+    const pauses = found?.state === "late" ? new Date(found.dueSince.getTime() + graceMs) : null;
     return db
       .insert(subscriptions)
-      .values({ accountId, ...values, readAt, pausesOn: state === "late" ? pauseAfterFailure : null })
+      .values({ accountId, ...values, readAt, pausesOn: pauses })
       .onConflictDoUpdate({
         target: subscriptions.accountId,
-        set: { ...values, readAt, pausesOn },
+        set: { ...values, readAt, pausesOn: pauses && sql`coalesce(${subscriptions.pausesOn}, ${pauses})` },
         setWhere: or(isNull(subscriptions.readAt), lte(subscriptions.readAt, readAt)),
       });
   };

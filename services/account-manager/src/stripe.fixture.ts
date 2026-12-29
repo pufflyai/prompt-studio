@@ -11,6 +11,16 @@ interface PretendSubscription {
   cancelAtPeriodEnd: boolean;
 }
 
+interface PretendSession {
+  id: string;
+  customer: string;
+  quantity: number;
+  status: string;
+  created: number;
+  url: string;
+  metadata: Record<string, string>;
+}
+
 class Refused extends Error {}
 
 const eventSecret = "whsec_fixture_only";
@@ -22,11 +32,12 @@ export const pretendStripe = () => {
     down: false,
     /** Customers that somebody changed by hand, so that reading them fails. */
     unreadable: new Set<string>(),
+    periodStart: Math.floor(Date.now() / 1000),
     periodEnd: Math.floor(Date.UTC(2030, 4, 17) / 1000),
     amount: 700,
     customers: new Map<string, { email?: string; metadata: Record<string, string> }>(),
     subscriptions: [] as PretendSubscription[],
-    sessions: [] as { id: string; customer: string; quantity: number; status: string; created: number; url: string }[],
+    sessions: [] as PretendSession[],
     seatChanges: [] as { quantity: number; proration: string }[],
   };
   let next = 1;
@@ -54,6 +65,7 @@ export const pretendStripe = () => {
       {
         id: `item-${row.id}`,
         quantity: row.quantity,
+        current_period_start: state.periodStart,
         current_period_end: state.periodEnd,
         metadata: row.metadata,
         price: price(row.amount),
@@ -111,7 +123,9 @@ export const pretendStripe = () => {
       const quantity = Number(form.get("line_items[0][quantity]"));
       const sessionId = id("session");
       const url = `https://pay.example.test/${sessionId}`;
-      const session = { id: sessionId, customer: form.get("customer")!, quantity, status: "open", created: next, url };
+      const metadata = { price: form.get("metadata[price]")!, seats: form.get("metadata[seats]")! };
+      const customer = form.get("customer")!;
+      const session = { id: sessionId, customer, quantity, status: "open", created: next, url, metadata };
       state.sessions.push(session);
       return session;
     },

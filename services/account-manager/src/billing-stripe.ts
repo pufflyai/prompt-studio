@@ -77,6 +77,8 @@ const describe = (subscription: Stripe.Subscription, productId: string) => {
     paidSeats: paidSeats(item),
     price: seatPriceFrom(item.price),
     paidUntil: date(item.current_period_end),
+    /** The provider asks for the payment of a period when it starts. */
+    dueSince: date(item.current_period_start),
     ...(ends !== null && { endsOn: date(ends) }),
   };
 };
@@ -148,8 +150,18 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
       }),
     checkout: (customerId: string, seats: number, returnUrl: string) =>
       providerErrors(async () => {
+        const openPages = async () =>
+          (await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 100 })).data.sort(
+            (left, right) => right.created - left.created || right.id.localeCompare(left.id),
+          );
+        // Someone can be paying on the open page already, so it stays as long as it asks for the right amount.
+        const metadata = { price: config.seatPriceId, seats: String(seats) };
+        const [current] = await openPages();
+        if (current?.url && current.metadata?.price === metadata.price && current.metadata.seats === metadata.seats)
+          return current.url;
         await stripe.checkout.sessions.create({
           mode: "subscription",
+          metadata,
           customer: customerId,
           customer_update: { address: "auto", name: "auto" },
           automatic_tax: { enabled: true },
@@ -159,10 +171,7 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
           cancel_url: `${returnUrl}?result=canceled`,
         });
         // Paying on two pages would start two subscriptions. Two devices that ask at once keep the same page.
-        const open = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 100 });
-        const [newest, ...others] = open.data.sort(
-          (left, right) => right.created - left.created || right.id.localeCompare(left.id),
-        );
+        const [newest, ...others] = await openPages();
         for (const { id } of others)
           await stripe.checkout.sessions.expire(id).catch((error) => {
             // The other device closed this page first, or the person just paid on it. The caller reads that next.
