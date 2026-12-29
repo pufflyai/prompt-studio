@@ -61,11 +61,15 @@ const meta = {
   title: "Product/Commands/Search overlays",
   component: SearchOverlayStory,
   decorators: [
-    (Story) => (
-      <ProjectStoryFixture>
-        <Story />
-      </ProjectStoryFixture>
-    ),
+    (Story) => {
+      // The sandboxed preview has no persistent storage.
+      if (window.origin === "null") Object.defineProperty(window, "localStorage", { value: undefined });
+      return (
+        <ProjectStoryFixture>
+          <Story />
+        </ProjectStoryFixture>
+      );
+    },
   ],
   description: "Search overlays use the shared dialog close position to center the control beside the search field.",
   fullscreen: true,
