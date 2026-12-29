@@ -39,6 +39,27 @@ Apply from the same directory and with the same backend for updates. Keep secret
 
 For a fork or a separate hosting repository, pin the Terraform module source and app chart to reviewed revisions of this repository. Keep deployment-specific inputs in the hosting repository.
 
+## Reopening a Cloud preview
+
+The GKE support edge can send a signed-out browser back through Cloud sign-in
+when it opens a copied preview address. Deploy Account Manager with migration
+0012 before updating the edge. For a preview first opened before the migration,
+open its original Cloud link once to register access. Use that link when
+inviting someone to a preview. A copied address does not grant access.
+
+Only top-level page navigations with browser fetch metadata can recover.
+The edge recognizes a controller session refusal by its JSON 401 without the
+framing policy PocketCoder adds to every application response. Verify that
+distinction when changing the controller. API calls, embedded frames and
+application errors pass through. The browser keeps the page address in tab
+storage through sign-in and checks the new cookie before returning. If site
+storage or cookies are blocked, allow both and reopen the original link.
+
+To verify a rollout, open a running preview, copy a page URL with a query and
+fragment and paste it into a private window. Sign in with the same account.
+Check that the full URL returns, a reload stays on the page and a different
+account without access sees the account switch option.
+
 ## Project tests and previews
 
 Enabling `workspaces.allowLaunch` requires `release.workspace_jobs` in both examples.

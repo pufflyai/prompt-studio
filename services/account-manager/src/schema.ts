@@ -287,6 +287,9 @@ export const previewKeys = pgTable(
     revokeRequestedAt: timestamp({ withTimezone: true }),
     retryAt: timestamp({ withTimezone: true }),
     principalId: uuid().notNull(),
+    previewPath: text(),
+    previewReference: text(),
+    registeredAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index("manager_preview_keys_by_device").on(table.accountId, table.deviceId),

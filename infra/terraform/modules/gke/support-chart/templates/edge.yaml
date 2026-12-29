@@ -1,5 +1,6 @@
 {{- if .Values.edge.enabled }}
 {{- $caddy := tpl (.Files.Get "config/Caddyfile") . }}
+{{- $resume := .Files.Get "config/resume.ts" }}
 {{- $previewVolume := printf "%s-preview-tls" (.Release.Namespace | trunc 50 | trimSuffix "-") }}
 apiVersion: v1
 kind: ConfigMap
@@ -8,6 +9,8 @@ metadata:
 data:
   Caddyfile: |
     {{- $caddy | nindent 4 }}
+  resume.js: |
+    {{- $resume | nindent 4 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -23,7 +26,7 @@ spec:
       labels:
         app.kubernetes.io/name: prompt-studio-gke-standard-edge
       annotations:
-        checksum/caddy: {{ $caddy | sha256sum }}
+        checksum/caddy: {{ cat $caddy $resume | sha256sum }}
     spec:
       automountServiceAccountToken: false
       nodeSelector:
