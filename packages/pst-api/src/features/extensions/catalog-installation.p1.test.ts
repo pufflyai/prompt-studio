@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { setupProjectExtensions } from "../projects/project-extension-setup";
 import { writeExtension } from "./default-extensions-test-fixtures";
+import { syncRepoExtensionsForProjectFolder } from "./repo-extensions";
 
 test.each([
   { publisher: "pstdio" },
@@ -47,6 +48,8 @@ test.each([
       await deps.workspaceService.ensureDefault({ project_id: current.id, root_path: path, name: "Project folder" });
       await setupProjectExtensions(deps, current.id, false);
     }
+    // Project setup above syncs home extensions. Discover the repository source before selection, independently of the watcher.
+    if (repoScoped) await syncRepoExtensionsForProjectFolder({ ...deps, projectId: project.id, enable: () => false });
     await deps.extensionService.enableInstalledSourceForProject({
       projectId: project.id,
       installName: "caller",

@@ -9,38 +9,53 @@ import { createTestApp } from "../../test-utils/create-test-app";
 import { nativeAccountFile } from "../account/native-account";
 import { createNativeStore } from "../account/native-store";
 import { until } from "../account/project-download-sources.fixture";
-import { startCoreDocumentSync } from "./core-documents";
-import { startCoreRecordSync } from "./core-records";
+
+const notesSource = async (root: string, projectId: string) => {
+  const notes = { installName: "notes", name: "notes", displayName: "Notes" };
+  const sourcePath = createTestExtensionSource({ root, ...notes });
+  return {
+    ...notes,
+    projectId,
+    extensionId: "test.notes",
+    sourcePath,
+    manifest: await Bun.file(join(sourcePath, "package.json")).json(),
+    version: "0.0.0",
+  };
+};
+
+const createDevice = async (storageRoot: string, token: string) => {
+  const databasePath = join(storageRoot, "pstdio.db");
+  const handle = await createTestApp({ storageRoot, databasePath });
+  handle.deps.accountService.devices = async () => [];
+  const signIn = async (origin: string) => {
+    await createNativeStore(nativeAccountFile(databasePath, storageRoot)).save({
+      managerOrigin: origin,
+      relayOrigin: origin,
+      accountId: "owner",
+      deviceId: (await handle.deps.environmentService.get()).environmentId,
+      token,
+    });
+    await handle.deps.accountService.refresh();
+  };
+  return { ...handle, signIn, storageRoot };
+};
 
 test("a fresh device downloads project records and file bytes without installing their extension", async () => {
-  const author = await createTestApp();
   const storageRoot = await mkdtemp(join(tmpdir(), "cloud-extension-free-"));
-  const databasePath = join(storageRoot, "pstdio.db");
-  const reader = await createTestApp({ storageRoot, databasePath });
-  reader.deps.accountService.devices = async () => [];
+  const author = await createDevice(join(storageRoot, "author"), "author");
+  const reader = await createDevice(join(storageRoot, "reader"), "reader");
   const authorProject = await author.deps.projectService.create({ name: "Existing Cloud project" });
   const peer = documentPeer([authorProject.id]);
-  const stop = new AbortController();
   const owner = { workbenchId: authorProject.id, extensionId: "test.notes" };
-  const config = {
-    accountId: "owner",
-    environmentId: (await author.deps.environmentService.get()).environmentId,
-    managerOrigin: peer.origin,
-    relayOrigin: peer.origin,
-    renewalGrant: "author",
-    workbenchId: authorProject.id,
-  };
-  const access = async () => ({ token: "author", expiresAt: new Date(Date.now() + 60_000).toISOString() });
-  const common = { config, access, signal: stop.signal, deps: author.deps, statusChanged: () => {} };
-  const projectInfo = startCoreDocumentSync(common);
-  const documents = startCoreRecordSync({ ...common, ownerId: owner.extensionId });
-
   try {
     await author.deps.projectInfoService.write(authorProject.id, {
       name: authorProject.name,
       dataOwners: [owner.extensionId],
       dataOwnerInventoryComplete: true,
     });
+    await author.deps.extensionService.enableInstalledSourceForProject(
+      await notesSource(author.storageRoot, owner.workbenchId),
+    );
     const text = "Recovered without the tool";
     const asset = await author.deps.assetTransferService.stage(owner, "note-file", new Blob([text]));
     const { records } = await author.deps.extensionStorageService.open({
@@ -51,17 +66,10 @@ test("a fresh device downloads project records and file bytes without installing
       operationId: "note",
       edits: [{ recordId: "note", replace: { text }, asset }],
     });
+    // A manually connected, signed-out author folds pending edits on project refresh.
+    await author.signIn(peer.origin);
     expect(await until(async () => (await records.outcome("note"))?.state === "synced")).toBe(true);
-    const { environmentId } = await reader.deps.environmentService.get();
-    const store = createNativeStore(nativeAccountFile(databasePath, storageRoot));
-    await store.save({
-      managerOrigin: peer.origin,
-      relayOrigin: peer.origin,
-      accountId: "owner",
-      deviceId: environmentId,
-      token: "reader",
-    });
-    await reader.deps.accountService.refresh();
+    await reader.signIn(peer.origin);
     const syncStatus = async () =>
       (await reader.deps.projectService.get(authorProject.id)) &&
       (await reader.deps.accountService.projectSyncStatus(authorProject.id));
@@ -127,22 +135,9 @@ test("a fresh device downloads project records and file bytes without installing
     expect(waiting?.state).toBe("waiting-to-sync");
     expect(waiting?.sources?.find(({ id }) => id === owner.extensionId)?.pending).toBe(true);
     expect((await records.read("private-note")).exists).toBe(false);
-    const sourcePath = createTestExtensionSource({
-      root: storageRoot,
-      installName: "notes",
-      name: "notes",
-      displayName: "Notes",
-    });
-    const row = await reader.deps.extensionService.syncInstalledSourceForProject({
-      projectId: owner.workbenchId,
-      extensionId: owner.extensionId,
-      sourcePath,
-      installName: "notes",
-      displayName: "Notes",
-      name: "notes",
-      manifest: await Bun.file(join(sourcePath, "package.json")).json(),
-      version: "0.0.0",
-    });
+    const row = await reader.deps.extensionService.syncInstalledSourceForProject(
+      await notesSource(reader.storageRoot, owner.workbenchId),
+    );
     const endpoint = `/v1/projects/${owner.workbenchId}/extensions/${row!.instance.id}`;
     const purge = await reader.app.request(`${endpoint}?deleteUserData=true`, { method: "DELETE" });
     expect(purge.status).toBe(409);
@@ -151,8 +146,6 @@ test("a fresh device downloads project records and file bytes without installing
     expect((await reader.app.request(endpoint, { method: "DELETE" })).status).toBe(204);
     expect((await recovered.records.read("note")).value).toEqual({ text });
   } finally {
-    stop.abort();
-    await Promise.all([projectInfo.done, documents.done]);
     await Promise.all([author.close(), reader.close()]);
     await peer.close();
     await rm(storageRoot, { recursive: true, force: true });
