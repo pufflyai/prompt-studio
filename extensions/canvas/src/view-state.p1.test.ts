@@ -59,14 +59,13 @@ const devicePreferences = (initial?: unknown) => {
 
 // A view that, like the canvas runtime, ignores incoming views while it has unsaved changes.
 const openView = (device: ReturnType<typeof devicePreferences>) => {
-  const shown = { camera: { x: 24, y: 24, zoom: 1 } as Camera, themes: {} as Record<string, FrameTheme> };
+  const shown = { camera: { x: 24, y: 64, zoom: 1 } as Camera, themes: {} as Record<string, FrameTheme> };
   const applied: DeviceView[] = [];
   let busy = false;
   let error = "";
   const view = createDeviceView({
     canvas,
     preferences: device.preferences,
-    camera: () => shown.camera,
     apply: (next) => {
       applied.push(next);
       if (busy) return;
@@ -163,7 +162,7 @@ test("an earlier save's echo does not undo a later choice, and a failed save is 
   await Promise.all([first, second]);
   device.state.hold = undefined;
   expect(device.writes.at(-1)).toEqual({
-    camera: { x: 24, y: 24, zoom: 1 },
+    camera: { x: 24, y: 64, zoom: 1 },
     themes: { Primary: "pstdio-dark", Ghost: "dracula" },
   });
   device.state.failWrite = true;
@@ -190,5 +189,16 @@ test("a save keeps the themes of frames missing from this build, up to a limit",
   expect(themes).toMatchObject({ Ghost: "dracula", Primary: "pstdio-dark", Old59: "dracula", Old10: "dracula" });
   expect(Object.keys(themes)).toHaveLength(52);
   expect(themes.Old9).toBeUndefined();
+  opened.view.dispose();
+});
+
+test("changing a theme while following keeps the local camera preference", async () => {
+  const camera = { x: 7, y: 8, zoom: 2 };
+  const device = devicePreferences({ camera });
+  const opened = openView(device);
+  await turn();
+  opened.shown.camera = { x: 90, y: 95, zoom: 3 };
+  await opened.theme("Primary", "dracula");
+  expect(device.writes.at(-1)).toMatchObject({ camera });
   opened.view.dispose();
 });
