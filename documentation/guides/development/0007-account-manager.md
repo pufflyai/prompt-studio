@@ -90,7 +90,7 @@ All requests except the last two carry a device credential and act for its perso
 
 - After a failed payment, the state is `late` and Cloud stays on for 14 days. Later failures do not extend this. When the 14 days are over or the subscription has ended, new Cloud access is refused. Projects, memberships and keys stay, and paying resumes sync.
 - Joining and leaving never wait for the provider. Every minute, the manager sends the number of people for subscriptions where it changed. Someone who joins is charged for the rest of the month. Someone who leaves is not refunded, and their place can be used again until the next payment without another charge. The provider keeps the number of paid places, so a restore does not charge for them again.
-- Every hour and at each start, the manager reads all subscriptions. After a failure it tries again every minute. This repairs missed events, and finds subscriptions again after a [restore](#recovery), because snapshots do not include them.
+- Every hour and at each start, the manager reads all subscriptions. If the provider cannot list them, it tries again every minute. One customer that cannot be read is reported as `billing_sync_failed` and does not hold up the others. This repairs missed events, and finds subscriptions again after a [restore](#recovery), because snapshots do not include them.
 
 Several services can share one Stripe account. Each customer stores the address of its service, and other services ignore it. To end a subscription by hand, cancel it in Stripe. Do not delete the customer. The log entry `billing.subscription.duplicate` names an account with more than one subscription. Cancel and refund the extra one in Stripe.
 

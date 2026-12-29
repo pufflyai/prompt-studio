@@ -304,6 +304,22 @@ test("only signed events count, and missed ones are repaired, also after a resto
   }
 });
 
+test("one customer that cannot be read does not hold up the seats of the others", async () => {
+  const { stripe, auth, person, subscribe, join, close } = open();
+  try {
+    const [broken, alex, morgan] = [await person(), await person(), await person()];
+    stripe.state.unreadable.add((await subscribe(broken)).customer);
+    const team = await alex.createTeam();
+    const row = await subscribe(alex);
+    await join(alex, team, morgan);
+    expect(await auth.billing!.readAll()).toBe(1);
+    await auth.billing!.sendSeats();
+    expect(row.quantity).toBe(2);
+  } finally {
+    await close();
+  }
+});
+
 test("a service without a provider has no payments, and an unavailable provider is named", async () => {
   const without = open(false);
   const { stripe, person, close } = open();

@@ -158,7 +158,10 @@ export const createBilling = (
       }
       if (failure) throw failure;
     },
-    /** Repairs missed events, and finds subscriptions again after the database was restored without them. */
+    /**
+     * Repairs missed events, and finds subscriptions again after the database was restored without them. It fails only
+     * if the provider cannot list its customers. Otherwise it returns how many of them could not be read.
+     */
     async readAll() {
       const customers = await provider.customers();
       const known = await db
@@ -166,15 +169,15 @@ export const createBilling = (
         .from(subscriptions)
         .where(inArray(subscriptions.state, ["active", "late"]));
       for (const { customerId, accountId } of known) customers.set(customerId, accountId);
-      let failure: unknown;
+      let unread = 0;
       for (const [customerId, accountId] of customers) {
         const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId));
         if (!account) continue;
-        await read(accountId, customerId).catch((error) => {
-          failure = error;
+        await read(accountId, customerId).catch(() => {
+          unread += 1;
         });
       }
-      if (failure) throw failure;
+      return unread;
     },
   };
 };
@@ -196,9 +199,11 @@ export const startBillingSync = (
     minutesLeft -= 1;
     try {
       if (minutesLeft < 0) {
-        // A failed read is tried again after a minute.
-        await billing.readAll();
+        // Without the list of customers, this is tried again after a minute. One customer that cannot be read waits for
+        // the next full read, so it does not hold up the others.
+        const unread = await billing.readAll();
         minutesLeft = minutesPerFullRead - 1;
+        if (unread > 0) failed();
       }
       await billing.sendSeats();
     } catch (error) {

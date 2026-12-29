@@ -163,7 +163,11 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
         const [newest, ...others] = open.data.sort(
           (left, right) => right.created - left.created || right.id.localeCompare(left.id),
         );
-        for (const { id } of others) await stripe.checkout.sessions.expire(id);
+        for (const { id } of others)
+          await stripe.checkout.sessions.expire(id).catch((error) => {
+            // The other device closed this page first, or the person just paid on it. The caller reads that next.
+            if (!(error instanceof Stripe.errors.StripeInvalidRequestError)) throw error;
+          });
         if (!newest?.url) throw new BillingUnavailable("The payment page has no address");
         return newest.url;
       }),
