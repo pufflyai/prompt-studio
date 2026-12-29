@@ -7,21 +7,22 @@ interface PretendSubscription {
   status: string;
   quantity: number;
   amount: number;
+  metadata: Record<string, string>;
   cancelAtPeriodEnd: boolean;
 }
 
 const eventSecret = "whsec_fixture_only";
 const product = "product-seat";
-const periodEnd = Math.floor(Date.UTC(2030, 4, 17) / 1000);
 
 /** Answers like Stripe for the calls that the account service makes. The amounts are invented. */
 export const pretendStripe = () => {
   const state = {
     down: false,
+    periodEnd: Math.floor(Date.UTC(2030, 4, 17) / 1000),
     amount: 700,
     customers: new Map<string, { email?: string; metadata: Record<string, string> }>(),
     subscriptions: [] as PretendSubscription[],
-    sessions: [] as { id: string; customer: string; quantity: number; status: string }[],
+    sessions: [] as { id: string; customer: string; quantity: number; status: string; created: number; url: string }[],
     seatChanges: [] as { quantity: number; proration: string }[],
   };
   let next = 1;
@@ -46,7 +47,13 @@ export const pretendStripe = () => {
     cancel_at: null,
     cancel_at_period_end: row.cancelAtPeriodEnd,
     items: list([
-      { id: `item-${row.id}`, quantity: row.quantity, current_period_end: periodEnd, price: price(row.amount) },
+      {
+        id: `item-${row.id}`,
+        quantity: row.quantity,
+        current_period_end: state.periodEnd,
+        metadata: row.metadata,
+        price: price(row.amount),
+      },
     ]),
   });
   const find = (subscriptionId: string) => state.subscriptions.find((row) => row.id === subscriptionId)!;
@@ -58,6 +65,14 @@ export const pretendStripe = () => {
       const metadata = { accountId: form.get("metadata[accountId]")!, service: form.get("metadata[service]")! };
       state.customers.set(customer, { email: form.get("email") ?? undefined, metadata });
       return { id: customer, object: "customer" };
+    },
+    "GET customers": (query) => {
+      const accountId = /metadata\["accountId"\]:"([^"]+)"/.exec(query.get("query")!)![1];
+      const service = /metadata\["service"\]:"([^"]+)"/.exec(query.get("query")!)![1];
+      const found = [...state.customers].filter(
+        ([, { metadata }]) => metadata.accountId === accountId && metadata.service === service,
+      );
+      return list(found.map(([customer]) => ({ id: customer, object: "customer" })));
     },
     "GET subscriptions": (query) => {
       const customer = query.get("customer");
@@ -72,7 +87,10 @@ export const pretendStripe = () => {
     },
     "POST subscription_items": (form, target) => {
       const quantity = Number(form.get("quantity"));
-      find(target.replace("item-", "")).quantity = quantity;
+      const row = find(target.replace("item-", ""));
+      row.quantity = quantity;
+      for (const key of ["paidSeats", "paidUntil"])
+        if (form.has(`metadata[${key}]`)) row.metadata[key] = form.get(`metadata[${key}]`)!;
       state.seatChanges.push({ quantity, proration: form.get("proration_behavior")! });
       return { id: target };
     },
@@ -85,9 +103,11 @@ export const pretendStripe = () => {
         return known;
       }
       const quantity = Number(form.get("line_items[0][quantity]"));
-      const session = { id: id("session"), customer: form.get("customer")!, quantity, status: "open" };
+      const sessionId = id("session");
+      const url = `https://pay.example.test/${sessionId}`;
+      const session = { id: sessionId, customer: form.get("customer")!, quantity, status: "open", created: next, url };
       state.sessions.push(session);
-      return { id: session.id, url: `https://pay.example.test/${session.id}` };
+      return session;
     },
     "POST billing_portal/sessions": (form) => ({
       id: id("portal"),
@@ -117,9 +137,8 @@ export const pretendStripe = () => {
       seatPriceId: "price_seat",
       address: server.url.origin,
     },
-    /** Pays on the page that was opened last. */
-    pay() {
-      const session = state.sessions.at(-1)!;
+    /** Pays on the page that was opened last, or on another one. */
+    pay(session = state.sessions.at(-1)!) {
       if (session.status !== "open") throw new Error("The payment page is closed");
       session.status = "complete";
       const row = {
@@ -129,6 +148,7 @@ export const pretendStripe = () => {
         status: "active",
         quantity: session.quantity,
         amount: state.amount,
+        metadata: {},
         cancelAtPeriodEnd: false,
       };
       state.subscriptions.push(row);

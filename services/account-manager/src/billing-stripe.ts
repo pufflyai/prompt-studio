@@ -60,6 +60,10 @@ const paymentState = (status: Stripe.Subscription.Status) => {
   return status === "past_due" || status === "unpaid" ? ("late" as const) : ("ended" as const);
 };
 
+/** The most people that this month was paid for. The provider keeps it, so it survives a restore of this service. */
+const paidSeats = ({ quantity = 0, metadata, current_period_end: periodEnd }: Stripe.SubscriptionItem) =>
+  metadata.paidUntil === String(periodEnd) ? Math.max(quantity, Number(metadata.paidSeats)) : quantity;
+
 const describe = (subscription: Stripe.Subscription, productId: string) => {
   // A new price belongs to the same product, so people who pay an earlier price are found too.
   const item = subscription.items.data.find(({ price }) => customerOf(price.product) === productId);
@@ -70,6 +74,7 @@ const describe = (subscription: Stripe.Subscription, productId: string) => {
     state: paymentState(subscription.status),
     seatItemId: item.id,
     seats: item.quantity ?? 0,
+    paidSeats: paidSeats(item),
     price: seatPriceFrom(item.price),
     paidUntil: date(item.current_period_end),
     ...(ends !== null && { endsOn: date(ends) }),
@@ -123,6 +128,14 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
         );
         return customer.id;
       }),
+    /** Finds the customer again after the database was restored without them. */
+    findCustomer: (accountId: string) =>
+      providerErrors(async () => {
+        const query = Object.entries({ accountId, service })
+          .map(([key, value]) => `metadata["${key}"]:${JSON.stringify(value)}`)
+          .join(" AND ");
+        return (await stripe.customers.search({ query, limit: 1 })).data[0]?.id;
+      }),
     /** The live subscription of a customer, or else the last one. */
     subscription: (customerId: string) =>
       providerErrors(async () => {
@@ -135,10 +148,7 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
       }),
     checkout: (customerId: string, seats: number, returnUrl: string) =>
       providerErrors(async () => {
-        // Paying on a page that was left open would start a second subscription.
-        const open = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 100 });
-        for (const { id } of open.data) await stripe.checkout.sessions.expire(id);
-        const session = await stripe.checkout.sessions.create({
+        await stripe.checkout.sessions.create({
           mode: "subscription",
           customer: customerId,
           customer_update: { address: "auto", name: "auto" },
@@ -148,8 +158,14 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
           success_url: `${returnUrl}?result=paid`,
           cancel_url: `${returnUrl}?result=canceled`,
         });
-        if (!session.url) throw new BillingUnavailable("The payment page has no address");
-        return session.url;
+        // Paying on two pages would start two subscriptions. Two devices that ask at once keep the same page.
+        const open = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 100 });
+        const [newest, ...others] = open.data.sort(
+          (left, right) => right.created - left.created || right.id.localeCompare(left.id),
+        );
+        for (const { id } of others) await stripe.checkout.sessions.expire(id);
+        if (!newest?.url) throw new BillingUnavailable("The payment page has no address");
+        return newest.url;
       }),
     portal: (customerId: string, returnUrl: string) =>
       providerErrors(
@@ -157,22 +173,35 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
       ),
     setCancellation: (subscriptionId: string, cancel: boolean) =>
       providerErrors(() => stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: cancel })),
-    /** Someone who joins is charged for the rest of the month. Someone who leaves is not refunded. */
-    setSeats: ({ seatItemId, seats }: ProviderSubscription, count: number) =>
-      providerErrors(() =>
-        stripe.subscriptionItems.update(seatItemId, {
-          quantity: count,
-          proration_behavior: count > seats ? "create_prorations" : "none",
-        }),
-      ),
+    /**
+     * Someone who joins is charged for the rest of the month. Someone who leaves is not refunded, so their place
+     * can be used again this month without another charge.
+     */
+    setSeats: ({ seatItemId, seats, paidSeats, paidUntil }: ProviderSubscription, count: number) =>
+      providerErrors(async () => {
+        const metadata = { paidSeats: String(paidSeats), paidUntil: String(paidUntil.getTime() / 1000) };
+        const free = Math.min(count, paidSeats);
+        if (free !== seats)
+          await stripe.subscriptionItems.update(seatItemId, { quantity: free, proration_behavior: "none", metadata });
+        if (count > free)
+          await stripe.subscriptionItems.update(seatItemId, {
+            quantity: count,
+            proration_behavior: "create_prorations",
+          });
+      }),
     /** Customers of this service with a subscription that has not ended. */
     customers: () =>
       providerErrors(async () => {
         const found = new Map<string, string>();
+        const seen = new Set<string>();
         for await (const { customer } of stripe.subscriptions.list({ limit: 100, expand: ["data.customer"] })) {
           if (typeof customer === "string" || customer.deleted) continue;
           const { accountId, service: owner } = customer.metadata;
-          if (accountId && owner === service) found.set(customer.id, accountId);
+          if (!accountId || owner !== service) continue;
+          if (seen.has(accountId))
+            console.error(JSON.stringify({ event: "billing.subscription.duplicate", accountId }));
+          seen.add(accountId);
+          found.set(customer.id, accountId);
         }
         return found;
       }),
