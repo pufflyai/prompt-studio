@@ -3,7 +3,6 @@ import type { StorageOwner } from "pst-sync";
 import {
   aggregateOptions,
   aggregateSelection,
-  compareAggregateGroups,
   compareQueryValues,
   compareRecords,
   createQueryPredicate,
@@ -27,7 +26,8 @@ import type {
 } from "pst-sync-contracts";
 import { sqliteRequest } from "../../db/sqlite/driver";
 import { decodeProjectionValue } from "./record-projection-codec";
-import { joinField, scalarField, scalarSelection, scope } from "./sqlite-selection";
+import { groupedCounts, projectedRows, registerProjectionMatch } from "./sqlite-projected-rows";
+import { joinField, scalarSelection, scope } from "./sqlite-selection";
 import type { StorageDiagnostics } from "./storage-diagnostics";
 
 type Resolve = (name: string) => Promise<StorageRecordIndex>;
@@ -190,20 +190,32 @@ function selection(
 }
 
 type Page = Awaited<ReturnType<typeof prepareRecordQuery>>;
-function pageSelection(owner: StorageOwner, query: StorageRecordQuery, meta: Metadata, page: Page) {
+function pageSelection(db: Database, owner: StorageOwner, query: StorageRecordQuery, meta: Metadata, page: Page) {
   const { index } = meta;
-  return !query.dependencyOrder && !query.textOrder ? scalarSelection(owner, index, query.where, page) : undefined;
+  const graph = query.dependencyOrder;
+  const native = !graph && !query.textOrder ? scalarSelection(owner, index, query.where, page) : undefined;
+  const offset = native ? 0 : page.offset;
+  const sorted = !native && !!index.orderBy?.length;
+  // A locale or dependency order still needs the shared comparator. Apply the
+  // filter in SQLite and move only the fields needed by that sort into JS.
+  const filtered = !native && (graph || sorted) ? scalarSelection(owner, index, query.where) : undefined;
+  const source =
+    (filtered &&
+      projectedRows(db, index, filtered, [
+        ...page.fields,
+        ...(index.orderBy ?? []).map((order) => order.field),
+        ...(graph ? [graph.idField, graph.dependenciesField] : []),
+      ])) ??
+    selection(db, owner, query, meta, sorted ? undefined : page.after?.recordId, native ?? filtered);
+  return { source, offset, sorted };
 }
 function readPage(db: Database, owner: StorageOwner, query: StorageRecordQuery, meta: Metadata, page: Page) {
   const { index } = meta;
-  const native = pageSelection(owner, query, meta, page);
-  const offset = native ? 0 : page.offset;
-  const sorted = !native && !!index.orderBy?.length;
-  const source = selection(db, owner, query, meta, sorted ? undefined : page.after?.recordId, native);
+  const graph = query.dependencyOrder;
+  const { source, offset, sorted } = pageSelection(db, owner, query, meta, page);
   const selected: Candidate[] = [];
   const compare = (a: Candidate, b: Candidate) => compareRecords(index, a, b);
   const bound = offset + page.limit + 1;
-  const graph = query.dependencyOrder;
   for (const record of source.rows) {
     const values = (index.orderBy ?? []).map((order) => source.read(index, record, order.field) ?? null);
     const item = { record, recordId: record.recordId, values };
@@ -242,6 +254,7 @@ export async function sqlitePage(
 }
 export type PageRequest = { type: "page"; owner: StorageOwner; query: StorageRecordQuery; plan: Plan };
 export async function executePage(db: Database, { owner, query, plan }: PageRequest) {
+  registerProjectionMatch(db);
   // Structured cloning cannot transfer the query-local WeakMap used by the comparator.
   const meta = resolvePlan({ ...plan, index: requestedRecordIndex(plan.index, { textOrder: query.textOrder }) });
   const { index, revision } = meta;
@@ -269,40 +282,6 @@ export async function executePage(db: Database, { owner, query, plan }: PageRequ
   };
 }
 
-// Group the projected values in SQLite. Moving every matching body into JS
-// just to compute counts makes a filtered page proportional to document size.
-function groupedCounts(
-  db: Database,
-  index: StorageRecordIndex,
-  query: StorageAggregateQuery,
-  plan: NonNullable<ReturnType<typeof scalarSelection>>,
-  options: ReturnType<typeof aggregateOptions>,
-) {
-  const { groupBy, groupLimit } = options;
-  const { params, clause } = plan;
-  const keys = groupBy.map((name) => scalarField(index, name, (value) => `?${params.push(value)}`, "group"));
-  if (!keys.every(Boolean)) return;
-  const limit = groupLimit === undefined ? "" : ` LIMIT ${groupLimit + 1}`;
-  const statement = `WITH matching AS (SELECT record_id,value,query_values FROM records WHERE ${clause}) SELECT ${keys.join(",")},count(*) FROM matching records GROUP BY ${keys.map((_, i) => i + 1).join(",")}${limit}`;
-  const rows = db.query<unknown, SQLQueryBindings[]>(statement).values(...params);
-  if (groupLimit !== undefined && rows.length > groupLimit)
-    throw Error(`Aggregate has more than ${groupLimit} groups; narrow its selection`);
-  let count = 0;
-  const groups = rows.map((row) => {
-    const n = Number(row[groupBy.length]);
-    count += n;
-    const fields = groupBy.map((field, i): Json => {
-      const value = row[i];
-      if (value === null) return null;
-      const type = index.fields[field]!.type;
-      if (type === "string") return decodeProjectionValue(JSON.parse(String(value)));
-      return type === "boolean" ? Boolean(value) : Number(value);
-    });
-    return { value: typeof query.groupBy === "string" ? fields[0]! : fields, count: n };
-  });
-  return { count, groups: groups.sort((a, b) => compareAggregateGroups(query, a.value, b.value)) };
-}
-
 export async function sqliteAggregate(
   tx: object,
   owner: StorageOwner,
@@ -315,6 +294,7 @@ export async function sqliteAggregate(
 }
 export type AggregateRequest = { type: "aggregate"; owner: StorageOwner; query: StorageAggregateQuery; plan: Plan };
 export async function executeAggregate(db: Database, { owner, query, plan }: AggregateRequest) {
+  registerProjectionMatch(db);
   const meta = resolvePlan(plan);
   const { index, revision } = meta;
   const options = aggregateOptions(index, query);
@@ -333,6 +313,14 @@ export async function executeAggregate(db: Database, { owner, query, plan }: Agg
     const result = groupedCounts(db, index, query, native, options);
     if (result) return { revision, ...result };
   }
-  const source = selection(db, owner, query, meta);
+  const source =
+    (native &&
+      projectedRows(db, index, native, [
+        ...options.groupBy,
+        ...options.metrics.map(([, metric]) => metric.field),
+        ...options.statistics.map(([, statistic]) => statistic.field),
+        ...(query.fingerprint ?? []),
+      ])) ??
+    selection(db, owner, query, meta, undefined, native);
   return aggregateSelection(index, query, source.rows, revision, undefined, [], meta.resolve, source.read);
 }

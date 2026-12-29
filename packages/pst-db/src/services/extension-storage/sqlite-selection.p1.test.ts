@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { StoragePredicate } from "pst-sync-contracts";
 import { createSqliteDb } from "../../db/sqlite/open";
 import { createDocumentStorageDBService } from "./document-storage";
 import { populateExtensionStorageFixture } from "./extension-storage.fixture";
@@ -124,6 +125,166 @@ test("a lone surrogate cannot inherit the number assigned to a replacement chara
     expect(page.records.map((row) => row.recordId)).toEqual(["valid"]);
     const searched = await records.query({ index: "items", where: { field: "label", op: "eq", value: "X-1" } });
     expect(searched.records.map((row) => row.recordId)).toEqual(["valid"]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("projected predicates select ordered pages and groups without hydrating unrelated record bodies", async () => {
+  const f = await populateExtensionStorageFixture(createSqliteDb({ path: ":memory:" }));
+  try {
+    const sizes: number[] = [];
+    const storage = createDocumentStorageDBService(f.db, undefined, (event) => {
+      if (event.phase === "records-queried") sizes.push(event.materialized!);
+    });
+    const records = storage.open({ owner: { workbenchId: f.projectAId, extensionId: "example.catalog" } }).records;
+    await records.defineIndexes([
+      {
+        name: "items",
+        fields: {
+          id: { type: "string", path: ["id"] },
+          rank: { type: "number", path: ["rank"] },
+          label: { type: "string", path: ["label"] },
+          tags: { type: "array", path: ["tags"] },
+          flags: { type: "object", path: ["flags"] },
+        },
+        orderBy: [
+          { field: "rank", direction: "desc" },
+          { field: "id", direction: "asc" },
+        ],
+      },
+    ]);
+    await records.commit({
+      operationId: "seed",
+      edits: Array.from({ length: 500 }, (_, i) => {
+        const id = String(i).padStart(3, "0");
+        return {
+          recordId: id,
+          replace: {
+            id,
+            rank: Math.floor(i / 2),
+            label: `É😀${id}`,
+            tags: [id],
+            flags: { [id]: null },
+            body: "x".repeat(256),
+          },
+        };
+      }),
+    });
+    const base = { index: "items", fields: ["id", "rank"], limit: 100 };
+    const range = { field: "id", op: "gt" as const, value: "490" };
+    const criteria: StoragePredicate[] = [
+      range,
+      { field: "id", op: "contains", value: "490" },
+      { field: "label", op: "textContains", value: "é😀490" },
+      { field: "flags", op: "hasKey", value: "490" },
+      { field: "tags", op: "contains", value: "490" },
+    ];
+    for (const where of criteria) {
+      const result = await records.query({ ...base, where });
+      expect(result.records.length).toBe(where === range ? 9 : 1);
+      expect((await records.aggregate({ index: "items", where })).count).toBe(result.records.length);
+    }
+    expect(sizes).toEqual([9, 1, 1, 1, 1]);
+    const query = {
+      ...base,
+      where: { all: [range, { not: { field: "id", op: "contains" as const, value: "498" } }] },
+      limit: 3,
+    };
+    const first = await records.query(query);
+    const second = await records.query({ ...query, cursor: first.cursor! });
+    expect(first.records.map((r) => r.fields.id)).toEqual(["499", "496", "497"]);
+    expect(second.records.map((r) => r.fields.id)).toEqual(["494", "495", "492"]);
+    expect(sizes.slice(-2)).toEqual([4, 4]);
+    const grouped = await records.aggregate({ index: "items", where: query.where, groupBy: "rank" });
+    expect(grouped.count).toBe(8);
+    expect(grouped.groups.map((g) => g.count)).toEqual([1, 2, 2, 2, 1]);
+    const locale = await records.query({ ...base, where: range, textOrder: { field: "id", locale: "en" }, limit: 3 });
+    expect(locale.records.map((r) => r.fields.id)).toEqual(["498", "499", "496"]);
+    expect(sizes.pop()).toBe(9);
+    const stats = await records.aggregate({
+      index: "items",
+      where: query.where,
+      metrics: { total: { operation: "sum", field: "rank" } },
+      statistics: { ranks: { type: "unique", field: "rank" } },
+      fingerprint: ["id", "rank"],
+    });
+    expect(stats.metrics?.total).toBe(1976);
+    expect(stats.statistics?.ranks).toEqual({ type: "unique", count: 5 });
+    expect(stats.fingerprint).toBeTruthy();
+  } finally {
+    await f.close();
+  }
+});
+
+test("projected matches preserve Unicode, typed nulls, invalid values and negation", async () => {
+  const f = await populateExtensionStorageFixture(createSqliteDb({ path: ":memory:" }));
+  try {
+    const owner = { workbenchId: f.projectAId, extensionId: "example.catalog" };
+    const records = createDocumentStorageDBService(f.db).open({ owner }).records;
+    await records.defineIndexes([
+      {
+        name: "mixed",
+        fields: {
+          title: { type: "string", path: ["title"] },
+          tags: { type: "array", path: ["tags"] },
+          flags: { type: "object", path: ["flags"] },
+          rank: { type: "number", path: ["rank"] },
+        },
+      },
+    ]);
+    await records.commit({
+      operationId: "seed",
+      edits: [
+        {
+          recordId: "a",
+          replace: { title: "ÉİẞΣ😀\u0000", rank: 1e-8, tags: ["a", "é"], flags: { "é.😀": false, null: null } },
+        },
+        { recordId: "b", replace: { title: "AZ", rank: 10, tags: ["a", 3], flags: ["é.😀"] } },
+        { recordId: "c", replace: { title: null, rank: null, tags: [], flags: {} } },
+        { recordId: "d", replace: { title: false, rank: "11", flags: "😀" } },
+        { recordId: "e", replace: { title: "", flags: null, tags: null } },
+        { recordId: "f", replace: {} },
+      ],
+    });
+    const cases: [StoragePredicate, string][] = [
+      [{ field: "title", op: "contains", value: "\ude00\u0000" }, "a"],
+      [{ field: "title", op: "equalsIgnoreCase", value: "éi\u0307ßς😀\u0000" }, "a"],
+      [{ field: "title", op: "textContains", value: "" }, "abe"],
+      [{ field: "title", op: "equalsIgnoreCase", value: "" }, "e"],
+      [{ field: "title", op: "exists" }, "abce"],
+      [{ field: "title", op: "missing" }, "df"],
+      [{ field: "tags", op: "contains", value: "a" }, "a"],
+      [{ field: "tags", op: "containsAll", value: [] }, "ac"],
+      [{ field: "tags", op: "overlaps", value: ["é"] }, "a"],
+      [{ field: "flags", op: "hasKey", value: "é.😀" }, "a"],
+      [{ field: "flags", op: "hasKey", value: "0" }, ""],
+      [{ field: "flags", op: "hasKey", value: null }, "a"],
+      [{ field: "flags", op: "missing" }, "bdf"],
+      [{ field: "flags", op: "exists" }, "ace"],
+      [{ field: "flags", op: "eq", value: null }, "bdef"],
+      [{ field: "tags", op: "eq", value: ["a", "é"] }, "a"],
+      [{ field: "tags", op: "missing" }, "bdf"],
+      [{ field: "tags", op: "eq", value: null }, "bdef"],
+      [{ field: "rank", op: "gt", value: 0 }, "ab"],
+      [{ field: "rank", op: "textContains", value: "1e-8" }, "a"],
+      [{ not: { field: "rank", op: "gte", value: 10 } }, "acdef"],
+      [{ not: { field: "rank", op: "lte", value: null } }, "abcdef"],
+      [{ not: { field: "title", op: "contains", value: "z" } }, "acdef"],
+    ];
+    for (const where of [
+      { field: "title", op: "contains" as const, value: 10 },
+      { field: "title", op: "contains" as const, value: null },
+      { field: "rank", op: "lt" as const, value: "11" },
+    ]) {
+      await expect(records.query({ index: "mixed", where })).rejects.toThrow("Query value must be");
+      await expect(records.aggregate({ index: "mixed", where })).rejects.toThrow("Query value must be");
+    }
+    for (const [where, ids] of cases) {
+      const page = await records.query({ index: "mixed", fields: ["title"], where });
+      expect(page.records.map((row) => row.recordId).join("")).toBe(ids);
+      expect((await records.aggregate({ index: "mixed", where })).count).toBe(ids.length);
+    }
   } finally {
     await f.close();
   }

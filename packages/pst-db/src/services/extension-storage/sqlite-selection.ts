@@ -3,9 +3,11 @@ import type { StorageOwner } from "pst-sync";
 import type { Json, StoragePredicate, StorageRecordIndex } from "pst-sync-contracts";
 import {
   projectionBytesTag,
+  projectionFoldedTag,
   projectionKey,
   projectionStringBytes,
   projectionStringTag,
+  projectionSubstringBytes,
 } from "./record-projection-codec";
 
 function prefixEnd(prefix: string) {
@@ -54,11 +56,7 @@ function parameter(value: Json) {
   return typeof value === "number" ? value : null;
 }
 
-function filterSql(
-  field: (name: string) => string | undefined,
-  bind: (v: SQLQueryBindings) => string,
-  where?: StoragePredicate,
-) {
+function filterSql(index: StorageRecordIndex, bind: (v: SQLQueryBindings) => string, where?: StoragePredicate) {
   function predicate(condition?: StoragePredicate): string | undefined {
     if (!condition) return "1";
     if ("not" in condition) {
@@ -76,8 +74,43 @@ function filterSql(
   }
   function compare(condition: StoragePredicate): string | undefined {
     if (!("field" in condition)) return;
-    const key = field(condition.field);
-    if (!key) return;
+    const projection = projectedField(index, condition.field, bind);
+    if (!projection) return;
+    const { source, path, f } = projection;
+    if (condition.op === "hasKey") {
+      const key = bind(projectionKey(String(condition.value)));
+      // Encoded strings use reserved keys. A user key with that prefix is escaped.
+      return `EXISTS(SELECT 1 FROM json_each(${source},${path}) AS member WHERE member.key IS ${key})`;
+    }
+    if (
+      f.type === "string" &&
+      (condition.op === "contains" || condition.op === "textContains" || condition.op === "equalsIgnoreCase")
+    ) {
+      if (typeof condition.value !== "string") return "0";
+      return stringMatch(projection, condition.value, condition.op === "equalsIgnoreCase");
+    }
+    if (
+      f.type === "array" ||
+      f.type === "object" ||
+      ["empty", "notEmpty", "exists", "missing", "textContains"].includes(condition.op)
+    ) {
+      return `storage_matches(${source}->${path},${bind(JSON.stringify([f.type, condition]))})`;
+    }
+    return compareScalar(condition, scalarExpression(projection, bind, "value"));
+  }
+  function stringMatch({ source, path, base }: Projection, value: string, exact: boolean) {
+    const folded = bind(`${base}.${JSON.stringify(projectionFoldedTag)}`);
+    // Match actual bytes, as adjacent hex nibbles can form a false match.
+    const bytes = `CASE json_type(${source},${path}) WHEN 'text' THEN CAST(lower(json_extract(${source},${path})) AS BLOB) WHEN 'object' THEN decode(json_extract(${source},${folded}),'hex') END`;
+    const needle = bind(Buffer.from(projectionSubstringBytes(value.toLowerCase()), "hex"));
+    const match = exact ? `${bytes}=${needle}` : `instr(${bytes},${needle})>0`;
+    return `coalesce(${match},0)`;
+  }
+  function compareScalar(condition: Extract<StoragePredicate, { field: string }>, key: string) {
+    if (condition.op === "gt" || condition.op === "gte" || condition.op === "lt" || condition.op === "lte") {
+      const operator = { gt: ">", gte: ">=", lt: "<", lte: "<=" }[condition.op];
+      return `coalesce(${key} ${operator} ${bind(parameter(condition.value))},0)`;
+    }
     if (condition.op === "eq" || condition.op === "ne")
       return key + (condition.op === "eq" ? " IS " : " IS NOT ") + bind(parameter(condition.value));
     if (condition.op === "in" || condition.op === "notIn") {
@@ -132,7 +165,14 @@ export function scalarField(
 ) {
   const projection = projectedField(index, name, bind);
   if (!projection || !["number", "boolean", "string"].includes(projection.f.type)) return;
-  const { source, path, f, base } = projection;
+  return scalarExpression(projection, bind, mode);
+}
+type Projection = NonNullable<ReturnType<typeof projectedField>>;
+function scalarExpression(
+  { source, path, f, base }: Projection,
+  bind: (v: SQLQueryBindings) => string,
+  mode: "value" | "identity" | "group",
+) {
   const type = `json_type(${source},${path})`;
   const value = `json_extract(${source},${path})`;
   if (f.type === "number") return `(CASE WHEN ${type} IN ('integer','real') THEN ${value} END)`;
@@ -161,7 +201,7 @@ export function scalarSelection(
   const { params } = scopeSql;
   const bind = (value: SQLQueryBindings) => `?${params.push(value)}`;
   const field = (name: string, raw = false) => scalarField(index, name, bind, raw ? "identity" : "value");
-  const filter = filterSql(field, bind, where);
+  const filter = filterSql(index, bind, where);
   if (!filter) return;
   let clause = `${scopeSql.where} AND (${filter})`;
   if (index.identity) {
