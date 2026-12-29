@@ -85,7 +85,7 @@ const VisualReviews = () => {
   return (
     <Gallery
       reviews={list.data}
-      refreshError={list.error?.message}
+      refreshError={list.error}
       saving={decision.isPending}
       onRefresh={refresh}
       onOpen={open}

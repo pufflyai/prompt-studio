@@ -7,7 +7,14 @@ export const statusLabel = (decision: Decision | null) => {
   return decision.status === "approved" ? "Approved" : "Rejected";
 };
 
+export interface FeedbackDraft {
+  comment: string;
+  revision: string;
+}
+
 interface Props {
+  draft?: FeedbackDraft | null;
+  onDraftChange: (draft: FeedbackDraft | null) => void;
   decision: Decision | null;
   revision: string;
   canApprove: boolean;
@@ -16,17 +23,15 @@ interface Props {
 }
 
 export const DecisionForm = (props: Props) => {
-  const { decision, saving, onSave, revision, canApprove } = props;
+  const { decision, saving, onSave, revision, canApprove, draft, onDraftChange } = props;
   const prior = decision?.status === "rejected" ? decision.comment : "";
-  const [draft, setDraft] = useState<string | null>(null);
-  const [editingRevision, setEditingRevision] = useState(revision);
-  const changed = revision !== editingRevision;
+  const changed = revision !== draft?.revision;
   const [error, setError] = useState("");
   const save = async (choice: Decision) => {
     setError("");
     try {
       await onSave(choice);
-      setDraft(null);
+      onDraftChange(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save your decision. Try again.");
     }
@@ -39,7 +44,7 @@ export const DecisionForm = (props: Props) => {
           {error}
         </Text>
       )}
-      {draft !== null ? (
+      {draft ? (
         <>
           {changed && (
             <Stack gap="xs">
@@ -51,7 +56,7 @@ export const DecisionForm = (props: Props) => {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  setEditingRevision(revision);
+                  onDraftChange({ ...draft, revision });
                   setError("");
                 }}
               >
@@ -65,21 +70,21 @@ export const DecisionForm = (props: Props) => {
             autoFocus
             required
             rows={3}
-            value={draft}
+            value={draft.comment}
             maxLength={commentLimit}
             disabled={saving}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => onDraftChange({ ...draft, comment: event.target.value })}
           />
           <HStack justify="end">
-            <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
+            <Button size="sm" variant="ghost" disabled={saving} onClick={() => onDraftChange(null)}>
               Cancel
             </Button>
             <Button
               size="sm"
               colorPalette="red"
               loading={saving}
-              disabled={!draft.trim() || changed}
-              onClick={() => save({ status: "rejected", comment: draft.trim() })}
+              disabled={!draft.comment.trim() || changed}
+              onClick={() => save({ status: "rejected", comment: draft.comment.trim() })}
             >
               Reject with comment
             </Button>
@@ -98,8 +103,7 @@ export const DecisionForm = (props: Props) => {
               variant="outline"
               disabled={saving}
               onClick={() => {
-                setEditingRevision(revision);
-                setDraft(prior);
+                onDraftChange({ revision, comment: prior });
                 setError("");
               }}
             >

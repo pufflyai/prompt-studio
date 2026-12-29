@@ -1,14 +1,14 @@
 import { Box, Button, createListCollection, Flex, HStack, Select, Stack, Text } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, EmptyState, Portal, ScrollArea } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState } from "react";
-import { DecisionForm, statusLabel } from "./decision-form";
+import { DecisionForm, type FeedbackDraft, statusLabel } from "./decision-form";
 import type { Decision, Review, ScreenshotProps } from "./types";
 
 const reveal = (button: HTMLButtonElement | null) => button?.scrollIntoView({ block: "nearest" });
 
 interface Props {
   reviews: Review[];
-  refreshError?: string;
+  refreshError?: Error | null;
   saving: boolean;
   Screenshot: ComponentType<ScreenshotProps>;
   onSave: (review: Review, decision: Decision) => Promise<void>;
@@ -18,7 +18,8 @@ interface Props {
 
 export const Gallery = (props: Props) => {
   const { reviews, saving, Screenshot, onSave, onOpen, onRefresh } = props;
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState<Error | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, FeedbackDraft | null>>({});
   const [loaded, setLoaded] = useState("");
   const collection = createListCollection({
     items: reviews.map((row) => ({
@@ -142,15 +143,20 @@ export const Gallery = (props: Props) => {
                 <Text role="status" textStyle="label/M/medium">
                   {statusLabel(review.decision)}
                 </Text>
-                {props.refreshError && !dismissed && (
+                {props.refreshError && props.refreshError !== dismissed && (
                   <HStack gap="xs">
-                    <Text role="alert" color="fg.error" textStyle="label/S/regular" title={props.refreshError}>
+                    <Text role="alert" color="fg.error" textStyle="label/S/regular" title={props.refreshError.message}>
                       Could not update
                     </Text>
                     <Button variant="ghost" size="xs" onClick={onRefresh}>
                       Retry
                     </Button>
-                    <Button variant="ghost" size="xs" aria-label="Dismiss error" onClick={() => setDismissed(true)}>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Dismiss error"
+                      onClick={() => setDismissed(props.refreshError ?? null)}
+                    >
                       ×
                     </Button>
                   </HStack>
@@ -212,6 +218,8 @@ export const Gallery = (props: Props) => {
                 </Button>
               </HStack>
               <DecisionForm
+                draft={drafts[review.fingerprint]}
+                onDraftChange={(draft) => setDrafts((current) => ({ ...current, [review.fingerprint]: draft }))}
                 revision={review.revision}
                 canApprove={loaded === image.hash}
                 decision={review.decision}
