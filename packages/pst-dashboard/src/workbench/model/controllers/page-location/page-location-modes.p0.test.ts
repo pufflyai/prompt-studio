@@ -36,8 +36,7 @@ const appFixture = (input: AppFixtureInput = {}) => {
     paint: "example.paint",
     player: "example.player",
   };
-  for (const [id, modeId] of Object.entries(pages))
-    core.pages.registerPage({ id, ref: ref(id), path: id, modeId, main: { kind: "panels" }, slots: [] });
+  for (const [id, modeId] of Object.entries(pages)) core.pages.registerPage({ id, ref: ref(id), path: id, modeId });
   // Notes opens a Sidenav level of its own and still belongs to the project mode.
   core.navigationTrees.registerContribution({
     id: "notes",
@@ -173,8 +172,6 @@ test("an app's back arrow skips the pages visited inside the app", async () => {
     ref: ref("easel"),
     path: "easel",
     modeId: "example.paint",
-    main: { kind: "panels" },
-    slots: [],
   });
   app.open("player");
   app.open("paint");
@@ -246,8 +243,6 @@ test("a project root left by a page that could not load still reopens that page"
     ref: ref("late"),
     path: "late",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   app.core.pageLocations.boot("p1");
   expect(app.at()).toEqual(["project", "late"]);
@@ -276,8 +271,6 @@ test("a way out whose resource was removed falls back to the project", async () 
     path: "canvas",
     modeId: "example.paint",
     resource: { kinds: [{ kind: "resource-kind", id: "canvas" }] },
-    main: { kind: "panels" },
-    slots: [],
   });
   app.open("tickets");
   app.core.pageLocations.navigate({ kind: "page", page: ref("canvas"), resource: { type: "canvas", id: "one" } });

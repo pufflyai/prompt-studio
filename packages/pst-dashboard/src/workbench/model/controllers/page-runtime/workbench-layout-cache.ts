@@ -1,4 +1,4 @@
-import { type PageLocation, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
+import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import type { LayoutPersistenceAdapter } from "../../registries/layout/layout-model-types";
 import { restoreLayoutPresentation } from "../../registries/layout/layout-tab-presentation";
 import {
@@ -8,18 +8,12 @@ import {
 } from "../../registries/layout/layout-types";
 import { getWorkbenchModePanelForRegion } from "../../registries/modes/mode-layout";
 import { removeViewContextResources } from "../../registries/pages/page-location-resource-removal";
-import { isSingleViewPage } from "../../registries/pages/page-main";
 import type { WorkbenchPageContribution } from "../../registries/pages/page-registry-types";
 import { runWorkbenchEffect } from "../../shared/workbench-effect";
 import type { createWorkbenchInput, WorkbenchPagePersistenceScopeInput } from "../../workbench-core-types";
 import { canonicalLayout } from "./canonical-layout";
-import { migrateCollectionMain } from "./collection-main-migration";
 import { createOpenPlacementInventory } from "./open-placement-inventory";
-import { type MigratePagePanelView, prunePageContentLayout } from "./page-content-layout";
 import { createPageHeaderCache } from "./page-header-layout";
-import { assemblePageLayout } from "./page-layout-assembly";
-import { isDefaultPageMain } from "./page-layout-baseline";
-import { createPageMainScopes, mainScope } from "./page-main-scope";
 import { retainUnavailableModePlacements } from "./unavailable-mode-placements";
 
 const selectPlacements = (
@@ -40,6 +34,18 @@ const selectPlacements = (
   }
   return { ...layout, regions };
 };
+/** Pages do not own tabs. A layout that was saved with some loses them, and closes a panel that had no others. */
+const withoutPageTabs = (layout: WorkbenchLayout) => {
+  if (!Object.values(layout.regions).some(({ widgets }) => widgets.some((p) => p.placementIdentity?.kind === "page")))
+    return layout;
+  const kept = selectPlacements(layout, (placement) => placement.placementIdentity?.kind !== "page");
+  for (const id of ["side", "secondary"] as const)
+    if (layout.regions[id].widgets.length && !kept.regions[id].widgets.length)
+      kept.regions[id] = { ...kept.regions[id], visible: false };
+  return kept;
+};
+/** The tabs of Main were saved for each page. Main has none now. */
+const isMainTabsScope = (scope: string | undefined) => /^workbench-(collection-)?main:/.test(scope ?? "");
 const modeScope = (projectId: string | undefined, modeId: string) =>
   `workbench-mode:${JSON.stringify([projectId ?? null, modeId])}`;
 const isModePlacement = (placement: WorkbenchWidgetPlacement, region: (typeof workbenchRegions)[number]) =>
@@ -52,44 +58,6 @@ const modeSnapshot = (layout: WorkbenchLayout, modeId: string) =>
     (p, region) =>
       isModePlacement(p, region) && (p.placementIdentity?.kind !== "mode" || p.placementIdentity.modeId === modeId),
   );
-
-const legacyMainOwner = (input: {
-  layout: WorkbenchLayout;
-  context: WorkbenchPagePersistenceScopeInput;
-  pages: readonly WorkbenchPageContribution[];
-  saved?: PageLocation;
-  scope?: string;
-  resolveScope: createWorkbenchInput["resolvePagePersistenceScope"];
-}) => {
-  const { context, pages, saved } = input;
-  const routed = Object.values(input.layout.regions)
-    .flatMap((region) => region.widgets)
-    .find((widget) => widget.widgetId === input.layout.activeLocationWidgetId);
-  const captured =
-    saved && pages.find((page) => page.ref.id === saved.page.id && page.ref.extensionId === saved.page.extensionId);
-  if (captured && (!routed?.resource?.projectId || routed.resource.projectId === context.projectId)) {
-    const owner = {
-      projectId: context.projectId,
-      modeId: captured.modeId,
-      pageId: captured.id,
-      resource: saved.resource,
-    };
-    if (input.resolveScope?.(owner)?.scope === input.scope) return { context: owner, page: captured };
-  }
-  if (!routed || routed.placementIdentity?.kind !== "page") return undefined;
-  const pageId = routed.placementIdentity.pageId;
-  const page = pages.find((page) => page.id === pageId);
-  if (!page) return undefined;
-  return {
-    context: {
-      projectId: routed.resource?.projectId ?? context.projectId,
-      modeId: page.modeId,
-      pageId,
-      resource: page.resource ? routed.resource : undefined,
-    },
-    page,
-  };
-};
 
 const createLayoutAdapter = (
   input: createWorkbenchInput,
@@ -116,18 +84,16 @@ const createLayoutAdapter = (
       });
 };
 
-/** Main tabs and header choices belong to a page. Auxiliary tabs and geometry belong to its project/mode. */
+/** Header choices belong to a page. Tabs and geometry belong to its project and mode. */
 export const createWorkbenchLayoutCache = (
   input: createWorkbenchInput,
   getActiveMode: () => string | undefined = () => undefined,
   getTab: (contributionId: string) => WorkbenchWidgetPlacement["tab"] = () => undefined,
   getPages: () => readonly WorkbenchPageContribution[] = () => [],
-  migratePanelView?: MigratePagePanelView,
   registeredModePlacements?: (modeId: string) => ReadonlySet<string>,
   identityId: (id: string) => string = (id) => id,
   canonicalId: (id: string) => string = (id) => id,
 ) => {
-  const { pageMainOwner, pageMainScope } = createPageMainScopes(getPages, identityId);
   const memory = new Map<string | undefined, WorkbenchLayout>();
   const inventory = createOpenPlacementInventory();
   let restored = false;
@@ -136,28 +102,24 @@ export const createWorkbenchLayoutCache = (
   const adapter = createLayoutAdapter(input, memory);
   const remember = (scope: string | undefined, layout: WorkbenchLayout | undefined) => {
     if (disposed) return undefined;
-    const normalized = layout
-      ? prunePageContentLayout(scope, canonicalLayout(layout, canonicalId), getPages(), migratePanelView)
-      : undefined;
+    const normalized = layout && withoutPageTabs(canonicalLayout(layout, canonicalId));
     inventory.set(scope, normalized);
     return normalized;
   };
   const stopInventory = adapter.onDidChangeLayout?.((scope, layout) => remember(scope, layout));
   const read = (scope?: string) => {
     if (disposed) return undefined;
-    const saved = runWorkbenchEffect(`layout cache read for ${scope ?? "unscoped"}`, () => adapter.getLayout(scope));
-    const layout = remember(scope, saved);
-    // Inventory scans include other workbenches. Only migrate storage when restoring this scope.
-    if (layout && layout !== saved)
-      runWorkbenchEffect("page content layout migration", () => adapter.setLayout(layout, scope));
+    const layout = remember(
+      scope,
+      runWorkbenchEffect(`layout cache read for ${scope ?? "unscoped"}`, () => adapter.getLayout(scope)),
+    );
     return layout ? restoreLayoutPresentation(layout, getTab) : undefined;
   };
   const write = (layout: WorkbenchLayout, scope?: string) => {
     if (disposed) return false;
     return runWorkbenchEffect(`layout cache write for ${scope ?? "unscoped"}`, () => {
-      const normalized = prunePageContentLayout(scope, layout, getPages(), migratePanelView);
-      adapter.setLayout(normalized, scope);
-      inventory.set(scope, normalized);
+      adapter.setLayout(layout, scope);
+      inventory.set(scope, layout);
       return true;
     });
   };
@@ -169,113 +131,38 @@ export const createWorkbenchLayoutCache = (
     });
     inventory.set(scope, adapter.removeLayout ? undefined : adapter.getLayout(scope));
   };
-  const headers = createPageHeaderCache({ read, write, clear, identityId });
-  const migratePageMain = (
-    layout: WorkbenchLayout,
-    context: WorkbenchPagePersistenceScopeInput,
-    page: WorkbenchPageContribution | undefined,
-    scope: string | undefined,
-  ) => {
-    const owner = legacyMainOwner({
-      layout,
-      context,
-      pages: page ? [page, ...getPages()] : getPages(),
-      saved: context.projectId ? input.pageLocationPersistence?.load(context.projectId)?.location : undefined,
-      scope,
-      resolveScope: input.resolvePagePersistenceScope,
-    });
-    if (!owner) return;
-    const ownerScope = pageMainScope(owner.context, owner.page);
-    // The captured route owns the whole tray, including tabs created elsewhere.
-    // Consume the old scope once; an existing empty owner entry remains authoritative.
-    if (
-      !read(ownerScope) &&
-      !write(
-        selectPlacements(layout, (_widget, region) => region === "main"),
-        ownerScope,
-      )
-    )
-      return;
-    write(
-      selectPlacements(layout, (_widget, region) => region !== "main"),
-      scope,
-    );
+  const rememberSaved = () => {
+    restored = true;
+    for (const { scope, layout } of adapter.listLayouts?.() ?? []) {
+      if (isMainTabsScope(scope))
+        runWorkbenchEffect(`remove tabs of Main in ${scope}`, () => adapter.removeLayout?.(scope!));
+      else remember(scope, layout);
+    }
   };
+  const headers = createPageHeaderCache({ read, write, clear, identityId });
   const restoreInventory = (current: WorkbenchLayout) => {
     const pages = getPages();
     if (pages.length !== knownPages.length || pages.some((page, index) => page !== knownPages[index])) {
       knownPages = pages;
       restored = false;
     }
-    if (!restored) {
-      restored = true;
-      for (const { scope, layout } of adapter.listLayouts?.() ?? []) remember(scope, layout);
-    }
+    if (!restored) rememberSaved();
     inventory.setCurrent(current);
     return inventory;
   };
   return {
-    pageMainScope,
     modeScope,
     cachedPlacement: inventory.getPlacement,
     listPlacements: (current: WorkbenchLayout) => restoreInventory(current).getPlacements(),
     placementIds: (current: WorkbenchLayout) => restoreInventory(current).getIds(),
     listResources: (current: WorkbenchLayout) => restoreInventory(current).getResources(),
-    hasPageMain(context: WorkbenchPagePersistenceScopeInput, page: WorkbenchPageContribution) {
-      if (isSingleViewPage(page)) return false;
-      return Boolean(read(pageMainScope(context, page)));
-    },
-    loadPageLayout(context: WorkbenchPagePersistenceScopeInput, page: WorkbenchPageContribution | undefined) {
-      const scope = input.resolvePagePersistenceScope?.(context)?.scope;
-      const layout = read(scope);
-      if (!context.modeId) return layout;
-      if (context.pageId && layout?.regions.main.widgets.length) migratePageMain(layout, context, page, scope);
-      const owner = pageMainOwner(context, page);
-      if (owner.page?.main.kind === "panels" && !owner.page.resource)
-        migrateCollectionMain({
-          context: owner.context,
-          page: owner.page,
-          pages: getPages(),
-          scope: pageMainScope(context, page),
-          preferredScope: mainScope(context, page),
-          layouts: adapter.listLayouts?.() ?? [],
-          read,
-          write,
-          clear,
-        });
-      const main = isSingleViewPage(page) ? undefined : read(pageMainScope(context, page));
-      const pageHeaders = context.pageId ? headers.load(context) : undefined;
-      return assemblePageLayout(layout, main, pageHeaders);
-    },
-    savePageMain(
-      context: WorkbenchPagePersistenceScopeInput,
-      layout: WorkbenchLayout,
-      page: WorkbenchPageContribution | undefined,
-      beforePreviewRemoval = layout,
-    ) {
-      if (!context.modeId) return;
-      if (context.pageId) headers.save(context, layout);
-      const scope = pageMainScope(context, page);
-      const snapshot = selectPlacements(layout, (_widget, region) => region === "main");
-      if (isSingleViewPage(page) || (!context.pageId && !snapshot.regions.main.widgets.length)) {
-        clear(scope, snapshot);
-        return;
-      }
-      const owner = pageMainOwner(context, page);
-      const isBaseline = (candidate: WorkbenchLayout) =>
-        isDefaultPageMain(owner.page, owner.context.resource, candidate, input.pageResources) &&
-        isDefaultPageMain(page, context.resource, candidate, input.pageResources);
-      if (isBaseline(layout) || (beforePreviewRemoval !== layout && isBaseline(beforePreviewRemoval))) {
-        // The live layout owns its default tabs. Saving a baseline must not
-        // turn a visited page into another owner after that tray is replaced.
-        clear(scope, snapshot);
-      } else write(snapshot, scope);
+    loadPageHeaders: (context: WorkbenchPagePersistenceScopeInput) =>
+      context.pageId ? headers.load(context) : undefined,
+    savePageHeaders(context: WorkbenchPagePersistenceScopeInput, layout: WorkbenchLayout) {
+      if (context.modeId && context.pageId) headers.save(context, layout);
     },
     removeResource(resource: ResourceRef) {
-      if (!restored) {
-        restored = true;
-        for (const { scope, layout } of adapter.listLayouts?.() ?? []) remember(scope, layout);
-      }
+      if (!restored) rememberSaved();
       const scopes = inventory.getScopes(resource);
       for (const scope of scopes) {
         const layout = read(scope);

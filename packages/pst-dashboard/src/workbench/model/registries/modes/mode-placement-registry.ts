@@ -1,10 +1,4 @@
-import type {
-  DockedWorkbenchRegion,
-  PageOpenIntent,
-  PageSlotRef,
-  PlacementIdentity,
-  PlacementRef,
-} from "@pstdio/sdk/extensions";
+import type { DockedWorkbenchRegion, PageOpenIntent, PlacementRef } from "@pstdio/sdk/extensions";
 import type { Disposable } from "../../shared/disposable";
 import { createPlacement } from "../layout/layout-operations";
 import type {
@@ -14,6 +8,7 @@ import type {
   WorkbenchRegion,
   WorkbenchWidgetPlacement,
 } from "../layout/layout-types";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import type { PlacementDestination, ResolvedOwnedPlacement } from "../layout/placement-reconciliation";
 import {
   clearOwnedPlacementState,
@@ -45,17 +40,19 @@ import type { WorkbenchViewRegistry } from "../views/view-registry";
 
 import { copyPlacement, placementRefKey, validatePlacement } from "./mode-placement-declarations";
 
+/** Main shows one page, so a mode's tabs live beside it. */
+export type ModePlacementRegion = Exclude<DockedWorkbenchRegion, "main">;
+
 export interface WorkbenchModePlacementContribution extends WorkbenchPlacementPresentation {
-  readonly replaces?: readonly PageSlotRef[];
   readonly id: string;
   readonly ref: PlacementRef;
   readonly modeId: string;
   readonly item: WorkbenchOwnedPlacementItem;
-  readonly region: DockedWorkbenchRegion;
+  readonly region: ModePlacementRegion;
   readonly order?: number;
-  readonly addableIn?: readonly DockedWorkbenchRegion[];
+  readonly addableIn?: readonly ModePlacementRegion[];
   /** @deprecated Use addableIn. Tab movement is independent of Add choices. */
-  readonly movableTo?: readonly DockedWorkbenchRegion[];
+  readonly movableTo?: readonly ModePlacementRegion[];
 }
 
 interface OpenModePlacementTarget {
@@ -161,7 +158,7 @@ export const createWorkbenchModePlacementRegistry = (input: {
           panel,
           {
             viewId: placementItemViewId(placement.item),
-            role: placement.region === "main" ? "location" : "sub-panel",
+            role: "sub-panel",
             closable: staticPlacementClosable(placement.item),
             ...(resource ? { resource } : {}),
             ...(title ? { title } : {}),
@@ -254,7 +251,7 @@ export const createWorkbenchModePlacementRegistry = (input: {
           ...registered,
           id: modePlacementContributionId(registered.id),
           viewId: placementItemViewId(registered.item),
-          role: registered.region === "main" ? "location" : "sub-panel",
+          role: "sub-panel",
           singleton: registered.item.kind === "view",
           closable: staticPlacementClosable(registered.item),
         },

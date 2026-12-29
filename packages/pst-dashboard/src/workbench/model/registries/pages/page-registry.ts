@@ -6,9 +6,6 @@ import { createDisposable } from "../../shared/disposable";
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import { composeOwnedPlacements, reconcileOwnedPlacements } from "../layout/placement-reconciliation";
 import { resolvePageContent } from "./page-content";
-import { resolvePagePlacementClose } from "./page-placement-close";
-import { pinPagePlacement } from "./page-placement-pin";
-import { refreshPagePlacementReference } from "./page-placement-reference";
 import { createPagePreparation } from "./page-preparation";
 import { registerWorkbenchPage } from "./page-registration";
 import { setWorkbenchPageRegistryInternals, type WorkbenchPageLocationCommitInput } from "./page-registry-internals";
@@ -25,21 +22,17 @@ import type {
   WorkbenchPageResourceCodec,
 } from "./page-registry-types";
 import { refreshPageResources, refreshResourceLocation } from "./page-resource-refresh";
-import { pageStateKey, pageStateOwnerKey } from "./page-state-key";
+import { pageStateOwnerKey } from "./page-state-key";
 
 export type {
   CreateWorkbenchPageRegistryInput,
+  WorkbenchPageContentState,
   WorkbenchPageContribution,
-  WorkbenchPageMain,
   WorkbenchPageOpenInput,
   WorkbenchPagePlacementInput,
   WorkbenchPageRegistry,
   WorkbenchPageRegistryStoreState,
   WorkbenchPageResourceCodec,
-  WorkbenchPageRuntimeState,
-  WorkbenchPageSlot,
-  WorkbenchPageSlotInstance,
-  WorkbenchPageSlotOpenInput,
 } from "./page-registry-types";
 
 export const createWorkbenchPageRegistry = <Value>(
@@ -57,24 +50,14 @@ export const createWorkbenchPageRegistry = <Value>(
       }
     | undefined;
   let runtime:
-    | ((
-        state: WorkbenchPageRegistryStoreState<Value>,
-        operation: "navigate" | "select",
-      ) => WorkbenchPageRegistryStoreState<Value>["layoutActivation"])
+    | ((state: WorkbenchPageRegistryStoreState<Value>) => WorkbenchPageRegistryStoreState<Value>["layoutActivation"])
     | undefined;
   let normalizeState:
-    | ((
-        state: WorkbenchPageRegistryStoreState<Value>,
-        operation: "navigate" | "select",
-      ) => WorkbenchPageRegistryStoreState<Value>)
+    | ((state: WorkbenchPageRegistryStoreState<Value>) => WorkbenchPageRegistryStoreState<Value>)
     | undefined;
   let publishingState: WorkbenchPageRegistryStoreState<Value> | undefined;
 
-  const publishState = (
-    state: WorkbenchPageRegistryStoreState<Value>,
-    action: string,
-    operation: "navigate" | "select" = "navigate",
-  ) =>
+  const publishState = (state: WorkbenchPageRegistryStoreState<Value>, action: string) =>
     batchWorkbenchChanges(() => {
       const previous = store.getState();
       const page = state.pages[state.activePageId ?? ""];
@@ -88,12 +71,12 @@ export const createWorkbenchPageRegistry = <Value>(
               pageStateOwnerKey(page, state.location?.resource, input.resources)))
       )
         state = { ...state, navigationLocation: undefined };
-      state = normalizeState?.(state, operation) ?? state;
+      state = normalizeState?.(state) ?? state;
       const storeBeforeRuntime = store.getState();
       const previousPublishingState = publishingState;
       publishingState = state;
       try {
-        const layoutActivation = runtime?.(state, operation);
+        const layoutActivation = runtime?.(state);
         state = { ...state, layoutActivation: layoutActivation || undefined };
       } finally {
         publishingState = previousPublishingState;
@@ -103,16 +86,10 @@ export const createWorkbenchPageRegistry = <Value>(
       if (store.getState() === storeBeforeRuntime) store.setState(state, false, action);
     });
 
-  const requirePage = (pageId: string) => {
-    const page = store.getState().pages[canonicalRegistryId(store, pageId)];
-    if (!page) throw new Error(`Unknown page: ${pageId}`);
-    return page;
-  };
-
   const prepare = createPagePreparation(input);
   const commit = (next: PageRegistryCommitInput<Value>) =>
     publishState(prepare.compose(publishingState ?? store.getState(), next), next.action);
-  const activatePageWithStates = (target: WorkbenchPageLocationCommitInput) =>
+  const activateLocation = (target: WorkbenchPageLocationCommitInput) =>
     publishState(prepare.location(target, store.getState()), target.action);
 
   const registry: WorkbenchPageRegistry<Value> = {
@@ -183,18 +160,6 @@ export const createWorkbenchPageRegistry = <Value>(
         action: "refreshPageResource",
       });
     },
-
-    refreshPlacement(identity, reference) {
-      publishState(refreshPagePlacementReference(store.getState(), identity, reference, input), "refreshPagePlacement");
-    },
-
-    pinPlacement(identity, open) {
-      commit({ ...pinPagePlacement(store.getState(), identity, input.resources, open), action: "pinPagePlacement" });
-    },
-
-    openSlot(target) {
-      publishState(prepare.slot(target, store.getState()), "openPageSlot");
-    },
   };
 
   setWorkbenchPageRegistryInternals(registry, {
@@ -232,7 +197,7 @@ export const createWorkbenchPageRegistry = <Value>(
     refreshShellPlacements(destination) {
       refreshShellPlacements({ state: publishingState ?? store.getState(), commit, destination });
     },
-    activateLocation: activatePageWithStates,
+    activateLocation,
     clearProject(projectId) {
       const current = store.getState();
       const placements = composeOwnedPlacements({ shell: input.resolveShellPlacements() }).placements;
@@ -255,17 +220,6 @@ export const createWorkbenchPageRegistry = <Value>(
         },
         "clearPageProject",
       );
-    },
-    resolveClosePlacement(identity) {
-      const current = store.getState();
-      if (identity.kind !== "page") throw new Error("Page registry can close only page-owned placements");
-      return resolvePagePlacementClose({
-        identity,
-        page: requirePage(identity.pageId),
-        state: current,
-        stateKey: pageStateKey(requirePage(identity.pageId), current.location, input.resources),
-        resourceKey,
-      });
     },
   });
 

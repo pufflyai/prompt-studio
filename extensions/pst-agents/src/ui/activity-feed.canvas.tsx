@@ -38,7 +38,7 @@ const changes = Array.from({ length: 40 }, (_, index) => ({
 export function ReplyAboveChanges() {
   const [items, setItems] = useState(saved);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [sentId, setSentId] = useState<string>();
+  const [sentKey, setSentKey] = useState<string>();
   return (
     <ActivityView
       t={t}
@@ -46,7 +46,7 @@ export function ReplyAboveChanges() {
       name="Supervisor"
       items={items}
       sessionActions={changes}
-      sentId={sentId}
+      sentKey={sentKey}
       upcoming={[]}
       drafts={drafts}
       files={{}}
@@ -56,9 +56,9 @@ export function ReplyAboveChanges() {
         const id = `sent-${items.length}`;
         const thread = items.find((item) => item.threadId === key);
         const started = thread ? new Date(thread.threadCreatedAt).getUTCMinutes() : 59;
-        setItems([...items, turn(id, key || id, 59, started, value)]);
+        setItems([...items, { ...turn(id, key || id, 59, started, value), sendKey: id }]);
         setDrafts((current) => ({ ...current, [key]: "" }));
-        setSentId(id);
+        setSentKey(id);
       }}
       onCancelUpcoming={() => undefined}
       onThread={() => undefined}

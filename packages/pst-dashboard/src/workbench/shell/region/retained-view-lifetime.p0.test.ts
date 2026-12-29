@@ -51,7 +51,7 @@ test("a standalone page keeps its live note beyond the closed-view timeout", asy
   const { createResourceViewerFixture } = await import(
     "../../model/controllers/resource-viewers/resource-viewer-test-fixture"
   );
-  const { w, openMain, other } = createResourceViewerFixture({ tabs: false });
+  const { w, openMain, other } = createResourceViewerFixture();
   try {
     await openMain("document");
     const note = w.pages.getContent()!;

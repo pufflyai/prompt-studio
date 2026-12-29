@@ -6,13 +6,13 @@ import {
   type OwnedPlacementReconciliation,
   reconcileOwnedPlacements,
 } from "../layout/placement-reconciliation";
-import { validateWorkbenchPage } from "./page-placement-resolver";
 import type {
   CreateWorkbenchPageRegistryInput,
   WorkbenchPageContribution,
   WorkbenchPageRegistryStoreState,
 } from "./page-registry-types";
 import { removePageStates } from "./page-state-key";
+import { validateWorkbenchPage } from "./page-validation";
 
 const emptyReconciliation = <Value>(): OwnedPlacementReconciliation<Value> => ({
   add: [],
@@ -51,7 +51,6 @@ export const registerWorkbenchPage = <Value>(input: {
   const registered = {
     ...page,
     ref: { ...page.ref },
-    slots: page.slots.map((slot) => ({ ...slot })),
   };
   const placementRegistration = input.registryInput.registerPagePlacements?.(registered);
   store.setState(

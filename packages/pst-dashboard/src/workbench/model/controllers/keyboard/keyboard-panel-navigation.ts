@@ -1,5 +1,6 @@
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { resolveArrangement } from "../../registries/layout/panel-positions";
+import { activeWorkbenchPlacement } from "../../workbench-core-connections";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import type { KeyboardPresentation } from "./keyboard-presentations";
 
@@ -11,7 +12,7 @@ export const registerKeyboardPanelNavigation = (core: WorkbenchCore) => {
     const current = state.active
       ? (state.selectedRegion ?? "main")
       : (core.focus.getActiveRegion() ??
-        visibleTargets().find((target) => target.id === core.layout.getLayout().activeWidgetId)?.region ??
+        visibleTargets().find((target) => target.id === activeWorkbenchPlacement(core)?.widgetId)?.region ??
         "main");
     const arrangement = resolveArrangement(core.layout.getLayout().arrangement);
     const transitions: Record<string, Record<string, string>> = {

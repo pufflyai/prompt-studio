@@ -1,6 +1,5 @@
 import type { PageLocation, ResourceRef } from "@pstdio/sdk/extensions";
 import { pageResourceStorageKey } from "pst-api-contracts";
-import { workbenchPageLocationKey } from "../../controllers/page-location/page-location-normalization";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "./page-registry-types";
 
 export const pageStateOwnerKey = (
@@ -15,27 +14,13 @@ export const pageStateOwnerKey = (
       ])}`
     : page.id;
 
-export const staticPageInstanceKey = (
-  page: WorkbenchPageContribution,
-  resource: ResourceRef | undefined,
-  resources: WorkbenchPageResourceCodec,
-) => (page.resource && resource ? pageStateOwnerKey(page, resource, resources) : "default");
-
-export const ownsStaticPageInstance = (key: string, pageId: string, instanceKey: string) => {
-  const owner = instanceKey === "default" ? pageId : instanceKey;
-  return key === owner || key.startsWith(`${owner}|`);
-};
-
 export const pageStateKey = (
   page: WorkbenchPageContribution,
   location: PageLocation | undefined,
   resources: WorkbenchPageResourceCodec,
-) => {
-  if (page.resource) return pageStateOwnerKey(page, location?.resource, resources);
-  return page.main.kind === "panels" && location
-    ? `${page.id}|${workbenchPageLocationKey({ ...location, position: undefined }, resources)}`
-    : page.id;
-};
+) => pageStateOwnerKey(page, location?.resource, resources);
+
+export const isPageStateOf = (pageId: string, key: string) => key === pageId || key.startsWith(`${pageId}|`);
 
 export const removePageStates = <State>(states: Readonly<Record<string, State>>, pageId: string) =>
-  Object.fromEntries(Object.entries(states).filter(([key]) => key !== pageId && !key.startsWith(`${pageId}|`)));
+  Object.fromEntries(Object.entries(states).filter(([key]) => !isPageStateOf(pageId, key)));

@@ -1,18 +1,13 @@
-import { defineExtension, definePage, l10n, type ViewRef } from "@pstdio/sdk/extensions";
+import { definePage, definePlacement, l10n, type ViewRef } from "@pstdio/sdk/extensions";
 import { ziplineBacklogView } from "../apps/zipline-backlog-view";
 import { ziplineBoardView } from "../apps/zipline-board-view";
 import { openIssuePage, ziplineIssueView } from "../apps/zipline-issue-view";
 import { ziplineNavigationView } from "../apps/zipline-navigation-view";
 import { definePageExample, webview } from "../definition";
-import { resolveIssue, resolveIssues } from "../remix/commands";
-import { issueKind, ziplineIssueSlot, ziplinePages } from "../zipline-refs";
+import { advanceIssue, resolveIssue, resolveIssues } from "../remix/commands";
+import { ziplineIssuePanel, ziplinePages } from "../zipline-refs";
 
 const insights = webview("zipline-insights", "Insights", ["commands.query"]);
-const issueSlot = {
-  id: ziplineIssueSlot,
-  region: "side",
-  item: { kind: "binding", binding: { kinds: [issueKind], view: ziplineIssueView.ref, cardinality: "one" } },
-} as const;
 const example = definePageExample({
   name: "zipline",
   label: "Zipline",
@@ -24,7 +19,12 @@ const example = definePageExample({
     sidenav: { size: { defaultPx: 200, minPx: 150, maxPx: 300 }, canClose: false },
     side: { size: { defaultPx: 360, minPx: 280, maxPx: 520 } },
   },
-  slots: [issueSlot],
+});
+const issuePanel = definePlacement({
+  id: ziplineIssuePanel.id,
+  mode: example.mode.ref,
+  region: "side",
+  item: { kind: "binding", binding: { kinds: [example.resourceKind.ref], view: ziplineIssueView.ref } },
 });
 const page = (id: "backlog" | "insights", title: string, icon: string, view: ViewRef) =>
   definePage({
@@ -34,11 +34,10 @@ const page = (id: "backlog" | "insights", title: string, icon: string, view: Vie
     parent: example.page.ref,
     path: `zipline/${id}`,
     mode: example.mode.ref,
-    main: { kind: "view", view, cardinality: "one", presentation: "page" },
-    slots: [issueSlot],
+    view,
   });
 
-export default defineExtension({
+export default {
   commands: [openIssuePage],
   modes: [example.mode],
   themes: [example.theme],
@@ -49,6 +48,16 @@ export default defineExtension({
       activity: { comments: true, changes: true, outcomes: true },
       resolve: resolveIssue.ref,
       resolveMany: resolveIssues.ref,
+      // Declared once, this is in the menu of every card and row that is an issue, here and in Remix.
+      actions: [
+        {
+          command: advanceIssue.ref,
+          icon: "arrow-right",
+          disabledWhen: { metadata: { done: true } },
+          disabledReason: l10n("zipline.alreadyDone", "This issue is already done."),
+        },
+        { command: openIssuePage.ref, icon: "maximize-2" },
+      ],
     },
   ],
   pages: [
@@ -57,5 +66,6 @@ export default defineExtension({
     page("insights", "Insights", "chart-no-axes-column", insights.ref),
   ],
   views: [ziplineNavigationView, ziplineBoardView, ziplineBacklogView, insights, ziplineIssueView],
+  placements: [issuePanel],
   navigationItems: [example.navigation],
-});
+};

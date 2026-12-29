@@ -14,7 +14,6 @@ export const PageReturn = () => {
         kind: "page",
         page: page("canvas"),
         resource: { type: "canvas", id: "design", label: "Design" },
-        open: "preview",
       });
     w.views.registerView({
       id: "navigation",
@@ -48,29 +47,13 @@ export const PageReturn = () => {
       title: "Canvas",
       body: { kind: "react", render: () => <Text p="md">Canvas content</Text> },
     });
-    const canvasTabs = { kind: "placement" as const, extensionId: "preview", id: "canvas-tabs" };
-    w.modePlacements.registerPlacement({
-      id: "canvas-tabs",
-      ref: canvasTabs,
-      modeId: "project",
-      region: "main",
-      mountStrategy: "keep-mounted",
-      item: {
-        kind: "binding",
-        binding: {
-          kinds: [{ kind: "resource-kind", id: "canvas" }],
-          view: { kind: "view", id: "canvas" },
-        },
-      },
-    });
     const registerHome = () =>
       w.pages.registerPage({
         id: "home",
         ref: page("home"),
         path: "home",
         modeId: "project",
-        main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one", presentation: "page" },
-        slots: [],
+        view: { kind: "view", id: "home" },
       });
     let home = registerHome();
     const releaseHome = () => {
@@ -85,8 +68,7 @@ export const PageReturn = () => {
       path: "canvas",
       modeId: "project",
       resource: { kinds: [{ kind: "resource-kind", id: "canvas" }] },
-      main: { kind: "panels", landing: canvasTabs },
-      slots: [],
+      view: { kind: "view", id: "canvas" },
     });
     w.pageLocations.setProject("page-return");
     w.navigation.openTarget({ kind: "page", page: page("home") });

@@ -1,9 +1,9 @@
-import type { PlacementIdentity, ResourceRef, ViewLocation } from "@pstdio/sdk/extensions";
+import type { ResourceRef, ViewLocation } from "@pstdio/sdk/extensions";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
-import { isPageContent } from "../../registries/pages/page-main";
-import { editPagePlacementStates } from "../../registries/pages/page-placement-state";
+import { isPageContent } from "../../registries/pages/page-content";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import {
   type OwnedPlacementState,
@@ -52,9 +52,7 @@ export const prepareReusedViewerPin = (
     const item = core.shellPlacements.getPlacement(identity.placementId)!.item;
     return { ...state, shell: retainOwnedViewer(core, state.shell, identity, item, reference) };
   }
-  const references = editPagePlacementStates(state.page.pageStates, identity, { kind: "reference", ...reference });
-  const pageStates = editPagePlacementStates(references, identity, { kind: "retention", open: "pin" });
-  return { ...state, page: { ...state.page, pageStates } };
+  return state;
 };
 export const retainOutgoingViewerPins = (
   core: WorkbenchCore,

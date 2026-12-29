@@ -3,7 +3,7 @@ import { Header, ScrollArea } from "@pstdio/ui";
 import { sizesToContentHeight } from "pst-extensions/bridge/contract";
 import { type ReactNode, useState } from "react";
 import { getWorkbenchRenderers, type WorkbenchPanelRenderInput, type WorkbenchRendererRegistration } from "../../model";
-import { isPageContent } from "../../model/registries/pages/page-main";
+import { isPageContent } from "../../model/registries/pages/page-content";
 import { pageResourceContextKey } from "../../model/registries/pages/page-resource-context";
 import { ControlSlot } from "../../shell/header/control-slot";
 import { WorkbenchIcon } from "../../shell/shared/icon";
@@ -121,7 +121,14 @@ const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
           <Tabs.Content key={tab.id} value={tab.id} asChild>
             <Flex direction="column" flex={contentSized ? "0 0 auto" : "1"} minH="0" minW="0" p="0">
               {binding && (shown || opened.includes(tab.id)) && (
-                <Box flex="1" minH="0" minW="0">
+                <Box
+                  flex="1"
+                  minH="0"
+                  minW="0"
+                  // The smoke check of an extension reads which views loaded.
+                  data-workbench-view={tab.viewId}
+                  data-workbench-renderer="mounted"
+                >
                   {renderChild(binding, {
                     ...input,
                     visible: visible !== false && shown,
@@ -156,6 +163,6 @@ export const ViewTabs = (props: Props) => {
   const page = useWorkbenchStore(workbench.pages.store, ({ pages }) =>
     owner?.kind === "page" ? pages[owner.pageId] : undefined,
   );
-  const reused = page?.main.kind === "view" && page.main.reuseViewForResources;
+  const reused = page?.reuseViewForResources;
   return <ViewTabSections key={resource && !reused ? pageResourceContextKey(page, resource) : ""} {...props} />;
 };

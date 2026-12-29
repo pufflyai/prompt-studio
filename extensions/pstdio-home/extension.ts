@@ -25,8 +25,7 @@ export const home = definePage({
   icon: "house",
   path: "home",
   mode: workbenchModes.project,
-  main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: view.ref,
 });
 const target = { kind: "page" as const, page: home.ref };
 export default defineExtension({

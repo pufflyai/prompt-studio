@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryRepoFiles, createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import extension from "../extension";
 import { deployedTemplatesView } from "./deployed-workbench";
 import { jobFile, removeJobTemplate, saveJobTemplate } from "./testing/job-templates";
 
@@ -23,7 +24,28 @@ function fixture() {
     },
   });
   Reflect.deleteProperty(ctx.account, "workspaceSession");
-  return { ctx, files, query: async () => (await deployedTemplatesView.body.query(ctx)).rows.map((row) => row.values) };
+  const body = extension.views.find((view) => view.id === deployedTemplatesView.id)?.body;
+  if (body?.kind !== "dataTable") throw new Error("Expected the templates table");
+  return {
+    ctx,
+    files,
+    query: async () => {
+      const { rows } = await body.query(ctx, {
+        renderer: { rendererId: deployedTemplatesView.id },
+        filter: { conjunction: "and", rules: [] },
+        sorts: [],
+        settings: {
+          grouping: "none",
+          rowNumbers: false,
+          wrapRows: false,
+          showStats: false,
+          columnOrder: [],
+          hiddenColumns: [],
+        },
+      });
+      return rows.map((row) => row.values);
+    },
+  };
 }
 
 test("Templates prefers the active deployment and otherwise the newest available version", async () => {

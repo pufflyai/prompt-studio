@@ -38,7 +38,7 @@ test("synced removal preserves another provider page and archive clears only the
     status: "completed",
     archived: true,
   });
-  expect(workbench.pages.store.getState().location?.page).toEqual(sessionBrowser.pages.compose);
+  expect(workbench.pages.store.getState().location?.page).toEqual(sessionBrowser.pages.sessions);
   expect(workbench.pages.store.getState().location?.resource).toBeUndefined();
   workbench.dispose();
 });

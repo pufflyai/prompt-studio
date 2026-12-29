@@ -48,14 +48,9 @@ export const createPageNavigationMemory = (input: {
       if (matches?.size === 0) references.delete(uri);
     }
   };
-  const declaration = (context: Pick<PageLocation, "page">) =>
-    input.pages().find((page) => workbenchPageRefKey(page.ref) === workbenchPageRefKey(context.page));
-  const contextKey = (context: Pick<PageLocation, "page" | "parent" | "resource">) =>
+  const contextKey = (context: Pick<PageLocation, "page" | "parent">) =>
     JSON.stringify([
       workbenchPageRefKey(context.page),
-      declaration(context)?.main.kind === "panels" && context.resource
-        ? pageResourceStorageKey(input.resources.normalize(context.resource), input.resources)
-        : null,
       context.parent ? workbenchPageLocationKey(context.parent, input.resources, input.pages()) : null,
     ]);
   const mode = (location: Pick<PageLocation, "page">) =>
@@ -70,9 +65,15 @@ export const createPageNavigationMemory = (input: {
       for (const entry of saved) addEntry(entry);
     },
     find(context: PageLocation) {
+      // A page remembers its last visit. Opening another resource must not lead back to that one.
+      const showsResource = ({ resource }: RememberedWorkbenchPageLocation) =>
+        !context.resource || (resource && key(resource) === key(context.resource));
       const entry = [...entries]
         .reverse()
-        .find(({ saved }) => contextKey(saved) === contextKey(context) && saved.modeId === mode(context));
+        .find(
+          ({ saved }) =>
+            contextKey(saved) === contextKey(context) && saved.modeId === mode(context) && showsResource(saved),
+        );
       return entry?.saved.location;
     },
     remember(location: PageLocation) {

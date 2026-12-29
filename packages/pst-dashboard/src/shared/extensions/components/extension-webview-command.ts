@@ -1,4 +1,4 @@
-import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
 import {
   captureWebviewPresentation,
   createExtensionSlot,
@@ -7,7 +7,7 @@ import {
   isWorkbenchWebviewReadCommand,
   runWorkbenchWebviewCommandOperation,
 } from "@/workbench/public/extensions";
-import type { WorkbenchCore } from "@/workbench/public/index";
+import type { PlacementIdentity, WorkbenchCore } from "@/workbench/public/index";
 
 interface ExtensionCommandInput {
   commandId: string;

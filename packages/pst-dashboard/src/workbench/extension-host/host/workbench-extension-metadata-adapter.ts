@@ -19,7 +19,6 @@ const statusBarSlot = (id: string) => {
 const resourceKindForView = (metadata: WorkbenchExtensionMetadata, viewId: string) => {
   const bindings = metadata.pages.flatMap((page) => [
     ...(page.main.kind === "view" && page.resource ? [{ ...page.resource, view: page.main.view }] : []),
-    ...page.slots.flatMap((slot) => (slot.item.kind === "binding" ? [slot.item.binding] : [])),
   ]);
   bindings.push(
     ...metadata.placements.flatMap((placement) => (placement.item.kind === "binding" ? [placement.item.binding] : [])),
@@ -247,7 +246,6 @@ export const toInternalWorkbenchExtensionMetadata = (
       id: placement.id,
       ref: { extensionId: placement.extensionId, kind: "placement", id: placement.localId },
       modeId: contributionRefId(placement.mode),
-      replaces: placement.replaces,
       item: placement.item,
       region: resolveExtensionPanel(placement.mode, placement.region),
       order: placement.order,

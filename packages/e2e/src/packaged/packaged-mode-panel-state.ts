@@ -18,7 +18,7 @@ export const verifyModePanelState = async (page: Page, terminal: Locator) => {
       window.history.pushState(null, "", url);
       window.dispatchEvent(new PopStateEvent("popstate"));
     }, destination.href);
-    await expect(page.getByRole("tab", { name: "Mode content", exact: true })).toBeVisible();
+    await expect(page.locator('iframe[title="Mode content"]:visible')).toBeVisible();
     await expect(bottom).toHaveCount(0);
     await expect(terminal).toBeHidden();
     const status = page.frameLocator('iframe[title="Mode status"]:visible');
@@ -65,7 +65,7 @@ export const verifyModePanelState = async (page: Page, terminal: Locator) => {
 export const verifyExtensionModeSessionRestore = async (page: Page, projectId: string) => {
   const previous = page.url();
   await page.goto(new URL(`/projects/${projectId}/extensions/test.mode/mode`, previous).href);
-  await expect(page.getByRole("tab", { name: "Mode content", exact: true })).toBeVisible();
+  await expect(page.locator('iframe[title="Mode content"]:visible')).toBeVisible();
   const controls = page.getByRole("group", { name: "Panel controls" });
   const showSide = controls.getByRole("button", { name: "Show Side Panel", exact: true });
   await expect(showSide.or(controls.getByRole("button", { name: "Hide Side Panel", exact: true }))).toBeVisible();

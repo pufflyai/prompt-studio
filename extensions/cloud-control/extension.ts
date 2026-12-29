@@ -16,13 +16,13 @@ import { listExtensions, listUsers, psxView, usersView } from "./src/deployed-di
 import { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./src/deployed-launch";
 import {
   deployedMachineLogs,
-  deployedMachinePage,
   deployedTestOutputView,
   deployedWorkspaceLogsView,
   openDeployedMachine,
   stopDeployedWorkspace,
   stopDeployedWorkspaceWorker,
 } from "./src/deployed-machine";
+import { deployedMachinePage, machineView } from "./src/deployed-machine-page";
 import { deployedMachinesCommands } from "./src/deployed-machines-commands";
 import { openDeployedPreview } from "./src/deployed-preview";
 import { deployedSelectionCommands } from "./src/deployed-selection";
@@ -35,8 +35,8 @@ import { watchMachine } from "./src/machine-watch";
 import { createMachineProvider } from "./src/machines";
 import { machinesView, templatesView, workspacesView } from "./src/native-tables";
 import { commands as relayCommands } from "./src/relay/commands";
+import { deployedMachineActions, machineActions, workspaceActions } from "./src/resource-actions";
 import { deployedInstanceKind, deployedMachineKind, instanceKind, machineKind, templateKind } from "./src/resources";
-import { renderDeployments, renderMachine, renderMachines, renderWorkspaces } from "./src/rich-views";
 import { selectionCommands } from "./src/selection-commands";
 import { tableCommands } from "./src/table-commands";
 import { deleteTemplateRow, openCatalog, saveTemplate, viewTemplateRow } from "./src/template-commands";
@@ -53,11 +53,13 @@ import {
   cloudDevicesView,
   cloudLogsView,
   deployedPage,
+  deployedView,
   instancePage,
   instancesPage,
+  instancesView,
+  instanceView,
   navigation,
   relayMonitoringView,
-  renderInstances,
 } from "./src/workbench";
 import { workspaceHistoryCommands } from "./src/workspace-history-view";
 import { monitoringCommands } from "./src/workspace-monitoring-commands";
@@ -166,24 +168,35 @@ export default defineExtension({
     ),
   ),
   workspaceTypes: [createMachineProvider()],
-  resourceKinds: [instanceKind, deployedInstanceKind, machineKind, templateKind, deployedMachineKind],
+  resourceKinds: [
+    instanceKind,
+    deployedInstanceKind,
+    templateKind,
+    workspaceActions,
+    { ...machineKind, actions: machineActions },
+    { ...deployedMachineKind, actions: deployedMachineActions },
+  ],
   views: [
-    renderWorkspaces(workspacesView),
+    instancesView,
+    instanceView,
+    deployedView,
+    machineView,
+    workspacesView,
     cloudDevicesView,
     cloudLogsView,
     relayMonitoringView,
-    renderInstances(templatesView),
-    renderInstances(renderMachines(machinesView)),
+    templatesView,
+    machinesView,
     catalogView,
     templateFileView,
-    renderDeployments(deployedMachinesView),
+    deployedMachinesView,
     deployedTemplatesView,
     psxView,
     usersView,
-    renderMachine(deployedTestOutputView),
-    renderMachine(deployedWorkspaceLogsView),
+    deployedTestOutputView,
+    deployedWorkspaceLogsView,
     workspaceMonitoringView,
-    renderMachine(workspaceMonitoringDetailView),
+    workspaceMonitoringDetailView,
   ],
   pages: [instancesPage, instancePage, deployedPage, deployedMachinePage, catalogPage, templatePage],
   navigationItems: [navigation],

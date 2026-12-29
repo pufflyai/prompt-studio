@@ -50,8 +50,7 @@ const fixture = async (second = false) => {
     ref: viewerPage("other"),
     path: "other",
     modeId: "project",
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "browser" } },
-    slots: [],
+    view: { kind: "view", id: "browser" },
   });
   w.pageLocations.setProject("project");
   w.pageLocations.navigate({ kind: "page", page: viewerPage("other") });

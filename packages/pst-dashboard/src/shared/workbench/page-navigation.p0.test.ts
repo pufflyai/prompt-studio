@@ -19,8 +19,6 @@ for (const { type, page, root } of [
       ref: root,
       modeId: "project",
       path: root.id,
-      main: { kind: "panels" },
-      slots: [],
     });
     w.pages.registerPage({
       id: page.id,
@@ -29,19 +27,18 @@ for (const { type, page, root } of [
       parentId: root.id,
       path: page.id,
       resource: { kinds: [{ kind: "resource-kind", id: type }] },
-      main: { kind: "view", view: { kind: "view", id: "viewer" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "viewer" },
     });
     selectDashboardProject(w, { id: "identity-project", name: "Identity" });
     navigateDashboardPage(w, { page, resource: { type, id: "a" } });
     const resource = { type, id: "a", extensionId: "pstdio", projectId: "identity-project" };
     expect(w.pages.store.getState().location?.resource).toMatchObject(resource);
     w.pageLocations.replay({ ...w.pages.store.getState().location!, resource: { ...resource, label: "A" } });
-    expect(w.layout.getLayout().regions.main.widgets).toHaveLength(1);
+    expect(w.pages.getContent()?.resource).toMatchObject({ ...resource, label: "A" });
     w.resources.removed(resource);
     expect(w.pages.store.getState().location?.page.id).toBe(root.id);
     expect(w.pages.store.getState().location?.resource).toBeUndefined();
-    expect(w.layout.getLayout().regions.main.widgets).toEqual([]);
+    expect(w.pages.getContent()).toBeUndefined();
     w.dispose();
   });
 }

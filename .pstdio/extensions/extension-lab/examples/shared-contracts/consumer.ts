@@ -24,8 +24,7 @@ const page = definePage({
   path: "release-search",
   icon: "Search",
   mode: workbenchModes.project,
-  slots: [],
-  main: { kind: "view", view: results.ref, cardinality: "one", presentation: "page" },
+  view: results.ref,
 });
 export default defineExtension({
   views: [results],

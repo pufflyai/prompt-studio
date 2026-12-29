@@ -47,8 +47,7 @@ const setup = (resolve: (resource: ResourceRef) => Promise<NavigationTargetPage>
             resource: { kinds: [{ kind: "resource-kind", id: "ticket", extensionId }] },
           }
         : {}),
-      main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "editor" },
     });
   }
   const calls: ResourceRef[] = [];

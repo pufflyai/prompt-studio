@@ -1,5 +1,5 @@
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import type { WorkbenchCore } from "../../workbench-core-types";
 

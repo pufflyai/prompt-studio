@@ -1,4 +1,4 @@
-import { defineExtension, definePlacement } from "@pstdio/sdk/extensions";
+import { definePlacement } from "@pstdio/sdk/extensions";
 import { definePageExample, webview } from "../definition";
 
 const views = [
@@ -21,7 +21,7 @@ const example = definePageExample({
     secondary: { size: { defaultPx: 92, minPx: 92, maxPx: 92 }, canClose: false, resizable: false, showHeader: false },
   },
 });
-export default defineExtension({
+export default {
   placements: [
     definePlacement({
       id: "boombox-details",
@@ -42,4 +42,4 @@ export default defineExtension({
   pages: [example.page],
   views: [...views],
   navigationItems: [example.navigation],
-});
+};

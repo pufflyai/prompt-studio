@@ -141,21 +141,9 @@ describe("extension tree resource navigation", () => {
       ref: page,
       path: "notes",
       modeId: "project",
-      main: { kind: "panels", empty: { kind: "view", id: "editor" } },
-      slots: [
-        {
-          id: "note",
-          region: "main",
-          item: {
-            kind: "binding",
-            binding: {
-              kinds: [{ kind: "resource-kind", id: "note", extensionId: "pstdio.lab" }],
-              view: { kind: "view", id: "editor" },
-              cardinality: "many",
-            },
-          },
-        },
-      ],
+      resource: { kinds: [{ kind: "resource-kind", id: "note", extensionId: "pstdio.lab" }] },
+      view: { kind: "view", id: "editor" },
+      empty: { kind: "view", id: "editor" },
     });
     workbench.pageLocations.setProject("project-1");
     workbench.registerModule({
@@ -169,18 +157,7 @@ describe("extension tree resource navigation", () => {
                 {
                   id: "one",
                   label: "One",
-                  target: {
-                    kind: "compound",
-                    targets: [
-                      { kind: "page", page },
-                      {
-                        kind: "panel",
-                        panel: { kind: "page-slot", page, id: "note" },
-                        resource: { type: "note", id: "one" },
-                        open: "pin",
-                      },
-                    ],
-                  },
+                  target: { kind: "page", page, resource: { type: "note", id: "one" } },
                 },
               ],
             },
@@ -192,15 +169,11 @@ describe("extension tree resource navigation", () => {
     });
     const sections = await getWorkbenchRenderers(workbench).getBody(treeId);
     await workbench.navigation.openTarget(sections[0]!.nodes[0]!.target!);
-    expect(workbench.layout.getLayout().regions.main.widgets).toHaveLength(1);
+    expect(workbench.pages.getContent()?.resource?.id).toBe("one");
 
     workbench.resources.removed({ type: "note", id: "one", extensionId: "pstdio.lab", projectId: "project-1" });
 
-    expect(
-      Object.values(workbench.pages.store.getState().pageStates).flatMap((state) =>
-        Object.values(state.resourceInstances).flat(),
-      ),
-    ).toEqual([]);
+    expect(Object.values(workbench.pages.store.getState().pageStates).some((state) => state.resource)).toBe(false);
   });
 
   test.each([
@@ -269,8 +242,7 @@ describe("extension tree resource navigation", () => {
       ref: startPage,
       path: "start",
       modeId: "project",
-      main: { kind: "view", view: { kind: "view", id: "start" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "start" },
     });
     workbench.pages.registerPage({
       id: "ticket",
@@ -279,8 +251,7 @@ describe("extension tree resource navigation", () => {
       modeId: "project",
       parentId: "start",
       resource: { kinds: [{ kind: "resource-kind", id: "ticket" }] },
-      main: { kind: "view", view: { kind: "view", id: "ticket" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "ticket" },
     });
     workbench.pageLocations.setProject("project-1");
     const ticket = { type: "ticket", id: "ticket-1" };

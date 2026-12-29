@@ -13,8 +13,7 @@ test("only the active page extension can update its params", () => {
     path: "board",
     modeId: "project",
     params: { range: { type: "string", default: "now-1h" } },
-    main: { kind: "view", view: { kind: "view", id: "board" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "board" },
   });
   const owner = createWorkbenchWebviewHostCapabilities({ workbench, extensionId: "acme.a" });
   const other = createWorkbenchWebviewHostCapabilities({ workbench, extensionId: "acme.b" });
@@ -42,8 +41,7 @@ test("dialog params belong to the calling form and cannot update the page behind
       path: page.id,
       modeId: "project",
       params: { name: { type: "string", default: "New" } },
-      main: { kind: "view", view: { kind: "view", id: "view" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "view" },
     });
   workbench.pageLocations.setProject("p1");
   workbench.pageLocations.navigate({ kind: "page", page: home, params: { name: "Main" } });
