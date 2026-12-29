@@ -86,7 +86,6 @@ export const LoadingPreviewReturn = () => {
         binding: {
           kinds: [{ kind: "resource-kind", id: "canvas" }],
           view: { kind: "view", id: "preview" },
-          cardinality: "many",
         },
       },
     });

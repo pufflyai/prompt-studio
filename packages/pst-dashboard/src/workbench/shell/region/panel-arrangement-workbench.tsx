@@ -77,7 +77,6 @@ export const createArrangementWorkbench = (
       binding: {
         kinds: [{ kind: "resource-kind", id: "session" }],
         view: { kind: "view", id: "editor" },
-        cardinality: "many",
         add: { kind: "command", target: { command: { kind: "command", extensionId: "preview", id: "add-session" } } },
       },
     },

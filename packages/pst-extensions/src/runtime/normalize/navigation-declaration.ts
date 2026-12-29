@@ -36,6 +36,7 @@ const pageTarget: z.ZodType<Extract<NavigationTarget, { kind: "page" }>> = z.laz
         .strict()
         .optional(),
       params: z.record(z.string(), pageParamValueSchema).optional(),
+      tab: z.string().min(1).optional(),
       position: z.custom<FileSourcePosition>(isFileSourcePosition).optional(),
       parent: pageTarget.optional(),
       intent: z.enum(["open", "restore"]).optional(),

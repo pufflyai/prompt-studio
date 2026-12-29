@@ -238,33 +238,23 @@ const ticketsPage = definePage({
   resource: {
     kinds: [ticketKind.ref],
   },
-  main: {
-    kind: "view",
-    view: ticketEditor.ref,
-    cardinality: "many",
-  },
-  slots: [
-    {
-      id: "insights",
-      region: "side",
-      item: {
-        kind: "view",
-        view: ticketInsights.ref,
-        presence: "open",
-      },
-    },
-  ],
+  view: ticketEditor.ref,
 });
-const insightsPanelTarget: NavigationTarget = { kind: "panel", panel: ticketsPage.panels.insights };
+const insightsPanel = definePlacement({
+  id: "insights",
+  mode: reviewMode.ref,
+  region: "side",
+  item: { kind: "view", view: ticketInsights.ref, presence: "open" },
+});
+const insightsPanelTarget: NavigationTarget = { kind: "panel", panel: insightsPanel.ref };
 void insightsPanelTarget;
-// @ts-expect-error primary page slots are not addressable panel targets
-void ticketsPage.panels.ticket;
 const compositionExtension = defineExtension({
   resourceKinds: [ticketKind],
   views: [ticketEditor, ticketInsights],
   modes: [reviewMode],
   pages: [ticketsPage],
   placements: [
+    insightsPanel,
     definePlacement({
       id: "editor",
       mode: reviewMode.ref,
@@ -273,7 +263,6 @@ const compositionExtension = defineExtension({
         binding: {
           kinds: [ticketKind.ref],
           view: ticketEditor.ref,
-          cardinality: "one",
         },
       },
       region: "main",
@@ -301,6 +290,7 @@ const navigationTarget: NavigationTarget = {
   kind: "page",
   page: ticketsPage.ref,
   resource: { type: "ticket", id: "PS-1" },
+  tab: "changes",
 };
 void navigationTarget;
 definePlacement({
@@ -322,10 +312,11 @@ definePlacement({
   mode: reviewMode.ref,
   item: {
     kind: "binding",
-    // @ts-expect-error resource bindings must declare a cardinality
     binding: {
       kinds: [ticketKind.ref],
       view: ticketEditor.ref,
+      // @ts-expect-error every resource opens in its own tab
+      cardinality: "one",
     },
   },
   region: "main",

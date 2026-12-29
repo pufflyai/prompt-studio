@@ -4,17 +4,17 @@ Extension UI is built from views, pages, and modes. This page explains what each
 
 ## Views, pages, and modes
 
-A view supplies content. A page owns its route, routed resource, Main presentation, and extra panels. A mode owns shared panels, chrome, and region policy. A resource identifies data. Its owner resolves its normal presentation and can select [related resources to open](0019-related-resource-openings.md).
+A view supplies content. A page owns its route and names the resource and the view it shows. A mode owns shared panels, chrome, and region policy. A resource identifies data. Its owner resolves its normal presentation and can select [related resources to open](0019-related-resource-openings.md).
 
 Define each view body once with `defineView`. Native tree, file, controls, table, and Kanban views follow the same placement rules as webviews.
 
-Pages declare `resource: { kinds }` separately from `main`. A Main view renders routed content; a Main collection renders peer panels and an empty view. Page `slots` and mode placements use the same item contract: a static view, or a resource binding. A binding declares `kinds`, `view`, `cardinality`, and an optional `add` action. Presence, mounting, and tab presentation mean the same thing for both.
+A page declares `resource: { kinds }` and one `view`. Sections and panels that belong to the page go in that view, as [`Tabs`](0036-composed-views.md#tabs) and [`Panel`](0036-composed-views.md#panels). A mode placement holds a static view or a resource binding. A binding declares `kinds`, `view`, and an optional `add` action.
 
 ## Regions and targets
 
-Main, Side, and Secondary are the three panel regions. Page and mode owners can contribute to the same region.
+Main, Side, and Secondary are the three panel regions. Main shows pages. Mode placements fill the other two.
 
-Use page targets to change location and panel targets for auxiliary content. A panel target opens one instance without changing the page location. Generated refs such as `page.panels.inspector` keep the page as the panel's owner. A compound page-and-panel target enters an owner before opening its dependent panel, and commits only when all steps resolve.
+Use page targets to change location and panel targets for auxiliary content. A page target can name a section with `tab`. A panel target names a placement, and opens it without changing the page location. A compound page-and-panel target enters a page before opening a panel, and commits only when all steps resolve.
 
 Sessions consumers use `sessionBrowser.commands.create` from `@pstdio/sdk/extensions`.
 Use `side: true` to create a draft beside the current page. Its optional `panel`
@@ -60,4 +60,4 @@ without retaining a live subscription while closed.
 
 The [workbench cookbook](../../guides/extensions/0002-workbench-cookbook.md) links working examples for editable pages, inspectors, shared panels, editor collections, provider refs, and webview lifecycle. See also [Contributions](0004-contribution-api.md), [Modes and layout](0009-modes-and-layout.md), and [Navigation and layout state](0010-navigation-and-layout-state.md).
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-28*

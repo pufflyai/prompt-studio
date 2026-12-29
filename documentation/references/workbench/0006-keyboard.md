@@ -32,7 +32,7 @@ The shortcut reference uses the command palette's search layout and groups assig
 
 Enabled extensions contribute destinations to the Go group in shortcut mode. Use G → H for Home, G → S for Sessions, G → W for Workspaces, G → N for Notes, G → K for Tickets/Kanban, G → A for Pages, and G → T for Timeline. These destinations have no additional direct default chord. Choosing a destination completes the action and exits shortcut mode. Shared keys use numbered action choices. History keeps Alt+Shift+Left/Right; Back to project keeps Alt+Shift+Up. The command palette keeps Mod+P, which the Sidenav's Search row shows as its hint. Commands keep Alt+Shift+K, the Sidenav Alt+Shift+S, and settings Mod+,.
 
-Ctrl+Tab selects the next tab across the visible layout; Ctrl+Shift+Tab selects the previous tab. They wrap at either end and work outside and inside shortcut mode. Outside the mode they switch and focus immediately. One tab has an outline for the keyboard selection in shortcut mode, even when several panels each have a selected tab. Enter or Escape exits and returns focus to the selected presentation, including Secondary. Clicking an editor or leaving the window ends the mode.
+Ctrl+Tab selects the next tab across the visible panels; Ctrl+Shift+Tab selects the previous tab. They wrap at either end and work outside and inside shortcut mode. Outside the mode they switch and focus immediately. One tab has an outline for the keyboard selection in shortcut mode, even when several panels each have a selected tab. Enter or Escape exits and returns focus to the selected presentation, including Secondary. Clicking an editor or leaving the window ends the mode.
 
 Alt+Shift+O opens Extensions directly (Option+Shift+O on macOS). Shortcut mode also offers G → E. The Extensions entry sits in the navigation footer beside Help and Settings.
 
@@ -89,4 +89,4 @@ Shortcuts that work while typing must hold Alt, Ctrl, or Cmd. Keys pressed witho
 
 Opaque nested previews can include `webviewKeyboardRelayDocument` from `@pstdio/sdk/extensions` in each frame. The managed parent supplies a bounded profile for keyboard-menu entry, tab navigation, panel visibility, and Main fullscreen; it cannot invoke arbitrary host commands. Panel and fullscreen toggles also work while a dialog or menu owns focus. Option-letter chords handle macOS symbols and dead keys. Messages must come from a direct child, and requests must come from the focused child. Removed bindings no longer execute.
 
-*Updated at: 2026-11-14*
+*Updated at: 2026-12-28*

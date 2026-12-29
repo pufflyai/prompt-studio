@@ -1,5 +1,5 @@
-import type { PageLocation, PageSlotRef, PlacementIdentity, ResourceRef, ViewLocation } from "@pstdio/sdk/extensions";
-import type { WorkbenchRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { PageLocation, PageSlotRef, PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { PanelLocation, WorkbenchRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { type PlacementDestination, placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { isWorkbenchModePanelAvailable } from "../../registries/modes/mode-layout";
 import { replacedPageSlot } from "../../registries/modes/placement-replacement";
@@ -93,7 +93,7 @@ const prepareSharedPanel = (
   modeId: string | undefined,
   modeState: OwnedPlacementState,
   shellState: OwnedPlacementState,
-  location?: ViewLocation,
+  location?: PanelLocation,
 ) => {
   const panel = target.panel;
   if (panel.kind === "placement") {
@@ -120,11 +120,11 @@ const prepareSharedPanel = (
   return { modeState, shellState: prepared.state, identity: prepared.identity };
 };
 
-type ResourceReference = { resource: ResourceRef } & ViewLocation;
+type ResourceReference = { resource: ResourceRef } & PanelLocation;
 const referenceForTarget = (
   target: NavigationOperation,
   resolve: (target: NavigationTargetPage) => ResolvedPageLocation,
-  context?: ViewLocation,
+  context?: PanelLocation,
 ): ResourceReference => {
   if (target.kind !== "page") return { resource: target.resource!, ...context };
   const { location } = resolve(target);
@@ -204,8 +204,8 @@ export const prepareWorkbenchNavigation = (
   let proposed = original;
   // A panel departure can stage a fallback; only a page operation chooses a new container.
   let destination = original;
-  let resourceToFocus: ({ resource: ResourceRef } & ViewLocation) | undefined;
-  const references = new Map<string, { resource: ResourceRef } & ViewLocation>();
+  let resourceToFocus: ({ resource: ResourceRef } & PanelLocation) | undefined;
+  const references = new Map<string, { resource: ResourceRef } & PanelLocation>();
   const outgoingPins = new Map<string, PlacementIdentity>();
   const consumedMemory: PageLocation[] = [];
   const activate = new Map<WorkbenchRegion, PlacementIdentity>();

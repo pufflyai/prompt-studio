@@ -213,7 +213,6 @@ export const createScribbleWorkbench = () => {
       binding: {
         kinds: [{ kind: "resource-kind", id: "scribble.document" }],
         view: { kind: "view", id: "scribble.document" },
-        cardinality: "many",
         add: { kind: "command", target: { command: { kind: "command", id: "scribble.createPage" } } },
       },
     },

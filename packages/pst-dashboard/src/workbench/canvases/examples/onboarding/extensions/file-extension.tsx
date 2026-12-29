@@ -26,12 +26,7 @@ export const notesPage = definePage({
   title: "Notes",
   path: "notes",
   mode: workbenchModes.project,
-  main: {
-    kind: "view",
-    view: notes.ref,
-    cardinality: "one",
-  },
-  slots: [],
+  view: notes.ref,
 });
 export default defineExtension({
   views: [notes],

@@ -1,6 +1,6 @@
-import { contributionRefId, type PlacementIdentity, type ViewLocation } from "@pstdio/sdk/extensions";
+import { contributionRefId, type PlacementIdentity, resourceKey } from "@pstdio/sdk/extensions";
 import { workbenchText } from "@/workbench/model/shared/localization";
-import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { PanelLocation, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import type { NavigationTargetPage, NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
 import { isPageContent, pageSlots } from "../../registries/pages/page-main";
@@ -95,7 +95,7 @@ export const retainTransferredPin = (
   let item: WorkbenchOwnedPlacementItem | undefined;
   if (ref.kind === "placement") item = core.modePlacements.getPlacement(ref)?.item;
   if (ref.kind === "shell-placement") item = core.shellPlacements.getPlacement(ref.id)?.item;
-  return item?.kind === "binding" && item.binding.cardinality === "many" ? { ...target, open: "pin" as const } : target;
+  return item?.kind === "binding" ? { ...target, open: "pin" as const } : target;
 };
 
 export const matchingResourcePlacement = (
@@ -116,12 +116,25 @@ export const matchingResourcePlacement = (
   );
 };
 
+/** A link decides the section. Without one, the page that leaves Main keeps the section in the URL and a panel its own. */
+const openSection = (
+  { location, pages, activePageId }: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
+  source: WorkbenchWidgetPlacement,
+  requested: PanelLocation | undefined,
+) => {
+  if (requested && "viewTab" in requested) return requested.viewTab;
+  const leavesMain =
+    isPageContent(pages[activePageId ?? ""], source.placementIdentity) &&
+    resourceKey(location?.resource) === resourceKey(source.resource);
+  return leavesMain ? location?.tab : source.viewTab;
+};
+
 export const panelTransferLocation = (
   core: WorkbenchCore,
   target: NavigationTargetPanel,
   current: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
   original: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  requested?: ViewLocation,
+  requested?: PanelLocation,
   departing?: WorkbenchWidgetPlacement,
 ) => {
   const source =
@@ -146,6 +159,7 @@ export const panelTransferLocation = (
     position: source.position,
     pageContext: source.pageContext ?? source.pageOwnerLocation,
     ...requested,
+    viewTab: openSection(original, source, requested),
   };
 };
 

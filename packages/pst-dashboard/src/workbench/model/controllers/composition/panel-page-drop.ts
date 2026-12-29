@@ -1,7 +1,9 @@
-import type { NavigationTargetPage, ResourceRef } from "@pstdio/sdk/extensions";
+import { contributionRefId, type NavigationTargetPage, type ResourceRef } from "@pstdio/sdk/extensions";
 import { findPlacementByWidgetId } from "../../registries/layout/layout-operations";
+import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import type { NavigationTargetCompound, NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
-import { pageSlots } from "../../registries/pages/page-main";
+import { isSingleViewPage, pageSlots } from "../../registries/pages/page-main";
+import type { WorkbenchPageContribution } from "../../registries/pages/page-registry";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { prepareWorkbenchNavigation } from "../navigation/compound-navigation";
@@ -49,6 +51,12 @@ export const panelResourcePageTarget = (
   return page ? { kind: "page" as const, page: page.ref, resource } : undefined;
 };
 
+/** The open section, when the page shows the same view as the panel. */
+const sectionOnPage = (page: WorkbenchPageContribution | undefined, placement: WorkbenchWidgetPlacement) =>
+  isSingleViewPage(page) && page?.main.kind === "view" && contributionRefId(page.main.view) === placement.viewId
+    ? placement.viewTab
+    : undefined;
+
 export const panelPageDropTarget = (core: WorkbenchCore, instanceId: string) => {
   const found = findPlacementByWidgetId(core.layout.getLayout(), instanceId);
   const resource = found?.placement.resource;
@@ -71,6 +79,7 @@ export const panelPageDropTarget = (core: WorkbenchCore, instanceId: string) => 
       resource,
       section: found.placement.section,
       position: found.placement.position,
+      tab: sectionOnPage(page, found.placement),
     });
   if (identity.kind === "page") {
     const page = core.pages.getPage(identity.pageId);
@@ -82,7 +91,13 @@ export const panelPageDropTarget = (core: WorkbenchCore, instanceId: string) => 
       ? core.modePlacements.listPlacements(identity.modeId).find((placement) => placement.id === identity.placementId)
           ?.ref
       : undefined;
-  return panel ? panelResourcePageTarget(core, panel, resource) : undefined;
+  const target = panel && panelResourcePageTarget(core, panel, resource);
+  if (target?.kind !== "page") return target;
+  const { page: ref } = target;
+  const opened = core.pages
+    .listPages()
+    .find((page) => page.ref.id === ref.id && page.ref.extensionId === ref.extensionId);
+  return { ...target, tab: sectionOnPage(opened, found.placement) };
 };
 
 // An explicit Main drop moves an already displayed resource instead of focusing its side viewer.

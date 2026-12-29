@@ -204,7 +204,6 @@ for (const scoped of [true, false])
         binding: {
           kinds: [{ kind: "resource-kind", id: "document" }],
           view: { kind: "view", id: "document" },
-          cardinality: "many",
         },
       },
     });

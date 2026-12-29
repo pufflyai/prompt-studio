@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { definePage, defineResourceKind, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
+import { defineResourceKind, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
-import { defineExtension, defineView } from "../../test-utils/host-format";
+import { defineExtension, definePage, defineView } from "../../test-utils/host-format";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
 
@@ -219,7 +219,6 @@ describe("page slot validation", () => {
     ).toEqual([]);
   });
   test("requires a parent on a resource page", () => {
-    // @ts-expect-error validate JavaScript callers too
     const page = definePage({
       id: "orphan",
       title: "Orphan",

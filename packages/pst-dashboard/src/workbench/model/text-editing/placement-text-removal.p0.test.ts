@@ -40,7 +40,7 @@ test("resource removal retains a live editor after it moves from Side to Main", 
 });
 
 test.each([false, true])("resource removal retains a reopened Side editor when Main leaves=%s", async (leaveMain) => {
-  const { w, openMain, side } = createResourceViewerFixture({ homePage: true, viewerCardinality: "one" });
+  const { w, openMain, side } = createResourceViewerFixture({ homePage: true });
   const openSide = (id: string) =>
     w.navigation.openPanel({ panel: viewerPanel, resource: viewerResource(id), region: "side" });
   await openSide("first");
@@ -61,7 +61,6 @@ test.each([false, true])("resource removal retains a reopened Side editor when M
   await openMain("first");
   await openSide("second");
   const reopened = side();
-  expect(reopened.placementIdentity).toEqual(original.placementIdentity);
   const unsubscribeReopened = retain(reopened);
   try {
     if (leaveMain) await w.navigation.openPage({ page: viewerPage("home") });

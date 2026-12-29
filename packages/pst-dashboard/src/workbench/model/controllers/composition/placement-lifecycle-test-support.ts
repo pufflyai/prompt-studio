@@ -54,7 +54,6 @@ export function harness(saved = new Map<string | undefined, WorkbenchLayout>()) 
       binding: {
         kinds: [{ kind: "resource-kind", id: "file" }],
         view: { kind: "view", id: "editor" },
-        cardinality: "many",
       },
     },
   });

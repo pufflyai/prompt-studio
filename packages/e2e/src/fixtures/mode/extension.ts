@@ -1,19 +1,24 @@
 import {
   type ChatDraft,
   defineMode,
-  definePage,
   definePlacement,
   defineStatusBarItem,
   type ExtensionDefinition,
+  type PageContribution,
   packageAsset,
   type ViewContribution,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 
-// This fixture keeps the format of extensions that were built before composed views. Prompt Studio still runs them.
+// This fixture keeps the format of extensions that were built before composed views and `<Tabs>`. Prompt Studio still runs them.
 const defineView = <const View extends Omit<ViewContribution, "ref">>(view: View) => ({
   ...view,
   ref: { kind: "view" as const, id: view.id },
+});
+const definePage = (page: Omit<PageContribution, "ref" | "panels">) => ({
+  ...page,
+  ref: { kind: "page" as const, id: page.id },
+  panels: {},
 });
 
 const mode = defineMode({

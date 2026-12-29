@@ -28,7 +28,6 @@ const IndependentViewerQuery = () => {
         kind: "binding",
         binding: {
           kinds: [{ kind: "resource-kind", id: "record" }],
-          cardinality: "many",
           view: { kind: "view", id: "reader" },
         },
       },

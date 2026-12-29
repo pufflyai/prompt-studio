@@ -8,6 +8,7 @@ import type {
   HarnessCommandContext,
   HarnessCommandDiscoveryContext,
   HarnessCommandState,
+  HarnessGenerateTextInput,
   HarnessMessagesInput,
   HarnessOperation,
   HarnessReattachInput,
@@ -77,6 +78,7 @@ export type HarnessHandle = {
   /** The harness offers a model choice through `listModels`. */
   supportsModels: boolean;
   supportsCommandState: boolean;
+  supportsTextGeneration: boolean;
   watchCommandState?(
     input: HarnessCommandDiscoveryContext,
     changed: () => void,
@@ -100,6 +102,7 @@ export type HarnessHandle = {
   reattach(input: HarnessReattachInput, options?: HarnessCallOptions): Promise<HarnessSession>;
   getMessages(input: HarnessMessagesInput, options?: HarnessCallOptions): Promise<SessionMessage[]>;
   recoverMessages(input: HarnessRecoveryInput, options?: HarnessCallOptions): Promise<HarnessRecoveryResult>;
+  generateText(input: HarnessGenerateTextInput, options?: HarnessCallOptions): Promise<{ text: string }>;
   getCommandState(input: HarnessCommandDiscoveryContext, options?: HarnessCallOptions): Promise<HarnessCommandState>;
   prepareOperation(
     input: HarnessCommandContext,
@@ -168,7 +171,10 @@ const toHandle = (
   }
   const params = provider.params ?? null;
 
-  const validateInputParams = async (input: HarnessStartInput | HarnessResumeInput, options?: HarnessCallOptions) => {
+  const validateInputParams = async (
+    input: Pick<HarnessStartInput, "model" | "params">,
+    options?: HarnessCallOptions,
+  ) => {
     if (!provider.listModels) {
       validateHarnessParams(params, input.params);
       return;
@@ -283,6 +289,12 @@ const toHandle = (
       provider.recoverMessages
         ? calls.once(options, (context) => provider.recoverMessages!(context, input), input)
         : { kind: "recovered", messages: [...input.knownMessages] },
+    supportsTextGeneration: typeof provider.generateText === "function",
+    generateText: async (input, options) => {
+      if (!provider.generateText) throw new Error("This harness cannot answer a prompt outside a session.");
+      await validateInputParams(input, options);
+      return calls.once(options, (context) => provider.generateText!(context, input), input);
+    },
     supportsCommandState: Boolean(provider.getCommandState),
     watchCommandState: commandWatches.watch,
     getCommandState: async (input, options) =>

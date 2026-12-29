@@ -54,6 +54,12 @@ export const activitySubmit = defineCommand({
   },
 });
 
+async function threadStart(ctx: CommandContext, run: AgentRun, thread?: AgentRun) {
+  if (!run.threadId) return run.createdAt;
+  const root = thread ?? (await loadRun(ctx.storage, run.threadId))?.run;
+  return (root ?? run).createdAt;
+}
+
 export const activityList = defineCommand({
   id: "ui.activity.list",
   title: "Read Supervisor activity",
@@ -116,6 +122,7 @@ export const activityList = defineCommand({
         return {
           id: run.id,
           threadId: run.threadId ?? run.id,
+          threadCreatedAt: await threadStart(ctx, run, thread),
           createdAt: run.createdAt,
           actor: { name: isAutomated ? agent.name : "You" },
           markdown: task,

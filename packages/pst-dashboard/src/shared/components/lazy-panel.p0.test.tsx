@@ -94,3 +94,31 @@ test("a failed workbench renderer reports through the dashboard without replacin
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
 });
+
+test("a preloaded panel shows its content without its fallback", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  let fallbacks = 0;
+  const Panel = createLazyPanel(async () => ({ default: () => <output>ready</output> }));
+  const Fallback = () => {
+    fallbacks++;
+    return <progress />;
+  };
+  let root: ReactTestRenderer | undefined;
+  try {
+    await Panel.preload();
+    await act(async () => {
+      root = create(
+        <Suspense fallback={<Fallback />}>
+          <Panel />
+        </Suspense>,
+      );
+    });
+    expect(root!.root.findByType("output").children).toEqual(["ready"]);
+    expect(fallbacks).toBe(0);
+  } finally {
+    await act(async () => root?.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});

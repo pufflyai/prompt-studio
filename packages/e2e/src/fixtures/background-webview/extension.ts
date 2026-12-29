@@ -1,11 +1,18 @@
 import {
   defineCommand,
   defineExtension,
-  definePage,
   defineView,
+  type PageContribution,
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+
+// This fixture uses a published SDK. Its page has the format that such extensions declare.
+const definePage = (page: Omit<PageContribution, "ref" | "panels">) => ({
+  ...page,
+  ref: { kind: "page" as const, id: page.id },
+  panels: {},
+});
 
 const read = defineCommand({
   id: "read",
