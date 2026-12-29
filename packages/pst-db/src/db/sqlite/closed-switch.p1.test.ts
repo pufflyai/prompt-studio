@@ -5,6 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
+import { hashExtensionSource } from "pst-extensions/authoring";
 import { createFilesStorageService, readableFilePath, resolveFileStoragePath } from "pst-storage";
 import { createDocumentStorageDBService } from "../../services/extension-storage/document-storage";
 import { createDb, type DbClient } from "../connection.pglite";
@@ -203,8 +204,8 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
     const before = await createDb({ path: file(source) });
     try {
       await before.pglite.query(
-        "INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,created_at,updated_at) VALUES ('s','example','example.records','Records','local_path',$1,now(),now())",
-        [installation],
+        "INSERT INTO extensions(id,install_name,extension_id,display_name,source_kind,source_path,source_hash,created_at,updated_at) VALUES ('s','example','example.records','Records','local_path',$1,$2,now(),now())",
+        [installation, hashExtensionSource(installation)],
       );
       await before.pglite.query(
         "INSERT INTO files(id,project_id,file_name,file_kind,storage_path,size_bytes,hash,created_at,updated_at) VALUES ('upload','p','saved.txt','text',$1,$2,$3,now(),now())",
@@ -240,6 +241,11 @@ test("offline upgrade and reverse migration preserve files, unsent work, and lat
       await connection.close();
     }
     await writeFile(join(next, "local-file"), "updated");
+    const manifest = join(next, "extensions", "example", "package.json");
+    const reviewed = await readFile(manifest);
+    await writeFile(manifest, Buffer.concat([reviewed, Buffer.from(" ")]));
+    await rejects(migrateBackup("rollback", next, join(root, "unreviewed")), /installed revision/);
+    await writeFile(manifest, reviewed);
     const legacy = await migrateBackup("rollback", next, join(root, "rollback"));
     expect(await readFile(join(source, "local-file"), "utf8")).toBe("original");
     expect(await readFile(join(legacy, "local-file"), "utf8")).toBe("updated");

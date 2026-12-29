@@ -38,7 +38,7 @@ From the repository root with development dependencies installed, give the conve
 bun run --cwd packages/pst-db db:convert upgrade /private/closed-backup /private/upgrade
 ```
 
-Only the printed `ready` home is usable. Keep it at the published path because upload and installed extension paths refer to it. Run the isolated command above with `trial` set to that path only in a sandbox that cannot reach the original home, external repositories, accounts or relay. Repository paths, credentials and sync identities still refer to the original resources. The tool does not clone workspaces or disconnect accounts. Backups with external extensions, symbolic links, unsupported hard links, missing required assets or uncheckpointed changes can be refused.
+Only the printed `ready` home is usable. Keep it at the published path because upload and installed extension paths refer to it. Run the isolated command above with `trial` set to that path only in a sandbox that cannot reach the original home, external repositories, accounts or relay. Repository paths, credentials and sync identities still refer to the original resources. The tool does not clone workspaces or disconnect accounts. Backups with external extensions, missing or mismatched extension source hashes, symbolic links, unsupported hard links, missing required assets or uncheckpointed changes can be refused.
 
 If conversion stops or runs out of space, retain the input, discard only the private incomplete output and retry to a new directory. No automatic startup switch occurs. To reverse later SQLite edits, stop the trial, make a clean full backup of it and run the reverse conversion into a new directory.
 

@@ -3,6 +3,7 @@ import { lstat, readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { hashExtensionSource } from "pst-extensions/authoring";
 import { assetBytePaths, resolveFileStoragePath } from "pst-storage";
 import { createDocumentFiles } from "../../services/extension-storage/document-files";
 import { createRecoveryFiles } from "../../services/extension-storage/recovery-files";
@@ -121,8 +122,8 @@ async function verifyAssets(db: Database, path: string) {
 // Only rebind installations shipped inside this home. Never resolve a
 // missing package through the original installation or an external checkout.
 async function relocateExtensions(db: Database, stage: string, ready: string) {
-  type Source = { id: string; extension_id: string; source_path: string };
-  const sources = db.query<Source, []>("SELECT id,extension_id,source_path FROM extensions");
+  type Source = { id: string; extension_id: string; source_path: string; source_hash: string | null };
+  const sources = db.query<Source, []>("SELECT id,extension_id,source_path,source_hash FROM extensions");
   const update = db.query("UPDATE extensions SET source_path=? WHERE id=?");
   for (const row of sources.all()) {
     const name = basename(row.source_path);
@@ -142,6 +143,10 @@ async function relocateExtensions(db: Database, stage: string, ready: string) {
       canonicalExtensionId(`${manifest.publisher}.${manifest.name}`) !== canonicalExtensionId(row.extension_id)
     )
       throw Error("Extension package does not match the backup");
+    // A relocated home cannot use the old absolute-path revision cache. Do not
+    // adopt an edited working tree in place of its last accepted source.
+    if (!row.source_hash || hashExtensionSource(join(stage, relative)) !== row.source_hash)
+      throw Error("Extension contents differ from the installed revision");
     update.run(join(ready, relative), row.id);
   }
 }
