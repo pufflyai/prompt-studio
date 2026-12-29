@@ -3,4 +3,5 @@ export { createDb as createLegacyDb } from "./db/open-database";
 export * from "./db/preference-upgrade.fixture";
 export { retry as retryPendingEdit, seed as seedClosedHome } from "./db/sqlite/closed-switch.fixture";
 export { migrateBackup } from "./db/sqlite/migrate-backup";
+export { restoreLegacy } from "./db/sqlite/restore-legacy";
 export { createRelay } from "./services/extension-storage/record-stream-relay.fixture";

@@ -141,7 +141,9 @@ export function scalarField(
   const extra = bind(`${base}.${JSON.stringify(raw ? projectionStringTag : projectionBytesTag)}`);
   const encoded = `json_extract(${source},${extra})`;
   if (mode === "group")
-    return `(CASE WHEN ${type}='text' OR (${type}='object' AND ${encoded} IS NOT NULL) THEN ${source}->${path} END)`;
+    // PostgreSQL sorts JSON object keys. Group by the original UTF-16 data,
+    // independent of serialization order or the derived search and sort keys.
+    return `(CASE WHEN ${type}='text' THEN json_quote(${value}) WHEN ${type}='object' AND ${encoded} IS NOT NULL THEN json_object(char(1)||'s',${encoded}) END)`;
   const text = raw ? value : `lower(hex(${value}))`;
   const object = raw ? `decode_text(${encoded})` : encoded;
   return `(CASE ${type} WHEN 'text' THEN ${text} WHEN 'object' THEN ${object} END)`;

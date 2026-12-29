@@ -82,6 +82,11 @@ class Session extends PgSession<QueryResult, Schema, Tables> {
   ) {
     super(dialect);
     this.queue = sessionQueue(depth > 0);
+    if (depth === 1)
+      this.connection = {
+        local: connection.local,
+        send: <T extends Request>(request: T) => connection.send<T>({ ...request, transaction: true }),
+      };
   }
 
   override prepareQuery<T extends PreparedQueryConfig>(
@@ -130,7 +135,8 @@ class Session extends PgSession<QueryResult, Schema, Tables> {
 
   override transaction<T>(job: (tx: Transaction) => Promise<T>): Promise<T> {
     return this.queue.run(async () => {
-      const control = (sql: string) => this.connection.send({ type: "control", sql });
+      const control = (sql: string) =>
+        this.connection.send({ type: "control", sql, transaction: sql !== "BEGIN IMMEDIATE" });
       const nested = this.depth > 0;
       const name = `nested_${this.depth}`;
       const child = new Session(this.connection, this.depth + 1);

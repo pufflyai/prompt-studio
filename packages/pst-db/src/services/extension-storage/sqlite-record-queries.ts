@@ -242,7 +242,8 @@ export async function sqlitePage(
 }
 export type PageRequest = { type: "page"; owner: StorageOwner; query: StorageRecordQuery; plan: Plan };
 export async function executePage(db: Database, { owner, query, plan }: PageRequest) {
-  const meta = resolvePlan(plan);
+  // Structured cloning cannot transfer the query-local WeakMap used by the comparator.
+  const meta = resolvePlan({ ...plan, index: requestedRecordIndex(plan.index, { textOrder: query.textOrder }) });
   const { index, revision } = meta;
   const page = await prepareRecordQuery(owner, index, query, revision, meta.resolve);
   if (!page.limit) {

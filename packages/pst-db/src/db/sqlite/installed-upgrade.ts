@@ -5,6 +5,7 @@ import { basename, dirname, join } from "node:path";
 import { type DbOpenPhase, openLockedDatabase } from "../connection.pglite";
 import { engineFile, engineIdentity, flushDirectory } from "../pglite-home-recovery";
 import { renamePgliteHome as move } from "../rename-pglite-home";
+
 import { digest } from "./backup";
 import { initialize } from "./schema";
 import { copySnapshot } from "./snapshot";
@@ -45,6 +46,7 @@ async function convert(path: string, target: string, options: UpgradeOptions) {
   const source = await openLockedDatabase(path, () => {}, {
     ...options,
     deferCleanup: true,
+    requireRetirementProof: true,
     onLegacyConversionError: ({ error }) => {
       throw error;
     },

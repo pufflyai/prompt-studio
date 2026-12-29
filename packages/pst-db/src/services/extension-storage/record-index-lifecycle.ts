@@ -3,6 +3,7 @@ import { resourceActivityOwnerId } from "pst-api-contracts";
 import type { StorageOwner } from "pst-sync";
 import { fingerprint, type Json, type StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
+import { isSqlite } from "../../db/sqlite/driver";
 import { dropCountIndex, installCountIndex } from "./record-count-index";
 import { formatDatabasePrefix } from "./record-format-key";
 import { saveRecordIndexRow, recordIndexRows as storage_record_indexes } from "./record-index-rows";
@@ -15,6 +16,7 @@ export const dropRecordIndexObjects = async (
   indexes: { definition: StorageRecordIndex; database_name: string }[],
   layout: "released" | "current" = "current",
 ) => {
+  if (isSqlite(db)) return;
   for (const index of indexes) {
     // Query definitions and formatting caches are metadata, with no SQL objects to drop.
     if (index.database_name.startsWith("storage_view_") || index.database_name.startsWith(formatDatabasePrefix))

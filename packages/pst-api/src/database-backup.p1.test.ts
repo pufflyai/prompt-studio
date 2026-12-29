@@ -184,3 +184,61 @@ test("rollback of a closed installed upgrade carries subsequent SQLite edits bac
     await rm(root, { recursive: true, force: true });
   }
 }, 60000);
+
+test.each([
+  "envelope",
+  "admission",
+] as const)("offline rollback refuses missing unpublished asset bytes in %s", async (column) => {
+  const root = await mkdtemp(join(tmpdir(), "asset-root-"));
+  try {
+    const path = join(root, "home", "pstdio.db");
+    await (await openWorker({ path })).close();
+    const { prepareOrderedOperation } = await import("pst-sync/records");
+    const asset = { sha256: "1".repeat(64), byteLength: 4, mediaType: "text/plain" };
+    const operation = await prepareOrderedOperation(
+      { operationId: "queued", edits: [{ recordId: "r", replace: { asset } }] },
+      new Map(),
+    );
+    const payload = column === "envelope" ? operation : { epoch: "e", operation, dependencies: [] };
+    const db = new Database(path);
+    try {
+      db.exec(
+        "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','example','P','2026-01-02T03:04:05Z','2026-01-02T03:04:05Z');INSERT INTO owners(project_id,extension_id) VALUES('p','example.records')",
+      );
+      db.run(
+        `INSERT INTO operations(owner_id,operation_id,fingerprint,${column}) SELECT id,'queued','fp',? FROM owners`,
+        [Buffer.from(JSON.stringify(payload))],
+      );
+    } finally {
+      db.close();
+    }
+    await rejects(migrateBackup("rollback", join(root, "home"), join(root, "reverse")), /asset|ENOENT/i);
+    await rejects(stat(join(root, "reverse", "ready")), /ENOENT/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60000);
+
+test.each(["baseline", "pending"] as const)("rollback refuses an incomplete %s document copy", async (column) => {
+  const root = await mkdtemp(join(tmpdir(), "projection-copy-"));
+  try {
+    const path = join(root, "home", "pstdio.db");
+    await (await openWorker({ path })).close();
+    const db = new Database(path);
+    try {
+      db.exec(
+        "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','example','P','2026-01-02T03:04:05Z','2026-01-02T03:04:05Z');INSERT INTO owners(project_id,extension_id) VALUES('p','example.records')",
+      );
+      db.run(
+        `INSERT INTO file_projections(owner_id,root,path,${column}_sha256,${column}_bytes) SELECT id,'example','example.txt',?,10 FROM owners`,
+        ["f".repeat(64)],
+      );
+    } finally {
+      db.close();
+    }
+    await rejects(migrateBackup("rollback", join(root, "home"), join(root, "reverse")), /Incomplete document copy/);
+    await rejects(stat(join(root, "reverse", "ready")), /ENOENT/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60000);

@@ -165,3 +165,72 @@ test("an unresolved archived mirror stays unavailable after SQLite startup", asy
     rmSync(root, { recursive: true, force: true });
   }
 }, 30000);
+
+test("the worker keeps numeric locale order across cursor pages without leaking it to default queries", async () => {
+  const f = await populateExtensionStorageFixture(await createDb({ path: ":memory:" }));
+  try {
+    const storage = createDocumentStorageDBService(f.db);
+    const records = storage.open({ owner: { workbenchId: f.projectAId, extensionId: "example.catalog" } }).records;
+    await records.defineIndexes([
+      {
+        name: "labels",
+        fields: { label: { path: ["label"], type: "string" } },
+        orderBy: [{ field: "label", direction: "asc" }],
+      },
+    ]);
+    await records.commit({
+      operationId: "seed",
+      edits: ["Ticket 10", "Ticket 2"].map((label) => ({ recordId: label, replace: { label } })),
+    });
+    const base = { index: "labels", fields: ["label"], limit: 1 };
+    const query = { ...base, textOrder: { field: "label", locale: "en-US" } };
+    const first = await records.query(query);
+    expect(first.records[0]!.recordId).toBe("Ticket 2");
+    expect((await records.query({ ...query, cursor: first.cursor! })).records[0]!.recordId).toBe("Ticket 10");
+    expect((await records.query(base)).records[0]!.recordId).toBe("Ticket 10");
+    await storage.flushStatistics();
+  } finally {
+    await f.close();
+  }
+}, 30000);
+
+test("automatic rollback fences queued siblings and preserves the original statement error", async () => {
+  const conn = await createDb({ path: ":memory:" });
+  try {
+    await conn.db.execute(sql`CREATE TABLE example (id INTEGER PRIMARY KEY)`);
+    await conn.db.execute(sql`INSERT INTO example VALUES (1)`);
+    await rejects(
+      conn.db.transaction(async (tx) => {
+        await Promise.all([
+          tx.execute(sql`INSERT OR ROLLBACK INTO example VALUES (1)`),
+          tx.execute(sql`INSERT INTO example VALUES (2)`),
+        ]);
+      }),
+      /UNIQUE constraint/,
+    );
+    expect((await conn.db.execute(sql`SELECT id FROM example`)).rows).toEqual([{ id: 1 }]);
+  } finally {
+    await conn.close();
+  }
+});
+
+test("groups equivalent encoded text across PostgreSQL and SQLite JSON key order", async () => {
+  const f = await populateExtensionStorageFixture(await createDb({ path: ":memory:" }));
+  try {
+    const storage = createDocumentStorageDBService(f.db);
+    const records = storage.open({ owner: { workbenchId: f.projectAId, extensionId: "example.catalog" } }).records;
+    await records.defineIndexes([{ name: "labels", fields: { label: { path: ["label"], type: "string" } } }]);
+    await records.commit({
+      operationId: "seed",
+      edits: ["old", "new"].map((recordId) => ({ recordId, replace: { label: "é" } })),
+    });
+    const old = JSON.stringify({ label: { "\u0001b": "c3a9", "\u0001f": "c3a9", "\u0001s": "e900" } });
+    await f.db.execute(sql`UPDATE records SET value=${old} WHERE record_id='old'`);
+    expect((await records.aggregate({ index: "labels", groupBy: "label", groupLimit: 1 })).groups).toEqual([
+      { value: "é", count: 2 },
+    ]);
+    await storage.flushStatistics();
+  } finally {
+    await f.close();
+  }
+}, 30000);

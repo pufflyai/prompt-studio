@@ -13,7 +13,7 @@ import { storageOwnerKey } from "./storage-owner-key";
 export const identityQueryKey = "@pstdio/identity-query-v1";
 // Revisit missing metadata left by ordered identities allocated after the v1 backfill.
 export const identityQueryVersion = "v2";
-const marker = `@pstdio/query-format/${JSON.stringify(["@core-identities", identityQueryVersion, "0"])}`;
+export const identityQueryMarker = `@pstdio/query-format/${JSON.stringify(["@core-identities", identityQueryVersion, "0"])}`;
 type Transaction = Pick<DbClient, "execute" | "select" | "insert">;
 
 export const writeResourceQueryValues = async (
@@ -61,7 +61,7 @@ export const prepareResourceQueryValues = async (tx: Transaction, owner: Storage
   if (!core) return;
   const where = and(
     eq(indexes.owner_id, storageOwnerKey({ ...owner, extensionId: "pstdio" })),
-    eq(indexes.name, marker),
+    eq(indexes.name, identityQueryMarker),
   );
   if ((await tx.select({ name: indexes.name }).from(indexes).where(where)).length) return;
   for (;;) {
@@ -78,8 +78,8 @@ export const prepareResourceQueryValues = async (tx: Transaction, owner: Storage
   }
   await saveRecordIndexRow(tx, {
     owner_id: storageOwnerKey({ ...owner, extensionId: "pstdio" }),
-    name: marker,
+    name: identityQueryMarker,
     database_name: "storage_format_identity_v1",
-    definition: { name: marker, fields: { shorthand: { path: ["prefix"], type: "string" } } },
+    definition: { name: identityQueryMarker, fields: { shorthand: { path: ["prefix"], type: "string" } } },
   });
 };

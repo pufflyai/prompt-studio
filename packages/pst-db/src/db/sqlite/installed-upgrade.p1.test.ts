@@ -91,3 +91,199 @@ test("an interrupted switch verifies the pending file before resuming, never sta
     rmSync(root, { recursive: true, force: true });
   }
 }, 60000);
+
+test("resume a released reimport between publication renames before converting to SQLite", async () => {
+  const root = mkdtempSync(join(tmpdir(), "reimport-upgrade-"));
+  const path = join(root, "pstdio.db");
+  const { beginBatchHome, batchBackup, batchWork } = await import("../batch-reimport-home");
+  try {
+    const staged = await beginBatchHome(path);
+    const generated = join(root, "seed");
+    await seed(generated);
+    rmSync(staged, { recursive: true });
+    renameSync(generated, staged);
+    mkdirSync(batchBackup(path));
+    writeFileSync(join(batchWork(path), "ready"), "ready");
+    const connection = await createDb({ path });
+    try {
+      await retry(connection.db);
+    } finally {
+      await connection.close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("migrated Activity indexes cannot run PostgreSQL DDL when an owner is cleared", async () => {
+  const root = mkdtempSync(join(tmpdir(), "activity-upgrade-"));
+  const path = join(root, "pstdio.db");
+  try {
+    await seed(path);
+    const { createDb: legacy } = await import("../connection.pglite");
+    const { resourceActivityOwnerId } = await import("pst-api-contracts");
+    const { clearOwnerDocuments } = await import("../../services/extension-storage/clear-documents");
+    const source = await legacy({ path });
+    const index = { name: "byScope", fields: { scope: { type: "string", path: ["scope"] } }, equality: ["scope"] };
+    try {
+      await source.pglite.query("INSERT INTO owners(project_id,extension_id,record_indexes) VALUES('p',$1,$2::jsonb)", [
+        resourceActivityOwnerId,
+        JSON.stringify({ byScope: { database_name: "storage_query_v3_" + "b".repeat(32), definition: index } }),
+      ]);
+    } finally {
+      await source.close();
+    }
+    const connection = await createDb({ path });
+    try {
+      await connection.db.transaction((tx) =>
+        clearOwnerDocuments(tx, { workbenchId: "p", extensionId: resourceActivityOwnerId }),
+      );
+      const catalog = (
+        await connection.db.execute<{ name: string }>(
+          sql`SELECT json_extract(record_indexes,'$.byScope.database_name') AS name FROM owners WHERE extension_id=${resourceActivityOwnerId}`,
+        )
+      ).rows;
+      expect(catalog[0]!.name).toStartWith("storage_view_");
+    } finally {
+      await connection.close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("a missing marker on a current database never starts an empty home", async () => {
+  const root = mkdtempSync(join(tmpdir(), "missing-marker-"));
+  const path = join(root, "pstdio.db");
+  try {
+    await seed(path);
+    rmSync(join(path, ".pstdio-engine.json"));
+    await rejects(createDb({ path }), /unmarked|marker/i);
+    expect(statSync(join(path, "PG_VERSION")).isFile()).toBe(true);
+    expect(existsSync(path + ".before-sqlite")).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("numbered records stay visible after rollback when identities are added or renumbered on SQLite", async () => {
+  const root = mkdtempSync(join(tmpdir(), "rollback-number-"));
+  const path = join(root, "pstdio.db");
+  const { createDb: legacy } = await import("../connection.pglite");
+  const { createDocumentStorageDBService } = await import("../../services/extension-storage/document-storage");
+  const { restoreLegacy } = await import("./restore-legacy");
+  const { Database } = await import("bun:sqlite");
+  const open = (db: import("../client").DbClient) => {
+    const svc = createDocumentStorageDBService(db);
+    const get = (extensionId: string) => svc.open({ owner: { workbenchId: "p", extensionId } }).records;
+    const core = get("pstdio"),
+      records = get("example.fixture");
+    const add = async (id: string, value: number) => {
+      await core.commit({
+        operationId: "number-" + id,
+        edits: [
+          {
+            recordId: id,
+            replace: { id, extensionId: "example.fixture", kind: "thing", prefix: "T", value, aliases: [] },
+          },
+        ],
+      });
+      await records.commit({ operationId: "create-" + id, edits: [{ recordId: id, replace: { id } }] });
+    };
+    const read = async () =>
+      (await records.query({ index: "items", limit: 10 })).records.map((r) => r.fields.shorthand).sort();
+    return { svc, core, records, add, read };
+  };
+  try {
+    const source = await legacy({ path });
+    try {
+      await source.pglite.exec(
+        "INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','example','P',now(),now())",
+      );
+      const t = open(source.db);
+      await t.records.defineIndexes([
+        {
+          name: "items",
+          fields: {
+            id: { type: "string", path: ["id"] },
+            shorthand: { type: "string", path: ["shorthand"] },
+            aliases: { type: "array", path: ["aliases"] },
+          },
+          identity: { kind: "thing", idField: "id", shorthandField: "shorthand", aliasesField: "aliases" },
+        },
+      ]);
+      await t.add("a", 1);
+      expect(await t.read()).toEqual(["T-1"]);
+      await t.svc.flushStatistics();
+    } finally {
+      await source.close();
+    }
+    const candidate = await createDb({ path });
+    try {
+      const t = open(candidate.db);
+      await t.add("b", 2);
+      await t.core.commit({
+        operationId: "renumber",
+        edits: [{ recordId: "a", set: { "/value": 3, "/aliases": ["T-1"] } }],
+      });
+      expect(await t.read()).toEqual(["T-2", "T-3"]);
+      await t.svc.flushStatistics();
+    } finally {
+      await candidate.close();
+    }
+    const prior = await legacy({ path: join(root, "rollback") });
+    const sqlite = new Database(path, { readonly: true });
+    try {
+      await restoreLegacy(sqlite, prior.pglite);
+      const t = open(prior.db);
+      expect(await t.read()).toEqual(["T-2", "T-3"]);
+      await t.svc.flushStatistics();
+    } finally {
+      sqlite.close();
+      await prior.close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("only catalogued PostgreSQL count caches are disposable during upgrade", async () => {
+  const root = mkdtempSync(join(tmpdir(), "count-upgrade-"));
+  const path = join(root, "pstdio.db");
+  const owner = { workbenchId: "p", extensionId: "example.count" };
+  const { createDb: legacy } = await import("../connection.pglite");
+  const { installRecordIndex } = await import("../../services/extension-storage/record-index-lifecycle");
+  const { createDocumentStorageDBService } = await import("../../services/extension-storage/document-storage");
+  try {
+    await seed(path);
+    const source = await legacy({ path });
+    const unknown = "storage_host_v4_" + "b".repeat(32) + "_r";
+    try {
+      await installRecordIndex(source.db, owner, {
+        name: "things",
+        fields: { state: { path: ["state"], type: "string" } },
+        countBy: ["state"],
+      });
+      await source.pglite.exec(`CREATE TABLE ${unknown}(address text PRIMARY KEY, rid text, dims jsonb NOT NULL)`);
+    } finally {
+      await source.close();
+    }
+    await rejects(createDb({ path }), /Table mismatch/);
+    const fixed = await legacy({ path });
+    try {
+      await fixed.pglite.exec(`DROP TABLE ${unknown}`);
+    } finally {
+      await fixed.close();
+    }
+    const connection = await createDb({ path });
+    try {
+      const records = createDocumentStorageDBService(connection.db).open({ owner }).records;
+      await records.commit({ operationId: "one", edits: [{ recordId: "a", replace: { state: "open" } }] });
+      expect((await records.aggregate({ index: "things", groupBy: "state" })).count).toBe(1);
+    } finally {
+      await connection.close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60000);

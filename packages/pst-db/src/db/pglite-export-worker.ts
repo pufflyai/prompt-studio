@@ -7,7 +7,7 @@ import { pgliteIdentity } from "./pglite-identity";
 
 // This worker only reads a home that startup is about to move aside. A home without an engine
 // marker was written by the previous engine; a marked one by an earlier current-engine build.
-const [database, directory, assets] = process.argv.slice(2);
+const [database, directory, assets, proof] = process.argv.slice(2);
 if (!database || !directory) throw new Error("Expected database and export directories");
 const marked = await Bun.file(join(database, ".pstdio-engine.json")).exists();
 const engine = assets ? join(assets, marked ? "pglite" : "pglite-previous") : undefined;
@@ -26,6 +26,15 @@ const db = marked
     })
   : await PGlite.create(database, { ...pgliteIdentity, ...options });
 try {
+  // Both engines report PostgreSQL 17. Verify the 0.45 journal before
+  // retiring an unmarked home so losing a dotfile cannot reset a current one.
+  if (!marked && proof === "verify-unmarked") {
+    const result = await db.query<{ hash: string }>(
+      "SELECT hash FROM drizzle.__drizzle_migrations ORDER BY created_at LIMIT 1",
+    );
+    if (result.rows[0]?.hash !== "b07dd09fd503b153945b8c24fd810df62fc8bbf9438a2c1dfaec9edf728d1582")
+      throw Error("Unrecognized database journal");
+  }
   await exportDatabaseAsJson(db, directory);
 } finally {
   await db.close();

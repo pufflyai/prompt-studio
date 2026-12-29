@@ -98,7 +98,7 @@ export const defineRecordIndexes = async (
       cached: row.database_name.startsWith(formatDatabasePrefix),
       databaseName: row.database_name,
     }));
-    if (kind === "query") keepLegacyTokens(names, publicDesired, decoded);
+    if (kind === "query" && !isSqlite(tx)) keepLegacyTokens(names, publicDesired, decoded);
     if (matchesRecordCatalog(catalog, names)) return;
     const installed = orderDefinitions(decoded.map(({ index }) => index));
     const retained = await retainDateFormatIndexes(

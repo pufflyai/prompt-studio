@@ -1,6 +1,7 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import type { PGlite, Transaction } from "@electric-sql/pglite";
+import { identityQueryKey, identityQueryMarker } from "../../services/extension-storage/resource-query-values";
 import { encode, type Field, projection, quote, tableFields } from "./snapshot";
 
 // New SQLite edits must remain visible after rollback. Restore into an empty
@@ -90,6 +91,17 @@ export async function restoreLegacy(db: Database, target: PGlite) {
       pending.delete(next);
     }
     await restoreSequences(tx, db);
+    // SQLite resolves identities from resource_numbers. Force the legacy
+    // reader to rebuild its derived values, including renumbered records.
+    await tx.query(
+      `UPDATE records r SET query_values = r.query_values - $1::text FROM owners o
+      WHERE o.id=r.owner_id AND o.extension_id='pstdio' AND r.query_values ? $1::text`,
+      [identityQueryKey],
+    );
+    await tx.query(
+      "UPDATE owners SET record_indexes = record_indexes - $1::text WHERE extension_id='pstdio' AND record_indexes ? $1::text",
+      [identityQueryMarker],
+    );
   });
 }
 

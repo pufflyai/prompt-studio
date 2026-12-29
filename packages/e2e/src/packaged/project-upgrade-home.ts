@@ -1,8 +1,9 @@
+import { Database } from "bun:sqlite";
 import assert from "node:assert/strict";
-import { access } from "node:fs/promises";
+import { access, lstat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { openClosedDocumentStorage, readClosedDocumentText } from "pst-db/tools";
+import { createLegacyDb, openClosedDocumentStorage, readClosedDocumentText, restoreLegacy } from "pst-db/tools";
 import type { StackApi } from "pst-scripts/testing";
 import * as Y from "yjs";
 import savedQuota from "./fixtures/home-quota-047.json";
@@ -245,12 +246,38 @@ const seedDocumentText = async (
   }
 };
 
-// Open only the stopped disposable profile. The candidate must run the migrations itself.
-export const checkHomeHistory = async (input: ProjectUpgradeInput, project: string, before?: HomeHistory) => {
-  const path = join(input.home, "pstdio.db");
+// Keep the released PostgreSQL assertions for both layouts. Read the
+// candidate without running admission or modifying the stopped profile.
+// The reverse transfer checks every field against the in-memory copy.
+async function openHistory(path: string, before?: HomeHistory) {
+  if ((await lstat(path)).isFile()) {
+    assert(before, "Expected to seed the published PGlite baseline");
+    const source = new Database(path, { readonly: true });
+    try {
+      assert.deepEqual(source.query("PRAGMA integrity_check").values(), [["ok"]]);
+      assert.deepEqual(source.query("PRAGMA foreign_key_check").values(), []);
+      const target = await createLegacyDb({ path: ":memory:" });
+      try {
+        await restoreLegacy(source, target.pglite);
+        return { db: target.pglite, close: () => target.close() };
+      } catch (error) {
+        await target.close();
+        throw error;
+      }
+    } finally {
+      source.close();
+    }
+  }
   await access(join(path, "PG_VERSION"));
   const icu = join(dirname(require.resolve("@electric-sql/pglite-icu-full")), "icu.76.tgz");
   const db = new PGlite(path, { database: "template1", username: "postgres", icuDataDir: Bun.file(icu) });
+  return { db, close: () => db.close() };
+}
+
+// Open only the stopped disposable profile. The candidate must run the migrations itself.
+export const checkHomeHistory = async (input: ProjectUpgradeInput, project: string, before?: HomeHistory) => {
+  const path = join(input.home, "pstdio.db");
+  const { db, close } = await openHistory(path, before);
   try {
     const source = await enabledHomeSources(db, project);
     assert.equal(source.rows.length, 1, "Expected one enabled Home identity in the upgrade fixture");
@@ -287,7 +314,7 @@ export const checkHomeHistory = async (input: ProjectUpgradeInput, project: stri
     await storage?.flushStatistics();
     return { owner, currentQuota };
   } finally {
-    await db.close();
+    await close();
   }
 };
 

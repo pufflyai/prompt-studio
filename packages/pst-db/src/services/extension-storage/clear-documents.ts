@@ -5,6 +5,7 @@ import { coreOwnerId } from "pst-sync/records";
 import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { owners, records } from "../../db/schemas.pg";
+import { isSqlite } from "../../db/sqlite/driver";
 import { formatDatabasePrefix } from "./record-format-key";
 import { dropRecordIndexObjects, installRecordIndex, saveQueryDefinition } from "./record-index-lifecycle";
 import { recordIndexRows as storage_record_indexes } from "./record-index-rows";
@@ -33,7 +34,7 @@ export const clearOwnerDocuments = async (tx: Transaction, owner: StorageOwner) 
     const hostIndex =
       index.database_name.startsWith("storage_host_") ||
       (owner.extensionId === resourceActivityOwnerId && index.database_name.startsWith("storage_query_"));
-    const install = hostIndex ? installRecordIndex : saveQueryDefinition;
+    const install = hostIndex && !isSqlite(tx) ? installRecordIndex : saveQueryDefinition;
     await install(
       tx,
       owner,

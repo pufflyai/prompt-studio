@@ -5,11 +5,12 @@ import {
   executePage,
   type PageRequest,
 } from "../../services/extension-storage/sqlite-record-queries";
-export type Request =
+export type Request = { transaction?: boolean } & (
   | PageRequest
   | AggregateRequest
   | { type: "control"; sql: string }
-  | { type: "values" | "execute"; sql: string; params: SQLQueryBindings[] };
+  | { type: "values" | "execute"; sql: string; params: SQLQueryBindings[] }
+);
 type Results = {
   page: Awaited<ReturnType<typeof executePage>>;
   aggregate: Awaited<ReturnType<typeof executeAggregate>>;
@@ -22,6 +23,12 @@ export type Connection = { local?: Database; send: <T extends Request>(request: 
 
 export function execute<T extends Request>(db: Database, request: T): Promise<Response<T>>;
 export async function execute(db: Database, request: Request): Promise<Response<Request>> {
+  // SQLITE_FULL and ON CONFLICT ROLLBACK can end a transaction while other
+  // statements are already queued. Never execute those siblings in autocommit.
+  if (request.transaction && !db.inTransaction) {
+    if (request.type === "control" && request.sql.startsWith("ROLLBACK")) return;
+    throw Error("SQLite transaction has already rolled back");
+  }
   switch (request.type) {
     case "page":
       return executePage(db, request);

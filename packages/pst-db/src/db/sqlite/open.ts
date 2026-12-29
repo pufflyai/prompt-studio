@@ -105,6 +105,13 @@ export async function openWorkerFile(
   const release = homeLock(path);
   try {
     options.onLocked?.();
+    if (
+      !lstatSync(path, { throwIfNoEntry: false }) &&
+      lstatSync(path + ".reimport-0.49", { throwIfNoEntry: false })?.isDirectory()
+    ) {
+      const { recoverBatchHome } = await import("../batch-reimport-home");
+      await recoverBatchHome(path);
+    }
     const current = lstatSync(path, { throwIfNoEntry: false });
     if (current?.isDirectory() || (!current && lstatSync(path + ".before-sqlite", { throwIfNoEntry: false }))) {
       const { upgradeInstalled } = await import("./installed-upgrade");

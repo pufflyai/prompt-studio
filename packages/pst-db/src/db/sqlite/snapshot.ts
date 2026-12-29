@@ -2,6 +2,7 @@ import type { Database } from "bun:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { timestampSortKey } from "../schemas/iso-timestamp";
+import { countCaches, normalizeIndexNames } from "./legacy-indexes";
 
 // Work exclusively on a private, closed clone. Reject differences in the table or column set.
 export const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
@@ -118,7 +119,11 @@ export async function copySnapshot(source: PGlite, db: Database) {
     const sourceTables = await tx.query<{ tablename: string }>(
       "SELECT tablename FROM pg_tables WHERE schemaname='public'",
     );
-    const tables = sourceTables.rows.map((row) => row.tablename).sort();
+    const caches = await countCaches(tx);
+    const tables = sourceTables.rows
+      .map((row) => row.tablename)
+      .filter((name) => !caches.has(name))
+      .sort();
     const dest = db
       .query("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'")
       .values()
@@ -132,6 +137,7 @@ export async function copySnapshot(source: PGlite, db: Database) {
       }
       for (const table of tables) await transfer(tx, db, table);
       await sequences(tx, db);
+      await normalizeIndexNames(db);
       if (db.query("PRAGMA foreign_key_check").get()) throw Error("Invalid foreign key");
       if (!isDeepStrictEqual(db.query("PRAGMA integrity_check").values(), [["ok"]])) throw Error("Invalid stage");
       db.exec("COMMIT");
