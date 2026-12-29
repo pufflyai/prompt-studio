@@ -5,7 +5,8 @@ import { catalog, type Entry, imagePath, manifest } from "./reviews";
 export const publish = async (
   storage: string,
   files: Map<string, string>,
-  update: (target: string) => Promise<Entry[]>,
+  update: (current: ReturnType<typeof catalog>) => Entry[],
+  changes?: string,
 ) => {
   const target = join(storage, manifest);
   await mkdir(dirname(target), { recursive: true });
@@ -19,8 +20,18 @@ export const publish = async (
   }
   try {
     await writeFile(join(lock, "pid"), String(process.pid));
-    const rows = await update(target);
-    const keep = new Set(catalog(rows).flatMap((row) => row.images.map((item) => item.hash)));
+    const file = Bun.file(target);
+    const current = (await file.exists()) ? catalog(await file.json()) : [];
+    const previous = new Map(current.map((row) => [row.pr, row]));
+    const at = new Date().toISOString();
+    const rows = catalog(update(current)).map(({ fingerprint, submissions: _, ...entry }) => {
+      const prior = previous.get(entry.pr);
+      if (prior?.fingerprint === fingerprint) return { ...entry, submissions: prior.submissions };
+      const note = changes?.trim() || (prior ? entry.description : undefined);
+      const submission = { fingerprint, source: entry.source, at, changes: note };
+      return { ...entry, submissions: [submission, ...(prior?.submissions ?? [])] };
+    });
+    const keep = new Set(rows.flatMap((row) => row.images.map((item) => item.hash)));
     const temp = join(lock, "next");
     // Only publish complete files. Leave the old manifest readable until every new screenshot exists.
     for (const [hash, data] of files) {

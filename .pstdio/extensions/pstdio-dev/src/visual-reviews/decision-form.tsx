@@ -91,34 +91,27 @@ export const DecisionForm = (props: Props) => {
           </HStack>
         </>
       ) : (
-        <>
-          {prior && (
-            <Text whiteSpace="pre-wrap" overflowWrap="anywhere">
-              {prior}
-            </Text>
-          )}
-          <HStack justify="end" gap="sm">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={saving}
-              onClick={() => {
-                onDraftChange({ revision, comment: prior });
-                setError("");
-              }}
-            >
-              {prior ? "Edit comment" : "Reject"}
-            </Button>
-            <Button
-              size="sm"
-              loading={saving}
-              disabled={!canApprove || decision?.status === "approved"}
-              onClick={() => save({ status: "approved" })}
-            >
-              Approve
-            </Button>
-          </HStack>
-        </>
+        <HStack justify="end" gap="sm">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={saving}
+            onClick={() => {
+              onDraftChange({ revision, comment: prior });
+              setError("");
+            }}
+          >
+            {prior ? "Edit comment" : "Reject"}
+          </Button>
+          <Button
+            size="sm"
+            loading={saving}
+            disabled={!canApprove || decision?.status === "approved"}
+            onClick={() => save({ status: "approved" })}
+          >
+            Approve
+          </Button>
+        </HStack>
       )}
     </Stack>
   );

@@ -20,14 +20,22 @@ const label = (value: unknown) => {
   return value;
 };
 
+export interface Submission {
+  fingerprint: string;
+  source: string;
+  at?: string;
+  changes?: string;
+}
+
 export interface Entry extends Evidence {
+  submissions?: Submission[];
   preview?: Preview;
 }
 
 export const catalog = (rows: unknown) => {
   if (!Array.isArray(rows) || rows.length > 100) throw new Error("Expected a gallery of up to 100 pull requests.");
   const seen = new Set<number>();
-  return rows.map(({ pr, title, description, source, images, preview }: Entry) => {
+  return rows.map(({ pr, title, description, source, images, preview, submissions }: Entry) => {
     if (!Number.isSafeInteger(pr) || pr < 1 || seen.has(pr)) throw new Error("Invalid or duplicate pull request.");
     seen.add(pr);
     if (!Array.isArray(images) || !images.length) throw new Error(`No screenshots for PR #${pr}.`);
@@ -42,7 +50,19 @@ export const catalog = (rows: unknown) => {
       }),
     };
     // Renewing a temporary link must not reset a reviewer's decision.
-    return { ...evidence, preview: readPreview(preview), fingerprint: digest(JSON.stringify(evidence)) };
+    const fingerprint = digest(JSON.stringify(evidence));
+    const history = submissions?.map((item) => {
+      if (!/^[a-f0-9]{64}$/.test(item.fingerprint)) throw new Error("Invalid review history.");
+      return {
+        fingerprint: item.fingerprint,
+        source: label(item.source),
+        at: item.at && label(item.at),
+        changes: item.changes && label(item.changes),
+      };
+    });
+    // Older galleries have no submission dates. Keep their original decision keys.
+    const timeline = history?.[0]?.fingerprint === fingerprint ? history : [{ fingerprint, source }];
+    return { ...evidence, preview: readPreview(preview), fingerprint, submissions: timeline };
   });
 };
 

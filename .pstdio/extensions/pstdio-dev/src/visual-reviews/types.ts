@@ -14,6 +14,7 @@ export interface Review extends Evidence {
   fingerprint: string;
   revision: string;
   decision: Decision | null;
+  activity: ReviewEvent[];
 }
 
 export interface ScreenshotProps {
@@ -21,3 +22,17 @@ export interface ScreenshotProps {
   label: string;
   onReady: (hash: string) => void;
 }
+
+export type ReviewEvent = {
+  source: string;
+  at?: string;
+} & (
+  | { kind: "submitted" | "updated"; changes?: string }
+  | { kind: "approved" }
+  | { kind: "rejected"; comment: string }
+);
+
+export const decisionEvent = (decision: Decision, source: string, at?: string): ReviewEvent => {
+  if (decision.status === "rejected") return { kind: "rejected", comment: decision.comment, source, at };
+  return { kind: "approved", source, at };
+};

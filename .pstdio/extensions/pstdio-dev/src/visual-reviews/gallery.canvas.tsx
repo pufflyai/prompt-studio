@@ -1,22 +1,39 @@
 import { Box, Image } from "@chakra-ui/react";
 import { useState } from "react";
 import { Gallery } from "./gallery";
-import type { Review, ScreenshotProps } from "./types";
+import { decisionEvent, type Review, type ScreenshotProps } from "./types";
 
-const sample: Review[] = ["Compact toolbar", "Ticket details", "Expired preview"].map((title, i) => ({
-  title,
-  pr: i + 1,
-  source: "Sample build · 8e72f21",
-  description: "Compare the action placement and spacing at each width.",
-  images: [
-    { hash: "wide", label: "Wide" },
-    { hash: "narrow", label: "Narrow" },
-  ],
-  previewExpiresAt: i === 1 ? undefined : new Date(Date.now() + (i ? -1 : 1) * 3600000).toISOString(),
-  fingerprint: title,
-  revision: "",
-  decision: i ? { status: "rejected", comment: "Keep the ticket title visible at the narrow width." } : null,
-}));
+const sample: Review[] = ["Compact toolbar", "Ticket details", "Expired preview", "Search results", "Closed issue"].map(
+  (title, i) => ({
+    title,
+    pr: i + 1,
+    source: "Sample build · 8e72f21",
+    description: "Compare the action placement and spacing at each width.",
+    images: [
+      { hash: "wide", label: "Wide" },
+      { hash: "narrow", label: "Narrow" },
+    ],
+    previewExpiresAt: i === 1 ? undefined : new Date(Date.now() + (i ? -1 : 1) * 3600000).toISOString(),
+    fingerprint: title,
+    revision: "",
+    activity: [{ kind: "submitted", source: "Sample build · 8e72f21" }],
+    decision: null,
+  }),
+);
+
+sample[0]!.activity = [
+  {
+    kind: "updated",
+    changes: "Moved the secondary actions into the menu to keep the ticket title visible.",
+    source: sample[0]!.source,
+  },
+  { kind: "rejected", comment: "Keep the ticket title visible at the narrow width.", source: "Sample build · e12a2c3" },
+  { kind: "submitted", source: "Sample build · e12a2c3" },
+];
+sample[3]!.decision = { status: "rejected", comment: "Restore the shortcut." };
+sample[3]!.activity.unshift({ kind: "rejected", comment: "Restore the shortcut.", source: sample[3]!.source });
+sample[4]!.decision = { status: "approved" };
+sample[4]!.activity.unshift({ kind: "approved", source: sample[4]!.source });
 
 const screenshot = (hash: string) => {
   const width = hash === "wide" ? 1200 : 480;
@@ -58,7 +75,17 @@ export const ReviewGallery = () => {
         saving={false}
         Screenshot={ExampleImage}
         onSave={async (review, decision) =>
-          setReviews((rows) => rows.map((row) => (row === review ? { ...row, decision } : row)))
+          setReviews((rows) =>
+            rows.map((row) =>
+              row === review
+                ? {
+                    ...row,
+                    decision,
+                    activity: [decisionEvent(decision, row.source, new Date().toISOString()), ...row.activity],
+                  }
+                : row,
+            ),
+          )
         }
       />
     </Box>

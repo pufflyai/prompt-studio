@@ -1,13 +1,14 @@
 import { dirname, join, resolve } from "node:path";
 import { readPreview } from "./preview";
 import { publish } from "./publish";
-import { catalog, digest, type Entry } from "./reviews";
+import { digest, type Entry } from "./reviews";
 
 interface Handoff {
   pr: number;
   title: string;
   description: string;
   source: string;
+  changes?: string;
   images: { path: string; label: string }[];
   previewWorkspaceId?: string;
 }
@@ -61,23 +62,26 @@ const handoff = async (input: string) => {
     }
   }
   const preview = data.previewWorkspaceId ? await getPreview(data.previewWorkspaceId) : undefined;
-  await publish(storage, files, async (target) => {
-    const file = Bun.file(target);
-    const current = (await file.exists()) ? catalog(await file.json()) : [];
-    const rows: Entry[] = current.map(({ fingerprint, ...entry }) => entry);
-    const index = current.findIndex((entry) => entry.pr === data.pr);
-    if ("fingerprint" in data) {
-      if (current[index]?.fingerprint !== data.fingerprint)
-        throw new Error("The review changed. Check the latest screenshots before updating its preview.");
-      rows[index] = { ...rows[index]!, preview };
-    } else {
-      const { pr, title, source, description } = data;
-      const entry = { pr, title, source, description, images, preview };
-      if (index === -1) rows.push(entry);
-      else rows[index] = entry;
-    }
-    return rows;
-  });
+  await publish(
+    storage,
+    files,
+    (current) => {
+      const rows: Entry[] = current.map(({ fingerprint, ...entry }) => entry);
+      const index = current.findIndex((entry) => entry.pr === data.pr);
+      if ("fingerprint" in data) {
+        if (current[index]?.fingerprint !== data.fingerprint)
+          throw new Error("The review changed. Check the latest screenshots before updating its preview.");
+        rows[index] = { ...rows[index]!, preview };
+      } else {
+        const { pr, title, source, description } = data;
+        const entry = { pr, title, source, description, images, preview };
+        if (index === -1) rows.push(entry);
+        else rows[index] = entry;
+      }
+      return rows;
+    },
+    "fingerprint" in data ? undefined : data.changes,
+  );
   console.log(`Updated PR #${data.pr}. ${preview ? `Preview expires ${preview.expiresAt}.` : "Screenshots only."}`);
 };
 

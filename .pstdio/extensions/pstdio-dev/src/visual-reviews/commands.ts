@@ -1,8 +1,9 @@
 import { defineCommand, type ExtensionContextBase, params } from "@pstdio/sdk/extensions";
 import { reviewsChanged } from "./events";
+import { key, listReviews, snapshot } from "./history";
 import { readPreview } from "./preview";
 import { catalog, decisionFor, imagePath, manifest, screenshot } from "./reviews";
-import type { Decision, Review } from "./types";
+import type { Review } from "./types";
 
 const gallery = async (ctx: ExtensionContextBase) => {
   const files = ctx.extensionFiles;
@@ -10,7 +11,6 @@ const gallery = async (ctx: ExtensionContextBase) => {
   return catalog(JSON.parse(await files.readText(manifest)));
 };
 
-const key = (fingerprint: string) => `visual-review:${fingerprint}`;
 export const reviewCommands = {
   "visual-reviews.list": defineCommand({
     id: "visual-reviews.list",
@@ -18,19 +18,7 @@ export const reviewCommands = {
     readOnly: true,
     cli: true,
     async run(ctx): Promise<Review[]> {
-      const rows = await gallery(ctx);
-      if (!rows.length) return [];
-      const { records } = ctx.storage.scope({ type: "project" });
-      const saved = await records.readMany(rows.map((row) => records.id(key(row.fingerprint))));
-      return rows.map(({ preview, ...row }, index) => {
-        const record = saved[index]!;
-        return {
-          ...row,
-          previewExpiresAt: preview?.expiresAt,
-          revision: record.revision,
-          decision: record.exists && !record.deleted ? (record.value as Decision) : null,
-        };
-      });
+      return listReviews(ctx, await gallery(ctx));
     },
   }),
   "visual-reviews.sync": defineCommand({
@@ -89,9 +77,13 @@ export const reviewCommands = {
     async run(ctx, { fingerprint, revision, status, comment }) {
       const choice = decisionFor(await gallery(ctx), fingerprint, status, comment);
       const { records, ids } = ctx.storage.scope({ type: "project" });
+      const recordId = records.id(key(fingerprint));
+      const [current] = await records.readMany([recordId]);
+      const previous = snapshot(current!).decisions;
+      const replace = { ...choice, at: new Date().toISOString(), previous };
       const committed = await records.commit({
         operationId: ids.create(),
-        edits: [{ recordId: records.id(key(fingerprint)), expectedRevision: revision, replace: choice }],
+        edits: [{ recordId, expectedRevision: revision, replace }],
       });
       if (committed.state === "refused") throw new Error("Another review was saved. Check it before deciding again.");
       await ctx.events.emit(reviewsChanged, {});
