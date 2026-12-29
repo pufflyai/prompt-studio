@@ -23,7 +23,7 @@ export const canvasView = defineView({
 export const canvasPanel = definePlacement({
   id: "canvas-tabs",
   mode: workbenchModes.project,
-  region: "main",
+  region: "side",
   mountStrategy: "keep-mounted",
   item: { kind: "binding", binding: { kinds: [canvasResource.ref], view: canvasView.ref } },
 });
