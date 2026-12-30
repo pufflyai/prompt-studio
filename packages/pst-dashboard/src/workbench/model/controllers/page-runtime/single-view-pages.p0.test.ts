@@ -53,6 +53,16 @@ const fixture = (options: FixtureOptions = {}) => {
   return { w, navigate };
 };
 
+test("moving away the last page leaves a page destination without a tab tray", () => {
+  const { w, navigate } = fixture();
+  w.movePanel(w.pages.getContent()!.widgetId, "side");
+  expect(w.pages.store.getState().activePageId).toBeUndefined();
+  expect(w.shell.getPanelPolicy("main")).toMatchObject({ acceptsTabs: false, showHeader: false });
+  navigate("document", "a");
+  expect(w.pages.store.getState().activePageId).toBe("document");
+  expect(w.shell.getPanelPolicy("main")).toMatchObject({ acceptsTabs: false, showHeader: false });
+});
+
 test("page-owned primary changes clear ordinary derived auxiliary resources", () => {
   const { w, navigate } = fixture();
   navigate("document", "a");

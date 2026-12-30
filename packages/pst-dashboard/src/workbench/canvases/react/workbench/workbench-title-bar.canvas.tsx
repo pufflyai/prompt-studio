@@ -2,6 +2,7 @@ import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WindowTitleBar } from "@pstdio/ui";
 import { createWorkbench } from "../../../model/index";
+import { WorkbenchAppHeaderSlot } from "../../../shell/header/app-header-slot";
 import { createPolicyWorkbench } from "../../../shell/region/panel-policy.fixture";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { FullscreenControls } from "../../../shell/workbench/fullscreen-controls";
@@ -54,7 +55,7 @@ export const HostPanelControls: Story = {
             </>
           }
         >
-          <Text textStyle="label/S/medium">Project tabs</Text>
+          <WorkbenchAppHeaderSlot workbench={workbench} root={<Text textStyle="label/S/medium">Project</Text>} />
         </WindowTitleBar>
       ),
     };
