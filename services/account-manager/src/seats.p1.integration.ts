@@ -168,11 +168,8 @@ test("a payment that is not completed does not raise the next payment", async ()
     await buy(3);
     stripe.state.asksToConfirm = true;
     expect(await buy(7)).toEqual({
-      status: 409,
-      body: {
-        error:
-          "The payment was not completed. You already paid for 5 seats this period. Change to 5 first, then add more.",
-      },
+      status: 402,
+      body: { error: "The payment was not completed. Go back to the seats you already paid for first, then add more." },
     });
     expect(row.quantity).toBe(3);
     // The paid seats still cost nothing, and from there the person can pay on a page.
@@ -228,7 +225,7 @@ test("while seats go away, nobody takes one and no other device changes them", a
       during.push((await buy(5)).status);
     };
     expect((await buy(1)).body).toMatchObject({ status: { total: 700, usedSeats: 1 } });
-    expect(during).toEqual([402, 409]);
+    expect(during).toEqual([402, 423]);
     expect(row.quantity).toBe(1);
     // The next change is not refused.
     expect((await buy(2)).status).toBe(200);

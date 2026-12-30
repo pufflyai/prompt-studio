@@ -1,6 +1,6 @@
 import { eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { BillingSeatsQuote, BillingSeatsResult, BillingStatus } from "pst-sync-contracts";
-import { BillingRefused, BillingUnavailable, TooFewSeats } from "./billing-errors";
+import { BillingRefused, BillingUnavailable, SeatChangeRunning, TooFewSeats } from "./billing-errors";
 import type { ProviderSubscription, StripeBilling } from "./billing-stripe";
 import type { ManagerDatabase } from "./database";
 import { accounts, subscriptions } from "./schema";
@@ -97,8 +97,7 @@ export const createBilling = (
     customerId: string,
     change: () => Promise<{ url?: string; page?: { seats: number; pageEndsAt: Date } }>,
   ) => {
-    if (!(await startSeatChange(db, accountId)))
-      throw new BillingRefused("Another change to your seats is not finished yet. Try again in a moment.");
+    if (!(await startSeatChange(db, accountId))) throw new SeatChangeRunning();
     try {
       const result = await change();
       await finishSeatChange(db, accountId, result.page);

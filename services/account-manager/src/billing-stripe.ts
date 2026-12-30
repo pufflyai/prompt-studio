@@ -1,7 +1,7 @@
 import { type BillingStatus, billingStatusSchema } from "pst-sync-contracts";
 import Stripe from "stripe";
 import { z } from "zod";
-import { BillingRefused, BillingUnavailable, InvalidBillingEvent } from "./billing-errors";
+import { BillingUnavailable, InvalidBillingEvent, PaymentNotCompleted } from "./billing-errors";
 
 export const billingConfigSchema = z.strictObject({
   secret: z.string().min(1),
@@ -229,9 +229,7 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
             if ((await stripe.subscriptionItems.retrieve(seatItemId)).quantity === count) return;
             await changeForFree(seats);
             if (!(error instanceof Stripe.errors.StripeError) || error.statusCode !== 402) throw error;
-            throw new BillingRefused(
-              `The payment was not completed. You already paid for ${paidSeats} seats this period. Change to ${paidSeats} first, then add more.`,
-            );
+            throw new PaymentNotCompleted();
           });
           return undefined;
         }

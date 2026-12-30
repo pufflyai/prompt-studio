@@ -92,10 +92,10 @@ All requests except the last two carry a device credential and act for its perso
 - A new link has a place for each person who can still join, up to ten.
 - A new team owner needs a seat for everyone in the team if they have a subscription.
 - More seats are paid at once, for the rest of the month. Fewer seats are not refunded and lower the next payment. They can come back in the same month without another charge. The provider keeps the number of paid seats, so a restore does not charge for them again.
-- If the bank wants the person to confirm a payment for more seats, the old number stays until they do. One case has no page to confirm on: the person has fewer seats than they paid for this month, and asks for more than that. If that payment does not go through at once, nothing changes, and the manager asks them to go back to the paid number first.
+- If the bank wants the person to confirm a payment for more seats, the old number stays until they do. One case has no page to confirm on: the person has fewer seats than they paid for this month, and asks for more than that. If that payment does not go through at once, nothing changes, and the manager answers 402 and asks them to go back to the paid number first.
 - Someone who leaves frees their seat. The bill changes only when the payer changes the number of seats, which cannot be lower than the people who use one.
 - The manager checks the stored number of seats and never waits for the provider when someone joins. While a payment page is open, the number on that page is the limit. After the subscription ended, or the page closed without a payment, nothing limits the teams, but Cloud is off for them.
-- One device changes the seats at a time, and another one gets 409. During a change, the lower one of the old and the new number is the limit.
+- One device changes the seats at a time, and another one gets 423. During a change, the lower one of the old and the new number is the limit.
 - If you remove the operator grant of a team, its people stay. They need seats from then on, so nobody new can join until the owner has bought enough.
 
 ### How the state stays correct
