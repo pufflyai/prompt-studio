@@ -19,6 +19,7 @@ test("import reads native history once, rejects duplicate owners and resumes the
     provider: {
       getMessages: (_ctx, input) => {
         if (input.agentSessionId === "missing") return [];
+        if (input.agentSessionId === "malformed") return [{ ...history[0]!, createdAt: Number.NaN }];
         roots.push(input.cwd);
         return history;
       },
@@ -44,6 +45,8 @@ test("import reads native history once, rejects duplicate owners and resumes the
       post("/v1/sessions/import-native", { projectId: project.id, agent, agentSessionId });
     expect((await run("../escape")).status).toBe(400);
     expect((await run("missing")).status).toBe(404);
+    expect((await run("malformed")).status).toBe(400);
+    expect(await handle.deps.sessionService.hasAgentSession(agent, "malformed")).toBe(false);
     const nativeId = "abcd1234-1111-4444-8888-123456789abc";
     const response = await run(nativeId.toUpperCase());
     expect(response.status).toBe(201);

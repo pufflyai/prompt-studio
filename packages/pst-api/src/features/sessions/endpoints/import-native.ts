@@ -1,5 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { nativeSessionImportSchema, type SessionMessage, sessionCreateResponseSchema } from "pst-api-contracts";
+import {
+  nativeSessionImportSchema,
+  type SessionMessage,
+  sessionCreateResponseSchema,
+  sessionMessageSchema,
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { messageUsage } from "../session-messages";
@@ -70,11 +75,15 @@ export const importNativeHandler =
         400,
       );
     if (!messages.length) return c.json({ error: "No conversation history found for this session." }, 404);
+    const data = Buffer.from(JSON.stringify(messages));
+    if (!sessionMessageSchema.array().safeParse(JSON.parse(data.toString("utf8"))).success)
+      return c.json({ error: "The harness returned unreadable conversation history." }, 400);
     const result = await saveConversation(
       deps,
       workspace,
       { projectId, agent, agentSessionId, cwd, title: title ?? historyTitle(messages) },
       messages,
+      data,
     );
     if ("error" in result) return c.json({ error: result.error }, 409);
     return c.json(toSessionResponse(result.session, workspace.id), 201);
@@ -85,6 +94,7 @@ const saveConversation = async (
   workspace: Workspace,
   input: { projectId: string; agent: string; agentSessionId: string; cwd: string; title: string },
   messages: SessionMessage[],
+  data: Buffer,
 ) => {
   const { projectId, agent, agentSessionId, cwd, title } = input;
   const usage = messageUsage(messages);
@@ -93,7 +103,7 @@ const saveConversation = async (
     file_name: "session-messages.json",
     file_kind: "session_messages",
     mime_type: "application/json",
-    data: Buffer.from(JSON.stringify(messages)),
+    data,
   });
   const id = crypto.randomUUID();
   const commit = async () => {
