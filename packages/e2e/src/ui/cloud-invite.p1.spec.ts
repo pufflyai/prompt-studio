@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { openCloudWidget, pretendCloud } from "./helpers/cloud-account";
+import { desktopProject } from "./helpers/desktop-project";
 import { test } from "./helpers/team-feature";
 
 const studio = { accountId: "studio", name: "Studio", role: "owner" } as const;
@@ -103,12 +104,12 @@ test("a person who joined in the browser signs in and gets the shared project", 
   await expect(download.getByRole("button", { name: "Download", exact: true })).toBeVisible();
 });
 
-test("a link to a project on this device only selects its tab", async ({ page, request }) => {
+test("a link to a project on this device only switches to it", async ({ page, request }) => {
   const cloud = await pretendCloud(page, request, { signedIn: true });
   const shared = await cloud.openProject("Launch plan");
   const id = await cloud.openProject("My own notes");
   await openFromInvitation(page, id, shared);
   await page.goto(`/projects/${id}/`);
-  await expect(page.getByRole("tab", { name: "Launch plan", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(desktopProject(page, "Launch plan")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

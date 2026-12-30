@@ -107,11 +107,17 @@ test("recovers ticket editing after an editor download fails", async ({ page, re
   const editorModule = /markdown-editor[^/]*\.(?:js|tsx?)(?:\?|$)/;
   await page.route(editorModule, (route) => route.abort("failed"));
   await page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first().click();
-  const reload = page.getByRole("button", { name: "Reload", exact: true });
+  // Activity shares the ticket view and can show the same editor failure.
+  const ticketView = page.locator('[data-workbench-view="pstdio.planner.view.ticket-editor"]');
+  const outsideActivity = page.locator(':not([aria-label="Resource activity"] *)');
+  const recovery = ticketView.getByRole("alert").and(outsideActivity);
+  const reload = recovery.getByRole("button", { name: "Reload", exact: true });
   await expect(reload).toBeVisible();
   await page.unroute(editorModule);
   await reload.click();
-  await expect(page.locator('[contenteditable="true"]').first()).toContainText("The saved ticket is still available.");
+  await expect(ticketView.locator('[contenteditable="true"]').and(outsideActivity)).toContainText(
+    "The saved ticket is still available.",
+  );
 });
 
 test("keeps ticket editor focus and selection across debounce and save", async ({ page, request }) => {
