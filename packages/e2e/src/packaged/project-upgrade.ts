@@ -275,6 +275,8 @@ const run = async (
       }
       await stopUpgradeProcess(runtime.child);
       runtime = undefined;
+      // The installed extension keeps its registry URL across restarts.
+      registry?.restoreLiveCatalog();
       const start = performance.now();
       runtime = await launch(candidate, "upgrade");
       await verifyFirstProjectEdit(runtime, ticket, start, input.evidence, limitMs, ticket.content);
