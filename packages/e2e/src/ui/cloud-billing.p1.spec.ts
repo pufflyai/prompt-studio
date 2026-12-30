@@ -131,7 +131,7 @@ test("the Cloud settings show what the person pays and let them cancel", async (
   await widget.getByRole("button", { name: "Cloud settings", exact: true }).click();
   const settings = page.getByRole("dialog").filter({ hasText: "Next payment on" });
   await expect(settings).toContainText("3 × €7.25");
-  await expect(settings).toContainText("2 of 3 used.");
+  await expect(settings).toContainText("2 of 3 used by you");
   await expect(settings.getByText("€21.75", { exact: true })).toHaveCount(2);
   const invoices = settings.getByRole("group", { name: "Payment method and invoices" });
   expect(await opensPage(page, invoices.getByRole("button", { name: "Open" }))).toBe(`${cloud.managerOrigin}/invoices`);
@@ -298,7 +298,7 @@ test("the Cloud settings change the seats, never below the people who use one", 
   await expect(change.getByText("Today", { exact: true })).toHaveCount(0);
   await save.click();
   await expect(change).toHaveCount(0);
-  await expect(row).toContainText("3 of 3 used.");
+  await expect(row).toContainText("3 of 3 used by you");
 
   // Seats that were paid for already are named, because they cost nothing.
   cloud.state.paidSeats = 5;
@@ -322,7 +322,7 @@ test("the Cloud settings change the seats, never below the people who use one", 
   );
   cloud.state.billing = pretendPlan({ state: "active", nextPayment: date }, 5, 3);
   await expect(change).toHaveCount(0);
-  await expect(row).toContainText("3 of 5 used.");
+  await expect(row).toContainText("3 of 5 used by you");
 
   // Without a next payment, the seats are paid until the end.
   await page.getByRole("button", { name: "Cancel", exact: true }).click();

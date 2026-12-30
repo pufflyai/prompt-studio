@@ -2,7 +2,7 @@ import { Button, HStack, Spinner, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { AlertMessage, ReadErrorRecovery } from "@pstdio/ui";
 import { useTranslation } from "react-i18next";
-import { GoogleIcon, MicrosoftIcon } from "@/shared/cloud/sign-in-provider-icons";
+import { GitHubIcon, GoogleIcon, MicrosoftIcon } from "@/shared/cloud/sign-in-provider-icons";
 import { useCloudSignIn } from "@/shared/cloud/use-cloud-sign-in";
 
 export const isSignedIn = (account?: AccountStatus) => Boolean(account?.login && !account.signInRequired);
@@ -36,7 +36,7 @@ export const CloudSignIn = ({ account, purpose }: { account: AccountStatus; purp
     microsoft: t("cloudWidget.microsoft", { defaultValue: "Sign in with Microsoft" }),
     github: t("cloudWidget.github", { defaultValue: "Sign in with GitHub" }),
   };
-  const icons = { google: GoogleIcon, microsoft: MicrosoftIcon, github: undefined };
+  const icons = { google: GoogleIcon, microsoft: MicrosoftIcon, github: GitHubIcon };
   const failed = attempt?.status === "failed" && !signIn.isPending;
   return (
     <Stack gap="sm">
@@ -55,7 +55,7 @@ export const CloudSignIn = ({ account, purpose }: { account: AccountStatus; purp
               disabled={signIn.isPending}
               onClick={() => signIn.mutate(provider)}
             >
-              {Icon && <Icon />}
+              <Icon />
               {labels[provider]}
             </Button>
           );

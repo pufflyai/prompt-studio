@@ -31,7 +31,7 @@ const Costs = ({ login, plan }: { login: DeviceLogin; plan: BillingStatus }) => 
           key={kind}
           label={t("plan.seats", { defaultValue: "Seats" })}
           description={t("plan.seatsUsed", {
-            defaultValue: "{{used}} of {{seats}} used. Someone in several of your teams uses one.",
+            defaultValue: "{{used}} of {{seats}} used by you and the people in your teams.",
             used: plan.usedSeats,
             seats: count,
           })}
