@@ -153,7 +153,8 @@ export const createBilling = (
     },
     async quoteSeats(accountId: string, seats: number): Promise<BillingSeatsQuote> {
       const found = await requireSeats(accountId, seats);
-      return { seats, dueNow: await provider.quoteSeats(found, seats), total: seats * found.price.amount };
+      const dueNow = await provider.quoteSeats(found, seats);
+      return { seats, dueNow, total: seats * found.price.amount, paidSeats: found.paidSeats };
     },
     async setSeats(accountId: string, seats: number): Promise<BillingSeatsResult> {
       const row = await stored(accountId);

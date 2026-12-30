@@ -31,8 +31,15 @@ export const billingStatusSchema = z.strictObject({
 export const billingLinkSchema = z.strictObject({ url: z.url({ protocol: /^https$/ }) });
 /** How many seats the person wants in total. */
 export const billingSeatsSchema = z.strictObject({ seats: z.int().positive().max(1000) });
-/** What a number of seats costs: `dueNow` for the rest of the paid time, and `total` for each next payment. */
-export const billingSeatsQuoteSchema = billingSeatsSchema.extend({ dueNow: amountSchema, total: amountSchema });
+/**
+ * What a number of seats costs: `dueNow` for the rest of the paid time, and `total` for each next payment. Up to
+ * `paidSeats` cost nothing now.
+ */
+export const billingSeatsQuoteSchema = billingSeatsSchema.extend({
+  dueNow: amountSchema,
+  total: amountSchema,
+  paidSeats: billingSeatsSchema.shape.seats,
+});
 /** With `url`, the payment needs the person. The new seats start when they paid on that page. */
 export const billingSeatsResultSchema = z.strictObject({
   status: billingStatusSchema,

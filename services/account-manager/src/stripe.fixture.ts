@@ -49,8 +49,8 @@ export const pretendStripe = () => {
     seatChanges: [] as { quantity: number; proration: string }[],
     /** The bank asks the person to confirm the next payment for more seats. */
     asksToConfirm: false,
-    /** The next change of seats is made, but its answer gets lost. */
-    losesAnswer: false,
+    /** The answer to a payment for more seats gets lost, before or after the seats changed. */
+    losesAnswer: undefined as "before" | "after" | undefined,
     /** Tax on top of the price, in the preview of a payment. */
     taxOnTop: 0,
     /** Runs before a change of seats is made. */
@@ -122,10 +122,11 @@ export const pretendStripe = () => {
       if (state.asksToConfirm && form.get("payment_behavior") === "error_if_incomplete")
         throw new Refused("The payment needs the person", 402);
       if (state.asksToConfirm) return { ...subscription(row), pending_update: {}, latest_invoice: latest };
+      if (state.losesAnswer === "before") throw new Refused("The answer got lost");
       const quantity = Number(form.get("items[0][quantity]"));
       row.quantity = quantity;
       state.seatChanges.push({ quantity, proration: form.get("proration_behavior")! });
-      if (state.losesAnswer) throw new Refused("The answer got lost");
+      if (state.losesAnswer === "after") throw new Refused("The answer got lost");
       return { ...subscription(row), pending_update: null, latest_invoice: latest };
     },
     // Half of the month is left. The next period is in the preview too.
