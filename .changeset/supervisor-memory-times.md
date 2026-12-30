@@ -1,5 +1,5 @@
 ---
-"agents": patch
+"agents": minor
 ---
 
-Show when each Supervisor memory was added and last edited.
+Group Supervisor memories by editable categories and show when each memory was added and last edited.

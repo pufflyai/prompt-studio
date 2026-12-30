@@ -1,30 +1,11 @@
-import { Box, Button, Center, HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import { LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import type { ReactNode } from "react";
-import type { MemoryCategory } from "../memory-categories";
 import type { Translate } from "./shared";
 
-const categoryIcons = {
-  general: resolveIconComponent("brain"),
-  project: resolveIconComponent("folder"),
-  preferences: resolveIconComponent("sliders-horizontal"),
-  workflow: resolveIconComponent("workflow"),
-  decisions: resolveIconComponent("circle-check"),
-};
 const Edit = resolveIconComponent("pencil");
 const Delete = resolveIconComponent("trash-2");
 const Add = resolveIconComponent("plus");
-export const memoryCategoryLabel = (t: Translate, category: MemoryCategory) => {
-  const labels = {
-    general: t("agents.memoryGeneral", "General"),
-    project: t("agents.memoryProject", "Project facts"),
-    preferences: t("agents.memoryPreferences", "Preferences"),
-    workflow: t("agents.memoryWorkflow", "Workflow"),
-    decisions: t("agents.memoryDecisions", "Decisions"),
-  };
-  return labels[category];
-};
-
 export function AddMemory({ t, disabled, onClick }: { t: Translate; disabled?: boolean; onClick(): void }) {
   return (
     <Button size="sm" disabled={disabled} onClick={onClick}>
@@ -51,7 +32,6 @@ export function MemoryList({ children }: { children: ReactNode }) {
 
 interface MemoryCardProps {
   content: string;
-  category?: MemoryCategory;
   createdAt?: string;
   editedAt?: string;
   dateTime: Intl.DateTimeFormat;
@@ -62,18 +42,11 @@ interface MemoryCardProps {
 }
 
 export function MemoryCard(props: MemoryCardProps) {
-  const { content, category = "general", createdAt, editedAt, dateTime, disabled, onEdit, onDelete, t } = props;
-  const CategoryIcon = categoryIcons[category];
+  const { content, createdAt, editedAt, dateTime, disabled, onEdit, onDelete, t } = props;
   const edit = t("agents.edit", "Edit");
   const remove = t("agents.deleteMemory", "Delete memory");
-  const label = memoryCategoryLabel(t, category);
   return (
     <HStack minH="tag-editor-row" align="center" gap="compact" px="xs" py="xs" _hover={{ bg: "bg.muted" }}>
-      <Tooltip content={label}>
-        <Center role="img" aria-label={label} color="fg.muted" boxSize="7" flexShrink="0">
-          {CategoryIcon && <Icon as={CategoryIcon} boxSize="icon-xs" />}
-        </Center>
-      </Tooltip>
       <Box minW="0" flex="1" overflowWrap="anywhere">
         <LazyRichMessage key={content} defaultState={content} fullWidth />
         {(createdAt || editedAt) && (

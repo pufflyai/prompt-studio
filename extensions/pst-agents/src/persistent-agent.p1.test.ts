@@ -7,6 +7,7 @@ import { memoryApply } from "./commands";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
+import { groupMemories } from "./memory-categories";
 import { agentRef, configureAgent, createAgent } from "./profiles";
 import { readRun, wakeAgent } from "./runs";
 import { memoryKey, saveRecords, stageMarkdown } from "./storage";
@@ -126,6 +127,90 @@ describe("approved project knowledge", () => {
       where: { field: "agentId", op: "eq", value: agent.id },
     });
     expect(revisions.records).toHaveLength(1);
+  });
+
+  test("groups follow category order and keep older memories in General without changing session order", async () => {
+    const { ctx, agent } = await fixture();
+    const saved = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
+      { kind: "add", entryId: "one", content: "First", category: "workflow", provenance },
+      { kind: "add", entryId: "two", content: "Second", provenance },
+      { kind: "add", entryId: "three", content: "Third", category: "workflow", provenance },
+    ]);
+    const groups = groupMemories(saved.categories, saved.entries);
+    expect(groups.map((group) => [group.category.name, group.entries.map((entry) => entry.content)])).toEqual([
+      ["General", ["Second"]],
+      ["Workflow", ["First", "Third"]],
+    ]);
+    expect(saved.markdown).toBe("First\n\nSecond\n\nThird");
+  });
+
+  test("agents can create, reorder and rename categories without rewriting memories", async () => {
+    const { ctx, agent } = await fixture();
+    const initial = await readMemory(ctx.storage, agent.id);
+    expect(initial.categories.map((c) => c.id)).toEqual(["general", "project", "preferences", "workflow", "decisions"]);
+    const category = { id: "release", name: "Releases", icon: "rocket", color: "purple" } as const;
+    const created = await memoryApply.run(ctx, {
+      agentId: agent.id,
+      expectedRevision: initial.revision,
+      operations: [
+        { kind: "set-categories", categories: [...initial.categories, category] },
+        { kind: "add", entryId: "ship", category: "release", content: "Ship on Tuesdays", provenance },
+      ],
+    });
+    const renamed = await memoryApply.run(ctx, {
+      agentId: agent.id,
+      expectedRevision: created.revision,
+      operations: [
+        {
+          kind: "set-categories",
+          categories: [{ ...category, name: "Delivery", color: "blue" }, ...initial.categories],
+        },
+      ],
+    });
+    expect(renamed.categories[0]).toEqual({ ...category, name: "Delivery", color: "blue" });
+    expect(renamed.entries).toEqual(created.entries);
+    expect(renamed.markdown).toBe("Ship on Tuesdays");
+    expect(await readMemory(ctx.storage, agent.id)).toEqual(renamed);
+    await expect(
+      applyMemory(ctx.storage, agent.id, created.revision, [
+        { kind: "set-categories", categories: initial.categories },
+      ]),
+    ).rejects.toThrow("revision");
+    const restored = await rollbackMemory(ctx.storage, agent.id, renamed.revision, created.revision);
+    expect(restored.categories).toEqual(created.categories);
+    expect(restored.entries).toEqual(created.entries);
+  });
+
+  test("a category update cannot orphan memories or introduce ambiguous names", async () => {
+    const { ctx, agent } = await fixture();
+    const saved = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
+      { kind: "add", entryId: "ship", category: "project", content: "Ship on Tuesdays", provenance },
+    ]);
+    const general = saved.categories[0]!;
+    const project = saved.categories[1]!;
+    for (const categories of [
+      [general],
+      [project],
+      [general, project, project],
+      [general, project, { ...project, id: "other", name: " general " }],
+      [general, project, { ...project, id: "other", name: " " }],
+    ]) {
+      await expect(
+        applyMemory(ctx.storage, agent.id, saved.revision, [{ kind: "set-categories", categories }]),
+      ).rejects.toThrow();
+    }
+    await expect(
+      applyMemory(ctx.storage, agent.id, saved.revision, [
+        { kind: "categorize", entryId: "ship", category: "missing" },
+      ]),
+    ).rejects.toThrow();
+    expect(await readMemory(ctx.storage, agent.id)).toEqual(saved);
+    const moved = await applyMemory(ctx.storage, agent.id, saved.revision, [
+      { kind: "set-categories", categories: [general] },
+      { kind: "categorize", entryId: "ship", category: "general" },
+    ]);
+    expect(moved.entries[0]).toMatchObject({ category: "general", editedAt: moved.createdAt });
+    expect(moved.categories).toEqual([general]);
   });
 
   test("each memory keeps its own creation and last edit times across saves and rollback", async () => {

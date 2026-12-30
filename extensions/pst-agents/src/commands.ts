@@ -138,7 +138,10 @@ const memoryRead = defineCommand({
 export const memoryApply = defineCommand({
   id: "memory.apply",
   title: l10n("agents.memoryApply", "Save project memory"),
-  description: l10n("agents.memoryApplyDescription", "Apply an entire batch to the current local MEMORY.md revision."),
+  description: l10n(
+    "agents.memoryApplyDescription",
+    "Apply memory edits. To create, rename or reorder categories, send set-categories with the full ordered categories from memory read, retaining existing IDs.",
+  ),
   cli: true,
   params: {
     agentId,
