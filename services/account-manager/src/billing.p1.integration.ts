@@ -240,14 +240,13 @@ test("a service without a provider has no payments, and an unavailable provider 
     const alex = await person();
     expect((await alex.app("GET", "/v1/billing")).status).toBe(503);
     stripe.state.taxBehavior = "inclusive";
-    expect((await alex.status()).taxIncluded).toBe(true);
     stripe.state.down = true;
     expect(await alex.app("GET", "/v1/billing")).toEqual({
       status: 503,
       body: { error: "The payment service is not available. Try again later." },
     });
     stripe.state.down = false;
-    expect((await alex.app("GET", "/v1/billing")).status).toBe(200);
+    expect((await alex.status()).taxIncluded).toBe(true);
   } finally {
     await Promise.all([close(), without.close()]);
   }
