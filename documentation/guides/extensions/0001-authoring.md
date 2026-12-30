@@ -4,26 +4,26 @@ Build a Bookmarks tool with a native table, saved filters, and matching `pst` co
 
 The finished tool saves links, marks them read, filters unread links, and deletes links. People use it from a table in the workbench. Agents use the same commands through `pst`. Each project keeps its own bookmarks.
 
-Every code block on this page is a complete file from the [maintained Bookmarks example](../../../infra/local/extensions/bookmarks/extension.ts). Prompt Studio's checks compare these blocks with that example, and its source uses the SDK version below.
+Each code block with a file name is a complete file from the [maintained Bookmarks example](../../../infra/local/extensions/bookmarks/extension.ts). Prompt Studio's checks compare these blocks with that example, and its source uses the SDK version below.
 
 ## Versions this guide uses
 
 | Part | Version | How to check |
 | --- | --- | --- |
-| Prompt Studio (`pst`) | 0.53.0 | `pst --version` |
-| Extension API | 0.6.7 | `pst extensions check <folder>` prints `This pst: extension API 0.6.7` |
-| `@pstdio/sdk` | 0.53.0 | The `package.json` below pins it |
+| Prompt Studio (`pst`) | 0.54.0 or a nightly build with extension API 0.7.0 | `pst --version` |
+| Extension API | 0.7.0 | `pst extensions check <folder>` prints `This pst: extension API 0.7.0` |
+| `@pstdio/sdk` | 0.54.0 preview | The `package.json` below pins it |
 
 The extension API is the contract between your extension and Prompt Studio. It has its own version, separate from the app and the SDK package. See [App, SDK, and extension API versions](../../references/extensions/0014-api-versioning.md#app-sdk-and-extension-api-versions).
 
-These steps are tested with exactly these versions. If `pst --version` prints another version, find its extension API in [Versions in current releases](../../references/extensions/0014-api-versioning.md#versions-in-current-releases). Then use the SDK with the same number as your `pst`, and declare the matching API version in `package.json`.
+The page and composed view in this example need extension API 0.7.0. If your installation has API 0.6.7, use a [nightly build](../getting-started/0001-install.md#choose-an-update-channel) with API 0.7.0.
 
 ## Before you start
 
 You need:
 
 - **Bun 1.4.4 or newer.** The steps use it to install packages, check types, and run tests. If you only have the desktop app, write `BUN_BE_BUN=1 pst` instead of `bun`. For example, `bun install` becomes `BUN_BE_BUN=1 pst install`.
-- **The `pst` command.** The desktop app includes it. Without the app, run `bun add --global pstdio@0.53.0`. That package starts `pst` through Node.js, so Node.js must also be on your `PATH`. See [Install Prompt Studio](../getting-started/0001-install.md).
+- **The `pst` command.** The desktop app includes it. For the standalone nightly CLI, run `bun add --global pstdio@nightly`. That package starts `pst` through Node.js, so Node.js must also be on your `PATH`. See [Install Prompt Studio](../getting-started/0001-install.md).
 
 Check them:
 
@@ -81,16 +81,18 @@ Create `package.json`:
   "type": "module",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.7 || ^0.7.0"
+    "pstdio": "^0.7.0"
   },
   "scripts": {
     "lint": "bun check"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.53.0"
+    "@pstdio/sdk": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
+    "react": "19.2.4"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
+    "@types/react": "^19.0.0",
     "typescript": "6.0.2"
   },
   "icon": "Bookmark"
@@ -100,10 +102,11 @@ Create `package.json`:
 - `publisher` and `name` form the extension ID, here `acme.bookmarks`. You can use your own publisher name; then also change `extensionId` in `src/bookmarks.ts` in step 3. Each part starts with a lowercase letter and contains only lowercase letters, numbers, and dashes.
 - `main` is the entry file.
 - `icon` names the icon shown in Extensions.
-- `engines.pstdio` lists the extension API versions this extension works with. `^0.6.7` accepts 0.6.7 and later 0.6 releases. `^0.7.0` accepts the next breaking API release, which this example is also checked against. Claim a version only after you run the extension on it.
-- `@pstdio/sdk` is pinned to the SDK release that matches your Prompt Studio version.
+- `engines.pstdio` requires extension API 0.7.0 or a compatible later 0.7 release.
+- `@pstdio/sdk` is pinned to a preview that supports API 0.7.0.
+- `react` supports the JSX that describes the composed view.
 
-Create `tsconfig.json`, so the type checker knows the files and Bun's types:
+Create `tsconfig.json` to enable JSX and tell the type checker which files and Bun types to include.
 
 ```json file=tsconfig.json
 {
@@ -112,12 +115,13 @@ Create `tsconfig.json`, so the type checker knows the files and Bun's types:
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["bun"]
   },
-  "include": ["*.ts", "src/**/*.ts"]
+  "include": ["*.ts", "src/**/*.ts", "src/**/*.tsx"]
 }
 ```
 
@@ -128,7 +132,7 @@ bun install
 bun -e 'console.log((await import("@pstdio/sdk/extensions")).EXTENSION_API_VERSION)'
 ```
 
-The second command prints `0.6.7`. If it prints another version, the SDK does not match the Prompt Studio in the table above.
+The second command prints `0.7.0`.
 
 ## 3. Store bookmarks
 
@@ -272,60 +276,53 @@ export const deleteBookmarks = defineCommand({
 
 ## 5. Add the table
 
-Create `src/view.ts`. It shows the bookmarks in a native table and adds a sidebar entry:
+Create `src/view.tsx` to compose the Bookmarks table and its actions, give the view a page, and add a sidebar entry.
 
-```ts file=src/view.ts
+```tsx file=src/view.tsx
 import { defineNavigationItem, definePage, defineView, workbenchModes } from "@pstdio/sdk/extensions";
+import { Action, Table } from "@pstdio/sdk/extensions/components";
 import { bookmarksChanged, readBookmarks, setRead } from "./bookmarks";
-import { addBookmark, bookmarkParams, deleteBookmarks, toggleRead } from "./commands";
+import { addBookmark, deleteBookmarks, toggleRead } from "./commands";
 
 export const bookmarkTable = defineView({
   id: "bookmark-table",
   title: "Bookmarks",
   body: {
-    kind: "dataTable",
-    refreshEvents: [bookmarksChanged],
-    columns: [
-      { id: "title", label: "Title" },
-      { id: "url", label: "URL" },
-      { id: "read", label: "Read", type: "boolean" },
-    ],
-    defaultViews: [
-      { id: "all", title: "All" },
-      {
-        id: "unread",
-        title: "Unread",
-        filter: { conjunction: "and", rules: [{ attributeId: "read", condition: "is", value: false }] },
-      },
-    ],
-    defaultActiveViewId: "all",
-    toolbarActions: [
-      {
-        id: "add",
-        label: "Add bookmark",
-        icon: "plus",
-        presentation: "primary",
-        command: addBookmark.ref,
-        input: bookmarkParams,
-        submitLabel: "Save",
-      },
-    ],
-    rowActions: [{ id: "toggle-read", label: "Toggle read", icon: "check", command: toggleRead.ref }],
-    selectionMode: "multiple",
-    selectionActions: [
-      { id: "delete", label: "Delete", icon: "trash-2", destructive: true, command: deleteBookmarks.ref },
-    ],
-    // Activating a row passes the whole row, not a rowId.
-    async onRowActivate(ctx, { row }) {
-      await setRead(ctx.storage, row.id, true);
-      await ctx.events.emit(bookmarksChanged, { ids: [row.id] });
-    },
-    async query(ctx) {
-      const bookmarks = await readBookmarks(ctx.storage);
-      return {
-        rows: bookmarks.map(({ id, title, url, read }) => ({ id, values: { title, url, read } })),
-      };
-    },
+    kind: "composed",
+    render: () => (
+      <>
+        <Table
+          refreshEvents={[bookmarksChanged]}
+          columns={[
+            { id: "title", label: "Title" },
+            { id: "url", label: "URL" },
+            { id: "read", label: "Read", type: "boolean" },
+          ]}
+          defaultViews={[
+            { id: "all", title: "All" },
+            {
+              id: "unread",
+              title: "Unread",
+              filter: { conjunction: "and", rules: [{ attributeId: "read", condition: "is", value: false }] },
+            },
+          ]}
+          defaultActiveViewId="all"
+          onRowActivate={async (ctx, { row }) => {
+            await setRead(ctx.storage, row.id, true);
+            await ctx.events.emit(bookmarksChanged, { ids: [row.id] });
+          }}
+          query={async (ctx) => {
+            const bookmarks = await readBookmarks(ctx.storage);
+            return {
+              rows: bookmarks.map(({ id, title, url, read }) => ({ id, values: { title, url, read } })),
+            };
+          }}
+        />
+        <Action subject="view" variant="primary" icon="plus" command={addBookmark.ref} />
+        <Action subject="row" icon="check" command={toggleRead.ref} />
+        <Action subject="rows" icon="trash-2" label="Delete" destructive command={deleteBookmarks.ref} />
+      </>
+    ),
   },
 });
 
@@ -335,8 +332,7 @@ export const bookmarksPage = definePage({
   path: "bookmarks",
   icon: "bookmark",
   mode: workbenchModes.project,
-  main: { kind: "view", view: bookmarkTable.ref, cardinality: "one" },
-  slots: [],
+  view: bookmarkTable.ref,
 });
 
 export const bookmarksNavigation = defineNavigationItem({
@@ -351,15 +347,16 @@ export const bookmarksNavigation = defineNavigationItem({
 - `query` reads the bookmarks and returns one row for each. The table applies filters and sorting to the rows you return.
 - `refreshEvents` runs `query` again after `bookmarksChanged`. A change made through `pst` appears in an open table without a reload.
 - `defaultViews` creates the **All** and **Unread** tabs. **Unread** filters on the `read` column, which `type: "boolean"` marks as true or false. The tabs are saved with the project the first time the table opens, and people can change them later.
-- The toolbar action runs the `add` command. Its `input` opens a form with the same fields as `pst acme.bookmarks add`.
-- The page gives the table its own address in the project. The navigation item adds **Bookmarks** to the project sidebar.
+- The action with `subject="view"` runs the `add` command. The workbench builds the form from the same command parameters as `pst acme.bookmarks add`.
+- The page gives the view its own address in the project. It references one view with `view: bookmarkTable.ref`. The navigation item adds **Bookmarks** to the project sidebar.
+- To add page sections or side panels, put `Tabs` or `Panel` inside the composed view. The **All** and **Unread** tabs are saved table filters. See [Compose a view](0013-compose-a-view.md) for examples.
 
 Each kind of table action passes different inputs:
 
 | Table action | What it receives |
 | --- | --- |
-| `rowActions` | `rowId`: the ID of the row whose menu was used |
-| `selectionActions` | `rowIds`: the IDs of all selected rows |
+| `Action` with `subject="row"` | `rowId`: the ID of the row whose menu was used |
+| `Action` with `subject="rows"` | `rowIds`: the IDs of all selected rows |
 | `onRowActivate` | `row`: the whole row, with `row.id` and `row.values` |
 
 Row and selection actions run a command, so name its parameters `rowId` and `rowIds` to receive these values. `onRowActivate` is a callback in the view, not a command, so it reads `row.id`.
@@ -517,10 +514,10 @@ When you update Prompt Studio, run the check again. If it reports `extension_man
 - Let an agent build the next tool. Prompt Studio Skills, installed in every new project, includes a skill for writing extensions. Run `pst agents setup <agent-id>` in your project, then describe the tool you want.
 - Add inspectors, editors, and custom modes with the [Workbench cookbook](0002-workbench-cookbook.md).
 - React to commands and events with the [Automation cookbook](0003-automation.md).
-- Add buttons and side panels to a view with [Compose a view](0013-compose-a-view.md). It needs extension API 0.7.0.
+- Add buttons and side panels to a view with [Compose a view](0013-compose-a-view.md).
 - Build a custom page with a webview. See [Webviews and storage](../../references/extensions/0005-webview-and-storage-api.md).
 - Show a conversation with an agent in your tool. See [Native chat views](../../references/extensions/0028-native-chat.md).
 - Give items short numbers such as PS-12. See [Resource numbers](../../references/sdk/0002-resources.md#resource-numbers).
 - Look up every contribution in the [extension API reference](../../references/extensions/0001-api.md) and the [manifest rules](../../references/extensions/0002-manifest-and-installation.md).
 
-*Updated at: 2026-12-27*
+*Updated at: 2026-12-30*
