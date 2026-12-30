@@ -465,8 +465,10 @@ if (process.env.POCKETCODER_SRC) {
         const exchange = await fetch(baseUrl + url.pathname + url.search, { headers, redirect: "manual" });
         expect(exchange.status).toBe(303);
         const cookie = exchange.headers.get("set-cookie")!.split(";")[0]!;
+        const read = () => fetch(`${baseUrl}/`, { headers: { ...headers, cookie } });
         return async () => {
-          const page = await fetch(`${baseUrl}/`, { headers: { ...headers, cookie } });
+          // Access that ends while the page loads closes the connection. The next read gets the refusal.
+          const page = await read().catch(read);
           await page.body?.cancel();
           return page.status;
         };

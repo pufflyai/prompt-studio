@@ -22,7 +22,7 @@ These topics have their own pages:
 | `hooks`                                           | Event observers that run after a product event is emitted.                                        |
 | `schedules`                                       | Cron-driven command invocation.                                                                   |
 | `views`                                           | Composed views from built-in components, and webviews.                                  |
-| `pages`                                           | Routed screens with resource constraints, Main presentation, and extra panel slots.                                 |
+| `pages`                                           | Routed screens that show one view, with optional resource constraints.                                              |
 | `placements`                                      | Mode-wide static views or resource bindings.                                                        |
 | `navigationItems`, `navigationTrees`              | Explicit actions and Sidenav trees owned by a mode or page.                                        |
 | `resourceKinds`                                   | Domain resource identity, labels, icons, hierarchy and [actions](0036-composed-views.md#actions-on-a-resource).                                     |

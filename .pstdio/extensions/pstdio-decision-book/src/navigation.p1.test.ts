@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { bookFixture } from "./model.fixture";
-import { bookSectionTarget, ruleSelectionTarget, ruleTarget } from "./targets";
+import { ruleSelectionTarget, ruleTarget } from "./targets";
 
 test("rule navigation retains book and chapter breadcrumbs for each selected rule", () => {
   const chapter = { id: 16, title: "Planner", group: "Extensions" as const };
@@ -25,19 +25,15 @@ test("selecting another rule replaces the current viewer instead of mounting ano
   expect(ruleSelectionTarget(book.rules[1], book.chapters[0], "project").kind).toBe("page");
 });
 
-test("the book moves as one page with five sections and shared actions", async () => {
-  const { page, sections } = await import("./navigation");
+test("the book has five tabs that share one set of actions", async () => {
   const { default: extension } = await import("../extension");
-  expect(page.main).toMatchObject({ kind: "view", presentation: "page", view: sections.ref });
-  expect(page.slots).toEqual([]);
-  const book = extension.views.find((entry) => entry.id === sections.id);
-  expect(book?.body).toMatchObject({
-    kind: "tabs",
-    default: "decisions",
-    tabs: ["decisions", "ideas", "conflicts", "pending", "glossary"].map((id) => ({ id, view: { kind: "view", id } })),
-  });
-  const actions = book?.content?.find((item) => item.kind === "live");
-  if (!actions?.query) throw new Error("Missing actions");
+  const { page } = await import("./navigation");
+  const view = extension.views?.find(({ id }) => id === page.main.view.id);
+  if (view?.body.kind !== "tabs") throw new Error("Missing tabs");
+  expect(view.body.tabs.map((tab) => tab.id)).toEqual(["decisions", "ideas", "conflicts", "pending", "glossary"]);
+  expect(view.body.default).toBeUndefined();
+  const live = view.content?.filter((child) => child.kind === "live") ?? [];
+  expect(live).toHaveLength(1);
   const ctx = {
     settings: { get: async () => "book-workspace" },
     workspaces: {
@@ -50,16 +46,9 @@ test("the book moves as one page with five sections and shared actions", async (
       }),
     },
   };
-  const items = await actions.query(ctx as never, {} as never);
-  expect(JSON.stringify(items)).toContain("--workspace-id book-workspace");
-});
-
-test("glossary links and staged changes open the corresponding book section", () => {
-  expect(bookSectionTarget("glossary", "panel")).toMatchObject({
-    kind: "page",
-    page: { id: "book" },
-    tab: "glossary",
-    params: { term: "panel" },
-  });
-  expect(bookSectionTarget("pending")).toMatchObject({ kind: "page", page: { id: "book" }, tab: "pending" });
+  const { content } = (await live[0].query?.(ctx as never, { renderer: {} } as never)) ?? {};
+  const rows = content?.flatMap((group) => group.rows) ?? [];
+  expect(rows.map((row) => row.id)).toEqual(["revisit", "suggest"]);
+  expect(rows[0].action).toMatchObject({ kind: "dialog", page: { id: "revisit" } });
+  expect(JSON.stringify(rows[1])).toContain("--workspace-id book-workspace");
 });

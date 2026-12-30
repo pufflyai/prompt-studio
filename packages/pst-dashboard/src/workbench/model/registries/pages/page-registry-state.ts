@@ -1,5 +1,5 @@
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { createWorkbenchStore } from "../../shared/store/workbench-store";
+import type { PlacementIdentity } from "../layout/placement-identity";
 import {
   composeOwnedPlacements,
   type OwnedPlacementReconciliation,
@@ -8,8 +8,8 @@ import {
 } from "../layout/placement-reconciliation";
 import type {
   CreateWorkbenchPageRegistryInput,
+  WorkbenchPageContentState,
   WorkbenchPageRegistryStoreState,
-  WorkbenchPageRuntimeState,
 } from "./page-registry-types";
 
 const emptyReconciliation = <Value>(): OwnedPlacementReconciliation<Value> => ({
@@ -21,7 +21,7 @@ const emptyReconciliation = <Value>(): OwnedPlacementReconciliation<Value> => ({
 });
 
 export interface PageRegistryCommitInput<Value> {
-  pageStates: Readonly<Record<string, WorkbenchPageRuntimeState>>;
+  pageStates: Readonly<Record<string, WorkbenchPageContentState>>;
   projectId?: string;
   location?: WorkbenchPageRegistryStoreState<Value>["location"];
   activePageId?: string;

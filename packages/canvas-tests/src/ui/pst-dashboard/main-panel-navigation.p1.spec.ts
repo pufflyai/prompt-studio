@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("the navigation header moves Main and preserves its live content", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#HeaderlessWebview",
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#FixedPageWebview",
   );
   // Desktop keeps a previously visited project mounted before the active one.
   await preview

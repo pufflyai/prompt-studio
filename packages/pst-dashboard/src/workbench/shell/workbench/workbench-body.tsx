@@ -1,4 +1,4 @@
-import { Box, Flex, Grid } from "@chakra-ui/react";
+import { Box, Grid } from "@chakra-ui/react";
 import { ResizableSplitLayout } from "@pstdio/ui";
 import { useContext } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
@@ -10,7 +10,6 @@ import { WorkbenchPanelMenuLayout } from "../panel-menu/panel-menu";
 import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";
 import { usePanelDragSurface } from "../region/panel-position-controls";
 import { WorkbenchRegion } from "../region/region";
-import { WorkbenchMainTabTray } from "../region/region-tabs";
 import { WorkbenchTabDropTarget } from "../region/tab-drag-context";
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchModeRegionSettings } from "../shared/use-workbench-mode-region-settings";
@@ -111,7 +110,7 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
           fullscreenControlsInTitleBar={fullscreenControlsInTitleBar}
         />
         <WorkbenchTabDropTarget region="main" />
-        <Flex
+        <Box
           ref={drag.ref}
           data-panel-draggable={drag["data-panel-draggable"]}
           data-panel-dragging={drag["data-panel-dragging"]}
@@ -120,17 +119,13 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
           onMouseDown={drag.onMouseDown}
           onTouchStart={drag.onTouchStart}
           gridRow="2"
-          direction="column"
           h="full"
           minH="0"
           minW="0"
           overflow="hidden"
         >
-          {!fullscreen ? <WorkbenchMainTabTray workbench={workbench} /> : null}
-          <Box flex="1" minH="0" minW="0" overflow="hidden">
-            {mainPanelWithMenus}
-          </Box>
-        </Flex>
+          {mainPanelWithMenus}
+        </Box>
       </Grid>
     </WorkbenchMenuHeaderProvider>
   );

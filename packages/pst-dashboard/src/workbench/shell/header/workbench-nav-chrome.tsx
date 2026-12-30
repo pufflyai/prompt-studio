@@ -5,12 +5,11 @@ import { createPortal } from "react-dom";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { workbenchTopHeaderLeadingMenuPath, workbenchTopHeaderTrailingMenuPath } from "../../model";
-import { isSingleViewPage } from "../../model/registries/pages/page-main";
 import { WorkbenchBreadcrumbView } from "../breadcrumb/breadcrumb-view";
 import { useFloatingMenu } from "../panel-menu/floating-menu-context";
-import { useModeChrome } from "../region/mode-chrome";
 import { PanelDragHeader, usePanelPositionActions } from "../region/panel-position-controls";
 import { WorkbenchRegion } from "../region/region";
+import { useModeChrome } from "../region/use-mode-chrome";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
@@ -21,6 +20,7 @@ import { WorkbenchContentHeader } from "./content-header";
 import { ControlSlot, useControlSlot } from "./control-slot";
 import { WorkbenchHeaderActions } from "./header-actions";
 import { PageLocation } from "./page-location";
+import { useShowsPageLocation } from "./use-page-location";
 import { useSingleHeader } from "./use-single-header";
 import { WorkbenchPresence } from "./workbench-presence";
 
@@ -100,15 +100,15 @@ const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; 
 
 const MainPageControls = (props: {
   workbench: WorkbenchCore;
-  tabbed: boolean;
+  hasPage: boolean;
   fillsHeader: boolean;
   grow: boolean;
 }) => {
-  const { workbench, tabbed, fillsHeader, grow } = props;
-  if (tabbed && fillsHeader) return null;
+  const { workbench, hasPage, fillsHeader, grow } = props;
+  if (!hasPage && fillsHeader) return null;
   return (
     <Box flex={grow ? "1" : undefined} minW="0" h="full">
-      {!tabbed ? <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage /> : null}
+      {hasPage ? <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage /> : null}
     </Box>
   );
 };
@@ -126,7 +126,7 @@ const HeaderLocation = (props: HeaderLocationProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasNav, hasMainHeader, fullscreen, history } = props;
   const chrome = useModeChrome(workbench, "nav");
-  const ownLocation = chrome === undefined && !fullscreen;
+  const ownLocation = useShowsPageLocation(workbench);
   const showNav = hasNav && !fullscreen;
   const leading = (
     <Box display={ownLocation ? "contents" : "none"}>
@@ -220,9 +220,8 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
     panelControls = true,
     fullscreenControlsInTitleBar = false,
   } = props;
-  const tabbed = useWorkbenchStore(
-    workbench.pages.store,
-    (state) => !isSingleViewPage(state.pages[state.activePageId ?? ""]),
+  const hasPage = useWorkbenchStore(workbench.pages.store, (state) =>
+    Boolean(state.pages[state.activePageId ?? ""]?.view),
   );
   const menus = useFloatingMenu();
   const border = useWorkbenchStore(workbench.layout.store, () => workbench.layout.getRegionHeaderBorderBottom("nav"));
@@ -245,7 +244,7 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
     <WorkbenchChrome>
       <MainPageControls
         workbench={workbench}
-        tabbed={tabbed}
+        hasPage={hasPage}
         fillsHeader={Boolean(chrome && hasNav && !fullscreen)}
         grow={!singleHeader}
       />

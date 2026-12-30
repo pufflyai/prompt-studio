@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { lockAccount, projectKey } from "./accounts";
 import type { connectRelay } from "./database";
+import { findProjectHome } from "./project-homes";
 
 type RelayDb = ReturnType<typeof connectRelay>["db"];
 
@@ -25,7 +26,8 @@ export const clearRelayProject = async (
   db: RelayDb,
   input: { accountId: string; projectId: string; execute: boolean; statementTimeoutMs?: number },
 ) => {
-  const key = projectKey(input.accountId, input.projectId);
+  const place = projectKey(input.accountId, input.projectId);
+  const key = (await findProjectHome(db, place)) ?? place;
   return db.transaction(
     async (tx) => {
       await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${Math.round(input.statementTimeoutMs ?? 300_000)}`));

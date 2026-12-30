@@ -103,16 +103,14 @@ for (const region of ["main", "side"] as const) {
           parentId: "home",
           modeId: "project",
           resource: { kinds },
-          main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "chat" } },
-          slots: [],
+          view: { kind: "view", id: "chat" },
         });
         w.pages.registerPage({
           id: "compose",
           ref: viewerPage("compose"),
           path: "compose",
           modeId: "project",
-          main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "chat" } },
-          slots: [],
+          view: { kind: "view", id: "chat" },
         });
         await w.navigation.openPage({ page: viewerPage("compose") });
         if (region === "side")

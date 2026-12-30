@@ -111,8 +111,9 @@ export type ViewChild =
       /**
        * A floating action lies over the top right corner of the body, or the bottom one when declared after it.
        * A page action joins the page's buttons when the view has a toolbar of its own.
+       * A menu action has no button where the view's page or tab has a menu.
        */
-      placement?: "header" | "floating" | "page";
+      placement?: "header" | "floating" | "page" | "menu";
       layout: import("../view-presentation").ViewNode[];
       when?: { metadata: Record<string, string | number | boolean | null> };
       disabledWhen?: { metadata: Record<string, string | number | boolean | null> };

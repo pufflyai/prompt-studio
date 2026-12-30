@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { activityAnswers } from "./activity-answers";
-import { activitySessions } from "./activity-sessions";
+import { activityMessage, activitySessions } from "./activity-sessions";
 import { activityList, activitySubmit } from "./agent-ui";
 import { runIndex } from "./indexes";
 import { plannerActivity, routineFixture } from "./routine.test-fixture";
+import { hash } from "./storage";
 import { previousPlanOpening } from "./supervisor-defaults";
 import { mergeActivity } from "./ui/model";
 
@@ -79,6 +80,83 @@ test("Activity includes Sessions follow-ups and their own answers between Superv
   expect(turns.every((turn) => turn.threadId === root.id)).toBe(true);
   // Every source reports when the thread started, so a reply on its own page keeps the thread in place.
   expect(new Set(turns.map((turn) => turn.threadCreatedAt))).toEqual(new Set([root.createdAt]));
+});
+
+test("a shortened message can be read in full from Activity, whether Supervisor or Sessions sent the prompt", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const agentId = agent.id;
+  const long = (text: string) => text.repeat(1000).trim();
+  const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Report" });
+  const receipt = receipts.get(root.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["plan", "report"];
+  const session = { ...(await ctx.sessions.get(receipt.sessionId))!, id: receipt.sessionId, createdAt: root.createdAt };
+  let anchor: string | undefined;
+  ctx.sessions.query = async (input) => {
+    anchor = input?.anchor?.id;
+    return { items: [session], nextCursor: null };
+  };
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [
+      user(receipt.requestId, "Report"),
+      answer("plan", long("Opening ")),
+      answer("report", long("Result ")),
+      user("direct", "Why?"),
+      answer("reason", long("Because ")),
+    ],
+  });
+
+  const [run] = (await activityList.run(ctx, { agentId })).items;
+  expect(run.answer?.truncated).toBe(true);
+  const [linked] = (await activitySessions.run(ctx, { agentId })).items[0].turns;
+  expect(linked.answer?.truncated).toBe(true);
+
+  const read = (id: string, part: string) => activityMessage.run(ctx, { agentId, id, part });
+  const directPosts = ctx.storage.records.id(
+    `activity-posts:${await hash(JSON.stringify([agentId, session.id, "direct"]))}`,
+  );
+  expect((await read(run.id, "answer")).text).toBe(long("Result "));
+  expect((await read(run.id, "opening")).text).toBe(long("Opening "));
+  // One message needs no posts, so a post that cannot be read does not block it.
+  const readRecord = ctx.storage.records.read;
+  ctx.storage.records.read = async (id) => {
+    if (id === directPosts) throw new Error("Unreadable posts");
+    return readRecord(id);
+  };
+  expect((await read(linked.id, "answer")).text).toBe(long("Because "));
+  ctx.storage.records.read = readRecord;
+  expect(anchor).toBe(agentId);
+
+  // A run can end on a tool call, or write nothing, without a reply.
+  const [prompt, opening] = (await ctx.sessions.getConversation(session.id)).messages;
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [prompt, opening, { id: "report", role: "assistant", parts: [{ type: "tool", tool: "read" }] }],
+  });
+  expect(await read(run.id, "answer")).toEqual({ text: null });
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [prompt, { ...opening, parts: [] }, { id: "report", role: "assistant", parts: [] }],
+  });
+  expect(await read(run.id, "answer")).toEqual({ text: null });
+  // Recovered history can rename messages, so a reply that cannot be matched is not a missing one.
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [{ ...user("other", "Report"), harnessRequestId: undefined }, answer("renamed", "Result")],
+  });
+  await expect(read(run.id, "answer")).rejects.toThrow("The full message is unavailable.");
+  ctx.sessions.getConversation = async () => {
+    throw new Error("Offline");
+  };
+  await expect(read(run.id, "answer")).rejects.toThrow("The full message is unavailable.");
+
+  await expect(read(run.id, "prompt")).rejects.toThrow();
+  await expect(read("0".repeat(64), "answer")).rejects.toThrow("The full message is unavailable.");
+  await expect(read(JSON.stringify(["another-session", "direct"]), "answer")).rejects.toThrow(
+    "The full message is unavailable.",
+  );
 });
 
 test("Activity shows channel messages without Slack instructions and keeps unanswered messages visible", async () => {

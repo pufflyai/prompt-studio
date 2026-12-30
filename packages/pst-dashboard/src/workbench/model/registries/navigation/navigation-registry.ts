@@ -2,7 +2,7 @@ import type {
   NavigationTargetDialog,
   NavigationTargetStatus,
   NavigationTargetViewer,
-  PlacementIdentity,
+  PlacementRef,
   NavigationTargetPage as SdkNavigationTargetPage,
   NavigationTargetPanel as SdkNavigationTargetPanel,
 } from "@pstdio/sdk/extensions";
@@ -16,6 +16,7 @@ import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
 import { runWorkbenchEffect } from "../../shared/workbench-effect";
 import type { WorkbenchPanelRegion } from "../layout/layout-types";
+import type { PlacementIdentity } from "../layout/placement-identity";
 
 /** Core-only panel ref for host-owned shell placements. Extensions cannot address them. */
 export interface ShellPlacementRef {
@@ -33,7 +34,7 @@ export interface NavigationTargetShellPanel {
 }
 
 export type NavigationTargetPanel =
-  | (SdkNavigationTargetPanel & { region?: WorkbenchPanelRegion })
+  | (Omit<SdkNavigationTargetPanel, "panel" | "region"> & { panel: PlacementRef; region?: WorkbenchPanelRegion })
   | NavigationTargetShellPanel;
 
 export type NavigationTargetPage = SdkNavigationTargetPage;
@@ -99,20 +100,12 @@ export interface NavigationDispatcherContext {
   ): Promise<unknown> | unknown;
   openHref?(href: string, context?: NavigationInvocationContext): Promise<unknown> | unknown;
 }
-export interface MainAddNavigation {
-  isCurrent(): boolean;
-  trayAction(): "panel-add" | undefined;
-  accept(result: unknown): void;
-}
 
 export interface NavigationInvocationContext {
+  /** Set when a panel's Add menu started this, so a command it opens still knows. */
+  source?: "panel-add";
   projectId?: string;
   removalVersion?: number;
-  /** Host action explicitly targeting a tab tray. */
-  trayAction?: "panel-add" | "tab-drop";
-  trayRegion?: WorkbenchPanelRegion;
-  /** Shared by the host while dispatching all results from one Main Add. */
-  mainAdd?: MainAddNavigation;
   /** Host-owned lifetime guard. It is never read from an extension target. */
   isViewerCurrent?(): boolean;
   /** Captured by the host from the calling view, never accepted from extension payloads. */

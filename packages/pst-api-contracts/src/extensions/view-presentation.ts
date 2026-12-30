@@ -59,7 +59,7 @@ export const viewChildSchema: z.ZodType<Exclude<ViewChild, { kind: "live" }> | {
       icon: z.string().optional(),
       label: localizableStringSchema.optional(),
       variant: z.literal("primary").optional(),
-      placement: z.enum(["header", "floating", "page"]).optional(),
+      placement: z.enum(["header", "floating", "page", "menu"]).optional(),
       layout: actionLayoutSchema,
       when: actionConditionSchema,
       disabledWhen: actionConditionSchema,

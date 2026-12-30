@@ -1,10 +1,13 @@
 // Chat UI loads language grammars that expect Prism on the webview global.
 import "prismjs";
 import { useCallback, useEffect, useState } from "react";
+import type { MessagePart } from "./activity-message";
 import { ActivityView } from "./activity-view";
-import { createReplyLoader, createTaskSender, errorMessage, mergeActivity } from "./model";
-import { ErrorMessage, entry, LoadingIndicator, type ScreenProps, useDraftGuard, usePages } from "./shared";
+import { createReplyLoader, errorMessage, mergeActivity, withPending } from "./model";
+import { ErrorMessage, entry, LoadingIndicator, type ScreenProps, usePages } from "./shared";
 import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
+import { useLinkedResources } from "./use-linked-resources";
+import { useSendMessages } from "./use-send-messages";
 
 function useLinkedSessions(client: ScreenProps["client"], agentId: string, queryThread?: string) {
   type LinkedPage = Awaited<ReturnType<(typeof client.commands)["ui.activity.sessions"]>>;
@@ -29,46 +32,93 @@ function useLinkedSessions(client: ScreenProps["client"], agentId: string, query
   return linked;
 }
 
-export function AgentActivity(props: ScreenProps) {
-  const { client, agentId, t, pageParams = {} } = props;
+function useActivityReaders(client: ScreenProps["client"], agentId: string) {
   const readImage = useCallback(
     (runId: string, fileId: string) => client.commands["ui.activity.image"]({ agentId, runId, fileId }),
     [client, agentId],
   );
-  const [files, setFiles] = useState<Record<string, File[]>>({});
-  const [uploaded] = useState(() => new WeakMap<File, { fileId: string; name: string }>());
-  async function attach(selected: File[]) {
-    if (selected.length > 100) throw new Error(t("agents.fileLimit", "Attach up to 100 files per message."));
-    const pending = selected.filter((file) => !uploaded.has(file));
-    const uploadIds: string[] = [];
-    try {
-      for (const file of pending) {
-        const stage = await client.files.upload({
-          scope: { type: "supervisor-draft", id: agentId },
-          name: file.name,
-          mimeType: file.type || undefined,
-          data: await file.arrayBuffer(),
+  const readMessage = async (id: string, part: MessagePart) =>
+    (await client.commands["ui.activity.message"]({ agentId, id, part })).text;
+  return { readImage, readMessage };
+}
+
+type ActivityPage = Awaited<ReturnType<ScreenProps["client"]["commands"]["ui.activity.list"]>>;
+type Row = ActivityPage["items"][number];
+type Reply = Pick<Row, "answer" | "opening">;
+
+/** Replies load after the messages they answer. */
+function useReplies(client: ScreenProps["client"], agentId: string, page?: ActivityPage, queryThread?: string) {
+  const [replies, setReplies] = useState<{
+    page: ActivityPage;
+    answers: Map<Row, Reply>;
+    /** The last reply of each message. It stays in place while a refresh reads the reply again. */
+    known: Map<string, Reply>;
+    error?: string;
+  }>();
+  const [loadReplies] = useState(() =>
+    createReplyLoader<Row, Reply>(async (ids) =>
+      (await client.commands["ui.activity.answers"]({ agentId, ids })).map((row) => ({
+        answer: { answer: row.answer, opening: row.opening },
+      })),
+    ),
+  );
+  useEffect(() => {
+    if (!page || page.threadId !== queryThread) return;
+    let active = true;
+    const rows = page.items.filter((item) => item.answerPending);
+    const answers = new Map<Row, Reply>();
+    let error: string | undefined;
+    let scheduled = false;
+    const publish = () => {
+      if (scheduled || !active) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        if (!active) return;
+        setReplies((current) => {
+          const known = new Map(current?.known);
+          for (const item of page.items) {
+            const reply = item.answerPending ? answers.get(item) : item;
+            if (reply) known.set(item.id, { answer: reply.answer, opening: reply.opening });
+          }
+          return { page, answers: new Map(answers), known, error };
         });
-        uploadIds.push(stage.id);
-      }
-      if (uploadIds.length) {
-        const saved = await client.commands["ui.activity.attach"]({ agentId, uploadIds });
-        for (const [index, file] of pending.entries()) uploaded.set(file, saved[index]);
-      }
-    } finally {
-      for (const id of uploadIds) await client.files.delete(id).catch(() => undefined);
-    }
-    return selected.map((file) => uploaded.get(file)!);
-  }
-  const [error, setError] = useState<{ message: string; threadId?: string }>();
-  const [sentId, setSentId] = useState<string>();
+      });
+    };
+    publish();
+    loadReplies(rows).forEach((request, index) => {
+      void request
+        .then(
+          (answer) => {
+            answers.set(rows[index], answer);
+          },
+          (cause) => {
+            error = errorMessage(cause);
+          },
+        )
+        .then(publish);
+    });
+    return () => {
+      active = false;
+    };
+  }, [page, queryThread, loadReplies]);
+  const withReply = (item: Row) => {
+    const reply = replies?.answers.get(item) ?? (item.answerPending ? replies?.known.get(item.id) : undefined);
+    return { ...item, opening: item.opening ?? reply?.opening, answer: item.answer ?? reply?.answer ?? null };
+  };
+  return { withReply, error: replies?.page === page ? replies?.error : undefined };
+}
+
+export function AgentActivity(props: ScreenProps) {
+  const { client, agentId, t, pageParams = {} } = props;
+  const { readImage, readMessage } = useActivityReaders(client, agentId);
+  const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   // Back from a followed link restores the thread and message it was followed from.
   const [restored] = useState(() => restoredActivity(pageParams));
   const [queryThread, setQueryThread] = useState<string | undefined>(restored.thread);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const linkHandler = useActivityLinks(client, queryThread, (message) =>
-    setError({ message: t("agents.linkFailed", "Could not open link: {{message}}", { message }) }),
+    setError(t("agents.linkFailed", "Could not open link: {{message}}", { message })),
   );
 
   const query = usePages(
@@ -88,81 +138,29 @@ export function AgentActivity(props: ScreenProps) {
     loadMore: query.loadMore,
   });
   const visible = currentItems.filter((item) => !item.isLearning);
-  type Page = NonNullable<typeof query.data>;
-  type Row = Page["items"][number];
-  type Reply = Pick<Row, "answer" | "opening">;
-  const [replies, setReplies] = useState<{ page: Page; answers: Map<Row, Reply>; error?: string }>();
-  const [loadReplies] = useState(() =>
-    createReplyLoader<Row, Reply>(async (ids) =>
-      (await client.commands["ui.activity.answers"]({ agentId, ids })).map((row) => ({
-        answer: { answer: row.answer, opening: row.opening },
-      })),
-    ),
-  );
-  useEffect(() => {
-    const page = query.data;
-    if (!page || page.threadId !== queryThread) return;
-    let active = true;
-    const rows = page.items.filter((item) => item.answerPending);
-    const answers = new Map<Row, Reply>();
-    let error: string | undefined;
-    let scheduled = false;
-    const publish = () => {
-      if (scheduled || !active) return;
-      scheduled = true;
-      queueMicrotask(() => {
-        scheduled = false;
-        if (active) setReplies({ page, answers: new Map(answers), error });
-      });
-    };
-    loadReplies(rows).forEach((request, index) => {
-      void request
-        .then(
-          (answer) => {
-            answers.set(rows[index], answer);
-          },
-          (cause) => {
-            error = errorMessage(cause);
-          },
-        )
-        .then(publish);
-    });
-    return () => {
-      active = false;
-    };
-  }, [query.data, queryThread, loadReplies]);
-  const currentReplies = replies?.page === query.data ? replies : undefined;
-  const runs = visible.map((item) => ({
-    ...item,
-    opening: item.opening ?? replies?.answers.get(item)?.opening,
-    answer: item.answer ?? replies?.answers.get(item)?.answer ?? null,
-  }));
-  const items = mergeActivity(runs, sessions);
-  const [sendTask] = useState(() =>
-    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.invalidate),
-  );
+  const replies = useReplies(client, agentId, query.data, queryThread);
+  const enabled = query.data?.agent.enabled ?? false;
+  const messages = useSendMessages({ client, agentId, t, enabled, saved: currentItems, refresh: query.invalidate });
+  const items = withPending(mergeActivity(visible.map(replies.withReply), sessions), messages.pending, queryThread);
+  const links = useLinkedResources(props, visible, sessions, (cause) => setError(errorMessage(cause)));
   const linkedError =
     linked.error ??
     (sessions.some((session) => session.unavailable)
       ? t("agents.unavailableHistory", "Some session messages could not be loaded.")
       : undefined);
   const failure = [
-    { error: error?.threadId ? undefined : error?.message, retry: undefined },
+    { error, retry: undefined },
     { error: query.error, retry: query.retry },
     { error: linkedError, retry: linked.retry },
-    { error: currentReplies?.error, retry: query.retry },
+    { error: replies.error, retry: query.retry },
   ].find((entry) => entry.error);
-  const enabled = query.data?.agent.enabled ?? false;
-  useDraftGuard(
-    Object.values(drafts).some((value) => !!value.trim()) || Object.values(files).some((list) => list.length > 0),
-  );
-  const run = async (operation: () => Promise<unknown>, threadId?: string) => {
+  const run = async (operation: () => Promise<unknown>) => {
     setBusy(true);
     setError(undefined);
     try {
       await operation();
     } catch (cause) {
-      setError({ message: errorMessage(cause), threadId });
+      setError(errorMessage(cause));
     } finally {
       setBusy(false);
     }
@@ -171,20 +169,24 @@ export function AgentActivity(props: ScreenProps) {
     <ActivityView
       t={t}
       enabled={enabled}
-      files={files}
+      files={messages.files}
       readImage={readImage}
+      readMessage={readMessage}
       linkHandler={linkHandler}
-      onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
+      onFiles={messages.setFiles}
       busy={busy || !query.data}
       refreshing={query.loading}
       error={failure?.error}
-      replyError={error?.threadId ? error : undefined}
-      sentId={sentId}
+      sentKey={messages.sentKey}
+      onRetrySend={messages.retry}
+      onEditSend={messages.edit}
       name={query.data?.agent.name ?? "Supervisor"}
-      drafts={drafts}
+      drafts={messages.drafts}
+      editing={messages.editing}
       queryThread={queryThread}
       loading={(!query.data && query.loading) || (!items.length && !linked.data && linked.loading)}
       items={items}
+      {...links}
       sessionActions={sessions.flatMap((session) => session.actions)}
       focus={restored.reply ? { id: restored.reply, part: restored.part } : undefined}
       upcoming={query.data?.upcoming ?? []}
@@ -195,34 +197,10 @@ export function AgentActivity(props: ScreenProps) {
         </>
       }
       onRetry={failure?.retry}
-      onDraft={(value, draftKey = "") => {
-        setDrafts((current) => ({ ...current, [draftKey]: value }));
-      }}
+      onDraft={messages.setDraft}
       onSubmit={(prompt, threadId) => {
-        if (!enabled || busy) return;
-        const draftKey = threadId ?? "";
-        void run(async () => {
-          const attachments = await attach(files[draftKey] ?? []);
-          const task = prompt || t("agents.filesOnly", "Files attached.");
-          const result = await sendTask(task, enabled, threadId, attachments);
-          if (!result) return;
-          if (!result.requestId) {
-            setError({
-              threadId,
-              message: result.reason ?? t("agents.taskUnaccepted", "Review the task or retry. Your draft is kept."),
-            });
-            return;
-          }
-          setFiles((current) => ({ ...current, [draftKey]: [] }));
-          setDrafts((current) => {
-            if (current[draftKey]?.trim() !== prompt.trim()) return current;
-            const remaining = { ...current };
-            delete remaining[draftKey];
-            return remaining;
-          });
-
-          setSentId(result.id);
-        }, threadId);
+        setError(undefined);
+        messages.send(prompt, threadId);
       }}
       onCancelUpcoming={({ id, dueAt, kind }) => {
         void run(async () => {

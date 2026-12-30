@@ -20,7 +20,15 @@ For an exact revision, run `pst pstdio.cloud-control preview run --path /absolut
 
 Verify the app in a browser and reopen the same stable Cloud URL. Check a representative user flow. For Prompt Studio, check Home and open an extension view. Each browser signs in independently and must have access. Sign-in should return to the requested app. A link preview or prefetch cannot grant or consume access.
 
-Share only the credential-free Cloud URL and deadline with intended authorized viewers through an approved private channel. Keep links out of logs, tickets, Activity, PRs and public chat. Never publish invitation tokens, cookies or credentials. If a legacy deployment returns an invitation or lacks stable links, stop and report the limitation.
+Link the preview to the ticket it demonstrates, using the URL from `preview open`:
+
+```sh
+pst pstdio.cloud-control preview link --url '<preview URL>' --name '<what it shows>' --from '{"extensionId":"pstdio.planner","type":"ticket","id":"<ticket id>","projectId":"<project id>"}'
+```
+
+Run it again without `--from` to link the current session. The command accepts only signed-in URLs, which grant no access by themselves.
+
+Otherwise, share only the credential-free Cloud URL and deadline with intended authorized viewers through an approved private channel. Keep links out of logs, ticket text, Activity, PRs and public chat. Never publish invitation tokens, cookies or credentials. If a legacy deployment returns an invitation or lacks stable links, stop and report the limitation.
 
 Keep previews in Prompt Studio Cloud. Never expose the local machine to reviewers, open a public tunnel, or run a service that issues invitations on someone else's behalf. Share screenshots only through an access-controlled channel approved by the user.
 

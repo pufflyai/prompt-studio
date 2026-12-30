@@ -1,5 +1,6 @@
-import type { NavigationTarget } from "@pstdio/sdk/extensions";
+import type { NavigationTarget, PlacementRef } from "@pstdio/sdk/extensions";
 import type { NormalizedExtension } from "../../types/runtime";
+import { toPageSectionTarget } from "../page-slot-target";
 import { isRecord } from "./accumulator";
 import { normalizeContributionRef } from "./references";
 
@@ -23,10 +24,7 @@ function normalizeItem(ext: NormalizedExtension, action: NavigationTargetItem): 
   if (action.kind === "panel") {
     return {
       ...action,
-      panel:
-        action.panel.kind === "page-slot"
-          ? { ...action.panel, page: normalizeContributionRef(ext, action.panel.page) }
-          : normalizeContributionRef(ext, action.panel),
+      panel: normalizeContributionRef(ext, action.panel as PlacementRef),
     };
   }
   if (action.kind === "command" && isRecord(action.target.command) && action.target.command.kind === "command") {
@@ -39,7 +37,9 @@ function normalizeItem(ext: NormalizedExtension, action: NavigationTargetItem): 
 }
 
 /** Resolves every contribution ref inside a navigation action to an absolute id. */
-export const normalizeNavigationAction = (ext: NormalizedExtension, action: NavigationTarget): NavigationTarget =>
-  action.kind === "compound"
+export const normalizeNavigationAction = (ext: NormalizedExtension, requested: NavigationTarget): NavigationTarget => {
+  const action = toPageSectionTarget(requested, ext.id);
+  return action.kind === "compound"
     ? { ...action, targets: action.targets.map((item) => normalizeItem(ext, item)) }
     : normalizeItem(ext, action);
+};

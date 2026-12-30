@@ -1,9 +1,11 @@
-import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
 import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { type MouseEvent, useRef, useState } from "react";
-import { type PlannerChange, type ThreadRow, threadRows } from "./activity-feed";
+import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type PlannerChange, rowKey, type ThreadRow, threadRows } from "./activity-feed";
 import { Files } from "./activity-files";
-import type { ActivityTurn, ActivityViewProps } from "./activity-view";
+import { CollapseIcon, ExpandIcon, MessageText } from "./activity-message";
+import { ThreadResources } from "./activity-thread-resources";
+import type { ActivityTurn, ActivityViewProps, ThreadView } from "./activity-view";
 import { MessageComposer } from "./message-composer";
 import { activityStatus, isTyping } from "./status";
 
@@ -11,6 +13,7 @@ import { activityStatus, isTyping } from "./status";
 export interface RunMessage {
   id: string;
   text: string;
+  truncated?: boolean;
   createdAt?: number;
   /** Where the message was delivered. Activity posts show only here; Slack posts are mirrored with their channel. */
   sentTo?: { kind: "activity" } | { kind: "slack"; channel: string };
@@ -20,8 +23,6 @@ const SendIcon = resolveIconComponent("send");
 
 const ChangeIcon = resolveIconComponent("circle-dashed");
 const SessionIcon = resolveIconComponent("message-circle");
-const ExpandIcon = resolveIconComponent("chevrons-up-down");
-const CollapseIcon = resolveIconComponent("chevrons-down-up");
 const relative = new Intl.RelativeTimeFormat(undefined, {
   style: "narrow",
   numeric: "auto",
@@ -78,6 +79,44 @@ export function Events({ actions, view }: { actions: PlannerChange[]; view: Acti
   );
 }
 
+function RunStatus({ item, view }: { item: ActivityTurn; view: ActivityViewProps }) {
+  const { t, name, enabled, onAction, onRetrySend, onEditSend } = view;
+  const { sendKey, unsent } = item;
+  if (sendKey && unsent)
+    return (
+      <HStack px="md" py="sm" gap="sm" flexWrap="wrap">
+        <Text role="alert" textStyle="label/S/regular" color="fg.error">
+          {t("agents.notSent", "Not sent. {{reason}}", { reason: unsent })}
+        </Text>
+        <HStack gap="2xs">
+          <Button size="2xs" variant="ghost" disabled={!enabled} onClick={() => onRetrySend?.(sendKey)}>
+            {t("agents.retry", "Retry")}
+          </Button>
+          {item.canEdit && (
+            <Button size="2xs" variant="ghost" disabled={!enabled} onClick={() => onEditSend?.(sendKey)}>
+              {t("agents.editMessage", "Edit")}
+            </Button>
+          )}
+        </HStack>
+      </HStack>
+    );
+  return (
+    <HStack px="md" py="sm">
+      <HStack role="status" gap="xs" color="fg.muted">
+        {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
+        <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
+      </HStack>
+      {item.needsResolution && (
+        <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
+          {t("agents.reviewActivity", "Review task")}
+        </Button>
+      )}
+    </HStack>
+  );
+}
+
+const unsavedReply: NonNullable<ActivityTurn["answer"]> = { text: "", truncated: true };
+
 function Message({
   row,
   view,
@@ -85,85 +124,83 @@ function Message({
   divider = false,
 }: {
   row: ThreadRow;
-  view: ActivityViewProps;
+  view: ThreadView;
   root?: boolean;
   divider?: boolean;
 }) {
   const { item, post, part } = row;
-  const { t, name, onAction } = view;
-  if (part === "status")
-    return (
-      <HStack px="md" py="sm">
-        <HStack role="status" gap="xs" color="fg.muted">
-          {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
-          <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
-        </HStack>
-        {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
-          <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
-            {t("agents.fullAnswer", "Read full answer ↗")}
-          </Button>
-        )}
-        {item.needsResolution && (
-          <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
-            {t("agents.reviewActivity", "Review task")}
-          </Button>
-        )}
-      </HStack>
-    );
+  const { name, t } = view;
+  if (part === "status") return <RunStatus item={item} view={view} />;
   if (part === "header") return <Text>{name}</Text>;
-  const answer = part === "answer" ? item.answer : null;
-  const text = post?.text ?? answer?.text ?? item.markdown;
-  const content = (
-    <>
-      <LazyRichMessage key={text} defaultState={text} linkHandler={view.linkHandler} fullWidth />
-      {part === "prompt" && <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />}
-      {answer?.truncated && item.canOpen && (
-        <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
-          {t("agents.fullAnswer", "Read full answer ↗")}
-        </Button>
-      )}
-    </>
-  );
-  if (root) return content;
+  const answer = part === "answer" ? (item.answer ?? unsavedReply) : null;
+  const message = post ?? answer;
   const at = part === "prompt" ? item.createdAt : (post?.createdAt ?? answer?.createdAt);
   const slack = post?.sentTo?.kind === "slack" ? post.sentTo.channel : undefined;
-  return (
-    <Activity.Reply
-      data-activity-item={item.id}
-      data-activity-part={part}
-      actor={part === "prompt" ? item.actor : { name }}
-      borderTopWidth={divider ? "1px" : "0"}
-      borderColor="border.subtle"
-      timestamp={at && <Stamp at={at} />}
-    >
-      {slack && (
-        <HStack gap="2xs" color="fg.muted" mb="2xs">
-          {SendIcon && <SendIcon size="0.9em" />}
-          <Text textStyle="label/XS/regular">
-            {view.t("agents.sentToSlack", "Sent to Slack · {{channel}}").replace("{{channel}}", slack)}
-          </Text>
-        </HStack>
-      )}
-      {content}
-    </Activity.Reply>
+  const hasLinks = !!view.resources?.get(item.threadId)?.length;
+  const place = (content: ReactNode, toggle?: ReactNode) => {
+    if (root)
+      return (
+        <>
+          {content}
+          {/* Reach the edges of the card, past the padding of its body. Linked resources sit below the button. */}
+          {toggle && (
+            <Box mt="sm" mx="-md" mb={hasLinks ? "0" : "-md"}>
+              {toggle}
+            </Box>
+          )}
+        </>
+      );
+    return (
+      <>
+        <Activity.Reply
+          data-activity-item={item.id}
+          data-activity-part={part}
+          actor={part === "prompt" ? item.actor : { name }}
+          borderTopWidth={divider ? "1px" : "0"}
+          borderColor="border.subtle"
+          timestamp={at && <Stamp at={at} />}
+        >
+          {slack && (
+            <HStack gap="2xs" color="fg.muted" mb="2xs">
+              {SendIcon && <SendIcon size="0.9em" />}
+              <Text textStyle="label/XS/regular">
+                {view.t("agents.sentToSlack", "Sent to Slack · {{channel}}").replace("{{channel}}", slack)}
+              </Text>
+            </HStack>
+          )}
+          {content}
+        </Activity.Reply>
+        {toggle}
+      </>
+    );
+  };
+  if (message)
+    return (
+      <MessageText message={message} part={answer ? "answer" : "opening"} turn={item} view={view}>
+        {place}
+      </MessageText>
+    );
+  return place(
+    <>
+      <LazyRichMessage key={item.markdown} defaultState={item.markdown} linkHandler={view.linkHandler} fullWidth />
+      <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
+    </>,
   );
 }
 
-interface ThreadProps {
-  turns: ActivityTurn[];
-  view: ActivityViewProps;
-  onExpand(): void;
-}
-
-export function Thread(props: ThreadProps) {
-  const { turns, view, onExpand } = props;
-  const { t, onThread, onAction } = view;
+export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ThreadView }) {
+  const { t, onThread, onAction, onExpand } = view;
   const [first] = turns;
   const [expansion, setExpansion] = useState<boolean>();
-  const { rows, expanded, additionalCount } = threadRows(turns, expansion, view.focus);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const { rows, expanded, additionalCount } = threadRows(turns, expansion, view.focus, opened);
   const toggle = useRef<HTMLButtonElement>(null);
   const toggleMessages = (event: MouseEvent<HTMLButtonElement>) => {
-    if (!expanded) onExpand();
+    if (expanded) {
+      // Collapsing folds the middle. An opened message that stays visible keeps its place from then on.
+      const visible = new Set(threadRows(turns, false).rows.map(rowKey));
+      setOpened(new Set([...opened].filter((key) => visible.has(key))));
+    } else onExpand();
     setExpansion(!expanded);
     // The control moves between the replies and the header. Keep keyboard focus on it.
     if (event.detail === 0) requestAnimationFrame(() => toggle.current?.focus());
@@ -220,6 +257,7 @@ export function Thread(props: ThreadProps) {
           )}
         </HStack>
       }
+      resources={<ThreadResources view={view} threadId={id} />}
       composer={canReply && <MessageComposer view={view} threadId={id} />}
       replies={replies.map((row, index) =>
         row.part === "expand" ? (
@@ -239,9 +277,15 @@ export function Thread(props: ThreadProps) {
           </Button>
         ) : (
           <Message
-            key={JSON.stringify([row.item.id, row.part])}
+            key={rowKey(row)}
             row={row}
-            view={view}
+            view={{
+              ...view,
+              onExpand: () => {
+                onExpand();
+                setOpened((current) => new Set(current).add(rowKey(row)));
+              },
+            }}
             divider={index > 0 || row.item !== first}
           />
         ),

@@ -8,7 +8,7 @@ import {
   type WorkbenchRegion,
 } from "../../model";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
-import { useModeChrome } from "../region/mode-chrome";
+import { useModeChrome } from "../region/use-mode-chrome";
 import { usePanelSelection } from "../shared/use-workbench-store";
 
 interface WorkbenchRegionContentOptions {
@@ -27,7 +27,7 @@ export const useWorkbenchRegionContent = (
     const pages = workbench.pages.store.getState();
     const resource = pages.location?.resource;
     const page = pages.pages[pages.activePageId ?? ""];
-    const hasPageContent = region === "main" && Boolean(resolvePageContent(pages) || page?.main.empty);
+    const hasPageContent = region === "main" && Boolean(resolvePageContent(pages) || page?.empty);
     const modePanel = getWorkbenchModePanelForRegion(region);
     const panelAvailable =
       !modePanel || isWorkbenchModePanelAvailable(modeId ? workbench.modes.getMode(modeId) : undefined, modePanel);

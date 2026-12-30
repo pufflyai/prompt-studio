@@ -6,35 +6,12 @@ import {
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { defineComponentView } from "@pstdio/sdk/extensions/components";
-import { buildChanged, buildFiles, buildMount, readBuild } from "./src/build-mount";
+import { buildMount } from "./src/build-mount";
 import { commands } from "./src/commands";
 import { canvasPage, canvasPanel, canvasResource, canvasView, homePage } from "./src/navigation";
-import { canvasTree } from "./src/navigation-tree";
-import { treePresentation } from "./src/presentations";
 import { canvasResources } from "./src/resources";
+import { tree } from "./src/tree";
 
-const tree = defineComponentView({
-  id: "canvases",
-  title: "UI Canvas",
-  icon: canvasResource.icon,
-  presentation: treePresentation,
-  source: {
-    // The watcher's first build, and every added, renamed or removed canvas file, changes the list.
-    refreshEvents: [buildChanged],
-    body: async (ctx) => {
-      const build = await readBuild(buildFiles(ctx));
-      return [
-        {
-          id: "canvases",
-          label: "UI Canvas",
-          collapsible: false,
-          nodes: canvasTree(ctx.projectId, build.status === "ready" ? build.manifest.canvases : []),
-        },
-      ];
-    },
-  },
-});
 export default defineExtension({
   translations: {
     es: packageAsset("./l10n/es.json", import.meta.url),

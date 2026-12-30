@@ -1,4 +1,4 @@
-import { contributionRefId, type PlacementIdentity, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
+import { contributionRefId } from "@pstdio/sdk/extensions";
 import { defaultPageResourceCodec } from "pst-api-contracts";
 import type { LayoutModel, WorkbenchRegion } from "../../registries/layout/layout-model";
 import type { WorkbenchLayout, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
@@ -14,10 +14,9 @@ import type { WorkbenchModeRegistry } from "../../registries/modes/mode-registry
 import { activateWorkbenchPageMode } from "../../registries/modes/mode-registry-internals";
 import type { WorkbenchOverlayRegistry } from "../../registries/overlays/overlay-registry";
 import { resolvePageContent } from "../../registries/pages/page-content";
-import { hasFixedMainTabs, isFixedMainSlot, isSingleViewPage, pageSlots } from "../../registries/pages/page-main";
 import {
-  type CreateWorkbenchPageRegistryInput,
   createWorkbenchPageRegistry,
+  type WorkbenchPageContribution,
   type WorkbenchPageRegistry,
   type WorkbenchPageRegistryStoreState,
   type WorkbenchPageResourceCodec,
@@ -27,90 +26,43 @@ import { createOwnedPlacementState } from "../../registries/placements/owned-pla
 import { getOwnedPlacementPreparation } from "../../registries/placements/owned-placement-preparation";
 import type { WorkbenchShellPlacementRegistry } from "../../registries/placements/shell-placement-registry";
 import type { WorkbenchViewMenuRegistry } from "../../registries/view-menus/view-menu-registry";
-import { pagePlacementContributionId, registerWorkbenchViewPlacement } from "../../registries/views/view-placement";
+import { pageContentContributionId, registerWorkbenchViewPlacement } from "../../registries/views/view-placement";
 import type { WorkbenchViewRegistry } from "../../registries/views/view-registry";
-import { createDisposable } from "../../shared/disposable";
+import { createDisposable, type Disposable } from "../../shared/disposable";
 import { registerPageDialog } from "../navigation/page-dialog";
 import { restoreModePanelLayout } from "./mode-panel-layout";
-import { prepareFixedPageTabs, preparePageContentTrays, pruneFixedPageTabs } from "./page-content-layout";
-import { validatePageLandingDeclaration } from "./page-landing-declaration";
-import { belongsToActivePageContext, pageContextChanged } from "./page-main-tabs";
-import { preparePageLanding, validatePagePanelView } from "./page-panel-view";
-import { departingPagePreviews } from "./page-preview-lifetime";
+import { pageContextChanged } from "./page-context";
+import { closeDepartingPagePreviews, departingPagePreviews } from "./page-preview-lifetime";
 import { ownWorkbenchPageRuntime } from "./page-runtime-lifetime";
-import { normalizePageRuntimeState } from "./page-runtime-normalization";
 import { toWidgetPlacement } from "./page-view-instance";
 import { registerPortablePagePanel } from "./portable-page-panel";
-import { selectedMainLayout } from "./selected-main-layout";
 import { syncOwnedPanelMenus } from "./sync-owned-panel-menus";
-import { withoutTransferredMainTabs } from "./transferred-main-tabs";
 import { connectTrayPreviewRemoval } from "./tray-preview-removal";
+import { retainTrayPreviews } from "./tray-preview-retention";
+
+type State = WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>;
+
 export interface ConnectWorkbenchPageRuntimeInput {
   getPanelMenuOpen?(widgetId: string): boolean | undefined;
-  isResourceViewer?(identity: PlacementIdentity): boolean;
-  resourceViewerKey?(resource: ResourceRef, identity: PlacementIdentity): string;
-  loadPageLayout?(state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>): WorkbenchLayout | undefined;
+  loadPageHeaders?(state: State): WorkbenchLayout | undefined;
+  savePageHeaders?(state: State, layout: WorkbenchLayout): void;
   loadModeLayout?(projectId: string | undefined, modeId: string): WorkbenchLayout | undefined;
   saveModeLayout?(projectId: string | undefined, modeId: string, layout: WorkbenchLayout): void;
-  savePageMain?(
-    state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-    layout: WorkbenchLayout,
-    beforePreviewRemoval?: WorkbenchLayout,
-  ): void;
-  beforeApply?(state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>): void;
+  beforeApply?(state: State): void;
   revealRegion?(region: WorkbenchRegion): void;
   layout: LayoutModel;
   modes: WorkbenchModeRegistry;
   registry: WorkbenchPageRegistry<WorkbenchWidgetPlacement>;
 }
-const bindPlacementsToActivePageLocation = (state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>) => {
-  const ownerResourceKey = resourceKey(state.location?.resource);
-  if (!ownerResourceKey) return state.placements;
-  // Tabs a shared tray retained from other pages or resources do not close with this Location.
-  return state.placements.map((placement) =>
-    placement.value.role === "sub-panel" &&
-    belongsToActivePageContext({ ...placement.value, placementIdentity: placement.identity }, state)
-      ? { ...placement, value: { ...placement.value, ownerResourceKey } }
-      : placement,
-  );
-};
-const isModeReturn = (
-  previous: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  next: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  modeChanged: boolean,
-  saved: WorkbenchLayout | undefined,
-) => Boolean(previous.activeModeId && previous.projectId === next.projectId && modeChanged && saved);
-const reconcilePageLayout = (
-  input: Parameters<typeof reconcileOwnedWidgetLayout>[0],
-  state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  restoredScope: boolean,
-) => {
-  const page = state.pages[state.activePageId ?? ""];
-  const fixedTabs = hasFixedMainTabs(page);
-  let prepared = input;
-  if (isSingleViewPage(page)) prepared = preparePageContentTrays(input);
-  if (fixedTabs) prepared = prepareFixedPageTabs(input, page);
-  // A restored cache needs the complete owned set; a delta belongs to the previous scope.
-  const layout = restoredScope
-    ? reconcileOwnedWidgetLayout(prepared)
-    : applyOwnedWidgetLayoutReconciliation({
-        ...prepared,
-        remove: state.reconciliation.remove.map((placement) => placement.identity),
-      });
-  return fixedTabs ? pruneFixedPageTabs(layout, page) : layout;
-};
-const pageActivations = (
-  state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  latest: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  restoresMode: boolean,
-) => {
-  if (restoresMode) return [];
-  return latest.reconciliation.activate.length > 0 ? latest.reconciliation.activate : state.reconciliation.activate;
-};
-const revealPagePlacements = (
+
+// Main shows the page directly. The layout holds only the tabs that belong to the shell or a mode.
+const tabPlacements = (placements: State["placements"]) =>
+  placements.filter((placement) => placement.identity.kind !== "page");
+
+const revealPlacements = (
   input: ConnectWorkbenchPageRuntimeInput,
   layout: WorkbenchLayout,
-  placements: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>["reconciliation"]["activate"],
+  placements: State["placements"],
 ) => {
   for (const placement of placements) {
     const key = placementIdentityKey(placement.identity);
@@ -122,10 +74,11 @@ const revealPagePlacements = (
     if (region) input.revealRegion?.(region.id);
   }
 };
+
 const applyPageState = (
   input: ConnectWorkbenchPageRuntimeInput,
-  state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  source: "transition" | "scope-restore" | "selection",
+  state: State,
+  source: "transition" | "scope-restore",
   storeBeforeTransition = input.registry.store.getState(),
 ) => {
   const previousScope = input.layout.getPersistenceScope();
@@ -134,69 +87,82 @@ const applyPageState = (
   // project's panel chrome. Those choices initialize its first mode.
   const defaultLayout = !previous.activeModeId ? input.layout.getLayout() : input.layout.store.getInitialState().layout;
   const modeChanged = previous.activeModeId !== state.activeModeId || previous.projectId !== state.projectId;
+  const pageChanged = pageContextChanged(state, previous);
   const modeLayout = state.activeModeId ? input.loadModeLayout?.(state.projectId, state.activeModeId) : undefined;
-  const savedPage = input.loadPageLayout?.(state);
-  const destination = savedPage && withoutTransferredMainTabs(input.layout, savedPage);
-  const pageLayout = source === "selection" ? selectedMainLayout(input.layout.getLayout(), destination) : destination;
-  const restoresMode = isModeReturn(previous, state, modeChanged, modeLayout);
-  if (source !== "scope-restore") {
-    const outgoing = () => withoutTransferredMainTabs(input.layout, input.layout.getLayout());
-    const beforePreviewRemoval = outgoing();
+  const headers = input.loadPageHeaders?.(state);
+  const restoresMode = Boolean(
+    previous.activeModeId && previous.projectId === state.projectId && modeChanged && modeLayout,
+  );
+  if (source === "transition") {
     if (modeChanged && previous.activeModeId)
       input.saveModeLayout?.(previous.projectId, previous.activeModeId, input.layout.getLayout());
-    if (source !== "selection")
-      for (const preview of departingPagePreviews(state, previous, beforePreviewRemoval))
-        input.layout.removeWidgetPlacement(preview.widgetId);
-    if (pageContextChanged(state, previous)) input.savePageMain?.(previous, outgoing(), beforePreviewRemoval);
+    for (const preview of departingPagePreviews(state, previous, input.layout.getLayout()))
+      input.layout.removeWidgetPlacement(preview.widgetId);
+    if (pageChanged) input.savePageHeaders?.(previous, input.layout.getLayout());
   }
   activateWorkbenchPageMode(input.modes, state.activeModeId, () => {
     // Scope listeners must apply the destination mode's panel policy to its saved layout.
-    if (source !== "scope-restore") input.beforeApply?.(state);
+    if (source === "transition") input.beforeApply?.(state);
     // Mode listeners may open or close mode/shell placements after the mode is
     // published. Reconcile the latest registry state so this transition cannot
     // overwrite those declarative changes with the snapshot that began it.
     const stored = input.registry.store.getState();
     const latest = stored === storeBeforeTransition ? state : stored;
-    const restoredScope = source === "scope-restore" || input.layout.getPersistenceScope() !== previousScope;
-    const restoresLayout = modeChanged || restoredScope || pageContextChanged(state, previous);
-    const activation = pageActivations(state, latest, restoresMode);
-    const restored = restoresLayout
-      ? restoreModePanelLayout(input.layout.getLayout(), modeLayout, defaultLayout, pageLayout)
-      : input.layout.getLayout();
-    const layout = reconcilePageLayout(
-      {
-        layout: restored,
-        modeLayout,
-        placements: bindPlacementsToActivePageLocation(latest),
-        activate: activation.map((placement) => placement.identity),
-        destinations: source !== "scope-restore" ? latest.reconciliation.destinations : undefined,
-      },
-      latest,
-      restoresLayout,
-    );
+    const restoresLayout =
+      modeChanged || pageChanged || source === "scope-restore" || input.layout.getPersistenceScope() !== previousScope;
+    const requested = latest.reconciliation.activate.length ? latest : state;
+    const activation = restoresMode ? [] : tabPlacements(requested.reconciliation.activate);
+    const reconciled = {
+      layout: restoresLayout
+        ? restoreModePanelLayout(input.layout.getLayout(), modeLayout, defaultLayout, headers)
+        : input.layout.getLayout(),
+      modeLayout,
+      placements: tabPlacements(latest.placements),
+      activate: activation.map((placement) => placement.identity),
+      destinations: source === "transition" ? latest.reconciliation.destinations : undefined,
+    };
+    // A restored cache needs the complete owned set; a delta belongs to the previous scope.
+    const layout = restoresLayout
+      ? reconcileOwnedWidgetLayout(reconciled)
+      : applyOwnedWidgetLayoutReconciliation({
+          ...reconciled,
+          remove: latest.reconciliation.remove.map((placement) => placement.identity),
+        });
     const mode = latest.activeModeId ? input.modes.getMode(latest.activeModeId) : undefined;
     const availableLayout = applyModePanelPolicy(layout, mode, (region) =>
       input.layout.getRegionSettings(region, mode?.id),
     );
     input.layout.restoreLayout(clampPanelSizes(availableLayout, input.layout.getRegionSize));
     syncOwnedPanelMenus(input.layout, resolvePageContent(latest), input.getPanelMenuOpen);
-    if (source !== "scope-restore") revealPagePlacements(input, layout, activation);
+    if (source === "transition") revealPlacements(input, layout, activation);
   });
   return restoresMode ? ("restore-mode" as const) : ("open-page" as const);
 };
+
+const normalizePageState = (input: ConnectWorkbenchPageRuntimeInput, state: State) => {
+  const previous = input.registry.store.getState();
+  const layout = input.layout.getLayout();
+  return retainTrayPreviews(
+    closeDepartingPagePreviews(state, previous, layout),
+    previous,
+    layout,
+    state.activeModeId ? input.loadModeLayout?.(state.projectId, state.activeModeId) : undefined,
+  );
+};
+
 export const connectWorkbenchPageRuntime = (input: ConnectWorkbenchPageRuntimeInput) => {
   let applyingTransition = false;
   const runtime = getWorkbenchPageRegistryInternals(input.registry).connectRuntime(
-    (state, operation) => {
+    (state) => {
       const storeBeforeTransition = input.registry.store.getState();
       applyingTransition = true;
       try {
-        return applyPageState(input, state, operation === "select" ? "selection" : "transition", storeBeforeTransition);
+        return applyPageState(input, state, "transition", storeBeforeTransition);
       } finally {
         applyingTransition = false;
       }
     },
-    (state, operation) => normalizePageRuntimeState(input, state, operation),
+    (state) => normalizePageState(input, state),
   );
   const removedPreviews = connectTrayPreviewRemoval(input, () => applyingTransition);
   const scope = input.layout.onDidChangePersistenceScope(() => {
@@ -209,126 +175,85 @@ export const connectWorkbenchPageRuntime = (input: ConnectWorkbenchPageRuntimeIn
     runtime.dispose();
   });
 };
-export interface CreateLiveWorkbenchPageRegistryInput {
-  getPanelMenuOpen?: ConnectWorkbenchPageRuntimeInput["getPanelMenuOpen"];
-  isResourceViewer?: ConnectWorkbenchPageRuntimeInput["isResourceViewer"];
-  resourceViewerKey?: ConnectWorkbenchPageRuntimeInput["resourceViewerKey"];
-  loadPageLayout?: ConnectWorkbenchPageRuntimeInput["loadPageLayout"];
-  loadModeLayout?: ConnectWorkbenchPageRuntimeInput["loadModeLayout"];
-  saveModeLayout?: ConnectWorkbenchPageRuntimeInput["saveModeLayout"];
-  savePageMain?: ConnectWorkbenchPageRuntimeInput["savePageMain"];
-  restorePageState?: CreateWorkbenchPageRegistryInput<WorkbenchWidgetPlacement>["restorePageState"];
-  validateLanding?: CreateWorkbenchPageRegistryInput<WorkbenchWidgetPlacement>["validateLanding"];
-  beforeApply?(state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>): void;
-  revealRegion?(region: WorkbenchRegion): void;
-  layout: LayoutModel;
+
+export interface CreateLiveWorkbenchPageRegistryInput extends Omit<ConnectWorkbenchPageRuntimeInput, "registry"> {
   modePlacements: WorkbenchModePlacementRegistry;
   shellPlacements: WorkbenchShellPlacementRegistry;
-  modes: WorkbenchModeRegistry;
   resources?: WorkbenchPageResourceCodec;
   views: WorkbenchViewRegistry;
   viewMenus?: WorkbenchViewMenuRegistry;
   overlays?: WorkbenchOverlayRegistry;
 }
+
+const registerPageContent = (input: CreateLiveWorkbenchPageRegistryInput, page: WorkbenchPageContribution) => {
+  if (!page.view) return createDisposable(() => {});
+  const registrations: (Disposable | undefined)[] = [];
+  const dispose = () => {
+    for (const registration of registrations.reverse()) registration?.dispose();
+  };
+  try {
+    registrations.push(registerPortablePagePanel(page, input.modePlacements));
+    registrations.push(
+      registerWorkbenchViewPlacement(
+        input.layout,
+        input.views,
+        {
+          id: pageContentContributionId(page.id),
+          viewId: contributionRefId(page.view),
+          region: "main",
+          role: "location",
+          singleton: true,
+          closable: false,
+          tab: page.tab,
+        },
+        input.viewMenus,
+      ),
+    );
+    if (input.overlays) registrations.push(registerPageDialog(page, input.overlays));
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  return createDisposable(dispose);
+};
+
 export const createLiveWorkbenchPageRegistry = (input: CreateLiveWorkbenchPageRegistryInput) => {
-  const resources = input.resources ?? defaultPageResourceCodec;
   const registry = createWorkbenchPageRegistry<WorkbenchWidgetPlacement>({
-    validateLanding: input.validateLanding,
-    restorePageState: input.restorePageState,
     validateMode: (modeId) => {
       if (!input.modes.getMode(modeId)) throw new Error(`Workbench mode not registered: ${modeId}`);
     },
     resolveShellPlacements: (context) => input.shellPlacements.resolvePlacements(context),
     resolveModePlacements: (modeId, location, projectId, pageId) =>
       input.modePlacements.resolvePlacements(modeId, projectId ? { modeId, location, projectId, pageId } : undefined),
-    resolveLanding: (page, context) => {
-      const mode = getOwnedPlacementPreparation(input.modePlacements);
-      const state = mode.restore!({ ...context, modeId: page.modeId, pageId: page.id });
-      const prepared = preparePageLanding(page, input.modePlacements, state, context);
-      if (!prepared) return undefined;
-      return { placements: mode.resolve(page.modeId, prepared.state), identity: prepared.identity };
-    },
     resolvePagePlacement: (placement) => toWidgetPlacement(placement, input.layout, input.views),
-    resources,
+    resources: input.resources ?? defaultPageResourceCodec,
     valuesEqual: (left, right) => JSON.stringify(left) === JSON.stringify(right),
-    registerPagePlacements: (page) => {
-      validatePagePanelView(page, input.modePlacements);
-      validatePageLandingDeclaration(page, input.modePlacements, registry.listPages());
-      const portable = registerPortablePagePanel(page, input.modePlacements);
-      const registrations: ReturnType<typeof registerWorkbenchViewPlacement>[] = [];
-      let dialog: ReturnType<typeof registerPageDialog>;
-      try {
-        for (const slot of pageSlots(page)) {
-          const viewId = contributionRefId(slot.item.kind === "view" ? slot.item.view : slot.item.binding.view);
-          if (!viewId) throw new Error(`Workbench page slot view is not registered: ${page.id}.${slot.id}`);
-          registrations.push(
-            registerWorkbenchViewPlacement(
-              input.layout,
-              input.views,
-              {
-                ...slot,
-                id: pagePlacementContributionId(page.id, slot.id),
-                viewId,
-                role: slot.role === "primary" ? "location" : "sub-panel",
-                singleton: slot.item.kind === "view" || slot.item.binding.cardinality !== "many",
-                closable: !(slot.role === "primary" && isSingleViewPage(page)) && !isFixedMainSlot(page, slot),
-              },
-              input.viewMenus,
-            ),
-          );
-        }
-        dialog = input.overlays && registerPageDialog(page, input.overlays);
-      } catch (error) {
-        for (const registration of registrations.reverse()) registration.dispose();
-        portable?.dispose();
-        throw error;
-      }
-      return createDisposable(() => {
-        dialog?.dispose();
-        for (const registration of registrations.reverse()) registration.dispose();
-        portable?.dispose();
-      });
-    },
+    registerPagePlacements: (page) => registerPageContent(input, page),
   });
+  const modePlacements = getOwnedPlacementPreparation(input.modePlacements);
+  const shellPlacements = getOwnedPlacementPreparation(input.shellPlacements);
   const runtime = connectWorkbenchPageRuntime({
-    isResourceViewer: input.isResourceViewer,
-    resourceViewerKey: input.resourceViewerKey,
-    loadPageLayout: input.loadPageLayout,
-    loadModeLayout: input.loadModeLayout,
-    saveModeLayout: input.saveModeLayout,
-    savePageMain: input.savePageMain,
+    ...input,
+    registry,
     beforeApply: (state) => {
-      if (state.projectId !== registry.store.getState().projectId)
+      const projectChanged = state.projectId !== registry.store.getState().projectId;
+      if (projectChanged)
         for (const placement of input.layout.getLayout().regions.overlay.widgets)
           if (placement.pageContext) input.layout.closePanel(placement.widgetId);
       input.beforeApply?.(state);
-      const shell = getOwnedPlacementPreparation(input.shellPlacements);
-      shell.apply(
-        shell.adopt!(
-          state.activeModeId ?? "",
-          state.placements.map((placement) => ({ ...placement.value, placementIdentity: placement.identity })),
-        ),
-      );
-      const mode = getOwnedPlacementPreparation(input.modePlacements);
-      if (state.projectId !== registry.store.getState().projectId) mode.apply(createOwnedPlacementState());
-      if (state.activeModeId)
-        mode.apply(
-          mode.adopt!(
-            state.activeModeId,
-            state.placements.map((placement) => ({ ...placement.value, placementIdentity: placement.identity })),
-          ),
-        );
+      const widgets = state.placements.map((placement) => ({
+        ...placement.value,
+        placementIdentity: placement.identity,
+      }));
+      shellPlacements.apply(shellPlacements.adopt!(state.activeModeId ?? "", widgets));
+      if (projectChanged) modePlacements.apply(createOwnedPlacementState());
+      if (state.activeModeId) modePlacements.apply(modePlacements.adopt!(state.activeModeId, widgets));
     },
-    getPanelMenuOpen: input.getPanelMenuOpen,
-    revealRegion: input.revealRegion,
-    layout: input.layout,
-    modes: input.modes,
-    registry,
   });
-  const mode = getOwnedPlacementPreparation(input.modePlacements).connectRuntime((destination) =>
+  const mode = modePlacements.connectRuntime((destination) =>
     getWorkbenchPageRegistryInternals(registry).refreshModePlacements(destination),
   );
-  const shell = getOwnedPlacementPreparation(input.shellPlacements).connectRuntime((destination) =>
+  const shell = shellPlacements.connectRuntime((destination) =>
     getWorkbenchPageRegistryInternals(registry).refreshShellPlacements(destination),
   );
   ownWorkbenchPageRuntime(registry, [runtime, mode, shell]);

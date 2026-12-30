@@ -34,7 +34,6 @@ export const createPageLocationPublisher = <Value>(
     history: "push" | "replace" | "none",
     action: string,
     beforePublish?: () => void,
-    operation: "navigate" | "select" = "navigate",
   ) =>
     batchWorkbenchChanges(() => {
       const location = state.location;
@@ -54,11 +53,7 @@ export const createPageLocationPublisher = <Value>(
         (action === "replayWorkbenchPageHistory" &&
           previous.projectId === projectId &&
           workbenchPageLocationsEqual(previous.location, location, internals.resources, input.registry.listPages()));
-      internals.publish(
-        { ...state, navigationLocation: passive ? previous.navigationLocation : undefined },
-        action,
-        operation,
-      );
+      internals.publish({ ...state, navigationLocation: passive ? previous.navigationLocation : undefined }, action);
       const rootLevel = hooks.modeTrail.remember(location, modeVisits);
       const remembered = hooks.rememberLocation(location);
       runWorkbenchEffect(`page location cache for ${projectId}`, () =>
@@ -81,7 +76,7 @@ export const createPageLocationReplayer =
     const current = input.registry.store.getState();
     const state = input.prepare(projectId, resolved, action);
     const { resources } = getWorkbenchPageRegistryInternals(input.registry);
-    // Hydrating the current location updates its views without reselecting Main.
+    // Hydrating the current location updates its views without opening the page again.
     const refresh =
       current.projectId === projectId &&
       workbenchPageLocationsEqual(current.location, resolved.location, resources, input.registry.listPages());
@@ -99,7 +94,7 @@ export const createPageLocationReplayer =
     );
   };
 
-// Page parameter edits refresh the existing viewers without selecting the landing panel again.
+// Page parameter edits refresh the existing viewers without opening the page again.
 export const createPageParamsUpdater =
   <Value>(input: {
     registry: WorkbenchPageRegistry<Value>;
@@ -122,41 +117,21 @@ export const createPageParamsUpdater =
 
 export const createPageLocationPreparer = <Value>(registry: WorkbenchPageRegistry<Value>) => {
   const internals = getWorkbenchPageRegistryInternals(registry);
-  const target = (projectId: string, resolved: ResolvedPageLocation, action: string) => ({
-    pageId: resolved.pageId,
-    projectId,
-    location: resolved.location,
-    action,
-    open: resolved.open,
-    resource: resolved.location.resource,
-    section: resolved.location.section,
-    position: resolved.location.position,
-    pageStates: resolved.pageStates,
-  });
-  return {
-    select: (projectId: string, resolved: ResolvedPageLocation, action: string) =>
-      internals.prepare.selection(target(projectId, resolved, action), registry.store.getState()),
-    open: (projectId: string, resolved: ResolvedPageLocation, action: string) =>
-      internals.prepare.location(target(projectId, resolved, action), registry.store.getState()),
-    restore: (projectId: string, resolved: ResolvedPageLocation, action: string) =>
-      internals.prepare.restore(target(projectId, resolved, action), registry.store.getState()),
-  };
-};
-
-export const createMainViewSelector =
-  <Value>(input: {
-    prepare: ReturnType<typeof createPageLocationPreparer<Value>>["select"];
-    publish: ReturnType<typeof createPageLocationPublisher<Value>>;
-  }) =>
-  (projectId: string, resolved: ResolvedPageLocation) =>
-    input.publish(
-      projectId,
-      input.prepare(projectId, resolved, "selectMainView"),
-      "replace",
-      "selectMainView",
-      undefined,
-      "select",
+  return (projectId: string, resolved: ResolvedPageLocation, action: string) =>
+    internals.prepare.location(
+      {
+        pageId: resolved.pageId,
+        projectId,
+        location: resolved.location,
+        action,
+        resource: resolved.location.resource,
+        section: resolved.location.section,
+        position: resolved.location.position,
+        pageStates: resolved.pageStates,
+      },
+      registry.store.getState(),
     );
+};
 
 export const createPreparedPageLocationPublisher =
   <Value>(

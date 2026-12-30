@@ -1,6 +1,7 @@
 import { keyboardEntryKind } from "../../registries/keybindings/keyboard-entry-commands";
 import { getNavigationTargetKey } from "../../registries/navigation/navigation-target-key";
 import type { InternalWorkbenchStore } from "../../shared/store/workbench-store";
+import { activeWorkbenchPlacement } from "../../workbench-core-connections";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import type { KeyboardActionChoice, KeyboardState } from "./keyboard-controller";
 import { type KeyboardPresentation, regionLabel } from "./keyboard-presentations";
@@ -67,9 +68,8 @@ export const createKeyboardActionRunner = (input: {
     } else await core.navigation.openTarget(binding.action);
     if (!keepMode) restoreSelectorPath(path);
     if (keepMode) {
-      const selected = core.keyboard
-        .visibleTargets()
-        .find((target) => target.id === core.layout.getLayout().activeWidgetId);
+      const activeId = activeWorkbenchPlacement(core)?.widgetId;
+      const selected = core.keyboard.visibleTargets().find((target) => target.id === activeId);
       if (selected) store.setState({ selectedId: selected.id, selectedRegion: selected.region });
     }
     refresh();

@@ -1,8 +1,7 @@
 import { contributionRefId, isLocalizedString, type NavigationTargetDialog } from "@pstdio/sdk/extensions";
 import type { WorkbenchOverlayRegistry } from "../../registries/overlays/overlay-registry";
-import { isSingleViewPage } from "../../registries/pages/page-main";
 import type { WorkbenchPageContribution } from "../../registries/pages/page-registry";
-import { validatePageResourceTarget } from "../../registries/pages/page-slot-lifecycle";
+import { validatePageResourceTarget } from "../../registries/pages/page-validation";
 import { createDisposable } from "../../shared/disposable";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getPageLocationPreparation } from "../page-location/page-location-preparation";
@@ -11,17 +10,17 @@ const pageDialogId = (pageId: string, empty = false) =>
   `workbench.page-dialog.${encodeURIComponent(pageId)}${empty ? ":empty" : ""}`;
 
 export const registerPageDialog = (page: WorkbenchPageContribution, overlays: WorkbenchOverlayRegistry) => {
-  if (page.main.kind !== "view" || page.main.cardinality !== "one" || page.slots.length) return undefined;
+  if (!page.view) return undefined;
   const primary = overlays.registerOverlay({
     id: pageDialogId(page.id),
-    viewId: contributionRefId(page.main.view),
+    viewId: contributionRefId(page.view),
     config: {
       size: "lg",
       scrollBehavior: "inside",
       contentMaxHeight: "calc(100dvh - {spacing.lg} * 2)",
     },
   });
-  const empty = page.resource && isSingleViewPage(page) && page.main.empty;
+  const empty = page.resource && page.empty;
   let fallback: ReturnType<WorkbenchOverlayRegistry["registerOverlay"]> | undefined;
   try {
     if (empty)
@@ -49,7 +48,7 @@ export const openPageDialog = (core: WorkbenchCore, target: NavigationTargetDial
   const page = core.pages.getPage(resolved.pageId)!;
   validatePageResourceTarget(page, resolved.location.resource);
   const id = pageDialogId(page.id, Boolean(page.resource && !resolved.location.resource));
-  if (!core.overlays.getOverlay(id)) throw new Error("Dialogs require a single-view page without panel slots");
+  if (!core.overlays.getOverlay(id)) throw new Error("A page group cannot open in a dialog");
   return core.overlays.openOverlay(id, {
     title: isLocalizedString(page.title) ? (page.title.default ?? page.title.$l10n) : page.title,
     resource: resolved.location.resource,

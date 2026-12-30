@@ -59,7 +59,7 @@ For a callback that refers to a page defined later, give the callback its public
 
 ## Inspectors
 
-[Zipline](../../../.pstdio/extensions/extension-lab/src/examples/zipline.ts) declares a Side inspector with a resource binding.
+[Zipline](../../../.pstdio/extensions/extension-lab/src/examples/zipline.ts) opens each issue in a Side tab, through a placement with a resource binding.
 
 For an inspector that follows the selection on one page, put a `Panel` in the page's view. To inspect a row in a tab that stays across pages, call `ctx.navigation.open()` with a panel target that names the inspector and the row's resource. A panel target is valid while its page or mode owns the active location. To enter that owner and open its inspector together, use a compound page-and-panel target.
 
@@ -89,7 +89,7 @@ Use a type-only import of your own extension's commands record when creating a t
 
 ## Webview lifecycle
 
-[View mounting](../../../.pstdio/extensions/extension-lab/src/create-view.tsx) uses `defineExtensionView`, the supplied mount, and a cleanup function. Subscribe to the supplied props store when a mounted view needs updated resource or page context. Dispose subscriptions and the React root on unmount.
+[View mounting](../../../.pstdio/extensions/extension-lab/src/create-view.tsx) uses `createReactView`, which mounts one React root, passes the current resource and page context as props, and cleans up on unmount. Without React, use `defineExtensionView`: subscribe to its props store for updated context, and return a cleanup function that ends those subscriptions.
 
 Declare the `placement.close` capability on the webview, then call `host.call("placement.close", {})` from it. The host supplies the calling placement's identity. A webview cannot name a different tab. Fixed panels remain protected.
 
@@ -192,7 +192,7 @@ export default defineExtensionView({
 
 Use `navigation.open` with `{ kind: "page", page: board.ref, params: { range: "now-7d" } }` for an explicit destination. It pushes history, so Back restores the previous range. To build a link outside a webview, call `serializePageUrl({ projectId, page: { id: board.id, ref: board.ref, path: board.path, params: board.params }, params: { range: "now-7d" } })` with a qualified page ref.
 
-A native view query reads `renderer.pageParams?.range`. The host reruns it when a page-owned placement's params change. Use page params for shareable view state, preferences for saved view choices, declared settings for user configuration, and `ctx.storage` for extension product data.
+The query of a component reads `renderer.pageParams?.range`. The host reruns it when a page-owned placement's params change. Use page params for shareable view state, preferences for saved view choices, declared settings for user configuration, and `ctx.storage` for extension product data.
 
 ## Check an authoring change
 

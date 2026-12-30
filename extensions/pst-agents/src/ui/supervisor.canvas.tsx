@@ -2,6 +2,7 @@ import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useState } from "react";
+import type { LinkedResource } from "../activity-resources";
 import { agentsChanged } from "../events";
 import { supervisorInstructions } from "../supervisor-defaults";
 import { type ActivityTurn, ActivityView } from "./activity-view";
@@ -13,6 +14,17 @@ import { PreviewMemories, usePreviewRoutines } from "./supervisor-preview";
 
 export default { title: "Extensions/Supervisor", fullscreen: true };
 
+const longReply = [
+  "I checked every open pull request.",
+  ...Array.from(
+    { length: 24 },
+    (_, index) =>
+      `- **Pull request ${index + 1}** passed its checks. The author answered the review comments, and nothing else is waiting on it.`,
+  ),
+  "",
+  "**All 24 can merge today.**",
+].join("\n");
+
 const t = (_: string, fallback?: string, args?: Record<string, unknown>) =>
   (fallback ?? "").replace(/\{\{(\w+)\}\}/g, (_match, key: string) => String(args?.[key] ?? ""));
 
@@ -23,13 +35,33 @@ export const Activity = {
   render: ActivityPreview,
 };
 
+const linkedResource = (type: string, id: string, label: string, icon: string): LinkedResource => ({
+  id: `${type}/${id}`,
+  type,
+  label,
+  icon,
+  target: { kind: "page", page: { kind: "page", id: type }, resource: { type, id, label } },
+});
+const linkedResources = new Map([
+  ["routine", [linkedResource("ticket", "148", "PS-148 Keep list icons on one row", "ticket")]],
+  [
+    "first",
+    [
+      linkedResource("ticket", "148", "PS-148 Keep list icons on one row", "ticket"),
+      linkedResource("session", "dashboard", "Fix icons in narrow lists", "message-circle"),
+      linkedResource("preview", "run", "Narrow ticket list", "monitor"),
+    ],
+  ],
+]);
+
 function ActivityPreview({ loading }: { loading: boolean }) {
   const [files, setFiles] = useState<Record<string, File[]>>({});
-  const [sentId, setSentId] = useState<string>();
+  const [sentKey, setSentKey] = useState<string>();
   const [enabled, setEnabled] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [thread, setThread] = useState<string>();
   const [session, setSession] = useState<string>();
+  const [resource, setResource] = useState<LinkedResource>();
   const routines = usePreviewRoutines(t, enabled);
   const [items, setItems] = useState<ActivityTurn[]>(() => [
     ...[
@@ -124,7 +156,7 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       name="Supervisor"
       queryThread={thread}
       drafts={drafts}
-      sentId={sentId}
+      sentKey={sentKey}
       files={files}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       upcoming={loading ? [] : routines.actions}
@@ -134,13 +166,14 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       onSubmit={(prompt, threadId) => {
         if (!enabled) return;
         const id = crypto.randomUUID();
-        setSentId(id);
+        setSentKey(id);
         setItems((current) => [
           ...current.map((item) =>
             item.threadId === threadId && item.status === "running" ? { ...item, status: "completed" } : item,
           ),
           {
             id,
+            sendKey: id,
             threadId: threadId ?? id,
             threadCreatedAt:
               current.find((item) => item.threadId === threadId)?.threadCreatedAt ?? new Date().toISOString(),
@@ -162,7 +195,15 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       }}
       onToggle={setEnabled}
       onThread={setThread}
-      onAction={(_, id) => setSession(items.find((item) => item.id === id)?.threadId)}
+      onAction={(_, id) => {
+        setResource(undefined);
+        setSession(items.find((item) => item.id === id)?.threadId);
+      }}
+      resources={linkedResources}
+      onResource={(selected) => {
+        setSession(undefined);
+        setResource(selected);
+      }}
     />
   );
   return (
@@ -170,6 +211,17 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       <Box flex="1" minW="0">
         {feed}
       </Box>
+      {resource && (
+        <Stack as="aside" w="40%" borderLeftWidth="1px" p="md">
+          <Stack direction="row" align="center" justify="space-between">
+            <Text textStyle="label/S/medium">{resource.label}</Text>
+            <Button size="xs" variant="ghost" onClick={() => setResource(undefined)}>
+              Close
+            </Button>
+          </Stack>
+          <Text color="fg.muted">The {resource.type} opens here, beside Activity.</Text>
+        </Stack>
+      )}
       {session && (
         <Stack as="aside" w="40%" borderLeftWidth="1px" p="md" overflowY="auto">
           <Stack direction="row" align="center" justify="space-between">
@@ -189,6 +241,80 @@ function ActivityPreview({ loading }: { loading: boolean }) {
         </Stack>
       )}
     </Stack>
+  );
+}
+
+/** Activity loads the start of a long reply. Expanding it reads the rest in place. */
+export const LongReply = () => <LongReplyPreview />;
+export const LongReplyUnavailable = () => <LongReplyPreview offline />;
+
+function LongReplyPreview({ offline }: { offline?: boolean }) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [items] = useState<ActivityTurn[]>(() => {
+    const createdAt = new Date(Date.now() - 24 * 60000).toISOString();
+    const turn = {
+      threadCreatedAt: createdAt,
+      actor: { name: "You" },
+      createdAt,
+      actions: [],
+      status: "completed" as const,
+      startsSession: true,
+      canReply: true,
+      canOpen: true,
+      needsResolution: false,
+    };
+    return [
+      {
+        ...turn,
+        id: "deleted",
+        threadId: "deleted",
+        markdown: "What did the deleted session report?",
+        answer: { text: "The start of a report whose session was deleted.", truncated: true },
+        canOpen: false,
+      },
+      {
+        ...turn,
+        id: "long",
+        threadId: "long",
+        markdown: "Which pull requests can merge today?",
+        answer: { text: longReply.slice(0, 700), truncated: true },
+      },
+      ...["Is the release ready?", "Did the nightly pass?", "Are the docs published?", "Is staging healthy?"].map(
+        (markdown) => ({
+          ...turn,
+          id: markdown,
+          threadId: markdown,
+          markdown,
+          answer: { text: "Yes. Every check passed.", truncated: false },
+        }),
+      ),
+    ];
+  });
+  return (
+    <Box h="100dvh">
+      <ActivityView
+        t={t}
+        loading={false}
+        busy={false}
+        enabled
+        name="Supervisor"
+        files={{}}
+        onFiles={() => undefined}
+        upcoming={[]}
+        onCancelUpcoming={() => undefined}
+        drafts={drafts}
+        items={items}
+        readMessage={async () => {
+          if (offline) throw new Error("Offline");
+          return longReply;
+        }}
+        onDraft={(value, key = "") => setDrafts((current) => ({ ...current, [key]: value }))}
+        onSubmit={() => undefined}
+        onToggle={() => undefined}
+        onThread={() => undefined}
+        onAction={() => undefined}
+      />
+    </Box>
   );
 }
 

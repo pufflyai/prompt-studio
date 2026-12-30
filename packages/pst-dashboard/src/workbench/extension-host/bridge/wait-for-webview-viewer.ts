@@ -1,5 +1,5 @@
-import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore } from "../../model";
+import type { PlacementIdentity } from "../../model/registries/layout/placement-identity";
 import { isWorkbenchRetiring, registerWorkbenchRequiredWork } from "../../model/workbench-required-work";
 
 export interface WebviewFrameVisibility {

@@ -5,7 +5,7 @@ import { DecisionBoard } from "./decision-board";
 import { decisionKind, decisionLabel } from "./decision-list";
 import type { Decision, DecisionView } from "./decisions";
 import type { BookData } from "./read";
-import { bookSectionTarget, openTarget, resourceTarget } from "./targets";
+import { bookTarget, openTarget, resourceTarget } from "./targets";
 import type { useAuthoring } from "./use-authoring";
 
 interface Props {
@@ -29,6 +29,8 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
     state.cacheDecision(saved);
     return saved;
   };
+  const openTab = (id: string, term?: string) =>
+    client.navigation.open({ ...bookTarget, params: { term: term ?? "" }, tab: id });
   return (
     <DecisionBoard
       chapter={chapter}
@@ -37,7 +39,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
       revisit={revisit}
       glossary={(term) =>
         state.run(async () => {
-          await client.navigation.open(bookSectionTarget("glossary", term));
+          await openTab("glossary", term);
           await state.closeDialog();
         })
       }
@@ -77,7 +79,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
             const { resource, page } = resourceTarget(kind, row.id, label, projectId);
             await client.navigation.open({ kind: "viewer", operation: "replace", from: state.source, resource, page });
           }
-          if (reviewAmendment) await client.navigation.open(bookSectionTarget("pending"));
+          if (reviewAmendment) await openTab("pending");
         })
       }
       items={data.decisions}
@@ -97,7 +99,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
             bookDigest: data.bookDigest,
             alternative: change.type === "discard-alternative",
           });
-          await client.navigation.open(bookSectionTarget("pending"));
+          await openTab("pending");
           await state.closeDialog();
         });
       }}

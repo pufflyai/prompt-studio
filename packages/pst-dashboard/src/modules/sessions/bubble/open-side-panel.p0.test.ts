@@ -91,8 +91,7 @@ test("opens a session beside an extension page and keeps each mode's sessions se
     ref: page,
     modeId: "notes",
     path: "notes",
-    main: { kind: "view", view: { kind: "view", id: "notes" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "notes" },
   });
   await workbench.navigation.openTarget({ kind: "page", page });
   const location = workbench.pages.store.getState().location;

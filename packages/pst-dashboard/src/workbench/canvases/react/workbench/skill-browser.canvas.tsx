@@ -47,19 +47,13 @@ const createBrowser = () => {
     modeId: "project",
     resource: { kinds: [{ kind: "resource-kind", id: "skill" }] },
     params: { file: { type: "string", default: "SKILL.md" } },
-    main: {
-      kind: "view",
-      presentation: "page",
-      view: { kind: "view", id: "skill" },
-      cardinality: "one",
-      tab: {
-        getSnapshot: () => ({
-          label: String(workbench.pages.store.getState().location?.params?.file ?? "SKILL.md"),
-          icon: "file-text",
-        }),
-      },
+    view: { kind: "view", id: "skill" },
+    tab: {
+      getSnapshot: () => ({
+        label: String(workbench.pages.store.getState().location?.params?.file ?? "SKILL.md"),
+        icon: "file-text",
+      }),
     },
-    slots: [],
   });
   workbench.views.registerView({
     id: "skill-navigation",

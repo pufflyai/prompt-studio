@@ -13,7 +13,7 @@ A page can show:
 - **A form.** Typed fields whose changes the extension saves.
 - **A custom view.** A webview: a web page the extension draws itself, for dashboards or anything the built-in views do not cover.
 
-Tables, boards, and forms are native views. Prompt Studio draws them, so they look like the rest of the workbench and follow your theme.
+Tables, boards, and forms are built-in components. Prompt Studio draws them, so they look like the rest of the workbench and follow your theme.
 
 ## Use pages in Prompt Studio
 

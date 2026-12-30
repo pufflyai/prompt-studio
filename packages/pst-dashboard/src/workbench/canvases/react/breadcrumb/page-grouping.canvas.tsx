@@ -15,8 +15,7 @@ const fixture = (resource = false, rendererLabel?: string) => {
     icon: "messages-circle",
     path: "messages",
     modeId: "project",
-    main: { kind: "group", default: composer },
-    slots: [],
+    defaultPage: composer,
   });
   workbench.pages.registerPage({
     id: composer.id,
@@ -26,14 +25,8 @@ const fixture = (resource = false, rendererLabel?: string) => {
     path: "messages/new",
     modeId: "project",
     parentId: group.id,
-    main: {
-      kind: "view",
-      view: { kind: "view", id: "reader" },
-      presentation: "page",
-      cardinality: "one",
-      tab: { getSnapshot: () => ({ label: "New message", icon: "message-circle" }) },
-    },
-    slots: [],
+    view: { kind: "view", id: "reader" },
+    tab: { getSnapshot: () => ({ label: "New message", icon: "message-circle" }) },
   });
   const page = { ...group, id: "message" };
   workbench.pages.registerPage({
@@ -44,14 +37,8 @@ const fixture = (resource = false, rendererLabel?: string) => {
     modeId: "project",
     parentId: group.id,
     resource: { kinds: [{ kind: "resource-kind", id: "session", extensionId: "example" }] },
-    main: {
-      kind: "view",
-      view: { kind: "view", id: "reader" },
-      presentation: "page",
-      cardinality: "one",
-      tab: { getSnapshot: () => ({ label: rendererLabel, icon: rendererLabel ? "book-open" : undefined }) },
-    },
-    slots: [],
+    view: { kind: "view", id: "reader" },
+    tab: { getSnapshot: () => ({ label: rendererLabel, icon: rendererLabel ? "book-open" : undefined }) },
   });
   workbench.pageLocations.setProject("page-grouping-story");
   workbench.pageLocations.navigate(
@@ -112,8 +99,7 @@ function browserFixture() {
     title: "Library",
     path: "library",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "browser" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "browser" },
   });
   workbench.pages.registerPage({
     id: detail.id,
@@ -123,8 +109,7 @@ function browserFixture() {
     modeId: "project",
     parentId: root.id,
     resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
-    main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one", presentation: "page" },
-    slots: [],
+    view: { kind: "view", id: "editor" },
   });
   workbench.pageLocations.setProject("browser-breadcrumb-story");
   workbench.pageLocations.navigate({

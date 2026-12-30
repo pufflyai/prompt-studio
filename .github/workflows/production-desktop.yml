@@ -90,13 +90,34 @@ jobs:
         run: bun __test-tmp__/native-installer/scripts/ci/install-native-dependencies.ts
       - name: "[phase:build] Build desktop test dependencies"
         run: bun run build -- --scope @pstdio/desktop --include-dependencies
+      - name: Download the immutable candidate identity
+        uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
+        if: always()
+        with:
+          artifact-ids: ${{ inputs.candidate_artifact_id }}
+          run-id: ${{ inputs.candidate_artifact_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+      - name: Select the signed app from the frozen candidate inventory
+        id: app
+        if: inputs.channel != 'nightly' || matrix.platform != 'win32'
+        shell: bash
+        env:
+          APP_NAME: validation-app-${{ matrix.target }}
+        run: |
+          jq -er --arg name "$APP_NAME" '
+            [.artifacts[] | select(.name == $name)] | select(length == 1) | .[0]
+            | select((.id | type) == "number" and (.digest | test("^sha256:[a-f0-9]{64}\\z")))
+            | "id=\(.id)", "digest=\(.digest)"
+          ' production-candidate.json >> "$GITHUB_OUTPUT"
       - name: Download the exact signed release app
         if: inputs.channel != 'nightly' || matrix.platform != 'win32'
-        uses: actions/download-artifact@v4
+        uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
         with:
-          name: validation-app-${{ matrix.target }}
+          artifact-ids: ${{ steps.app.outputs.id }}
+          expected-digest: ${{ steps.app.outputs.digest }}
           run-id: ${{ inputs.artifact_run_id }}
-          github-token: ${{ github.token }}
+          merge-multiple: true
       - name: Restore the exact release app
         if: inputs.channel != 'nightly' || matrix.platform != 'win32'
         shell: bash
@@ -124,14 +145,6 @@ jobs:
       - name: "[phase:test] Test the declared shared or native packaged contract"
         if: inputs.kind == 'functional'
         run: bun scripts/test.ts --artifact packaged-desktop --prebuilt --out test-results/ci/desktop-contract-plan.json
-      - name: Download the immutable candidate identity
-        uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
-        if: always()
-        with:
-          artifact-ids: ${{ inputs.candidate_artifact_id }}
-          run-id: ${{ inputs.candidate_artifact_run_id || github.run_id }}
-          github-token: ${{ github.token }}
-          merge-multiple: true
       - name: Attest actual consumer inputs and outcome
         if: always()
         env:

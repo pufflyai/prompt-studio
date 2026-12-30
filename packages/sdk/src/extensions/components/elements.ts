@@ -67,8 +67,11 @@ export interface TabProps {
 }
 
 export type ActionProps = Omit<Child<"action">, "layout" | "subject" | "placement"> & {
-  /** Lay the button over the content. Otherwise it sits where you write it: in a toolbar, or with the page's buttons. */
-  placement?: "floating";
+  /**
+   * `floating` lays the button over the content. `menu` lists the action in the menu of the page or tab, without a
+   * button. Otherwise the button sits where you write it: in a toolbar, or with the page's buttons.
+   */
+  placement?: "floating" | "menu";
 } & {
   /**
    * What the action works on: this view, each row, the selected rows, or the selected text.

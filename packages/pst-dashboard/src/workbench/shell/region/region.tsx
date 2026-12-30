@@ -23,10 +23,11 @@ import { useOpenPlacementIds } from "../shared/use-open-placement-ids";
 import { resolveWorkbenchLocationPanel } from "../shared/use-workbench-location-panel";
 import { usePanelSelection, useWorkbenchStore } from "../shared/use-workbench-store";
 import { getWorkbenchRegionBackground } from "../theme/workbench-theme-background";
-import { ModeChromeView, useModeChrome } from "./mode-chrome";
+import { ModeChromeView } from "./mode-chrome";
 import { PanelPlaceholder } from "./panel-placeholder";
 import { usePanelViewSlot, WorkbenchPanelViewSlot } from "./panel-view-hosts";
 import { RegionScrollArea } from "./region-scroll-area";
+import { useModeChrome } from "./use-mode-chrome";
 import { useRetainedViewPlacements } from "./use-retained-view-placements";
 import { WorkbenchWidgetHost } from "./widget-host";
 

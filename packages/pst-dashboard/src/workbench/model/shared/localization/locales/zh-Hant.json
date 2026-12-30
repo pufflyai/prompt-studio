@@ -7,6 +7,8 @@
   "retry": "重試",
   "close": "關閉",
   "delete": "刪除",
+  "deleteItems": "刪除 {{count}} 個項目",
+  "deleteItemsDescription": "以下項目及其全部內容將被永久刪除：{{items}}",
   "clear": "清除",
   "download": "下載",
   "link": "連結",

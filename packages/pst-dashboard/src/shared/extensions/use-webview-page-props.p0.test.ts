@@ -18,8 +18,7 @@ test("a bound webview ignores unrelated page catalog changes and still follows i
     path: "form",
     modeId: "project",
     params: { name: { type: "string", default: "New" } },
-    main: { kind: "view", view: { kind: "view", id: "form" }, cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "form" },
   });
   const placement: WorkbenchPanelInstance = {
     instanceId: "form",
@@ -46,8 +45,7 @@ test("a bound webview ignores unrelated page catalog changes and still follows i
         ref: { ...page, id: "other" },
         path: "other",
         modeId: "project",
-        main: { kind: "view", view: { kind: "view", id: "form" }, cardinality: "one" },
-        slots: [],
+        view: { kind: "view", id: "form" },
       });
     });
     const afterUnrelated = renders;
@@ -59,8 +57,7 @@ test("a bound webview ignores unrelated page catalog changes and still follows i
         path: "form",
         modeId: "project",
         params: { name: { type: "string", default: "Updated" } },
-        main: { kind: "view", view: { kind: "view", id: "form" }, cardinality: "one" },
-        slots: [],
+        view: { kind: "view", id: "form" },
       });
     });
     expect(current!.pageParams.name).toBe("Updated");
@@ -87,8 +84,7 @@ test("a webview follows its replacement core and placement without accepting the
       path: "form",
       modeId: "project",
       params: { name: { type: "string", default: name } },
-      main: { kind: "view", view: { kind: "view", id: "form" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "form" },
     });
     return owner;
   };
@@ -126,8 +122,7 @@ test("a webview follows its replacement core and placement without accepting the
         ref: { ...page, id: "retired" },
         path: "retired",
         modeId: "project",
-        main: { kind: "view", view: { kind: "view", id: "form" }, cardinality: "one" },
-        slots: [],
+        view: { kind: "view", id: "form" },
       });
     });
     expect(renders).toBe(beforeOldChange);

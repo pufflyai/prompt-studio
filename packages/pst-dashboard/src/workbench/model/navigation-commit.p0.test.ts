@@ -76,8 +76,7 @@ function harness(
       ref: page(id),
       path: id,
       modeId: id,
-      slots: [],
-      main: { kind: "view", view: { kind: "view", id: "content" }, cardinality: "one" },
+      view: { kind: "view", id: "content" },
     });
   }
   workbench.modePlacements.registerPlacement({

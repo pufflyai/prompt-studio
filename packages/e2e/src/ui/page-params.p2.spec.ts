@@ -18,7 +18,6 @@ test("shareable page params update history, native queries and server preference
     await page.goto(url);
     const view = page.frameLocator('iframe[title="Page params"]:visible');
     await expect(view.locator("#range")).toHaveText("now-6h");
-    await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
     await expect(page.getByText("now-6h", { exact: true })).toBeVisible();
     const history = await page.evaluate(() => window.history.length);
     await view.getByRole("button", { name: "Update range" }).click();
@@ -34,13 +33,12 @@ test("shareable page params update history, native queries and server preference
     expect(await page.evaluate(() => window.history.length)).toBe(history + 1);
     await page.goBack();
     await expect(view.locator("#range")).toHaveText("now-24h");
-    await page.getByRole("button", { name: "Close Range rows", exact: true }).click();
+    await page.getByRole("button", { name: "Range rows", exact: true }).click();
     await expect(view.locator("#range")).toHaveText("now-24h");
     await expect(page).toHaveURL(/range=now-24h/);
     await view.getByRole("button", { name: "Open details" }).click();
     await expect(page).toHaveURL(/details\?range=now-7d/);
     await expect(view.locator("#range")).toHaveText("now-7d");
-    // The details page is tabbed, so history (not a breadcrumb) returns to its parent board.
     await page.getByRole("button", { name: "Navigate back", exact: true }).click();
     await expect(page).toHaveURL(/board\?range=now-24h/);
     await expect(view.locator("#range")).toHaveText("now-24h");

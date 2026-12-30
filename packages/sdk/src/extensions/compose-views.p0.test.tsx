@@ -89,6 +89,7 @@ test("a toolbar keeps its order, and controls beside the component join the page
           <Kanban.Dialog />
         </Kanban>
         {false} <Action subject="view" command={remove.ref} />
+        <Action subject="view" command={remove.ref} label="Remove all" placement="menu" />
         <Activity />
       </>
     )),
@@ -97,6 +98,7 @@ test("a toolbar keeps its order, and controls beside the component join the page
     "filters",
     "views",
     "spacer",
+    "action",
     "action",
     "action",
     "body",
@@ -110,6 +112,7 @@ test("a toolbar keeps its order, and controls beside the component join the page
     layout: ["icon", "label"],
   });
   expect(board.content?.[4]).toMatchObject({ command: remove.ref, placement: "page" });
+  expect(board.content?.[5]).toMatchObject({ label: "Remove all", placement: "menu" });
 });
 
 test("a component keeps the order of the parts it lists", () => {

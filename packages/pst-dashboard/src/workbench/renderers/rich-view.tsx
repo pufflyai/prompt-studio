@@ -14,6 +14,7 @@ import {
 } from "../model";
 import { workbenchSingleTabContextKey } from "../model/workbench-built-ins";
 import { ControlSlot, useControlSlot } from "../shell/header/control-slot";
+import { useShowsPageLocation } from "../shell/header/use-page-location";
 import { useSingleHeader } from "../shell/header/use-single-header";
 import { useWorkbenchStore } from "../shell/shared/use-workbench-store";
 import { placesCollectionBar, sharedCollectionRow, useCollectionBarParts } from "./collection-bar-parts";
@@ -211,8 +212,11 @@ export const RichView = (props: Props) => {
   const { besideTabs, pageHeader } = usePageHeader(input, primary);
   const popoverControls = useControlSlot("popover-controls");
   const popoverHeader = input.statusBar && !nested && !placesCollectionBar(content) ? popoverControls : undefined;
+  const ownMenu = primary && needsOwnMenu(input);
+  const showsPageLocation = useShowsPageLocation(workbench);
   const actions = useViewActions(input, viewId, resource, {
     ownerOnly: !primary,
+    hasMenu: primary && !ownMenu && (input.panel.region !== "main" || showsPageLocation),
   });
   const row = sharedCollectionRow(view, {
     besideTabs: Boolean(besideTabs),
@@ -244,7 +248,6 @@ export const RichView = (props: Props) => {
   strips[actionsRow].unshift(...bar.shared);
   const endsWithToggles = toggles.header.some(({ child }) => child.side === "right");
   const companions = content && primary && <Companions input={input} trailing={!endsWithToggles} />;
-  const ownMenu = primary && needsOwnMenu(input);
   // The wrappers always render, so a view that gains controls keeps its body. Without controls they take no space.
   const plain = !content && !(primary && (instance.tab || instance.resource));
   const contentSized = sizesToContentHeight(input.sizing);

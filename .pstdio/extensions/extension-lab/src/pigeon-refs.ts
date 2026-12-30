@@ -9,12 +9,8 @@ import type { PigeonMessage } from "./apps/pigeon-messages";
 type Scope = Pick<ExtensionContextBase, "extensionId" | "projectId">;
 
 export const pigeonHomePage = { kind: "page", id: "pigeon" } as const;
-export const pigeonReader = qualifyRef("pstdio.extension-lab", {
-  kind: "page-slot",
-  page: { kind: "page", id: "pigeon" },
-  id: "reader",
-});
-export const pigeonComposer = { kind: "page-slot", page: pigeonHomePage, id: "composer" } as const;
+export const pigeonReader = qualifyRef("pstdio.extension-lab", { kind: "placement", id: "pigeon-reader" });
+export const pigeonComposer = qualifyRef("pstdio.extension-lab", { kind: "placement", id: "pigeon-composer" });
 export const pigeonThreadKind = { kind: "resource-kind", id: "pigeon.thread" } as const;
 export const pigeonDraftKind = { kind: "resource-kind", id: "pigeon.draft" } as const;
 
@@ -39,6 +35,8 @@ export const openPigeonComposer = (id: string, scope: Scope) =>
   ({
     kind: "panel",
     panel: pigeonComposer,
+    // The next message that opens replaces a preview, and must leave the one being written alone.
+    open: "pin",
     resource: {
       type: pigeonDraftKind.id,
       id,

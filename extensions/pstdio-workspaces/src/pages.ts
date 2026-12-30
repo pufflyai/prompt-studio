@@ -1,47 +1,25 @@
-import { definePage, l10n, type PageSlot, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
-import { fileView } from "./files";
+import { definePage, l10n, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
+import { fileView } from "./file-views";
+import { folderView, historyPageView, overviewView, workspaceView } from "./page-views";
 import { workspaceFileDocument } from "./refs";
 import { relatedResourcesTitle, relatedResourcesView } from "./related-resources";
-import { changesView, historyView, summaryView, workspacesView } from "./views";
+import { workspacesView } from "./views";
 
 const mode = workbenchModes.project;
 const resource = { kinds: [workbenchResourceKinds.workspace] };
 const workspaceListTitle = l10n("page.workspaces", "Workspaces");
 const workspaceTitle = l10n("page.workspace", "Workspace");
 const sessionHistoryTitle = l10n("page.sessionHistory", "Session history");
-const filesSlot: PageSlot = {
-  id: "files",
-  region: "main",
-  tab: { query: () => ({ label: "Files" }) },
-  order: 1,
-  item: { kind: "view", view: fileView.ref, presence: "open" },
-};
-const relatedResourcesSlot: PageSlot = {
-  id: "related-resources",
-  region: "main",
-  tab: { query: () => ({ label: relatedResourcesTitle }) },
-  order: 3,
-  item: { kind: "view", view: relatedResourcesView.ref, presence: "open" },
-};
+
 export const workspaces = definePage({
   id: "workspaces",
   title: workspaceListTitle,
   icon: "folder-git-2",
   path: "workspaces",
   mode,
-  main: {
-    kind: "view",
-    view: workspacesView.ref,
-    cardinality: "one",
-    presentation: "page",
-    tab: {
-      query: () => ({
-        label: workspaceListTitle,
-      }),
-    },
-  },
-  slots: [],
+  view: workspacesView.ref,
 });
+// Pages with a file tree reuse their view, so the tree keeps its rows when another file opens.
 export const files = definePage({
   id: "files",
   title: "Files",
@@ -51,8 +29,8 @@ export const files = definePage({
   parent: workspaces.ref,
   resource,
   document: workspaceFileDocument,
-  main: { kind: "view", view: fileView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: fileView.ref,
+  reuseViewForResources: true,
 });
 export const folder = definePage({
   id: "folder",
@@ -64,8 +42,8 @@ export const folder = definePage({
   resource,
   document: workspaceFileDocument,
   params: { "workspace-view": { type: "string", default: "folder", values: ["folder"] } },
-  main: { kind: "panels", landing: "files", empty: summaryView.ref },
-  slots: [filesSlot, relatedResourcesSlot],
+  view: folderView.ref,
+  reuseViewForResources: true,
 });
 export const workspace = definePage({
   id: "workspace",
@@ -77,18 +55,8 @@ export const workspace = definePage({
   resource,
   document: workspaceFileDocument,
   params: { comparison: { type: "string", default: "provider", values: ["provider", "current", "fork_point"] } },
-  main: { kind: "panels", landing: "files", empty: summaryView.ref },
-  slots: [
-    filesSlot,
-    {
-      id: "changes",
-      region: "main",
-      tab: { query: () => ({ label: "Changes" }) },
-      order: 2,
-      item: { kind: "view", view: changesView.ref, presence: "open" },
-    },
-    relatedResourcesSlot,
-  ],
+  view: workspaceView.ref,
+  reuseViewForResources: true,
 });
 export const history = definePage({
   id: "history",
@@ -98,17 +66,7 @@ export const history = definePage({
   mode,
   parent: workspaces.ref,
   resource,
-  main: { kind: "panels", landing: "history", empty: historyView.ref },
-  slots: [
-    {
-      id: "history",
-      region: "main",
-      tab: { query: () => ({ label: sessionHistoryTitle }) },
-      order: 1,
-      item: { kind: "view", view: historyView.ref, presence: "open" },
-    },
-    relatedResourcesSlot,
-  ],
+  view: historyPageView.ref,
 });
 export const devicePage = definePage({
   id: "device",
@@ -119,10 +77,8 @@ export const devicePage = definePage({
   mode,
   parent: workspaces.ref,
   params: { "device-id": { type: "string" } },
-  main: { kind: "view", view: workspacesView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: workspacesView.ref,
 });
-
 export const overview = definePage({
   id: "overview",
   title: workspaceTitle,
@@ -131,19 +87,8 @@ export const overview = definePage({
   mode,
   parent: workspaces.ref,
   resource,
-  main: { kind: "panels", landing: "overview", empty: summaryView.ref },
-  slots: [
-    {
-      id: "overview",
-      region: "main",
-      tab: { query: () => ({ label: workspaceTitle }) },
-      order: 1,
-      item: { kind: "view", view: summaryView.ref, presence: "open" },
-    },
-    relatedResourcesSlot,
-  ],
+  view: overviewView.ref,
 });
-
 export const relatedResources = definePage({
   id: "attachments",
   title: relatedResourcesTitle,
@@ -152,6 +97,5 @@ export const relatedResources = definePage({
   mode,
   parent: workspaces.ref,
   resource,
-  main: { kind: "view", view: relatedResourcesView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: relatedResourcesView.ref,
 });
