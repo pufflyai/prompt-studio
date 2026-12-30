@@ -126,6 +126,12 @@ export const visitSmokePage = async (
       renderer = mainRegion.locator(
         `[data-workbench-view=${JSON.stringify(viewId)}][data-workbench-renderer="mounted"]`,
       );
+      // The tab host can paint before its selected section. Empty legacy pages have no section to wait for.
+      const body = input.inventory.views.find((entry) => entry.id === viewId)?.body;
+      if (body?.kind === "tabs" && body.tabs.length > 0)
+        renderer = renderer.locator(
+          `[data-view-tabs=${JSON.stringify(viewId)}] [data-workbench-view][data-workbench-renderer="mounted"]:visible`,
+        );
     }
     await renderer.first().waitFor();
     await checkSmokeComposition(input, start);
