@@ -149,8 +149,12 @@ export const subscriptions = pgTable("manager_subscriptions", {
   state: text({ enum: ["none", "active", "late", "ended"] })
     .notNull()
     .default("none"),
-  // The seats that the payer bought, or chose on a payment page that is still open. Zero means no limit.
+  // The seats that the payer bought, or chose on the payment page. They limit the payer's teams while the subscription
+  // runs, or until that page closes.
   seats: integer().notNull().default(0),
+  pageEndsAt: timestamp({ withTimezone: true }),
+  // One device changes the seats at a time. If the manager stops during a change, others can start after this.
+  changingUntil: timestamp({ withTimezone: true }),
   // Cloud stays on until then after a failed payment.
   pausesOn: timestamp({ withTimezone: true }),
   // When the read of the provider started. An older read never replaces a newer one.

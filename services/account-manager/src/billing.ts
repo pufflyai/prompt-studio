@@ -1,24 +1,13 @@
 import { eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { BillingSeatsQuote, BillingSeatsResult, BillingStatus } from "pst-sync-contracts";
-import { BillingUnavailable, type ProviderSubscription, type StripeBilling } from "./billing-stripe";
+import { BillingRefused, BillingUnavailable, TooFewSeats } from "./billing-errors";
+import type { ProviderSubscription, StripeBilling } from "./billing-stripe";
 import type { ManagerDatabase } from "./database";
 import { accounts, subscriptions } from "./schema";
-import { countUsedSeats, limitSeats } from "./seats";
-
-/** The request makes no sense for the subscription as it is now. */
-export class BillingRefused extends Error {
-  readonly status: number = 409;
-}
-
-/** More people use a seat than the number that was asked for. */
-class TooFewSeats extends BillingRefused {
-  override readonly status = 422;
-  constructor() {
-    super("Everyone in your teams needs a seat");
-  }
-}
+import { countUsedSeats, finishSeatChange, lowerSeatLimit, startSeatChange } from "./seats";
 
 const alreadyPaid = "This account already has a subscription";
+const noSubscription = "This account has no subscription";
 const graceMs = 14 * 86_400_000;
 
 type ReadProfile = (db: Pick<ManagerDatabase, "select">, accountId: string) => Promise<{ email: string } | undefined>;
@@ -38,16 +27,26 @@ export const createBilling = (
     const state: BillingStatus["state"] = found?.state ?? "none";
     const values = { customerId, subscriptionId: found?.subscriptionId ?? null, state };
     // Without a subscription that runs, the number of the open payment page stays.
-    const seats = found && found.state !== "ended" ? { seats: found.seats } : {};
+    const bought = found && found.state !== "ended" ? { seats: found.seats, pageEndsAt: null } : {};
+    // During a change, the lower one of the old and the new number is the limit.
+    const kept = "seats" in bought && {
+      seats: sql`case when ${subscriptions.changingUntil} > now() then ${subscriptions.seats} else ${bought.seats} end`,
+    };
     // The period that was not paid decides how much time is left, so a restored database does not start it again.
     // Later failures do not extend it.
     const pauses = found?.state === "late" ? new Date(found.dueSince.getTime() + graceMs) : null;
     return db
       .insert(subscriptions)
-      .values({ accountId, ...values, ...seats, readAt, pausesOn: pauses })
+      .values({ accountId, ...values, ...bought, readAt, pausesOn: pauses })
       .onConflictDoUpdate({
         target: subscriptions.accountId,
-        set: { ...values, ...seats, readAt, pausesOn: pauses && sql`coalesce(${subscriptions.pausesOn}, ${pauses})` },
+        set: {
+          ...values,
+          ...bought,
+          ...kept,
+          readAt,
+          pausesOn: pauses && sql`coalesce(${subscriptions.pausesOn}, ${pauses})`,
+        },
         setWhere: or(isNull(subscriptions.readAt), lte(subscriptions.readAt, readAt)),
       });
   };
@@ -62,7 +61,7 @@ export const createBilling = (
 
   const readAccount = async (accountId: string) => {
     const row = await stored(accountId);
-    return { row, found: row && (await read(accountId, row.customerId)) };
+    return row && (await read(accountId, row.customerId));
   };
 
   const customer = async (accountId: string) => {
@@ -79,21 +78,40 @@ export const createBilling = (
   };
 
   const requireSubscription = async (accountId: string) => {
-    const { row, found } = await readAccount(accountId);
-    if (!row || !found || found.state === "ended") throw new BillingRefused("This account has no subscription");
-    return { customerId: row.customerId, found };
+    const found = await readAccount(accountId);
+    if (!found || found.state === "ended") throw new BillingRefused(noSubscription);
+    return found;
   };
 
   /** Only a paid subscription can change its seats, and never to fewer than the people who use one. */
   const requireSeats = async (accountId: string, seats: number) => {
-    const { customerId, found } = await requireSubscription(accountId);
+    const found = await requireSubscription(accountId);
     if (found.state === "late") throw new BillingRefused("Pay the open invoice first");
     if (seats < (await countUsedSeats(db, accountId))) throw new TooFewSeats();
-    return { customerId, found };
+    return found;
+  };
+
+  /** Changes the seats at the provider. After an error, the provider is read again to see what it did. */
+  const changeSeats = async (
+    accountId: string,
+    customerId: string,
+    change: () => Promise<{ url?: string; page?: { seats: number; pageEndsAt: Date } }>,
+  ) => {
+    if (!(await startSeatChange(db, accountId)))
+      throw new BillingRefused("Another change to your seats is not finished yet. Try again in a moment.");
+    try {
+      const result = await change();
+      await finishSeatChange(db, accountId, result.page);
+      return result;
+    } catch (error) {
+      await finishSeatChange(db, accountId);
+      await read(accountId, customerId).catch(() => undefined);
+      throw error;
+    }
   };
 
   const status = async (accountId: string): Promise<BillingStatus> => {
-    const { found } = await readAccount(accountId);
+    const found = await readAccount(accountId);
     const paying = found !== undefined && found.state !== "ended";
     const { productId: _productId, amount, ...terms } = paying ? found.price : await provider.seatPrice();
     const usedSeats = await countUsedSeats(db, accountId);
@@ -117,37 +135,39 @@ export const createBilling = (
     /** Opens the payment page. A subscription with a failed payment is repaired instead of bought again. */
     async checkout(accountId: string, seats: number) {
       const customerId = await customer(accountId);
-      const found = await read(accountId, customerId);
-      if (found?.state === "active") throw new BillingRefused(alreadyPaid);
-      if (found?.state === "late") return { url: await provider.portal(customerId, returnUrl) };
-      // Nobody can join on more seats than this page sells while it is open.
-      if (!(await limitSeats(db, accountId, seats))) throw new TooFewSeats();
-      const url = await provider.checkout(customerId, seats, returnUrl);
-      // An earlier page can be paid until the new one replaces it.
-      if ((await read(accountId, customerId))?.state === "active") throw new BillingRefused(alreadyPaid);
+      const { url } = await changeSeats(accountId, customerId, async () => {
+        const found = await read(accountId, customerId);
+        if (found?.state === "active") throw new BillingRefused(alreadyPaid);
+        if (found?.state === "late") return { url: await provider.portal(customerId, returnUrl) };
+        if (!(await lowerSeatLimit(db, accountId, seats))) throw new TooFewSeats();
+        const { url, endsAt } = await provider.checkout(customerId, seats, returnUrl);
+        // An earlier page can be paid until the new one replaces it.
+        if ((await read(accountId, customerId))?.state === "active") throw new BillingRefused(alreadyPaid);
+        return { url, page: { seats, pageEndsAt: endsAt } };
+      });
       return { url };
     },
     async portal(accountId: string) {
       const row = await stored(accountId);
-      if (!row || row.state === "none") throw new BillingRefused("This account has no subscription");
+      if (!row || row.state === "none") throw new BillingRefused(noSubscription);
       return { url: await provider.portal(row.customerId, returnUrl) };
     },
     async quoteSeats(accountId: string, seats: number): Promise<BillingSeatsQuote> {
-      const { found } = await requireSeats(accountId, seats);
+      const found = await requireSeats(accountId, seats);
       return { seats, dueNow: await provider.quoteSeats(found, seats), total: seats * found.price.amount };
     },
     async setSeats(accountId: string, seats: number): Promise<BillingSeatsResult> {
-      const { customerId, found } = await requireSeats(accountId, seats);
-      // Fewer seats count at once, so that nobody takes one that is going away.
-      if (seats < found.seats && !(await limitSeats(db, accountId, seats))) throw new TooFewSeats();
-      const url = await provider.setSeats(found, seats).catch(async (error) => {
-        await read(accountId, customerId).catch(() => undefined);
-        throw error;
+      const row = await stored(accountId);
+      if (!row) throw new BillingRefused(noSubscription);
+      const { url } = await changeSeats(accountId, row.customerId, async () => {
+        const found = await requireSeats(accountId, seats);
+        if (!(await lowerSeatLimit(db, accountId, seats))) throw new TooFewSeats();
+        return { url: await provider.setSeats(found, seats) };
       });
       return { status: await status(accountId), ...(url && { url }) };
     },
     async setCancellation(accountId: string, cancel: boolean) {
-      const { found } = await requireSubscription(accountId);
+      const found = await requireSubscription(accountId);
       await provider.setCancellation(found.subscriptionId, cancel);
       return status(accountId);
     },

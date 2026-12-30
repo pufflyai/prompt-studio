@@ -1,8 +1,7 @@
 import { billingCancellationSchema, billingSeatsSchema } from "pst-sync-contracts";
 import { z } from "zod";
-import { BillingRefused } from "./billing";
+import { BillingRefused, BillingUnavailable, InvalidBillingEvent } from "./billing-errors";
 import { billingPage, billingPageHeaders } from "./billing-page";
-import { BillingUnavailable, InvalidBillingEvent } from "./billing-stripe";
 import { readBearer } from "./device-http";
 import type { createManagerAuthentication } from "./manager-authentication";
 import { DeviceAccessDenied } from "./renewal-errors";

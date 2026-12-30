@@ -1,5 +1,5 @@
 {
-  "id": "62c9a4fa-bba4-440e-835e-3e35cefc6c6f",
+  "id": "f746613d-721b-4ad9-8c7b-a3108a5209a4",
   "prevId": "059f390f-97df-4cd8-8f88-68b896b8fcd8",
   "version": "7",
   "dialect": "postgresql",
@@ -34,8 +34,12 @@
           "name": "manager_account_features_accountId_manager_accounts_id_fk",
           "tableFrom": "manager_account_features",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -43,7 +47,10 @@
       "compositePrimaryKeys": {
         "manager_account_features_accountId_feature_pk": {
           "name": "manager_account_features_accountId_feature_pk",
-          "columns": ["accountId", "feature"]
+          "columns": [
+            "accountId",
+            "feature"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -171,8 +178,12 @@
           "name": "manager_devices_accountId_manager_accounts_id_fk",
           "tableFrom": "manager_devices",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -180,7 +191,10 @@
       "compositePrimaryKeys": {
         "manager_devices_accountId_id_pk": {
           "name": "manager_devices_accountId_id_pk",
-          "columns": ["accountId", "id"]
+          "columns": [
+            "accountId",
+            "id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -306,7 +320,10 @@
       "compositePrimaryKeys": {
         "manager_microsoft_identity_claims_issuer_subject_pk": {
           "name": "manager_microsoft_identity_claims_issuer_subject_pk",
-          "columns": ["issuer", "subject"]
+          "columns": [
+            "issuer",
+            "subject"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -568,8 +585,12 @@
           "name": "manager_project_deletions_accountId_manager_accounts_id_fk",
           "tableFrom": "manager_project_deletions",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -577,8 +598,12 @@
           "name": "manager_project_deletions_requestedBy_manager_accounts_id_fk",
           "tableFrom": "manager_project_deletions",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["requestedBy"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "requestedBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -586,7 +611,10 @@
       "compositePrimaryKeys": {
         "manager_project_deletions_accountId_workbenchId_pk": {
           "name": "manager_project_deletions_accountId_workbenchId_pk",
-          "columns": ["accountId", "workbenchId"]
+          "columns": [
+            "accountId",
+            "workbenchId"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -658,8 +686,14 @@
           "name": "manager_project_members_accountId_workbenchId_manager_workbenches_accountId_id_fk",
           "tableFrom": "manager_project_members",
           "tableTo": "manager_workbenches",
-          "columnsFrom": ["accountId", "workbenchId"],
-          "columnsTo": ["accountId", "id"],
+          "columnsFrom": [
+            "accountId",
+            "workbenchId"
+          ],
+          "columnsTo": [
+            "accountId",
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -667,8 +701,14 @@
           "name": "manager_project_members_accountId_userId_manager_team_members_accountId_userId_fk",
           "tableFrom": "manager_project_members",
           "tableTo": "manager_team_members",
-          "columnsFrom": ["accountId", "userId"],
-          "columnsTo": ["accountId", "userId"],
+          "columnsFrom": [
+            "accountId",
+            "userId"
+          ],
+          "columnsTo": [
+            "accountId",
+            "userId"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -676,7 +716,11 @@
       "compositePrimaryKeys": {
         "manager_project_members_accountId_workbenchId_userId_pk": {
           "name": "manager_project_members_accountId_workbenchId_userId_pk",
-          "columns": ["accountId", "workbenchId", "userId"]
+          "columns": [
+            "accountId",
+            "workbenchId",
+            "userId"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -760,8 +804,12 @@
           "name": "manager_project_moves_fromAccountId_manager_accounts_id_fk",
           "tableFrom": "manager_project_moves",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["fromAccountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "fromAccountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -769,8 +817,12 @@
           "name": "manager_project_moves_toAccountId_manager_accounts_id_fk",
           "tableFrom": "manager_project_moves",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["toAccountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "toAccountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -778,14 +830,19 @@
       "compositePrimaryKeys": {
         "manager_project_moves_fromAccountId_workbenchId_pk": {
           "name": "manager_project_moves_fromAccountId_workbenchId_pk",
-          "columns": ["fromAccountId", "workbenchId"]
+          "columns": [
+            "fromAccountId",
+            "workbenchId"
+          ]
         }
       },
       "uniqueConstraints": {
         "manager_project_moves_operationId_unique": {
           "name": "manager_project_moves_operationId_unique",
           "nullsNotDistinct": false,
-          "columns": ["operationId"]
+          "columns": [
+            "operationId"
+          ]
         }
       },
       "policies": {},
@@ -827,8 +884,12 @@
           "name": "manager_requests_accountId_manager_accounts_id_fk",
           "tableFrom": "manager_requests",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -836,7 +897,10 @@
       "compositePrimaryKeys": {
         "manager_requests_accountId_id_pk": {
           "name": "manager_requests_accountId_id_pk",
-          "columns": ["accountId", "id"]
+          "columns": [
+            "accountId",
+            "id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -978,8 +1042,12 @@
           "name": "manager_space_keys_accountId_manager_accounts_id_fk",
           "tableFrom": "manager_space_keys",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1026,6 +1094,18 @@
           "notNull": true,
           "default": 0
         },
+        "pageEndsAt": {
+          "name": "pageEndsAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "changingUntil": {
+          "name": "changingUntil",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "pausesOn": {
           "name": "pausesOn",
           "type": "timestamp with time zone",
@@ -1045,8 +1125,12 @@
           "name": "manager_subscriptions_accountId_manager_accounts_id_fk",
           "tableFrom": "manager_subscriptions",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1056,7 +1140,9 @@
         "manager_subscriptions_customerId_unique": {
           "name": "manager_subscriptions_customerId_unique",
           "nullsNotDistinct": false,
-          "columns": ["customerId"]
+          "columns": [
+            "customerId"
+          ]
         }
       },
       "policies": {},
@@ -1196,8 +1282,12 @@
           "name": "manager_team_invitations_accountId_manager_teams_accountId_fk",
           "tableFrom": "manager_team_invitations",
           "tableTo": "manager_teams",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["accountId"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "accountId"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1205,8 +1295,12 @@
           "name": "manager_team_invitations_acceptedBy_manager_accounts_id_fk",
           "tableFrom": "manager_team_invitations",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["acceptedBy"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "acceptedBy"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1216,7 +1310,9 @@
         "manager_team_invitations_digest_unique": {
           "name": "manager_team_invitations_digest_unique",
           "nullsNotDistinct": false,
-          "columns": ["digest"]
+          "columns": [
+            "digest"
+          ]
         }
       },
       "policies": {},
@@ -1257,8 +1353,12 @@
           "name": "manager_team_member_revocations_accountId_manager_teams_accountId_fk",
           "tableFrom": "manager_team_member_revocations",
           "tableTo": "manager_teams",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["accountId"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "accountId"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1266,8 +1366,12 @@
           "name": "manager_team_member_revocations_userId_manager_accounts_id_fk",
           "tableFrom": "manager_team_member_revocations",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1275,7 +1379,10 @@
       "compositePrimaryKeys": {
         "manager_team_member_revocations_accountId_userId_pk": {
           "name": "manager_team_member_revocations_accountId_userId_pk",
-          "columns": ["accountId", "userId"]
+          "columns": [
+            "accountId",
+            "userId"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1350,8 +1457,12 @@
           "name": "manager_team_members_accountId_manager_teams_accountId_fk",
           "tableFrom": "manager_team_members",
           "tableTo": "manager_teams",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["accountId"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "accountId"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1359,8 +1470,12 @@
           "name": "manager_team_members_userId_manager_accounts_id_fk",
           "tableFrom": "manager_team_members",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1368,7 +1483,10 @@
       "compositePrimaryKeys": {
         "manager_team_members_accountId_userId_pk": {
           "name": "manager_team_members_accountId_userId_pk",
-          "columns": ["accountId", "userId"]
+          "columns": [
+            "accountId",
+            "userId"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1417,8 +1535,12 @@
           "name": "manager_team_ownership_offers_accountId_manager_teams_accountId_fk",
           "tableFrom": "manager_team_ownership_offers",
           "tableTo": "manager_teams",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["accountId"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "accountId"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1426,8 +1548,12 @@
           "name": "manager_team_ownership_offers_ownerUserId_manager_accounts_id_fk",
           "tableFrom": "manager_team_ownership_offers",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["ownerUserId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "ownerUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1435,8 +1561,12 @@
           "name": "manager_team_ownership_offers_recipientUserId_manager_accounts_id_fk",
           "tableFrom": "manager_team_ownership_offers",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["recipientUserId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "recipientUserId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1477,8 +1607,12 @@
           "name": "manager_teams_accountId_manager_accounts_id_fk",
           "tableFrom": "manager_teams",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1512,8 +1646,12 @@
           "name": "manager_workbenches_accountId_manager_accounts_id_fk",
           "tableFrom": "manager_workbenches",
           "tableTo": "manager_accounts",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1521,7 +1659,10 @@
       "compositePrimaryKeys": {
         "manager_workbenches_accountId_id_pk": {
           "name": "manager_workbenches_accountId_id_pk",
-          "columns": ["accountId", "id"]
+          "columns": [
+            "accountId",
+            "id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1634,8 +1775,12 @@
           "name": "auth_accounts_userId_auth_users_id_fk",
           "tableFrom": "auth_accounts",
           "tableTo": "auth_users",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1776,8 +1921,12 @@
           "name": "auth_sessions_userId_auth_users_id_fk",
           "tableFrom": "auth_sessions",
           "tableTo": "auth_users",
-          "columnsFrom": ["userId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1787,7 +1936,9 @@
         "auth_sessions_token_unique": {
           "name": "auth_sessions_token_unique",
           "nullsNotDistinct": false,
-          "columns": ["token"]
+          "columns": [
+            "token"
+          ]
         }
       },
       "policies": {},
@@ -1848,7 +1999,9 @@
         "auth_users_email_unique": {
           "name": "auth_users_email_unique",
           "nullsNotDistinct": false,
-          "columns": ["email"]
+          "columns": [
+            "email"
+          ]
         }
       },
       "policies": {},
@@ -1955,8 +2108,12 @@
           "name": "manager_team_extension_policies_accountId_manager_teams_accountId_fk",
           "tableFrom": "manager_team_extension_policies",
           "tableTo": "manager_teams",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["accountId"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "accountId"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1964,8 +2121,14 @@
           "name": "manager_team_policy_package_owner_fk",
           "tableFrom": "manager_team_extension_policies",
           "tableTo": "manager_team_managed_packages",
-          "columnsFrom": ["packageId", "accountId"],
-          "columnsTo": ["id", "accountId"],
+          "columnsFrom": [
+            "packageId",
+            "accountId"
+          ],
+          "columnsTo": [
+            "id",
+            "accountId"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1973,7 +2136,10 @@
       "compositePrimaryKeys": {
         "manager_team_extension_policies_accountId_extensionId_pk": {
           "name": "manager_team_extension_policies_accountId_extensionId_pk",
-          "columns": ["accountId", "extensionId"]
+          "columns": [
+            "accountId",
+            "extensionId"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2051,8 +2217,12 @@
           "name": "manager_team_managed_packages_accountId_manager_teams_accountId_fk",
           "tableFrom": "manager_team_managed_packages",
           "tableTo": "manager_teams",
-          "columnsFrom": ["accountId"],
-          "columnsTo": ["accountId"],
+          "columnsFrom": [
+            "accountId"
+          ],
+          "columnsTo": [
+            "accountId"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2062,7 +2232,10 @@
         "manager_team_package_owner": {
           "name": "manager_team_package_owner",
           "nullsNotDistinct": false,
-          "columns": ["id", "accountId"]
+          "columns": [
+            "id",
+            "accountId"
+          ]
         }
       },
       "policies": {},

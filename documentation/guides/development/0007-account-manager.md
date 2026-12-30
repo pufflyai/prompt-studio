@@ -54,7 +54,7 @@ One subscription belongs to the personal account of the person who pays. It cove
 
 Payments work only in Stripe's test mode until Teams launches. The manager refuses to start with a live key.
 
-1. In Stripe's test mode, create a product with a monthly price for one seat. Set whether the price includes tax. Turn on Stripe Tax, because the payment page calculates it.
+1. In Stripe's test mode, create a product with a monthly price for one seat. Set whether the price includes tax. Turn on Stripe Tax, because the payment page calculates it. Turn on only payment methods that support [pending updates](https://docs.stripe.com/billing/subscriptions/pending-updates), such as cards, Link and PayPal. With others, such as SEPA debit, nobody can add seats.
 2. In the customer portal settings, allow changing the payment method and reading invoices. Turn off changing quantities and plans, because the manager checks that everyone keeps a seat.
 3. Add a webhook for `https://<manager address>/v1/billing/events` with the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`.
 4. In the settings for failed payments, let Stripe retry for longer than 14 days before it cancels a subscription. Cancelling ends Cloud at once, also when some of the 14 days are left.
@@ -92,8 +92,11 @@ All requests except the last two carry a device credential and act for its perso
 - A new link has a place for each person who can still join, up to ten.
 - A new team owner needs a seat for everyone in the team if they have a subscription.
 - More seats are paid at once, for the rest of the month. Fewer seats are not refunded and lower the next payment. They can come back in the same month without another charge. The provider keeps the number of paid seats, so a restore does not charge for them again.
+- If the bank wants the person to confirm a payment for more seats, the old number stays until they do. One case has no page to confirm on: the person has fewer seats than they paid for this month, and asks for more than that. If that payment does not go through at once, nothing changes, and the manager asks them to go back to the paid number first.
 - Someone who leaves frees their seat. The bill changes only when the payer changes the number of seats, which cannot be lower than the people who use one.
-- The manager checks the stored number of seats and never waits for the provider when someone joins. While a payment page is open, the number on that page is the limit.
+- The manager checks the stored number of seats and never waits for the provider when someone joins. While a payment page is open, the number on that page is the limit. After the subscription ended, or the page closed without a payment, nothing limits the teams, but Cloud is off for them.
+- One device changes the seats at a time, and another one gets 409. During a change, the lower one of the old and the new number is the limit.
+- If you remove the operator grant of a team, its people stay. They need seats from then on, so nobody new can join until the owner has bought enough.
 
 ### How the state stays correct
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { startBillingSync } from "./billing";
-import { BillingUnavailable } from "./billing-stripe";
+import { BillingUnavailable } from "./billing-errors";
 
 test("a failed full read is tried again at the next turn, and one unreadable customer holds up nobody", async () => {
   const calls: string[] = [];
