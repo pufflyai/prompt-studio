@@ -1,8 +1,8 @@
-import type { PageLocation, PageSlotRef, PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { PageLocation, ResourceRef } from "@pstdio/sdk/extensions";
 import type { PanelLocation, WorkbenchRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { type PlacementDestination, placementIdentityKey } from "../../registries/layout/placement-reconciliation";
-import { isWorkbenchModePanelAvailable } from "../../registries/modes/mode-layout";
-import { replacedPageSlot } from "../../registries/modes/placement-replacement";
+import { isWorkbenchModePanelAvailable, resolveModePanelTarget } from "../../registries/modes/mode-layout";
 import type { NavigationTargetPage, NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
@@ -12,15 +12,15 @@ import { authorizeResourceReopen } from "../../registries/resources/resource-reo
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getPageLocationPreparation } from "../page-location/page-location-preparation";
 import type { ResolvedPageLocation } from "../page-location/page-location-types";
-import { pageContextChanged } from "../page-runtime/page-main-tabs";
+import { pageContextChanged } from "../page-runtime/page-context";
 import { reusableNavigationViewer } from "../resource-viewers/reusable-navigation-viewer";
 import { requirePanelOpen } from "../shell/panel-open-policy";
 import { prepareMainDeparture } from "./main-page-departure";
 import { preparePageNavigation } from "./page-navigation-preparation";
 import { retainPageViewer } from "./page-viewer-transfer";
-import { auxiliarySlotTarget, requireCorePanelTargets } from "./panel-target";
+import { requireCorePanelTargets } from "./panel-target";
 import { commitPreparedNavigation } from "./prepared-navigation-commit";
-import { type ResourceTabTargetOptions, resolveResourceTabTarget } from "./resource-page-tab";
+import { resolveResourceTabTarget } from "./resource-page-tab";
 import {
   finalHostTransfers,
   panelTransferLocation,
@@ -63,8 +63,7 @@ const recordPanelOpenings = (
   destinations: Map<string, PlacementDestination>,
 ) => {
   for (const placement of placements) {
-    let region = target.kind === "panel" ? target.region : undefined;
-    if (target.kind === "page" && placement.region === "main") region = "main";
+    const region = target.kind === "panel" ? target.region : undefined;
     activate.set(region ?? placement.region, placement.identity);
     if (region) destinations.set(placementIdentityKey(placement.identity), { identity: placement.identity, region });
   }
@@ -79,14 +78,6 @@ const recordExplicitDestination = (
     destinations.set(placementIdentityKey(identity), { identity, region: target.region });
 };
 
-const requirePanelPage = (state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>, panel: PageSlotRef) => {
-  const page = Object.values(state.pages).find(
-    (page) => page.ref.extensionId === panel.page.extensionId && page.ref.id === panel.page.id,
-  );
-  if (!page || page.id !== state.activePageId)
-    throw new Error(`Page panel "${panel.id}" is not owned by the proposed page`);
-  return page;
-};
 const prepareSharedPanel = (
   core: WorkbenchCore,
   target: NavigationTargetPanel,
@@ -171,7 +162,8 @@ const retainLinkSource = (
 export const prepareWorkbenchNavigation = (
   core: WorkbenchCore,
   targets: readonly NavigationOperation[],
-  options: ResourceTabTargetOptions & {
+  options: {
+    location?: PanelLocation;
     reuseViewers?: boolean;
     replace?: WorkbenchWidgetPlacement;
     history?: "push" | "replace" | "none";
@@ -180,17 +172,9 @@ export const prepareWorkbenchNavigation = (
   } = {},
 ) => {
   requireCorePanelTargets(core, targets);
-  targets = targets.map((request) => {
-    const target = request.resource
-      ? { ...request, resource: authorizeResourceReopen(core.resources, request.resource) }
-      : request;
-    const replacement =
-      target.kind === "panel" && target.panel.kind === "page-slot"
-        ? replacedPageSlot(core.modePlacements, target.panel)
-        : undefined;
-    if (replacement) return { ...target, kind: "panel" as const, panel: replacement.ref };
-    return target;
-  });
+  targets = targets.map((target) =>
+    target.resource ? { ...target, resource: authorizeResourceReopen(core.resources, target.resource) } : target,
+  );
   if (!targets.length) throw new Error("Compound navigation requires at least one page or panel target");
   const pages = getWorkbenchPageRegistryInternals(core.pages);
   const locations = getPageLocationPreparation<WorkbenchWidgetPlacement>(core.pageLocations);
@@ -217,15 +201,16 @@ export const prepareWorkbenchNavigation = (
   });
 
   for (const rawTarget of targets) {
+    const activeMode = core.modes.getMode(proposed.activeModeId ?? core.modes.getActiveModeId() ?? "");
     const resolved = resolveResourceTabTarget(
       core,
-      auxiliarySlotTarget(core, rawTarget, proposed.activePageId, proposed.activeModeId),
+      resolveModePanelTarget(activeMode, rawTarget),
       destination,
-      options,
+      options.location,
     );
     const location = resolved.location;
     const target = retainTransferredPin(core, resolved.target, original);
-    const departure = prepareMainDeparture(core, target, proposed, modeState, shellState, destinations);
+    const departure = prepareMainDeparture(core, target, proposed, modeState, shellState);
     proposed = departure.page;
     modeState = departure.mode;
     shellState = departure.shell;
@@ -269,33 +254,15 @@ export const prepareWorkbenchNavigation = (
       if (page.resolved.consumeRemembered) consumedMemory.push(page.resolved.consumeRemembered);
     } else if (target.kind === "panel") {
       const modeId = panelModeId(core, target, proposed.activeModeId);
-      const panel = target.panel;
       const panelLocation = panelTransferLocation(core, target, beforeOpen, original, location, departure.source);
-      if (panel.kind === "page-slot") {
-        const page = requirePanelPage(proposed, panel);
-        proposed = pages.prepare.slot(
-          {
-            pageId: page.id,
-            slotId: panel.id,
-            resource: target.resource,
-            open: target.open,
-            region: target.region,
-            ...panelLocation,
-          },
-          proposed,
-          owned(),
-        );
-      } else {
-        const prepared = prepareSharedPanel(core, target, modeId, modeState, shellState, panelLocation);
-        modeState = prepared.modeState;
-        shellState = prepared.shellState;
-        const identity = prepared.identity;
-        proposed = pages.prepare.compose(
-          proposed,
-          { ...proposed, activeModeId: modeId, activate: [identity], action: "preparePanelNavigation" },
-          owned(modeId),
-        );
-      }
+      const prepared = prepareSharedPanel(core, target, modeId, modeState, shellState, panelLocation);
+      modeState = prepared.modeState;
+      shellState = prepared.shellState;
+      proposed = pages.prepare.compose(
+        proposed,
+        { ...proposed, activeModeId: modeId, activate: [prepared.identity], action: "preparePanelNavigation" },
+        owned(modeId),
+      );
     } else {
       throw new Error("Compound navigation accepts only page and panel targets");
     }
@@ -332,7 +299,7 @@ export const prepareWorkbenchNavigation = (
     },
     owned(),
   );
-  const hosts = finalHostTransfers(transfers, final, original);
+  const hosts = finalHostTransfers(transfers, final);
   const retained = retainPageViewer(original, final, hosts);
   return {
     commit: () =>

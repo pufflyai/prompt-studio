@@ -7,6 +7,8 @@
   "retry": "重试",
   "close": "关闭",
   "delete": "删除",
+  "deleteItems": "删除 {{count}} 个项目",
+  "deleteItemsDescription": "以下项目及其全部内容将被永久删除：{{items}}",
   "clear": "清除",
   "download": "下载",
   "link": "关联",
@@ -426,9 +428,7 @@
   "extensionControls": "扩展控件",
   "openExtensions": "打开扩展",
   "openInNewWindow": "在新窗口中打开",
-  "moveProjectToNewWindow": "将项目移到新窗口",
+  "switchProject": "切换项目",
   "projectSettings": "项目设置",
-  "openProjectSettings": "打开项目设置",
-  "projectTabs": "项目标签页",
-  "openOrCreateProject": "打开或创建项目"
+  "openProjectSettings": "打开项目设置"
 }

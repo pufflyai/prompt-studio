@@ -20,7 +20,7 @@ import { createCommandPaletteModule } from "../command-palette/module";
 import { registerExtensionsDialog } from "../extensions/extensions-dialog";
 import { createHeadersModule } from "../headers/module";
 import { createHelpModule } from "../help/module";
-import { BrowserAppHeader } from "../projects/components/browser-app-header";
+import { AppHeader } from "../projects/components/app-header";
 import { createProjectsModule } from "../projects/module";
 import { createSessionsModule } from "../sessions/module";
 import { createSettingsModule } from "../settings/module";
@@ -110,15 +110,10 @@ const createTicketsNavigationModule = () => ({
           },
         ],
       },
-      main: {
+      view: {
         kind: "view",
-        view: {
-          kind: "view",
-          id: ticketsView.id,
-        },
-        cardinality: "one",
+        id: ticketsView.id,
       },
-      slots: [],
     });
     ctx.navigationTrees.registerContribution({
       id: "story.tickets-navigation.project",
@@ -271,11 +266,7 @@ const SidenavStory = (props: { open: (workbench: WorkbenchCore) => void }) => {
   });
   return (
     <Box h="100dvh" w="full">
-      <Workbench
-        workbench={workbench}
-        panelControlsPlacement="host"
-        titleBar={<BrowserAppHeader workbench={workbench} />}
-      />
+      <Workbench workbench={workbench} panelControlsPlacement="host" titleBar={<AppHeader workbench={workbench} />} />
     </Box>
   );
 };

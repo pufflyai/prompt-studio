@@ -1,4 +1,10 @@
-import { type NavigationTargetPage, type PageLocation, type PageRef, sessionBrowser } from "@pstdio/sdk/extensions";
+import {
+  contributionRefId,
+  type NavigationTargetPage,
+  type PageLocation,
+  type PageRef,
+  sessionBrowser,
+} from "@pstdio/sdk/extensions";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { canonicalDashboardPageTarget } from "@/shared/extensions/resource-identity";
 import type { ResourceRef, WorkbenchModuleContext } from "@/workbench/public/index";
@@ -34,6 +40,12 @@ export const navigateDashboardPage = (ctx: WorkbenchModuleContext, input: Naviga
   if (!result.ok) throw new Error(result.diagnostic.message);
   return result.location;
 };
+export const sessionsWidgetId = contributionRefId({
+  kind: "status-bar-item",
+  extensionId: sessionBrowser.pages.sessions.extensionId,
+  id: "sessions",
+});
+
 export const openSessionsPage = (ctx: WorkbenchModuleContext, resource?: ResourceRef) => {
   let page: PageRef = sessionBrowser.pages.sessions;
   if (resource?.type === "session") page = sessionBrowser.pages.session;

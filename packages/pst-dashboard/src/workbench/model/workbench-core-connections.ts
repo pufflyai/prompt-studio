@@ -1,8 +1,7 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { createWorkbenchCompositionController } from "./controllers/composition/composition-controller";
-import { ownedPanelChoices } from "./controllers/composition/owned-addable-panels";
+import { createOwnedAddablePanels } from "./controllers/composition/owned-addable-panels";
 import { isFullscreenRegionFocusable } from "./controllers/fullscreen/main-fullscreen";
-import { connectMainPageSelection } from "./controllers/page-location/main-page-selection";
 import { createPrimaryCoordinator, createScopedIsInScope } from "./controllers/primary-coordinator/primary-coordinator";
 import { getAnchorResource } from "./registries/layout/surface-reconcile";
 import { workbenchViewIdContextKey } from "./registries/views/view-registry";
@@ -34,12 +33,11 @@ export const createCoreCompositionController = (resolveCore: () => WorkbenchCore
     listWidgets: () => resolveCore().layout.listWidgets(),
     listOwnedAddablePanels: ({ layout, mode, region, resource }) => {
       const core = resolveCore();
-      return ownedPanelChoices(core, { layout, modeId: mode?.id, region, resource });
+      return createOwnedAddablePanels(core, { layout, modeId: mode?.id, region, resource });
     },
   });
 
 export const connectWorkbenchCoreState = (core: WorkbenchCore, input: createWorkbenchInput) => {
-  const stopSelection = connectMainPageSelection(core);
   const stopLayout = core.layout.store.subscribe((state) => {
     const activeRegion = core.focus.getActiveRegion();
     if (
@@ -71,14 +69,13 @@ export const connectWorkbenchCoreState = (core: WorkbenchCore, input: createWork
   });
   registerWorkbenchBuiltIns(core);
   return createDisposable(() => {
-    stopSelection();
     stopLayout();
     for (const stop of stopContext) stop();
     primary.dispose();
   });
 };
 
-const activeWorkbenchPlacement = (core: WorkbenchCore) => {
+export const activeWorkbenchPlacement = (core: WorkbenchCore) => {
   const content = core.pages.getContent();
   if (content && (core.focus.getActiveRegion() === "main" || !core.layout.getLayout().activeWidgetId)) return content;
   const activeWidgetId = core.layout.getLayout().activeWidgetId;

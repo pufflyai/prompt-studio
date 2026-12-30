@@ -49,8 +49,7 @@ export const createFullscreenWorkbench = (
       ref: { ...page, id },
       path: id,
       modeId: id === "other" ? "other" : "first",
-      main: { kind: "view", view: { kind: "view", id: "Editor" }, cardinality: "one" },
-      slots: [],
+      view: { kind: "view", id: "Editor" },
     });
   for (const [region, id] of [
     ["side", "Session"],

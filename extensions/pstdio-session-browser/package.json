@@ -1,6 +1,6 @@
 {
   "name": "session-browser",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "displayName": "Sessions",
   "icon": "messages-circle",
   "description": "Browse conversations and compose with native chat in Main and Side.",
@@ -19,7 +19,7 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@pstdio/sdk": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
     "@tanstack/react-query": "^5.90.21",
     "react": "19.2.4"
   },

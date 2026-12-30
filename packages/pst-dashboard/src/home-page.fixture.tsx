@@ -29,16 +29,10 @@ export const createHomeModule = () =>
         icon: "house",
         path: "home",
         modeId: "project",
-        main: {
+        view: {
           kind: "view",
-          cardinality: "one",
-          presentation: "tabs",
-          view: {
-            kind: "view",
-            id: "test.home",
-          },
+          id: "test.home",
         },
-        slots: [],
       });
       ctx.keybindings.registerKeybinding({
         action: { kind: "page", page: dashboardHomePage },

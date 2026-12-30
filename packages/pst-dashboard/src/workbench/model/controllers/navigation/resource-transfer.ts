@@ -1,12 +1,13 @@
-import { contributionRefId, type PlacementIdentity, resourceKey } from "@pstdio/sdk/extensions";
+import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { PanelLocation, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { PlacementIdentity } from "../../registries/layout/placement-identity";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import type { NavigationTargetPage, NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
-import { isPageContent, pageSlots } from "../../registries/pages/page-main";
-import { editPagePlacementStates } from "../../registries/pages/page-placement-state";
+import { isPageContent } from "../../registries/pages/page-content";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
+import { isPageStateOf } from "../../registries/pages/page-state-key";
 import {
   closeOwnedPlacementInstance,
   type OwnedPlacementState,
@@ -14,11 +15,9 @@ import {
 } from "../../registries/placements/owned-placement-lifecycle";
 import { getOwnedPlacementPreparation } from "../../registries/placements/owned-placement-preparation";
 import type { WorkbenchCore } from "../../workbench-core-types";
-import { activeMainTrayScope } from "../page-runtime/page-main-scope";
 import { portablePagePanel } from "../page-runtime/portable-page-panel";
 import { resourceViewerBinding, viewerResourceKey } from "../resource-viewers/displayed-viewers";
 import { viewerTargetBinding } from "../resource-viewers/viewer-target-binding";
-import { pageAcceptsRetention } from "./resource-page-tab";
 
 export const retireTransferredSource = (
   core: WorkbenchCore,
@@ -27,12 +26,14 @@ export const retireTransferredSource = (
   mode: OwnedPlacementState,
   shell: OwnedPlacementState,
 ) => {
-  if (identity.kind === "page")
-    return {
-      page: { ...page, pageStates: editPagePlacementStates(page.pageStates, identity, { kind: "close" }) },
-      mode,
-      shell,
-    };
+  if (identity.kind === "page") {
+    const pageStates = Object.fromEntries(
+      Object.entries(page.pageStates).filter(
+        ([key, content]) => !isPageStateOf(identity.pageId, key) || content.instanceKey !== identity.instanceKey,
+      ),
+    );
+    return { page: { ...page, pageStates }, mode, shell };
+  }
   const item = resourceViewerBinding(core, identity);
   if (!item) return { page, mode, shell };
   const current = identity.kind === "mode" ? mode : shell;
@@ -64,7 +65,7 @@ export const matchingStaticPagePlacement = (
           (page) => page.ref.id === target.page.id && page.ref.extensionId === target.page.extensionId,
         )
       : state.pages[state.activePageId ?? ""];
-  if (!page || page.resource || page.main.kind !== "view" || page.main.presentation !== "page") return;
+  if (!page?.view || page.resource) return;
   const ref = portablePagePanel(page, core.modePlacements);
   const declaration = ref && core.modePlacements.getPlacement(ref);
   if (!declaration) return;
@@ -82,15 +83,12 @@ export const retainTransferredPin = (
   target: NavigationTargetPage | NavigationTargetPanel,
   state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
 ) => {
-  if (!target.resource || matchingResourcePlacement(core, state, target)?.value.tabRetention !== "persistent")
+  if (
+    target.kind === "page" ||
+    !target.resource ||
+    matchingResourcePlacement(core, state, target)?.value.tabRetention !== "persistent"
+  )
     return target;
-  if (target.kind === "page") {
-    const page = Object.values(state.pages).find(
-      (page) => page.ref.id === target.page.id && page.ref.extensionId === target.page.extensionId,
-    );
-    if (page && pageAcceptsRetention(core, page, target.resource)) return { ...target, open: "pin" as const };
-    return target;
-  }
   const ref = target.panel;
   let item: WorkbenchOwnedPlacementItem | undefined;
   if (ref.kind === "placement") item = core.modePlacements.getPlacement(ref)?.item;
@@ -145,13 +143,7 @@ export const panelTransferLocation = (
   const ref = target.panel;
   let item: WorkbenchOwnedPlacementItem | undefined;
   if (ref.kind === "placement") item = core.modePlacements.getPlacement(ref)?.item;
-  else if (ref.kind === "shell-placement") item = core.shellPlacements.getPlacement(ref.id)?.item;
-  else {
-    const page = Object.values(current.pages).find(
-      (page) => page.ref.id === ref.page.id && page.ref.extensionId === ref.page.extensionId,
-    );
-    item = page && pageSlots(page).find((slot) => slot.id === ref.id)?.item;
-  }
+  if (ref.kind === "shell-placement") item = core.shellPlacements.getPlacement(ref.id)?.item;
   const view = item && contributionRefId(item.kind === "view" ? item.view : item.binding.view);
   if (view !== source.viewId) return requested;
   return {
@@ -169,12 +161,10 @@ const prepareHostTransfer = (
   source: TransferPlacement | undefined,
   destination: TransferPlacement | undefined,
   retire: (identity: PlacementIdentity) => void,
-  changesTray: boolean,
 ) => {
-  if (!source || !destination) return;
-  const changesIdentity = placementIdentityKey(source.identity) !== placementIdentityKey(destination.identity);
-  if (changesIdentity) retire(source.identity);
-  else if (!changesTray) return;
+  if (!source || !destination || placementIdentityKey(source.identity) === placementIdentityKey(destination.identity))
+    return;
+  retire(source.identity);
   return {
     source: { ...source.value, placementIdentity: source.identity },
     destination: { ...destination.value, placementIdentity: destination.identity },
@@ -230,8 +220,7 @@ export const prepareResourceTransfer = (
       },
     );
   };
-  const changesTray = target.kind === "page" && activeMainTrayScope(input.before) !== activeMainTrayScope(page);
-  const host = prepareHostTransfer(source, destination, retire, changesTray);
+  const host = prepareHostTransfer(source, destination, retire);
   if (
     replacement &&
     destination &&
@@ -245,25 +234,14 @@ export const prepareResourceTransfer = (
 export const finalHostTransfers = (
   transfers: { source: WorkbenchWidgetPlacement; destination: WorkbenchWidgetPlacement }[],
   final: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  original: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
 ) => {
   const origins = new Map<string, WorkbenchWidgetPlacement>();
-  const changesTray = activeMainTrayScope(final) !== activeMainTrayScope(original);
-  const destinations = new Map(
-    final.reconciliation.destinations?.map(({ identity, region }) => [placementIdentityKey(identity), region]),
-  );
   for (const { source, destination } of transfers)
     origins.set(destination.widgetId, origins.get(source.widgetId) ?? source);
   return final.placements.flatMap((entry) => {
     const source = origins.get(entry.value.widgetId);
-    return source && (source.widgetId !== entry.value.widgetId || changesTray)
-      ? [
-          {
-            source,
-            destination: { ...entry.value, placementIdentity: entry.identity },
-            region: destinations.get(placementIdentityKey(entry.identity)) ?? entry.region,
-          },
-        ]
+    return source && source.widgetId !== entry.value.widgetId
+      ? [{ source, destination: { ...entry.value, placementIdentity: entry.identity } }]
       : [];
   });
 };

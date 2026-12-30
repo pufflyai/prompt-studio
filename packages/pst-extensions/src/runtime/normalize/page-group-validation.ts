@@ -22,11 +22,11 @@ export const validatePageGroup = (runtime: Accumulator, record: RuntimePageRecor
       failedReference: main.default.id,
       message: "A group requires an available default child in the same mode that opens without a resource",
     });
-  if (page.resource || page.document || page.slots.length || page.panelView)
+  if (page.resource || page.document || page.panelView)
     addPageDiagnostic(runtime, {
       record,
       code: "extension_page_group_invalid",
       fieldPath: `pages.${record.localId}.main`,
-      message: "A group cannot declare content, resources, or panels",
+      message: "A group cannot declare a resource, document or panel view",
     });
 };

@@ -17,7 +17,7 @@ import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
 import { DesktopStartupAppearance } from "@/modules/desktop/desktop-startup-appearance";
 import { createPerformanceMonitoring } from "@/modules/performance/module";
-import { BrowserAppHeader } from "@/modules/projects/components/browser-app-header";
+import { AppHeader } from "@/modules/projects/components/app-header";
 import { connectDesktopNotifications } from "@/modules/projects/desktop-notifications";
 import { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
 import { connectDesktopResourceLinks } from "@/modules/projects/desktop-resource-links";
@@ -160,7 +160,7 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, session: Dash
         storage={storage}
         titleBar={
           <>
-            <BrowserAppHeader workbench={workbenches.getActive()!} />
+            <AppHeader workbench={workbenches.getActive()!} />
             {desktopUpgrade && (
               <DesktopUpgradeConfirmation workbench={workbenches.getActive()!} upgrade={desktopUpgrade} />
             )}
@@ -197,7 +197,7 @@ const startBrowserWorkbench = (storage: WorkbenchStorageLike | undefined) => {
   return { getActive: () => workbench, dispose: () => void workbench.dispose() };
 };
 
-// Each visited desktop tab keeps its own workbench. They share the window's navigation,
+// Each open desktop project keeps its own workbench. They share the window's navigation,
 // saved project selection, and performance monitoring.
 const startDesktopProjectWorkbenches = (
   controller: DesktopProjectTabsController,

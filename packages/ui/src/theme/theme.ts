@@ -30,6 +30,7 @@ import { keyboardBubbleSlotRecipe } from "./recipes/keyboard-bubble";
 import { keyframeTimelineRecipe } from "./recipes/keyframe-timeline";
 import { linkRecipe } from "./recipes/link";
 import { listRowAccessoryRecipe } from "./recipes/list-row-accessory";
+import { liveBoardMarksSlotRecipe } from "./recipes/live-board-marks";
 import { menuSlotRecipe } from "./recipes/menu";
 import {
   bubbleLauncherRecipe,
@@ -122,6 +123,7 @@ const config = defineConfig({
       chart: chartRecipe,
       dataTable: dataTableRecipe,
       documentPresence: documentPresenceSlotRecipe,
+      liveBoardMarks: liveBoardMarksSlotRecipe,
       kanbanBoardColumn: kanbanBoardColumnSlotRecipe,
       kanbanLaneRow: kanbanLaneRowSlotRecipe,
       scrollArea: scrollAreaSlotRecipe,

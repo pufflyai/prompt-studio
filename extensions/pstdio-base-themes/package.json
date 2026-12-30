@@ -1,6 +1,6 @@
 {
   "name": "base-themes",
-  "version": "0.46.4",
+  "version": "0.46.5",
   "displayName": "Themes",
   "icon": "Palette",
   "description": "Bundled color themes (Monokai, Solarized, Dracula) and the Seti file icon theme.",
@@ -28,7 +28,7 @@
   "devDependencies": {
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "11.14.0",
-    "@pstdio/ui": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
+    "@pstdio/ui": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
     "@types/bun": "1.4.4",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

@@ -72,8 +72,13 @@ export const useTreeMovement = (input: MovementInput) => {
     setBatch({ scope, snapshot: { body, childrenByNodeId }, moves: [] });
   }, [scope, body, childrenByNodeId, batch.moves.length, local.active, pending.length]);
 
-  const moveNode = (sourceId: string, targetId?: string, position: TreeMoveIntent["position"] = "inside") => {
-    if (!persist || !canMove(sourceId, targetId)) return;
+  /** Resolves to whether the move was saved. Failures are reported here. */
+  const moveNode = async (
+    sourceId: string,
+    targetId?: string,
+    position: TreeMoveIntent["position"] = "inside",
+  ): Promise<boolean> => {
+    if (!persist || !canMove(sourceId, targetId)) return false;
     const source = findNodeInSections(body, sourceId, childrenByNodeId);
     const target = targetId ? findNodeInSections(body, targetId, childrenByNodeId) : undefined;
     const subjects = [treeMoveSubject(input, source), treeMoveSubject(input, target)];
@@ -85,7 +90,10 @@ export const useTreeMovement = (input: MovementInput) => {
           entry.subjects.some((subject) => subjects.includes(subject)),
       );
     const report = onError ?? ((error: unknown) => reportUserActionError(workbench, "Move", error));
-    if (blocked) return report(new Error("This tree has an unfinished move. Check System activity."));
+    if (blocked) {
+      report(new Error("This tree has an unfinished move. Check System activity."));
+      return false;
+    }
     const move = targetId ? { sourceId, targetId, position } : undefined;
     // The read and body current when the write starts are the last ones known to lack it. The operation resolves
     // only after refreshing the tree, and a background refresh can replace the body without a new read, so a later
@@ -109,21 +117,25 @@ export const useTreeMovement = (input: MovementInput) => {
         originatingRead: read,
       });
       if (move) setBatch((previous) => appendTreeMoveBatch(previous, current, { token: attempt.id, intent: move }));
-      void attempt.result.then(
-        () =>
+      return await attempt.result.then(
+        () => {
           setBatch((previous) => ({
             ...previous,
             moves: previous.moves.map((item) =>
               item.token === attempt.id ? { ...item, saved: written ?? { after: latestRevision.current } } : item,
             ),
-          })),
+          }));
+          return true;
+        },
         (error: unknown) => {
           setBatch((previous) => ({ ...previous, moves: previous.moves.filter(({ token }) => token !== attempt.id) }));
           report(error);
+          return false;
         },
       );
     } catch (error) {
       report(error);
+      return false;
     }
   };
   return {

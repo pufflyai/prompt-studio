@@ -1,6 +1,5 @@
 import { readCollectionPage } from "@pstdio/sdk/data";
 import type { KanbanRendererQueryParams } from "@pstdio/sdk/extensions";
-import { attentionPanelTarget } from "../attention-panel";
 import { createTicketRowMapper, statusToColumnConfig } from "./mappers";
 import { readStableTicketPage } from "./read-ticket-page";
 import { readReviewLinkProjections, reviewLinkProjectionFields } from "./review-link-projections";
@@ -17,7 +16,7 @@ import {
   TICKET_LINKED_RESOURCE_ITEMS_ATTRIBUTE,
   TICKET_LINKED_RESOURCES_ATTRIBUTE,
 } from "./ticket-linked-resources";
-import { ticketPageTarget } from "./ticket-page-target";
+import { attentionPanelTarget, ticketPageTarget } from "./ticket-page-target";
 import { ticketQuerySummary } from "./ticket-query-summary";
 import { plannerOwnerFor, readTicketParentLookup } from "./ticket-resource-hierarchy";
 import { ticketViewComputedFields } from "./ticket-view-fields";

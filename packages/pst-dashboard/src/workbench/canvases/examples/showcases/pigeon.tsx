@@ -2,7 +2,7 @@ import { createWorkbench } from "../../../model/index";
 import { PigeonComposer } from "./pigeon-composer";
 import { PigeonInbox } from "./pigeon-inbox";
 import { Folders, PigeonNav } from "./pigeon-navigation";
-import { pigeonHomePage } from "./pigeon-pages";
+import { pigeonHomePage, pigeonReader } from "./pigeon-pages";
 import { PigeonReadingPane } from "./pigeon-reading-pane";
 import { pigeonTheme } from "./themes";
 
@@ -46,6 +46,13 @@ export const createPigeonWorkbench = () => {
     body: { kind: "react", render: (input) => <PigeonComposer input={input} /> },
   });
   workbench.overlays.registerOverlay({ id: "pigeon.compose", viewId: "pigeon.composer", closable: true });
+  workbench.modePlacements.registerPlacement({
+    id: pigeonReader.id,
+    ref: pigeonReader,
+    modeId: "pigeon",
+    region: "side",
+    item: { kind: "view", view: { kind: "view", id: "pigeon.reader" }, presence: "open" },
+  });
   workbench.pages.registerPage({
     id: "pigeon.home",
     ref: pigeonHomePage,
@@ -53,22 +60,10 @@ export const createPigeonWorkbench = () => {
     path: "pigeon/inbox",
     params: { selection: { type: "string" } },
     modeId: "pigeon",
-    main: {
+    view: {
       kind: "view",
-      presentation: "page",
-      view: {
-        kind: "view",
-        id: "pigeon.inbox",
-      },
-      cardinality: "one",
+      id: "pigeon.inbox",
     },
-    slots: [
-      {
-        id: "reader",
-        region: "side",
-        item: { kind: "view", view: { kind: "view", id: "pigeon.reader" }, presence: "open" },
-      },
-    ],
   });
   workbench.pageLocations.switchProject("preview-pigeon");
   workbench.pageLocations.navigate({ kind: "page", page: pigeonHomePage });

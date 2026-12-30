@@ -1,6 +1,96 @@
 [
   {
     "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pst-dashboard/retained-workbenches.p1.spec.ts",
+    "name": "switching projects preserves an open popover's unfinished input",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1755",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52659365641/job/162973815580",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52696320936/job/163092915723"
+    ],
+    "removalCriteria": "Remove this visibility signature when the PS-1756 post-merge dry run confirms #3482 on the first attempt in Apple Silicon Chromium with both project switches, draft assertions, original deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "toBeVisible() failed",
+      "getByRole('textbox', { name: 'A popover draft', exact: true })",
+      "Expected: visible",
+      "5000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports sections outside the checkout",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1757",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52679770363/job/163036843141",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52696320936/job/163092916726"
+    ],
+    "removalCriteria": "Restore when the PS-1756 post-merge dry run confirms #3481 on Apple Silicon on the first attempt with one visited and one unexercised child, the original deadline and clean shutdown.",
+    "failureMessageIncludes": ["Visited section count", "Expected length: 1", "Received length: 0"]
+  },
+  {
+    "runner": "packaged-desktop",
+    "file": "clients/desktop/src/e2e/upgrade/packaged-upgrade-budget.p1.spec.ts",
+    "name": "completes the upgrade, opens the project and persists an edit within the upgrade budget",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "PS-1757",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52679770363/job/163036646655",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52696320936/job/163092704330"
+    ],
+    "removalCriteria": "Repair the main module fetch during startup. Restore after a first-attempt signed Windows x64 history upgrade opens the project and persists the edit within 40 seconds, then closes and verifies the fixture with the original allowances.",
+    "failureMessageIncludes": [
+      "Desktop startup failed: Prompt Studio needs attention",
+      "The workbench could not open. Retry to reopen it.",
+      "Workbench main module fetch failed.",
+      "\"type\":\"runtime_ready\"",
+      "\"phase\":\"database_engine_loaded\""
+    ]
+  },
+  {
+    "runner": "bun",
+    "file": "extensions/cloud-control/src/instance-recovery.p0.test.ts",
+    "name": "a fresh instance starts and stops with the released CLI's no-state status output",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "PS-1751",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52641512343/job/162914879487",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52613345815/job/162821076207"
+    ],
+    "removalCriteria": "Restore after resolving the fixture directory lock and verifying both start and stop cycles, state removal and final directory cleanup on the first attempt on Windows x64.",
+    "failureMessageIncludes": [
+      "EBUSY: resource busy or locked, rm",
+      "\\pc-cli-state-",
+      "src/instance-recovery.p0.test.ts:53:14"
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/workspace-navigation-modals.p2.spec.ts",
+    "name": "Files opens without Home and workspace creation stays in a keyboard-accessible modal",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1751",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52641512343/job/162914878876",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52613345815/job/162821076289"
+    ],
+    "removalCriteria": "Remove this signature after resolving the project deletion reset and verifying navigation, keyboard focus, cancellation, creation, project deletion and directory cleanup on the first attempt in Darwin arm64 Chromium.",
+    "failureMessageIncludes": [
+      "apiRequestContext.delete: read ECONNRESET",
+      "→ DELETE http://127.0.0.1:",
+      "/v1/projects/"
+    ]
+  },
+  {
+    "runner": "playwright-component",
     "file": "packages/canvas-tests/src/ui/pst-dashboard/session-navigation.p1.spec.ts",
     "name": "the floating Side Panel leaves the session composer operable beside its resources",
     "platforms": ["linux"],
@@ -23,13 +113,33 @@
     "name": "switching projects preserves an open popover's unfinished input",
     "platforms": ["darwin"],
     "arch": "arm64",
-    "owner": "PS-1699",
+    "owner": "PS-1755",
     "evidence": [
       "https://github.com/pufflyai/prompt-studio/actions/runs/52085367387/job/161058057077",
       "https://github.com/pufflyai/prompt-studio/actions/runs/52171103054/job/161349663529",
       "https://github.com/pufflyai/prompt-studio/blob/926f55002c3a63a24f9bb04ce4ca7b9280ce8e0a/documentation/adrs/0101-temporary-flaky-test-quarantine.md#2026-12-28--popover-draft-after-switching-projects"
     ],
     "removalCriteria": "Restore after repairing the disappearing popover and observing first-attempt Apple Silicon Chromium coverage of the original project switches, draft assertions, deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "toHaveValue",
+      "getByRole('textbox', { name: 'A popover draft', exact: true })",
+      "Expected: \"Unfinished popover input\"",
+      "5000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pst-dashboard/retained-workbenches.p1.spec.ts",
+    "name": "switching projects preserves an open popover's unfinished input",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1755",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52659365641/job/162973815546",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52679770363/job/163036842126"
+    ],
+    "removalCriteria": "Restore after repairing the disappearing popover and observing first-attempt Linux x64 Chromium coverage of the original project switches, draft assertions, deadlines and cleanup.",
     "failureMessageIncludes": [
       "toHaveValue",
       "getByRole('textbox', { name: 'A popover draft', exact: true })",
@@ -470,7 +580,7 @@
   {
     "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-notes-page.p2.spec.ts",
-    "name": "Notes creates dedicated pages and reclaims Side views into the current tabbed page",
+    "name": "Notes creates dedicated pages and reclaims Side views as pages",
     "platforms": ["linux"],
     "arch": "x64",
     "owner": "PS-1218",
@@ -1105,23 +1215,6 @@
     ],
     "removalCriteria": "Diagnose why the live home root notification or preparation worker did not settle during initial attachment on Darwin arm64. The unchanged filesystem/Worker test and covered root-watcher, installed-runtime and preparation code passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 in 419.03 ms, then timed out after 30014.62 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401. Restore this parameterized case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving removed-project ownership, live-home notification and disposal assertions, the original workload and 30000 ms case allowance. The worker-replacement variant remains in the stable lane. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
     "failureMessageIncludes": ["test timed out"]
-  },
-  {
-    "runner": "packaged-bun",
-    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
-    "name": "packaged extension smoke reports empty-panels outside the checkout",
-    "platforms": ["win32"],
-    "arch": "x64",
-    "owner": "au-re",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/50272363387/job/155102264826",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/50262467491/job/155038816537"
-    ],
-    "removalCriteria": "Track the Windows readiness repair in pufflyai/prompt-studio#3190. Repair the project extensions request that kept the dashboard busy and restore this case after a first-attempt Windows x64 packaged CLI run reports the empty view and completes cleanup with the original 10000 ms readiness deadline and 30000 ms case allowance. The unchanged case passed in 8441.69 ms and failed after 17810.70 ms. Only a complete exit-1 report with page-load as the sole failure qualifies. Other readiness phases, setup, incomplete execution and cleanup failures remain blocking.",
-    "failureMessageIncludes": [
-      "Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for network idle; pending: GET http://127.0.0.1:",
-      "/extensions. (only project extensions GET pending)"
-    ]
   },
   {
     "runner": "packaged-bun",

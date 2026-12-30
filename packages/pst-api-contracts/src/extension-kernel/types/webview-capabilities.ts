@@ -1,3 +1,4 @@
+import type { ResourceLiveMessage, ResourceLiveResult } from "../../resource-live";
 import type {
   WebviewAccountManageParams,
   WebviewAccountReadParams,
@@ -43,6 +44,7 @@ export const WEBVIEW_DECLARABLE_CAPABILITIES = [
   "clipboard.write",
   "commands.execute",
   "commands.query",
+  "resources.live",
   "commands.stream",
   "controls.live",
   "editing.session",
@@ -279,6 +281,10 @@ export interface WebviewHostCapabilityParams {
     | { operation: "complete"; requestId: string; error?: string };
   "commands.execute": WebviewCommandsExecuteParams;
   "commands.query": WebviewCommandQueryRequest;
+  "resources.live":
+    | { operation: "open"; id: string; visible: true }
+    | { operation: "send"; id: string; message: ResourceLiveMessage }
+    | { operation: "close"; id: string };
   "commands.stream": WebviewCommandsStreamParams;
   "controls.live": WebviewControlsLiveParams;
   "editing.session": WebviewEditingSessionParams;
@@ -327,6 +333,7 @@ export interface WebviewHostCapabilityResults {
   "resources.changes.observed": void;
   "commands.execute": { outcome: CommandOutcome };
   "commands.query": WebviewCommandQuerySnapshot | undefined;
+  "resources.live": ResourceLiveResult;
   "commands.stream": { operation: "start" | "cancel" | "ack"; accepted: true };
   "controls.live": void;
   "editing.session": WebviewEditingSnapshot | undefined;

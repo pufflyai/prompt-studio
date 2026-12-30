@@ -1,0 +1,36 @@
+{
+  "name": "board",
+  "version": "0.1.0",
+  "displayName": "Board",
+  "description": "Sketch ideas together with shapes, sticky notes and live cursors.",
+  "publisher": "pstdio",
+  "private": true,
+  "type": "module",
+  "main": "./extension.ts",
+  "engines": {
+    "pstdio": "^0.7.0"
+  },
+  "pstdio": {
+    "scope": "repo"
+  },
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "dependencies": {
+    "@chakra-ui/react": "3.32.0",
+    "@emotion/react": "^11.0.0",
+    "@pstdio/sdk": "0.54.0-preview.sha-f1a9fc30b0d78d526cf3df0d848bdd4b06c00c2f",
+    "@pstdio/ui": "0.54.0-preview.sha-f1a9fc30b0d78d526cf3df0d848bdd4b06c00c2f",
+    "@tanstack/react-query": "^5.90.21",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "zod": "^4.1.12",
+    "lucide-react": "^0.564.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "6.0.2"
+  }
+}

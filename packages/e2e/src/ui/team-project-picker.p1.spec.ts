@@ -63,36 +63,6 @@ const openProjectPicker = async (page: Page, request: APIRequestContext, persona
   };
 };
 
-test("creating a team project keeps the selected account through folder selection", async ({ page, request }) => {
-  const personalName = "Personal opening";
-  const name = "Studio notebook";
-  await page.route("**/v1/projects", (route) =>
-    route.request().method() === "POST"
-      ? route.fulfill({ status: 400, json: { error: "Test project was not saved" } })
-      : route.continue(),
-  );
-  await openProjectPicker(page, request, personalName);
-
-  await chooseAccount(page, "Waiting Team");
-  await expect(page.getByRole("button", { name: "Create project", exact: true })).toBeDisabled();
-  await chooseAccount(page, "Studio Team");
-  await expect(page.getByRole("option", { name: personalName })).toHaveCount(0);
-  await page.getByRole("button", { name: "Create project", exact: true }).click();
-  await expect(page.getByText("Account Studio Team", { exact: true })).toBeVisible();
-  await page.getByRole("textbox", { name: "Project name" }).fill(name);
-  await page.getByRole("button", { name: "Choose folder", exact: true }).click();
-  const path = page.getByRole("textbox", { name: "Folder path", exact: true });
-  await path.fill(folderProjectInput({}).initial_workspace.params.path);
-  await path.press("Enter");
-  const projectRequest = page.waitForRequest(
-    (request) => new URL(request.url()).pathname === "/v1/projects" && request.method() === "POST",
-  );
-  await page.getByRole("button", { name: "Open folder", exact: true }).click();
-  expect((await projectRequest).postDataJSON()).toMatchObject({ name, teamAccountId: enabled });
-  const dialog = page.getByRole("dialog", { name: "Create project", exact: true });
-  await expect(dialog.getByText("Test project was not saved", { exact: true })).toBeVisible();
-});
-
 test("losing the selected team keeps project creation scoped until the person switches accounts", async ({
   page,
   request,

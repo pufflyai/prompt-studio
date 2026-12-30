@@ -9,6 +9,7 @@ import {
 } from "@/lib/scoped-queries";
 import { createRuntimeCollections } from "@/lib/sync/collections";
 import { createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
+import { toPanelInstance } from "../../workbench/model/registries/layout/panel-api";
 import { publishExtensionEvent, subscribeToExtensionEventFeed } from "./extension-webview-broadcast";
 import { createDashboardWebviewCommandQueries } from "./webview-command-queries";
 
@@ -195,8 +196,7 @@ test.each([false, true])("a query keeps its admitted read while parked (invalida
     ref: page("home"),
     path: "home",
     modeId: "project",
-    main: { kind: "view", view: { kind: "view", id: "note" }, presentation: "page", cardinality: "one" },
-    slots: [],
+    view: { kind: "view", id: "note" },
   });
   workbench.pages.registerPage({
     id: "notes",
@@ -205,15 +205,14 @@ test.each([false, true])("a query keeps its admitted read while parked (invalida
     modeId: "project",
     parentId: "home",
     resource: { kinds: [{ kind: "resource-kind", extensionId: "example.tool", id: "note" }] },
-    main: { kind: "view", view: { kind: "view", id: "note" }, presentation: "tabs", cardinality: "many" },
-    slots: [],
+    view: { kind: "view", id: "note" },
   });
   const open = (id = resource.id) =>
     workbench.pageLocations.navigate({ kind: "page", page: page("notes"), resource: { ...resource, id }, open: "pin" });
   try {
     expect(open().ok).toBe(true);
-    const placement = workbench.layout.getActivePanel("main")!;
-    const frame = f.frame(workbench, { placement });
+    const placement = workbench.pages.getContent()!;
+    const frame = f.frame(workbench, { placement: toPanelInstance(placement) });
     expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
     expect(workbench.viewers.captureContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
     expect(workbench.viewers.isViewerPresented(placement.placementIdentity!)).toBe(false);
@@ -277,8 +276,6 @@ test("a declared read loses access when a deletion barrier retains its old tab",
     ref: page,
     path: "",
     modeId: "project",
-    main: { kind: "panels" },
-    slots: [],
   });
   workbench.views.registerView({ id: "note", title: "Note", body: { kind: "react", render: () => null } });
   workbench.shellPlacements.registerPlacement({

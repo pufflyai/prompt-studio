@@ -35,7 +35,7 @@ interface PageLocationBootInput<Value> {
   normalizeStored(location: PageLocation): ResolvedPageLocation;
   restoreResolved(resolved: ResolvedPageLocation, projectId: string): ResolvedPageLocation;
   start(): ResolvedPageLocation;
-  prepare: Pick<ReturnType<typeof createPageLocationPreparer<Value>>, "restore" | "open">;
+  prepare: ReturnType<typeof createPageLocationPreparer<Value>>;
   publish: ReturnType<typeof createPageLocationPublisher<Value>>;
   publishUnavailable: ReturnType<typeof createUnavailablePagePublisher<Value>>;
   missingPage(projectId: string, operation: History, modeId?: string): boolean;
@@ -116,7 +116,7 @@ export const createPageLocationBoot = <Value>(input: PageLocationBootInput<Value
         resources,
         registry.listPages(),
       );
-      const state = (saved ? input.prepare.restore : input.prepare.open)(projectId, resolved, action);
+      const state = input.prepare(projectId, resolved, action);
       let result: WorkbenchPageNavigationResult;
       try {
         result = input.publish(projectId, state, "replace", action, () =>

@@ -79,6 +79,20 @@ pst pstdio.cloud-control preview run --path /absolute/repository
 
 Each signed-in test or preview starts a disposable workspace. Manage either template in `.pstdio/cloud.json` or with `templates job-save`, `templates job-list` and `templates job-remove`. Save the run ID and full log path. Do not stop another agent's workspaces.
 
+### Link a preview
+
+Agents can link a running preview to a ticket, session or other resource. Pass the URL that `preview open` returns:
+
+```sh
+pst pstdio.cloud-control preview link --url '<preview URL>' --name 'Sign-in demo' --from '<ResourceRef JSON>'
+```
+
+Without `--from`, the command links the calling session. The link opens the app in your browser, like a GitHub pull request link. The URL grants no access: each viewer signs in and needs access to the preview. After its deadline, the link keeps its name and no longer opens. A list that is already open catches up within 30 seconds. If the preview is stopped early, the link still opens a page that says it is unavailable.
+
+URLs from the **Preview URL helper** can contain a login token, so they cannot be linked.
+
+The default project composition includes the preview opener. Projects with custom `resourceOpeners` can copy the `pstdio.cloud-control` entry from the [default project composition](https://github.com/pufflyai/prompt-studio/blob/main/packages/pst-api/files/default-project-composition.json).
+
 ## Optional preview URL helper for manual controllers
 
 Preview ingress is managed by the deployment operator. For deployments that use a local helper, provision it on the host and set **Preview URL helper** in Cloud Control settings. This device setting is shared across local projects. The helper is a TypeScript executable run with Bun. It accepts one workspace ID and prints JSON with `url` and `expiresAt`.

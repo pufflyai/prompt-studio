@@ -1,4 +1,4 @@
-import { defineExtension, definePlacement } from "@pstdio/sdk/extensions";
+import { definePlacement } from "@pstdio/sdk/extensions";
 import { kilnCommands } from "../apps/kiln-commands";
 import { kilnEditor } from "../apps/kiln-editor-view";
 import { kilnInspectorView } from "../apps/kiln-inspector-view";
@@ -18,7 +18,7 @@ const example = definePageExample({
     secondary: { size: { defaultPx: 190, minPx: 150, maxPx: 320 }, canClose: false, showHeader: false },
   },
 });
-export default defineExtension({
+export default {
   commands: Object.values(kilnCommands),
   placements: [
     definePlacement({
@@ -34,4 +34,4 @@ export default defineExtension({
   pages: [example.page],
   views: [kilnEditor, kilnSceneView, kilnInspectorView, timeline],
   navigationItems: [example.navigation],
-});
+};

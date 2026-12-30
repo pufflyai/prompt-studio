@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join, resolve, sep } from "node:path";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { packWorkspacePackageTarball } from "../local-workspace-registry";
 
@@ -15,10 +15,6 @@ export const preparePackagedPackageArtifacts = (root: string) =>
       ]),
     ),
   );
-
-// Our own extensions still use the view declarations of the SDK they pin. PS-1683 moves them after that SDK is published.
-const pinsSdk = (packagePath: string) =>
-  ["extensions", ".pstdio/extensions"].some((folder) => resolve(packagePath).startsWith(join(repoRoot, folder) + sep));
 
 export async function preparePackagedExtensionSource(
   root: string,
@@ -35,7 +31,6 @@ export async function preparePackagedExtensionSource(
   mkdirSync(root, { recursive: true });
   const source = join(root, "extension-source");
   rmSync(source, { recursive: true, force: true });
-  const declared = options.dependencies === "declared" || pinsSdk(packagePath);
   // Test unpublished APIs through installed public packages, leaving release dependencies unchanged.
   cpSync(packagePath, source, {
     recursive: true,
@@ -43,7 +38,7 @@ export async function preparePackagedExtensionSource(
   });
   const path = join(source, "package.json");
   const manifest = JSON.parse(readFileSync(path, "utf8"));
-  if (!declared) {
+  if (options.dependencies !== "declared") {
     manifest.overrides = {};
     for (const name of ["sdk", "ui"]) {
       if (!manifest.dependencies?.[`@pstdio/${name}`]) continue;
@@ -62,7 +57,7 @@ export async function preparePackagedExtensionSource(
       "install",
       ...(options.install ? [] : ["--lockfile-only"]),
       "--ignore-scripts",
-      ...(declared && existsSync(join(source, "bun.lock")) ? ["--frozen-lockfile"] : []),
+      ...(options.dependencies === "declared" ? ["--frozen-lockfile"] : []),
       ...(options.offline ? ["--offline"] : []),
     ],
     { cwd: source, env: options.env, signal: options.signal },

@@ -22,7 +22,7 @@ test("a declared viewer in another mode keeps its owner instead of becoming a sh
   });
   const page = { kind: "page", extensionId: "example", id: "other-document" } as const;
   const root = { ...page, id: "other-root" };
-  w.pages.registerPage({ id: root.id, ref: root, path: "other", modeId: "other", main: { kind: "panels" }, slots: [] });
+  w.pages.registerPage({ id: root.id, ref: root, path: "other", modeId: "other" });
   w.pages.registerPage({
     id: page.id,
     ref: page,
@@ -30,40 +30,12 @@ test("a declared viewer in another mode keeps its owner instead of becoming a sh
     path: "other/document",
     modeId: "other",
     resource: { kinds: [{ kind: "resource-kind", extensionId: "example", id: "document" }] },
-    main: { kind: "view", presentation: "page", cardinality: "one", view: { kind: "view", id: "document" } },
+    view: { kind: "view", id: "document" },
     panelView: panel,
-    slots: [],
   });
   const opener = createResourcePreviewOpener(w as WorkbenchModuleContext);
   expect(opener.open({ kind: "page", page, resource: ref("document", "x") }, source, opening("x", "side"))).toBe(false);
   expect(w.shellPlacements.listPlacements()).toEqual([]);
-  opener.dispose();
-  controller.dispose();
-});
-
-test("a related opening follows the canonical replacement of an old page slot", () => {
-  const { workbench: w, source, controller } = setup();
-  const legacy = { kind: "page-slot", page: w.pages.getPage("home")!.ref, id: "old-reader" } as const;
-  const panel = { kind: "placement", extensionId: "example", id: "replacement" } as const;
-  w.modePlacements.registerPlacement({
-    id: panel.id,
-    ref: panel,
-    replaces: [legacy],
-    modeId: "project",
-    region: "side",
-    item: {
-      kind: "binding",
-      binding: {
-        kinds: [{ kind: "resource-kind", extensionId: "example", id: "document" }],
-        view: { kind: "view", id: "document" },
-      },
-    },
-  });
-  const opener = createResourcePreviewOpener(w as WorkbenchModuleContext);
-  expect(
-    opener.open({ kind: "panel", panel: legacy, resource: ref("document", "x") }, source, opening("x", "side")),
-  ).toBe(true);
-  expect(w.layout.getActivePanel("side")?.placementIdentity).toMatchObject({ kind: "mode", placementId: panel.id });
   opener.dispose();
   controller.dispose();
 });
@@ -98,9 +70,8 @@ for (const region of ["side", "secondary"] as const) {
       params: { filter: { type: "string", default: "all" } },
       document: { metadataKey: "documentPath" },
       resource: { kinds: [{ kind: "resource-kind", id: "document", extensionId: "example" }] },
-      main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one", presentation: "page" },
+      view: { kind: "view", id: "document" },
       panelView: panel,
-      slots: [],
     });
     const opener = createResourcePreviewOpener(w as WorkbenchModuleContext);
     const resource = { ...ref("document", "related"), metadata: { documentPath: "related.md" } };
@@ -162,9 +133,8 @@ test("a preview opens the linked section only when it shows the view of the page
       modeId: "project",
       parentId: "home",
       resource: { kinds },
-      main: { kind: "view", view: { kind: "view", id: "document" }, cardinality: "one", presentation: "page" },
+      view: { kind: "view", id: "document" },
       panelView: view && panel,
-      slots: [],
     });
     const target = { kind: "page" as const, page, resource: ref("document", id), tab: "history" };
     expect(opener.open(target, source, opening(id, "side"))).toBe(true);

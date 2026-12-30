@@ -7,6 +7,8 @@
   "retry": "Reintentar",
   "close": "Cerrar",
   "delete": "Eliminar",
+  "deleteItems": "Eliminar {{count}} elementos",
+  "deleteItemsDescription": "Estos elementos y todo su contenido se eliminarán de forma permanente: {{items}}",
   "clear": "Borrar",
   "download": "Descargar",
   "link": "Vincular",
@@ -426,9 +428,7 @@
   "extensionControls": "Controles de extensiones",
   "openExtensions": "Abrir extensiones",
   "openInNewWindow": "Abrir en una ventana nueva",
-  "moveProjectToNewWindow": "Mover el proyecto a una ventana nueva",
+  "switchProject": "Cambiar de proyecto",
   "projectSettings": "Ajustes del proyecto",
-  "openProjectSettings": "Abrir los ajustes del proyecto",
-  "projectTabs": "Pestañas de proyectos",
-  "openOrCreateProject": "Abrir o crear un proyecto"
+  "openProjectSettings": "Abrir los ajustes del proyecto"
 }

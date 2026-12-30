@@ -1,5 +1,14 @@
 # pstdio-onboarding
 
+## 0.4.5
+
+_2026-12-30_
+
+### Patch Changes
+
+- dd9ca64: Explain what the extension adds, how to install it and where to learn more.
+- 008183c: Use the same version of the shared UI components as the other extensions.
+
 ## 0.4.4
 
 _2026-12-19_

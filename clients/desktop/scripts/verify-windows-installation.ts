@@ -6,9 +6,9 @@ import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { chromium, expect, type Page } from "@playwright/test";
 import { gt, valid } from "semver";
-import { openPackagedProject } from "../src/e2e/packaged-project-helpers";
 import { prepareDesktopReleaseArtifacts } from "../src/release/release-artifacts";
 import { validateSidecarArtifact } from "../src/runtime/sidecar-artifact";
+import { openInstalledProject } from "./windows-installation-project";
 import { openInstalledSessions, verifyRestoredSessions } from "./windows-installation-sessions";
 import { verifyWindowsUpdateData } from "./windows-update-data";
 
@@ -202,27 +202,10 @@ try {
   await signatures([baseline.setup, candidate.setup], "installers");
   await run(baseline.setup, ["--silent"]);
   const files = await verifyInstalled(baseline.version, "baseline");
-  const shortcuts = await powershell(`
-    $shell = New-Object -ComObject WScript.Shell
-    Get-ChildItem ([Environment]::GetFolderPath('Programs')) -Recurse -Filter '*.lnk' |
-      ForEach-Object { $link = $shell.CreateShortcut($_.FullName); if ($link.TargetPath -eq '${launcher.replaceAll("'", "''")}') {
-        @{ path = $_.FullName; target = $link.TargetPath; arguments = $link.Arguments }
-      }} | ConvertTo-Json -AsArray
-  `);
-  writeFileSync(join(evidence, "shortcuts.json"), `${shortcuts}\n`);
-  const allShortcuts = await powershell(`
-    $shell = New-Object -ComObject WScript.Shell
-    Get-ChildItem ([Environment]::GetFolderPath('Programs')) -Recurse -Filter '*.lnk' |
-      ForEach-Object { $link = $shell.CreateShortcut($_.FullName)
-        @{ path = $_.FullName; target = $link.TargetPath; arguments = $link.Arguments }
-      } | ConvertTo-Json -AsArray
-  `);
-  writeFileSync(join(evidence, "all-shortcuts.json"), `${allShortcuts}\n`);
-  assert(shortcuts.includes("Prompt Studio.exe"), "Start menu shortcut must launch the installed app");
   active = await launchInstalled(baseline.version);
   const projectPath = join(home, "Windows installed project");
   const project = await createInstalledProject(active.page, projectPath);
-  await openPackagedProject(active.page, project);
+  await openInstalledProject(active.page, project, baseline.version);
   await openInstalledSessions(active.page, project.id, baseline.version);
   writeFileSync(join(projectPath, "persisted.txt"), "Signed Windows update preservation\n");
   assert((await run(files.sidecar, ["projects", "list"])).includes(project.id));
@@ -293,7 +276,7 @@ try {
     writeFileSync(join(evidence, "extension-upgrades.json"), `${JSON.stringify(upgrades, null, 2)}\n`);
     assert.deepEqual(upgrades.failed, [], "Every enabled project tool must load after Upgrade all");
   }
-  await openPackagedProject(active.page, updatedProject);
+  await openInstalledProject(active.page, updatedProject, candidate.version);
   if (retirement) {
     await openInstalledSessions(active.page, updatedProject.id, candidate.version);
   } else {

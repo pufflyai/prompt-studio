@@ -5,9 +5,15 @@ import type { DeviceInput, DeviceRegistrationInput, WorkbenchInput } from "./con
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
 import { requestPreviewKeyRevocation } from "./preview-keys";
-import { assertProjectCanSync } from "./project-deletion";
+import {
+  assertNoProjectArriving,
+  assertProjectCanSync,
+  assertProjectNotMoved,
+  assertProjectNotMoving,
+  cancelProjectMove,
+} from "./project-deletion";
 import { DeviceAccessDenied } from "./renewal-errors";
-import { accounts, devices, projectMembers, spaceKeys, teams, workbenches } from "./schema";
+import { accounts, devices, projectMembers, projectMoves, spaceKeys, teams, workbenches } from "./schema";
 import { rotatePersonalAccountKeys, rotateProjectSharedKeys, rotateTeamKeysForRemovedDevice } from "./space-keys";
 import { canUseTeamProject } from "./teams";
 import { lockAccount } from "./transactions";
@@ -85,6 +91,8 @@ export const rotateRemovedDeviceKeys = async (transaction: ManagerTransaction, u
   const keyAccounts = await transaction
     .selectDistinct({ accountId: spaceKeys.accountId })
     .from(spaceKeys)
+    // Another person's account can hold keys from a project that left a team. Those rotate when it enters a team again.
+    .innerJoin(teams, eq(teams.accountId, spaceKeys.accountId))
     .where(eq(spaceKeys.ownerId, userId))
     .union(
       transaction
@@ -119,11 +127,24 @@ export const listWorkbenches = async (db: Reader, accountId: string, userId = ac
       ),
     )
     .orderBy(asc(workbenches.id));
-  return rows.map(({ workbenchId, grantId }) => ({ workbenchId, ...(grantId && { grantId }) }));
+  const moves = await db
+    .select({ workbenchId: projectMoves.workbenchId, from: projectMoves.fromAccountId })
+    .from(projectMoves)
+    .where(and(eq(projectMoves.toAccountId, accountId), eq(projectMoves.state, "finished")))
+    .orderBy(asc(projectMoves.fromAccountId));
+  const movedFrom = new Map<string, string[]>();
+  for (const { workbenchId, from } of moves) movedFrom.set(workbenchId, [...(movedFrom.get(workbenchId) ?? []), from]);
+  return rows.map(({ workbenchId, grantId }) => ({
+    workbenchId,
+    ...(grantId && { grantId }),
+    ...(movedFrom.has(workbenchId) && { movedFrom: movedFrom.get(workbenchId) }),
+  }));
 };
 
 export const addWorkbenchInTransaction = async (transaction: ManagerTransaction, input: WorkbenchInput) => {
   await assertProjectCanSync(transaction, input);
+  await assertProjectNotMoved(transaction, input);
+  await assertNoProjectArriving(transaction, input);
   return transaction
     .insert(workbenches)
     .values({ accountId: input.accountId, id: input.workbenchId })
@@ -132,10 +153,12 @@ export const addWorkbenchInTransaction = async (transaction: ManagerTransaction,
 };
 
 export const removeWorkbenchInTransaction = async (transaction: ManagerTransaction, input: WorkbenchInput) => {
+  await assertProjectNotMoving(transaction, input);
   const [removed] = await transaction
     .delete(workbenches)
     .where(and(eq(workbenches.accountId, input.accountId), eq(workbenches.id, input.workbenchId)))
     .returning({ id: workbenches.id });
+  await cancelProjectMove(transaction, input);
   if (!removed) return;
   const [team] = await transaction
     .select({ id: teams.accountId })

@@ -4,33 +4,21 @@ import {
   defineNavigationItem,
   definePage,
   defineSkill,
-  defineView,
   l10n,
   packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
-import { renderStudio } from "./src/rich-views";
 import { settingsView } from "./src/settings-view";
 import { studioCommands } from "./src/studio-commands";
-
-const studio = defineView({
-  id: "studio",
-  title: l10n("views.studio.title", "Shape Art"),
-  body: {
-    kind: "webview",
-    entry: packageAsset("./src/view/main.tsx", import.meta.url),
-    capabilities: ["commands.execute", "notification.show"],
-  },
-});
+import { studio } from "./src/studio-view";
 
 const page = definePage({
   id: "shape-art",
   title: l10n("pages.shapeArt.title", "Shape Art"),
   path: "shape-art",
   mode: workbenchModes.project,
-  main: { kind: "view", view: studio.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  view: studio.ref,
 });
 
 export default defineExtension({
@@ -65,7 +53,7 @@ export default defineExtension({
       }),
     ),
   ],
-  views: [renderStudio(studio, settingsView.ref), settingsView],
+  views: [studio, settingsView],
   pages: [page],
   navigationItems: [
     defineNavigationItem({

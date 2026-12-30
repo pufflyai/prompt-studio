@@ -1,6 +1,6 @@
 {
   "name": "agents",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "displayName": "Supervisor",
   "description": "Carry approved instructions and project memory into fresh Prompt Studio sessions.",
   "publisher": "pstdio",
@@ -23,8 +23,8 @@
   "dependencies": {
     "@chakra-ui/react": "^3.21.0",
     "@emotion/react": "^11.0.0",
-    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
-    "@pstdio/ui": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@pstdio/sdk": "0.54.0-preview.sha-2296497288092224f4917fbe64bafaee61166f9c",
+    "@pstdio/ui": "0.54.0-preview.sha-2296497288092224f4917fbe64bafaee61166f9c",
     "@tanstack/react-query": "^5.90.21",
     "prismjs": "^1.30.0",
     "react": "19.2.4",

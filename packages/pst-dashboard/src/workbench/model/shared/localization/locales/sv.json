@@ -7,6 +7,8 @@
   "retry": "Försök igen",
   "close": "Stäng",
   "delete": "Radera",
+  "deleteItems": "Ta bort {{count}} objekt",
+  "deleteItemsDescription": "Dessa objekt och allt innehåll i dem tas bort permanent: {{items}}",
   "clear": "Rensa",
   "download": "Hämta",
   "link": "Länka",
@@ -426,9 +428,7 @@
   "extensionControls": "Kontroller för tillägg",
   "openExtensions": "Öppna tillägg",
   "openInNewWindow": "Öppna i nytt fönster",
-  "moveProjectToNewWindow": "Flytta projektet till ett nytt fönster",
+  "switchProject": "Byt projekt",
   "projectSettings": "Projektinställningar",
-  "openProjectSettings": "Öppna projektinställningar",
-  "projectTabs": "Projektflikar",
-  "openOrCreateProject": "Öppna eller skapa projekt"
+  "openProjectSettings": "Öppna projektinställningar"
 }

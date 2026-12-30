@@ -13,8 +13,7 @@ export const registerSessionPages = (ctx: WorkbenchModuleContext) => {
       icon: "message-circle",
       path: "sessions",
       modeId: "project",
-      main: { kind: "group", default: workbenchPages.sessionComposer },
-      slots: [],
+      defaultPage: workbenchPages.sessionComposer,
     }),
     ...[
       { ref: workbenchPages.sessionComposer, path: "sessions/compose", title: "New session" },
@@ -32,15 +31,9 @@ export const registerSessionPages = (ctx: WorkbenchModuleContext) => {
         ...(kinds
           ? { resource: { kinds: kinds.map((id) => ({ kind: "resource-kind" as const, id, extensionId: "pstdio" })) } }
           : {}),
-        main: {
-          kind: "view",
-          view: sessionBrowser.views.conversation,
-          cardinality: "one",
-          presentation: "page",
-          tab: sessionProviderTab(ctx),
-        },
+        view: sessionBrowser.views.conversation,
+        tab: sessionProviderTab(ctx),
         ...(kinds ? { panelView: workbenchPanels.projectSession } : {}),
-        slots: [],
       }),
     ),
   ];
