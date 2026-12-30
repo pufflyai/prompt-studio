@@ -20,9 +20,34 @@ export const attachPackagedLogs = async (
   }
 };
 
+// Distinguish a missing main module from other failures that open the same recovery screen.
+const failedMainImport = (home: string) => {
+  const path = join(home, "logs.jsonl");
+  if (!existsSync(path)) return false;
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .some((line) => {
+      try {
+        const record = JSON.parse(line);
+        return (
+          record.event === "desktop.workbench.error" &&
+          /^Failed to fetch dynamically imported module: http:\/\/127\.0\.0\.1:\d+\/assets\/main-[\w-]+\.js$/.test(
+            record.message,
+          )
+        );
+      } catch {
+        return false;
+      }
+    });
+};
+
 export const startupFailure = (error: unknown, home: string, tokens: string[]) => {
   const path = join(home, "desktop-runtime.log");
   const output = existsSync(path) ? readFileSync(path, "utf8").trimEnd().split("\n").slice(-50).join("\n") : "";
   const reason = error instanceof Error ? error.message : String(error);
-  return new Error(redactSensitiveText(`${reason}\nLast runtime output lines:\n${output}`, tokens));
+  const detail =
+    reason.startsWith("Desktop startup failed:") && failedMainImport(home)
+      ? "\nWorkbench main module fetch failed."
+      : "";
+  return new Error(redactSensitiveText(`${reason}${detail}\nLast runtime output lines:\n${output}`, tokens));
 };

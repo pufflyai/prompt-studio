@@ -4,7 +4,7 @@ import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 
 export const writeSmokeExtension = (
   root: string,
-  behavior: "pass" | "throw" | "denied" | "commands" | "invalid" | "repo" | "malformed" | "sections" = "pass",
+  behavior: "pass" | "throw" | "commands" | "invalid" | "repo" | "malformed" | "sections" = "pass",
 ) => {
   const source = join(root, "extension");
   mkdirSync(join(source, "dependency"), { recursive: true });
@@ -43,7 +43,6 @@ export default {
   );
   let startup = "";
   if (behavior === "throw") startup = 'throw new Error("Smoke startup failure");';
-  if (behavior === "denied") startup = 'await host.call("notification.show",{title:"Denied"}).catch(()=>{});';
   writeFileSync(
     join(source, "view.ts"),
     `export default {async mount(mount,host) {${startup} mount.textContent="Smoke view ready";return ()=>{};}};`,
