@@ -149,7 +149,7 @@ export const subscriptions = pgTable("manager_subscriptions", {
   state: text({ enum: ["none", "active", "late", "ended"] })
     .notNull()
     .default("none"),
-  // The number of people that the provider charges for.
+  // The seats that the payer bought, or chose on a payment page that is still open. Zero means no limit.
   seats: integer().notNull().default(0),
   // Cloud stays on until then after a failed payment.
   pausesOn: timestamp({ withTimezone: true }),

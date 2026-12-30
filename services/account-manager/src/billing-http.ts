@@ -1,4 +1,4 @@
-import { billingCancellationSchema } from "pst-sync-contracts";
+import { billingCancellationSchema, billingSeatsSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { BillingRefused } from "./billing";
 import { billingPage, billingPageHeaders } from "./billing-page";
@@ -27,7 +27,18 @@ const route = async (auth: Authentication, request: Request, path: string) => {
   if (!token) throw new DeviceAccessDenied();
   const { accountId } = await devices.identity(token);
   if (action === "GET ") return json(await billing.status(accountId));
-  if (action === "POST /checkout") return json(await billing.checkout(accountId), 201);
+  if (action === "GET /seats") {
+    const seats = Number(new URL(request.url).searchParams.get("seats"));
+    return json(await billing.quoteSeats(accountId, billingSeatsSchema.parse({ seats }).seats));
+  }
+  if (action === "POST /seats") {
+    const { seats } = billingSeatsSchema.parse(await request.json());
+    return json(await billing.setSeats(accountId, seats));
+  }
+  if (action === "POST /checkout") {
+    const { seats } = billingSeatsSchema.parse(await request.json());
+    return json(await billing.checkout(accountId, seats), 201);
+  }
   if (action === "POST /portal") return json(await billing.portal(accountId), 201);
   if (action === "POST /cancellation") {
     const { cancel } = billingCancellationSchema.parse(await request.json());

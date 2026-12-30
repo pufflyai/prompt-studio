@@ -108,7 +108,9 @@ async function acceptInvitation() {
     return;
   }
   // The server may have committed the join before the response was lost.
-  if (await readInvitation(invitation) === "pending") message.textContent = failed;
+  if (await readInvitation(invitation) !== "pending") return;
+  // The owner can add a seat. The link works again after that.
+  message.textContent = result?.status === 402 ? (await result.json()).error : failed;
 }
 
 function askToSignIn(challenge, invitation, signInFailed) {

@@ -41,16 +41,18 @@ const coveredBySubscription = (db: Reader, accountId: string | SQLWrapper) => {
   );
 };
 
-export const relayEnabled = (db: Reader, accountId: string | SQLWrapper) => {
-  const granted = exists(
+/** An operator turned Cloud on for this account. */
+export const relayGranted = (db: Reader, accountId: string | SQLWrapper) =>
+  sql<boolean>`${exists(
     db
       .select()
       .from(accountFeatures)
       .where(and(eq(accountFeatures.accountId, accountId), eq(accountFeatures.feature, "relay"))),
-  );
-  return sql<boolean>`(coalesce(current_setting(${cloudAccessSetting}, true), '') = 'everyone' or ${granted}
+  )}`;
+
+export const relayEnabled = (db: Reader, accountId: string | SQLWrapper) =>
+  sql<boolean>`(coalesce(current_setting(${cloudAccessSetting}, true), '') = 'everyone' or ${relayGranted(db, accountId)}
     or ${coveredBySubscription(db, accountId)})`;
-};
 
 export const readAccountFeatures = async (db: Reader, accountId: string) => {
   const [account] = await db

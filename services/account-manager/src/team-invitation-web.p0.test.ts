@@ -208,3 +208,15 @@ test("a used-up, expired or reset link gives one message, signed in or not", asy
     expect(view.title()).toBe("Team invitation");
   }
 });
+
+test("a team without a free seat says who can add one, and the same link works after that", async () => {
+  const full = "This team has no free seat. Ask its owner to add one.";
+  const team = { link: true, teamName: "Studio Team", state: "pending" };
+  let answer = Response.json({ error: full }, { status: 402 });
+  const view = await openPage({ [inspect]: () => Response.json(team), [accept]: () => answer });
+  await view.press("Join team");
+  expect(view.message()).toBe(full);
+  answer = Response.json({ ...team, state: "joined" });
+  await view.press("Join team");
+  expect(view.title()).toBe("You are in Studio Team");
+});

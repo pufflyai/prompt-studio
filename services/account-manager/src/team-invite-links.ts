@@ -4,6 +4,7 @@ import { createCredential, digestCredential } from "./credential";
 import type { ManagerTransaction } from "./database";
 import { ProjectRefused } from "./project-deletion";
 import { teamInvitations, teamMembers, workbenches } from "./schema";
+import { placesToInvite, requirePlaceToInvite } from "./seats";
 import { TeamMembershipDenied } from "./teams";
 
 const lifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -27,6 +28,11 @@ export const createTeamInviteLink = async (
       .where(and(eq(workbenches.accountId, accountId), eq(workbenches.id, workbenchId)));
     if (!project) throw new ProjectRefused("This project is not in the team", 409);
   }
+  // Stopping links that leaked works without a free seat too. Whoever uses the new link still needs one.
+  const places = reset
+    ? await placesToInvite(transaction, accountId)
+    : await requirePlaceToInvite(transaction, accountId);
+  const usesLeft = Math.min(Math.max(places, 1), inviteLinkPlaces);
   if (reset)
     await transaction
       .update(teamInvitations)
@@ -47,10 +53,10 @@ export const createTeamInviteLink = async (
     digest: digestCredential(secret),
     expiresAt,
     state: "pending",
-    usesLeft: inviteLinkPlaces,
+    usesLeft,
     workbenchId,
   });
-  return { id, secret, expiresAt: expiresAt.toISOString(), usesLeft: inviteLinkPlaces };
+  return { id, secret, expiresAt: expiresAt.toISOString(), usesLeft };
 };
 
 // The caller holds the team lock. The condition still refuses a place that is not there.

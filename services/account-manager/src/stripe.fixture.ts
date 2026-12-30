@@ -39,6 +39,8 @@ export const pretendStripe = () => {
     subscriptions: [] as PretendSubscription[],
     sessions: [] as PretendSession[],
     seatChanges: [] as { quantity: number; proration: string }[],
+    /** The bank asks the person to confirm the next payment for more seats. */
+    asksToConfirm: false,
   };
   let next = 1;
   const run = crypto.randomUUID();
@@ -99,8 +101,32 @@ export const pretendStripe = () => {
       return list(rows.map((row) => subscription(row, !customer)));
     },
     "POST subscriptions": (form, target) => {
-      find(target).cancelAtPeriodEnd = form.get("cancel_at_period_end") === "true";
-      return subscription(find(target));
+      const row = find(target);
+      if (form.has("cancel_at_period_end")) row.cancelAtPeriodEnd = form.get("cancel_at_period_end") === "true";
+      if (!form.has("items[0][quantity]")) return subscription(row);
+      const latest = { id: id("invoice"), hosted_invoice_url: "https://pay.example.test/confirm" };
+      if (state.asksToConfirm) return { ...subscription(row), pending_update: {}, latest_invoice: latest };
+      const quantity = Number(form.get("items[0][quantity]"));
+      row.quantity = quantity;
+      state.seatChanges.push({ quantity, proration: form.get("proration_behavior")! });
+      return { ...subscription(row), pending_update: null, latest_invoice: latest };
+    },
+    // Half of the month is left. The next period is in the preview too.
+    "POST invoices/create_preview": (form) => {
+      const row = find(form.get("subscription")!);
+      const quantity = Number(form.get("subscription_details[items][0][quantity]"));
+      const line = (amount: number, proration: boolean) => ({
+        amount,
+        taxes: [{ amount: 1, tax_behavior: "inclusive" }],
+        parent: { subscription_item_details: { proration } },
+      });
+      return {
+        lines: list([
+          line((-row.quantity * row.amount) / 2, true),
+          line((quantity * row.amount) / 2, true),
+          line(quantity * row.amount, false),
+        ]),
+      };
     },
     "POST subscription_items": (form, target) => {
       const quantity = Number(form.get("quantity"));
@@ -136,7 +162,9 @@ export const pretendStripe = () => {
   };
   const answer = async (request: Request) => {
     const url = new URL(request.url);
-    const [, resource, target] = /^\/v1\/((?:checkout\/|billing_portal\/)?[a-z_]+)\/?([^/]*)/.exec(url.pathname)!;
+    const [, resource, target] = /^\/v1\/((?:checkout\/|billing_portal\/)?[a-z_]+(?:\/create_preview)?)\/?([^/]*)/.exec(
+      url.pathname,
+    )!;
     const input = request.method === "POST" ? new URLSearchParams(await request.text()) : url.searchParams;
     return answers[`${request.method} ${resource}`](input, target);
   };

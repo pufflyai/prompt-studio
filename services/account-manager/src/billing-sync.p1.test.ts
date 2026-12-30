@@ -12,11 +12,8 @@ test("a failed full read is tried again at the next turn, and one unreadable cus
       async readAll() {
         calls.push("read");
         if (down-- > 0) throw new BillingUnavailable();
+        finished.resolve();
         return 1;
-      },
-      async sendSeats() {
-        calls.push("seats");
-        if (calls.length === 5) finished.resolve();
       },
     },
     () => {
@@ -26,6 +23,6 @@ test("a failed full read is tried again at the next turn, and one unreadable cus
   );
   await finished.promise;
   await stop();
-  expect(calls.slice(0, 5)).toEqual(["read", "read", "read", "seats", "seats"]);
+  expect(calls).toEqual(["read", "read", "read"]);
   expect(failures).toBe(3);
 });
