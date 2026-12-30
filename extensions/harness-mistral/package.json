@@ -1,0 +1,37 @@
+{
+  "name": "harness-mistral",
+  "version": "0.1.0",
+  "displayName": "Mistral Vibe",
+  "description": "Run and resume Mistral Vibe conversations over ACP.",
+  "publisher": "pstdio",
+  "icon": "./assets/icon.svg",
+  "main": "./extension.ts",
+  "engines": {
+    "pstdio": "^0.3.1 || ^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0"
+  },
+  "pstdio": {
+    "scope": "user"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test --silent",
+    "test:coverage": "bun test --coverage",
+    "typecheck": "bun check",
+    "lint": "bun run typecheck && biome check .",
+    "format": "biome check --write ."
+  },
+  "dependencies": {
+    "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
+    "@agentclientprotocol/sdk": "0.29.0",
+    "cross-spawn": "7.1.2"
+  },
+  "devDependencies": {
+    "@types/cross-spawn": "6.0.6",
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2"
+  },
+  "overrides": {
+    "cross-spawn": "$cross-spawn"
+  }
+}
