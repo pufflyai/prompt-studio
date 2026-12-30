@@ -1,3 +1,4 @@
+export type { BoardEvents, BoardState, LiveBoardAdapter } from "./board-state";
 export { Canvas } from "./canvas";
 export type {
   CanvasCamera,
@@ -8,3 +9,5 @@ export type {
   CanvasZoomLimits,
 } from "./canvas.types";
 export { zoomCanvas } from "./canvas-geometry";
+export { LiveBoard } from "./live-board";
+export { ResourceParticipants, type ResourceParticipantsProps } from "./resource-participants";

@@ -147,6 +147,7 @@ export const createNativeDocumentService = (deps: {
         };
       },
     },
+    resources: presence.resources,
     live: presence.live,
     typing: presence.typing,
     presence: {

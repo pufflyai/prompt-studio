@@ -2,9 +2,11 @@ import { Box, Button, IconButton, Stack, Switch, Text } from "@chakra-ui/react";
 import { Activity, EmptyState, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import type { LinkedResource } from "../activity-resources";
 import { activityFeed, type PlannerChange } from "./activity-feed";
 import type { ActivityFile, ReadImage } from "./activity-files";
 import type { ActivitySource } from "./activity-links";
+import type { MessagePart } from "./activity-message";
 import { Events, type RunMessage, Thread } from "./activity-thread";
 import { MessageComposer } from "./message-composer";
 import { ErrorMessage, LoadingIndicator, type Translate } from "./shared";
@@ -60,6 +62,9 @@ export interface ActivityViewProps {
   upcoming: UpcomingAction[];
   items: ActivityTurn[];
   sessionActions?: PlannerChange[];
+  /** Linked resources by thread ID. */
+  resources?: ReadonlyMap<string, LinkedResource[]>;
+  onResource?(resource: LinkedResource): void;
   end?: ReactNode;
   onDraft(value: string, threadId?: string): void;
   onSubmit(value: string, threadId?: string): void;
@@ -68,10 +73,17 @@ export interface ActivityViewProps {
   onToggle(enabled: boolean): void;
   onAction(actionId: "open", itemId: string): void;
   onRetry?(): void;
+  /** Reads the whole text of a message that Activity shows shortened, or null if there is none. */
+  readMessage?(turnId: string, part: MessagePart): Promise<string | null>;
   /** Opens Prompt Studio links in messages through the host. */
   linkHandler?: ChatLinkHandler;
   /** Scroll to this message part once it renders, for example after Back from a followed link. */
   focus?: ActivitySource;
+}
+
+export interface ThreadView extends ActivityViewProps {
+  /** Expanded content grows below the reader, so the list stops following its end. */
+  onExpand(): void;
 }
 
 const Down = resolveIconComponent("arrow-down");
@@ -176,6 +188,12 @@ export function ActivityView(props: ActivityViewProps) {
     observer.observe(body);
     return () => observer.disconnect();
   }, [queryThread, loading, sentKey, sentId, endsFeed, changeCount]);
+  const view = {
+    ...props,
+    onExpand: () => {
+      followsTail.current = false;
+    },
+  };
   const jump = t("agents.jumpLatest", "Scroll to latest");
   return (
     <Activity.Root h="100dvh" minH="0" gap="0" position="relative">
@@ -210,15 +228,7 @@ export function ActivityView(props: ActivityViewProps) {
               {loading && <LoadingIndicator t={t} />}
               {feed.map((row) =>
                 "turns" in row ? (
-                  <Thread
-                    key={row.turns[0].threadId}
-                    turns={row.turns}
-                    view={props}
-                    onExpand={() => {
-                      // Revealing earlier messages is a request to read in place, even at the end of the feed.
-                      followsTail.current = false;
-                    }}
-                  />
+                  <Thread key={row.turns[0].threadId} turns={row.turns} view={view} />
                 ) : (
                   <Events key={`events-${row.actions[0].id}`} actions={row.actions} view={props} />
                 ),

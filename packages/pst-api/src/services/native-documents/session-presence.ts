@@ -7,6 +7,7 @@ import {
 import type { StorageOwner } from "pst-sync";
 import { createActivityTyping } from "./activity-typing";
 import { createNativePresence, NativePresenceError } from "./presence";
+import { createResourceLive } from "./resource-live";
 
 type Frame = NativePresenceLive | ActivityTypingFrame;
 interface Address {
@@ -23,6 +24,7 @@ export const createNativeSessionPresence = (input: {
   const publish = async (projectId: string, frame: Frame) => {
     await Promise.allSettled([...(listeners.get(projectId) ?? [])].map((send) => send(frame)));
   };
+  const resources = createResourceLive();
   const typing = createActivityTyping(input.identity, publish);
   const hub = createNativePresence({
     deviceId: input.deviceId,
@@ -62,7 +64,9 @@ export const createNativeSessionPresence = (input: {
     },
     closeRoom,
     typing,
+    resources,
     live: {
+      resources,
       subscribe(workbenchId: string, publish: (frame: Frame) => void | Promise<void>) {
         let active = listeners.get(workbenchId);
         if (!active) {
@@ -87,6 +91,7 @@ export const createNativeSessionPresence = (input: {
       clearInterval(timer);
       for (const roomId of connections.keys()) closeRoom(roomId);
       hub.close();
+      resources.close();
       typing.close();
       listeners.clear();
     },

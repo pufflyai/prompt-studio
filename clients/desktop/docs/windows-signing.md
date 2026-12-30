@@ -69,9 +69,9 @@ and applies the newer candidate with the installed Squirrel updater. It checks
 installed signatures, versions, project preservation, shutdown, and release
 artifact preparation. Screenshots and results are uploaded as
 `windows-installation-readiness`; prepared files remain unpublished.
-Every run downloads the published baseline. The check retains both the matching
-and complete Start menu shortcut lists before asserting,
-plus Squirrel's install and shortcut logs.
+Every run downloads the published baseline and retains available Squirrel logs.
+The automated check launches the installed executable directly. Verify Start menu
+launch separately during [manual platform validation](manual-platform-validation.md).
 
 This candidate check uses a loopback feed containing the generated `RELEASES`
 and unchanged nupkg. It does not prove the app's public GitHub release lookup,
