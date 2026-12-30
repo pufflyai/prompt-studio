@@ -6,6 +6,7 @@ import {
   teamInviteSecretSchema,
 } from "pst-sync-contracts";
 import { account, user } from "./auth-schema";
+import { cloudRules } from "./cloud-rules";
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
 import { githubIssuer } from "./provider-identity";
@@ -19,7 +20,6 @@ import {
   teamMembers,
   teams,
 } from "./schema";
-import { requirePlaceToInvite, requireSeatToJoin } from "./seats";
 import { rotateProjectSharedKeys } from "./space-keys";
 import { cancelTeamInviteCodes } from "./team-invite-codes";
 import { deadInviteLink, isTeamMember, takeInviteLinkPlace } from "./team-invite-links";
@@ -159,7 +159,7 @@ export const createTeamInvitation = async (
     )
     .limit(1);
   if (member) throw new TeamMembershipDenied("This person is already a team member");
-  await requirePlaceToInvite(transaction, accountId);
+  await cloudRules().requirePlaceToInvite(transaction, accountId);
 
   await transaction
     .update(teamInvitations)
@@ -309,7 +309,7 @@ export const acceptTeamInvitation = async (
   const state = await describeInvitation(transaction, row.invitation, userId, signedInEmail);
   if (state === "joined") return { state, accountId };
   if (state !== "pending") throw new TeamMembershipDenied(isLink ? deadInviteLink : "Invitation cannot be accepted");
-  await requireSeatToJoin(transaction, accountId, userId);
+  await cloudRules().requirePlaceToJoin(transaction, accountId, userId);
 
   await transaction.insert(teamMembers).values({ accountId, userId, role: "member" }).onConflictDoNothing();
   await grantTeamProjectsToMember(transaction, accountId, userId);

@@ -10,6 +10,8 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   // dependency for their benchmark files.
   "pst-benchmarks": [],
   "pst-account-manager": ["pst-logging", "pst-sync-contracts", "pst-service-telemetry"],
+  // Payments run with the account manager, which must not know about them.
+  "pst-cloud-payments": ["pst-account-manager", "pst-sync-contracts"],
   "pst-psx": ["pst-extensions"],
   "pst-relay": ["pst-account-manager", "pst-sync", "pst-sync-contracts", "pst-service-telemetry"],
   "pst-relay-monitoring": ["pst-relay", "pst-service-telemetry", "pst-sync", "pst-sync-contracts"],
@@ -166,8 +168,8 @@ export const FORBIDDEN_FOLDER_SPECIFIERS: Record<string, { folder: string; speci
 export const DEFAULT_PRIVATE_EXPORT_LIMIT = 2;
 export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
   // These are ownership boundaries, not file-level escape hatches.
-  // Operator API, token verification and isolated service fixtures.
-  "pst-account-manager": 3,
+  // Operator API, token verification, additions of a private service and isolated service fixtures.
+  "pst-account-manager": 4,
   // Root, records, text, relay, encryption, presence and append-only logs.
   "pst-sync": 7,
   // ADR0147 adds the pure compiled input inspector alongside app and runtime routes.

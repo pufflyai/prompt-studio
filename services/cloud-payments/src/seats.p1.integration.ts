@@ -1,11 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import { createAuthorityFixture } from "./authority.fixture";
-import { createBillingFixture } from "./billing.fixture";
-import * as implementation from "./index";
-import { accountFeatures, subscriptions } from "./schema";
+import { accountFeatures } from "pst-account-manager/testing";
+import { createBillingFixture, createPaymentsDatabase } from "./billing.fixture";
+import { subscriptions } from "./schema";
 
-const fixture = createAuthorityFixture(implementation);
+const fixture = createPaymentsDatabase();
 beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 

@@ -1,8 +1,8 @@
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { cloudRules } from "./cloud-rules";
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerTransaction } from "./database";
 import { teamInvitations } from "./schema";
-import { requirePlaceToInvite } from "./seats";
 
 const codeRecipient = () =>
   and(
@@ -12,7 +12,7 @@ const codeRecipient = () =>
   );
 
 export const createTeamInviteCode = async (transaction: ManagerTransaction, accountId: string) => {
-  await requirePlaceToInvite(transaction, accountId);
+  await cloudRules().requirePlaceToInvite(transaction, accountId);
   const id = crypto.randomUUID();
   const code = createCredential();
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);

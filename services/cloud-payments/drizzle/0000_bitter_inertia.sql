@@ -1,4 +1,4 @@
-CREATE TABLE "manager_subscriptions" (
+CREATE TABLE "cloud_subscriptions" (
 	"accountId" text PRIMARY KEY NOT NULL,
 	"customerId" text NOT NULL,
 	"subscriptionId" text,
@@ -8,7 +8,7 @@ CREATE TABLE "manager_subscriptions" (
 	"changingUntil" timestamp with time zone,
 	"pausesOn" timestamp with time zone,
 	"readAt" timestamp with time zone,
-	CONSTRAINT "manager_subscriptions_customerId_unique" UNIQUE("customerId")
+	CONSTRAINT "cloud_subscriptions_customerId_unique" UNIQUE("customerId")
 );
 --> statement-breakpoint
-ALTER TABLE "manager_subscriptions" ADD CONSTRAINT "manager_subscriptions_accountId_manager_accounts_id_fk" FOREIGN KEY ("accountId") REFERENCES "public"."manager_accounts"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "cloud_subscriptions" ADD CONSTRAINT "cloud_subscriptions_accountId_manager_accounts_id_fk" FOREIGN KEY ("accountId") REFERENCES "public"."manager_accounts"("id") ON DELETE no action ON UPDATE no action;

@@ -70,6 +70,7 @@
     "services/relay",
     "services/relay-monitoring",
     "services/account-manager",
+    "services/cloud-payments",
     ".pstdio/extensions/board",
     ".pstdio/extensions/extension-lab",
     ".pstdio/extensions/font-editor",

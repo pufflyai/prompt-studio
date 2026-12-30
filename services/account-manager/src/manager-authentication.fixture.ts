@@ -9,7 +9,7 @@ import { googleIdentityClaims } from "./schema";
 
 export const authenticationConfig = (
   databaseUrl: string,
-  overrides: Partial<Pick<ManagerAuthConfig, "origin" | "audience" | "cloudAccess" | "billing">> = {},
+  overrides: Partial<Pick<ManagerAuthConfig, "origin" | "audience" | "cloudAccess">> = {},
 ) => ({
   databaseUrl,
   origin: "https://auth.fixture.test",

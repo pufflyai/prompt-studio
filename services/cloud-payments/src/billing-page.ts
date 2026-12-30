@@ -1,4 +1,4 @@
-import { contentHash, pageStyle } from "./team-invitation-page";
+import { contentHash, pageStyle } from "pst-account-manager/extension";
 
 /** The payment provider sends the browser here after paying, or after leaving its page. */
 export const billingPage = (paid: boolean) => `<!doctype html>

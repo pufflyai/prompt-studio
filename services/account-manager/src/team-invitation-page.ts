@@ -109,7 +109,7 @@ async function acceptInvitation() {
   }
   // The server may have committed the join before the response was lost.
   if (await readInvitation(invitation) !== "pending") return;
-  // The owner can add a seat. The link works again after that.
+  // The service can say what has to happen first. The link works again after that.
   message.textContent = result?.status === 402 ? (await result.json()).error : failed;
 }
 

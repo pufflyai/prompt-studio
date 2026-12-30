@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { admissionList } from "./admission-policy";
-import { billingConfigSchema } from "./billing-stripe";
 import { cloudAccessSchema } from "./database";
 import { githubId } from "./github-id";
 
@@ -32,7 +31,6 @@ const schema = z
     directoryAccounts: z.array(z.string().min(1)).optional(),
     secret: z.string().min(32),
     cloudAccess: cloudAccessSchema,
-    billing: billingConfigSchema.optional(),
     projectDeletionRelayToken: serviceToken.optional(),
     googleClientId: z.string().trim().min(1).optional(),
     googleClientSecret: z.string().trim().min(1).optional(),

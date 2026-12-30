@@ -1,18 +1,16 @@
+import { DeviceAccessDenied, type ManagerAuthentication, readBearer } from "pst-account-manager/extension";
 import { billingCancellationSchema, billingSeatsSchema } from "pst-sync-contracts";
 import { z } from "zod";
+import type { Billing } from "./billing";
 import { BillingRefused, BillingUnavailable, InvalidBillingEvent } from "./billing-errors";
 import { billingPage, billingPageHeaders } from "./billing-page";
-import { readBearer } from "./device-http";
-import type { createManagerAuthentication } from "./manager-authentication";
-import { DeviceAccessDenied } from "./renewal-errors";
 
-type Authentication = ReturnType<typeof createManagerAuthentication>;
 const json = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "cache-control": "no-store" } });
 
-const route = async (auth: Authentication, request: Request, path: string) => {
-  const { billing, devices } = auth;
-  if (!billing) return json({ error: "This service has no payments" }, 404);
+type Devices = Pick<ManagerAuthentication["devices"], "identity">;
+
+const route = async (billing: Billing, devices: Devices, request: Request, path: string) => {
   const action = `${request.method} ${path.slice("/v1/billing".length)}`;
   if (action === "GET /return")
     return new Response(billingPage(new URL(request.url).searchParams.get("result") === "paid"), {
@@ -46,10 +44,10 @@ const route = async (auth: Authentication, request: Request, path: string) => {
   return json({ error: "Method not allowed" }, 405);
 };
 
-export const billingHttp = async (auth: Authentication, request: Request, path: string) => {
+export const billingHttp = (billing: Billing, devices: Devices) => async (request: Request, path: string) => {
   if (path !== "/v1/billing" && !path.startsWith("/v1/billing/")) return null;
   try {
-    return await route(auth, request, path);
+    return await route(billing, devices, request, path);
   } catch (error) {
     if (error instanceof DeviceAccessDenied) return json({ error: "Authentication unavailable" }, 401);
     if (error instanceof BillingRefused) return json({ error: error.message }, error.status);

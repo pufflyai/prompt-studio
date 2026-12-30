@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { z } from "zod";
 import { BillingUnavailable, InvalidBillingEvent, PaymentNotCompleted } from "./billing-errors";
 
-export const billingConfigSchema = z.strictObject({
+const billingConfigSchema = z.strictObject({
   secret: z.string().min(1),
   eventSecret: z.string().min(1),
   seatPriceId: z.string().min(1),
@@ -12,19 +12,17 @@ export const billingConfigSchema = z.strictObject({
 });
 export type BillingConfig = z.infer<typeof billingConfigSchema>;
 
-export const billingConfigFromEnvironment = (env: Record<string, string | undefined>): BillingConfig | undefined => {
-  if (!env.BILLING_PROVIDER) return undefined;
-  if (env.BILLING_PROVIDER !== "stripe") throw new Error("BILLING_PROVIDER must be stripe");
+export const billingConfigFromEnvironment = (env: Record<string, string | undefined>): BillingConfig => {
   const required = (name: string) => {
     const value = env[name];
-    if (!value) throw new Error(`BILLING_PROVIDER requires ${name}`);
+    if (!value) throw new Error(`Payments require ${name}`);
     return value;
   };
   const secret = required("BILLING_SECRET");
   // Payments stay in test mode until Teams launches.
   if (!/^(sk|rk)_test_/.test(secret)) throw new Error("BILLING_SECRET must be a test mode key");
   // Everyone has Cloud there already, so a subscription would charge people for nothing.
-  if (env.CLOUD_ACCESS === "everyone") throw new Error("BILLING_PROVIDER cannot be used with CLOUD_ACCESS=everyone");
+  if (env.CLOUD_ACCESS === "everyone") throw new Error("Payments cannot be used with CLOUD_ACCESS=everyone");
   return { secret, eventSecret: required("BILLING_EVENT_SECRET"), seatPriceId: required("BILLING_SEAT_PRICE_ID") };
 };
 

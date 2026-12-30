@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./access": "./src/environment-access.ts",
+    "./extension": "./src/extension.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
@@ -26,7 +27,6 @@
     "pst-logging": "workspace:*",
     "pst-service-telemetry": "workspace:*",
     "pst-sync-contracts": "workspace:*",
-    "stripe": "23.4.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {

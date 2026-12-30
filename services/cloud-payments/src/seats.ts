@@ -1,8 +1,13 @@
 import { and, eq, gt, inArray, isNull, lte, not, notInArray, or, sql } from "drizzle-orm";
-import { relayGranted } from "./account-features";
-import type { ManagerDatabase, ManagerTransaction } from "./database";
-import { accounts, subscriptions, teamMembers } from "./schema";
-import { TeamMembershipDenied } from "./teams";
+import {
+  accounts,
+  type ManagerDatabase,
+  type ManagerTransaction,
+  relayGranted,
+  TeamMembershipDenied,
+  teamMembers,
+} from "pst-account-manager/extension";
+import { subscriptions } from "./schema";
 
 type Reader = Pick<ManagerDatabase, "select">;
 
@@ -47,8 +52,8 @@ const lockPayer = (transaction: ManagerTransaction, payerId: string) =>
   transaction.execute(sql`SELECT pg_advisory_xact_lock(2, hashtext(${payerId}))`);
 
 /**
- * The seats that this person bought, or is buying now. Undefined without a limit, such as on a service without
- * payments, after the subscription ended, or when the payment page closed without a payment.
+ * The seats that this person bought, or is buying now. Undefined without a limit, such as after the subscription ended,
+ * or when the payment page closed without a payment.
  */
 const lockSeats = async (transaction: ManagerTransaction, payerId: string) => {
   await lockPayer(transaction, payerId);

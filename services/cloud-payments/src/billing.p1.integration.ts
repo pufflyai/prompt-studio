@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import { createAuthorityFixture } from "./authority.fixture";
-import { createBillingFixture } from "./billing.fixture";
-import * as implementation from "./index";
+import { createBillingFixture, createPaymentsDatabase } from "./billing.fixture";
 import { subscriptions } from "./schema";
 
-const fixture = createAuthorityFixture(implementation);
+const fixture = createPaymentsDatabase();
 beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 
@@ -166,7 +164,7 @@ test("a person cannot start two subscriptions, or manage one that does not exist
 });
 
 test("only signed events count, and missed ones are repaired, also after a restore", async () => {
-  const { stripe, auth, person, subscribe, notify, connection, close } = open();
+  const { stripe, billing, person, subscribe, notify, connection, close } = open();
   try {
     const alex = await person();
     const row = await subscribe(alex);
@@ -174,7 +172,7 @@ test("only signed events count, and missed ones are repaired, also after a resto
     expect(await notify("customer.subscription.deleted", row.customer, "whsec_someone_else")).toBe(400);
     expect(await notify("customer.subscription.deleted", "customer_of_another_service")).toBe(200);
     expect(await alex.hasCloud()).toBe(true);
-    await auth.billing!.readAll();
+    await billing.readAll();
     expect(await alex.hasCloud()).toBe(false);
 
     row.status = "active";
@@ -184,12 +182,12 @@ test("only signed events count, and missed ones are repaired, also after a resto
     expect(stripe.state.customers.size).toBe(1);
     expect(await alex.hasCloud()).toBe(true);
     await connection.db.delete(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
-    await auth.billing!.readAll();
+    await billing.readAll();
     expect(await alex.hasCloud()).toBe(true);
     // Another deployment of the service uses the same provider account.
     stripe.state.customers.get(row.customer)!.metadata.service = "https://other.example.test";
     await connection.db.delete(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
-    await auth.billing!.readAll();
+    await billing.readAll();
     expect(await alex.hasCloud()).toBe(false);
   } finally {
     await close();
@@ -197,14 +195,14 @@ test("only signed events count, and missed ones are repaired, also after a resto
 });
 
 test("a restored database does not give an unpaid subscription more time", async () => {
-  const { stripe, auth, person, subscribe, connection, close } = open();
+  const { stripe, billing, person, subscribe, connection, close } = open();
   try {
     const alex = await person();
     const row = await subscribe(alex);
     row.status = "past_due";
     stripe.state.periodStart -= 15 * 86_400;
     await connection.db.delete(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
-    await auth.billing!.readAll();
+    await billing.readAll();
     expect((await alex.status()).state).toBe("late");
     expect(await alex.hasCloud()).toBe(false);
   } finally {
@@ -213,30 +211,24 @@ test("a restored database does not give an unpaid subscription more time", async
 });
 
 test("one customer that cannot be read does not hold up the others", async () => {
-  const { stripe, auth, person, subscribe, close } = open();
+  const { stripe, billing, person, subscribe, close } = open();
   try {
     const [broken, alex] = [await person(), await person()];
     stripe.state.unreadable.add((await subscribe(broken)).customer);
     const row = await subscribe(alex);
     row.status = "canceled";
-    expect(await auth.billing!.readAll()).toBe(1);
+    expect(await billing.readAll()).toBe(1);
     expect(await alex.hasCloud()).toBe(false);
   } finally {
     await close();
   }
 });
 
-test("a service without a provider has no payments, and an unavailable provider is named", async () => {
-  const without = open(false);
+test("an unavailable provider is named", async () => {
   const { stripe, person, close } = open();
   // The app could not say whether tax is included.
   stripe.state.taxBehavior = "unspecified";
   try {
-    const casey = await without.person();
-    expect(await casey.app("GET", "/v1/billing")).toEqual({
-      status: 404,
-      body: { error: "This service has no payments" },
-    });
     const alex = await person();
     expect((await alex.app("GET", "/v1/billing")).status).toBe(503);
     stripe.state.taxBehavior = "inclusive";
@@ -248,6 +240,6 @@ test("a service without a provider has no payments, and an unavailable provider 
     stripe.state.down = false;
     expect((await alex.status()).taxIncluded).toBe(true);
   } finally {
-    await Promise.all([close(), without.close()]);
+    await close();
   }
 });

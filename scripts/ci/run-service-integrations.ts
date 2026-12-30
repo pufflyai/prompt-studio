@@ -4,6 +4,7 @@ const [service, ...files] = process.argv.slice(2);
 const isolation = "../../packages/pst-sync-contracts/scripts/isolated.ts";
 const serviceCommands = () => {
   if (service === "pst-account-manager") return [["bun", "scripts/test-isolated.ts", ...files]];
+  if (service === "pst-cloud-payments") return [["bun", "../account-manager/scripts/test-isolated.ts", ...files]];
   if (service === "pst-relay")
     return [
       ["bun", "scripts/test-isolated.ts"],

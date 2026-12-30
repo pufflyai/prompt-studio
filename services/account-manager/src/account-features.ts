@@ -1,45 +1,14 @@
-import { and, eq, exists, or, type SQLWrapper, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, eq, exists, type SQLWrapper, sql } from "drizzle-orm";
 import { z } from "zod";
 import { account, user } from "./auth-schema";
+import { cloudRules } from "./cloud-rules";
 import { accountFeatureSchema } from "./contracts";
 import { cloudAccessSetting, type ManagerDatabase, type ManagerTransaction } from "./database";
 import { googleIssuer } from "./provider-identity";
-import { accountFeatures, accounts, subscriptions, teamMembers } from "./schema";
+import { accountFeatures, accounts } from "./schema";
 import { withAccountTransaction } from "./transactions";
 
 type Reader = Pick<ManagerDatabase, "select">;
-
-export const subscriptionPaid = or(
-  eq(subscriptions.state, "active"),
-  and(eq(subscriptions.state, "late"), sql`${subscriptions.pausesOn} > now()`),
-);
-
-/** A subscription covers the person who pays, the teams they own and everyone in those teams. */
-const coveredBySubscription = (db: Reader, accountId: string | SQLWrapper) => {
-  const owner = alias(teamMembers, "paid_team_owner");
-  const member = alias(teamMembers, "paid_team_member");
-  const inTeam = db
-    .select()
-    .from(member)
-    .where(and(eq(member.accountId, owner.accountId), eq(member.userId, accountId)));
-  const ownedTeam = db
-    .select()
-    .from(owner)
-    .where(
-      and(
-        eq(owner.userId, subscriptions.accountId),
-        eq(owner.role, "owner"),
-        or(eq(owner.accountId, accountId), exists(inTeam)),
-      ),
-    );
-  return exists(
-    db
-      .select()
-      .from(subscriptions)
-      .where(and(subscriptionPaid, or(eq(subscriptions.accountId, accountId), exists(ownedTeam)))),
-  );
-};
 
 /** An operator turned Cloud on for this account. */
 export const relayGranted = (db: Reader, accountId: string | SQLWrapper) =>
@@ -52,7 +21,7 @@ export const relayGranted = (db: Reader, accountId: string | SQLWrapper) =>
 
 export const relayEnabled = (db: Reader, accountId: string | SQLWrapper) =>
   sql<boolean>`(coalesce(current_setting(${cloudAccessSetting}, true), '') = 'everyone' or ${relayGranted(db, accountId)}
-    or ${coveredBySubscription(db, accountId)})`;
+    or ${cloudRules().hasCloud(db, accountId)})`;
 
 export const readAccountFeatures = async (db: Reader, accountId: string) => {
   const [account] = await db

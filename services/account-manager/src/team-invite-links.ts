@@ -1,10 +1,10 @@
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
 import type { TeamInviteLinkInput } from "pst-sync-contracts";
+import { cloudRules } from "./cloud-rules";
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerTransaction } from "./database";
 import { ProjectRefused } from "./project-deletion";
 import { teamInvitations, teamMembers, workbenches } from "./schema";
-import { placesToInvite, requirePlaceToInvite } from "./seats";
 import { TeamMembershipDenied } from "./teams";
 
 const lifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -28,10 +28,10 @@ export const createTeamInviteLink = async (
       .where(and(eq(workbenches.accountId, accountId), eq(workbenches.id, workbenchId)));
     if (!project) throw new ProjectRefused("This project is not in the team", 409);
   }
-  // Stopping links that leaked works without a free seat too. Whoever uses the new link still needs one.
+  // Stopping links that leaked works in a full team too. Whoever uses the new link still needs a place.
   const places = reset
-    ? await placesToInvite(transaction, accountId)
-    : await requirePlaceToInvite(transaction, accountId);
+    ? await cloudRules().placesToInvite(transaction, accountId)
+    : await cloudRules().requirePlaceToInvite(transaction, accountId);
   const usesLeft = Math.min(Math.max(places, 1), inviteLinkPlaces);
   if (reset)
     await transaction

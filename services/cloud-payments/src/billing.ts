@@ -1,9 +1,9 @@
 import { eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { accounts, type ManagerDatabase } from "pst-account-manager/extension";
 import type { BillingSeatsQuote, BillingSeatsResult, BillingStatus } from "pst-sync-contracts";
 import { BillingRefused, BillingUnavailable, SeatChangeRunning, TooFewSeats } from "./billing-errors";
 import type { ProviderSubscription, StripeBilling } from "./billing-stripe";
-import type { ManagerDatabase } from "./database";
-import { accounts, subscriptions } from "./schema";
+import { subscriptions } from "./schema";
 import { countUsedSeats, finishSeatChange, lowerSeatLimit, startSeatChange } from "./seats";
 
 const alreadyPaid = "This account already has a subscription";
