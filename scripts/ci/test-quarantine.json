@@ -10,7 +10,7 @@
       "https://github.com/pufflyai/prompt-studio/actions/runs/52659365641/job/162973815580",
       "https://github.com/pufflyai/prompt-studio/actions/runs/52696320936/job/163092915723"
     ],
-    "removalCriteria": "Restore after repairing the disappearing popover and observing first-attempt Apple Silicon Chromium coverage of the original project switches, draft assertions, deadlines and cleanup.",
+    "removalCriteria": "Remove this visibility signature when the PS-1756 post-merge dry run confirms #3482 on the first attempt in Apple Silicon Chromium with both project switches, draft assertions, original deadlines and cleanup.",
     "failureMessageIncludes": [
       "toBeVisible() failed",
       "getByRole('textbox', { name: 'A popover draft', exact: true })",
@@ -30,7 +30,7 @@
       "https://github.com/pufflyai/prompt-studio/actions/runs/52679770363/job/163036843141",
       "https://github.com/pufflyai/prompt-studio/actions/runs/52696320936/job/163092916726"
     ],
-    "removalCriteria": "Restore after a first-attempt Apple Silicon release run verifies the section mount repair with one visited and one unexercised child, the original deadline and clean shutdown.",
+    "removalCriteria": "Restore when the PS-1756 post-merge dry run confirms #3481 on Apple Silicon on the first attempt with one visited and one unexercised child, the original deadline and clean shutdown.",
     "failureMessageIncludes": ["Visited section count", "Expected length: 1", "Received length: 0"]
   },
   {
