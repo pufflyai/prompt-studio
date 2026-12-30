@@ -2,7 +2,6 @@
 "agents": minor
 "artifacts": minor
 "canvas": minor
-"cloud-control": minor
 "notes": minor
 "planner": minor
 "pstdio-skill-browser": minor

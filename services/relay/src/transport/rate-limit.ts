@@ -7,7 +7,7 @@ export const createRateLimit = (perSecond: number, burst: number, now = () => Da
   let prunedAt = Number.NEGATIVE_INFINITY;
   const refill = (bucket: { tokens: number; at: number }, time: number) =>
     Math.min(burst, bucket.tokens + ((time - bucket.at) / 1000) * perSecond);
-  return (key: string) => {
+  return (key: string, reserve = 0) => {
     const time = now();
     if (buckets.size >= pruneAt && time - prunedAt >= 1000) {
       prunedAt = time;
@@ -15,7 +15,7 @@ export const createRateLimit = (perSecond: number, burst: number, now = () => Da
     }
     const previous = buckets.get(key);
     const tokens = previous ? refill(previous, time) : burst;
-    const allowed = tokens >= 1;
+    const allowed = tokens >= 1 + reserve;
     buckets.set(key, { tokens: allowed ? tokens - 1 : tokens, at: time });
     return allowed;
   };
