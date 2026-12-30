@@ -1,4 +1,4 @@
-import { Button, CloseButton, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, CloseButton, Input, Stack, Text } from "@chakra-ui/react";
 import type { DeviceLogin } from "@pstdio/sdk/client";
 import { AlertMessage, ScopedDialog as Dialog, Portal } from "@pstdio/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,8 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
-import { SeatsDialog } from "@/shared/cloud/seats-dialog";
-import { boughtSeats, useBilling } from "@/shared/cloud/use-billing";
+import { AddSeats, FreeSeats, NoFreeSeat, useInviteSeats } from "./invite-seats";
 
 interface InviteDialogProps {
   login: DeviceLogin;
@@ -20,17 +19,36 @@ interface InviteDialogProps {
   onClose: () => void;
 }
 
+const LinkLimits = ({ usesLeft, expiresAt }: { usesLeft: number; expiresAt: string }) => {
+  const { t, i18n } = useTranslation("projects");
+  return (
+    <Text textStyle="paragraph/S/regular" color="fg.muted">
+      {t("invite.limits", {
+        defaultValue: "Up to {{people}} people can join with this link until {{date}}.",
+        people: usesLeft,
+        date: new Date(expiresAt).toLocaleDateString(i18n.language, { day: "numeric", month: "long" }),
+      })}
+    </Text>
+  );
+};
+
+const CopyLabel = ({ copied }: { copied: boolean }) => {
+  const { t } = useTranslation("projects");
+  return (
+    <>
+      {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+      {copied ? t("invite.copied", { defaultValue: "Copied" }) : t("invite.copy", { defaultValue: "Copy link" })}
+    </>
+  );
+};
+
 /** Cloud shows a link only once, so each opening of this dialog makes one. Links that were sent keep working. */
 export const InviteDialog = ({ login, team, projectId, moving, onClose }: InviteDialogProps) => {
-  const { t, i18n } = useTranslation("projects");
+  const { t } = useTranslation("projects");
   const runtime = getRuntimeCollections();
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState<string>();
-  const { data: plan } = useBilling(login);
-  const [addingSeats, setAddingSeats] = useState(false);
-  const pays = plan?.state === "active" || plan?.state === "late";
-  const seats = pays ? boughtSeats(plan) : 0;
-  const freeSeats = pays ? Math.max(seats - plan.usedSeats, 0) : 0;
+  const seats = useInviteSeats(login);
   const { accountId, managerOrigin } = login;
   const createLink = (reset?: true) =>
     getRuntimeApiClient(runtime).account.writeTeamMembership(
@@ -60,17 +78,10 @@ export const InviteDialog = ({ login, team, projectId, moving, onClose }: Invite
   const url = link.data?.url;
   const isCopied = Boolean(url && copied === url);
   const error = reset.error ?? link.error;
-  if (plan && addingSeats)
-    return (
-      <SeatsDialog
-        login={login}
-        plan={plan}
-        initial={seats + 1}
-        // A new link has a place for each free seat.
-        onChanged={() => void link.refetch()}
-        onClose={() => setAddingSeats(false)}
-      />
-    );
+  // The service decides, because someone with a seat in another team can still be invited here.
+  const full = seats?.free === 0 && Boolean(link.error) && !link.data;
+  // A new link has a place for each free seat.
+  if (seats?.adding) return <AddSeats login={login} seats={seats} onAdded={() => void link.refetch()} />;
   return (
     <Dialog.Root open size="sm" placement="center" onOpenChange={({ open }) => !open && onClose()}>
       <Portal>
@@ -85,89 +96,68 @@ export const InviteDialog = ({ login, team, projectId, moving, onClose }: Invite
                 <CloseButton size="sm" aria-label={t("cloudPlace.close", { defaultValue: "Close" })} />
               </Dialog.CloseTrigger>
             </Dialog.Header>
-            <Dialog.Body>
-              <Stack gap="sm">
-                {moving && !link.data && (
-                  <Text role="status" color="fg.muted">
-                    {t("invite.moving", { defaultValue: "The project is still moving to the team." })}
-                  </Text>
-                )}
-                <Input
-                  readOnly
-                  aria-label={t("invite.link", { defaultValue: "Invite link" })}
-                  placeholder={link.isFetching ? t("invite.creating", { defaultValue: "Creating a link…" }) : undefined}
-                  value={url ?? ""}
-                  onFocus={(event) => event.target.select()}
-                />
-                {link.data && (
-                  <Text textStyle="paragraph/S/regular" color="fg.muted">
-                    {t("invite.limits", {
-                      defaultValue: "Up to {{people}} people can join with this link until {{date}}.",
-                      people: link.data.usesLeft,
-                      date: new Date(link.data.expiresAt).toLocaleDateString(i18n.language, {
-                        day: "numeric",
-                        month: "long",
-                      }),
-                    })}
-                  </Text>
-                )}
-                {pays && (
-                  <HStack justify="space-between">
-                    <Text textStyle="paragraph/S/regular" color="fg.muted">
-                      {t("invite.freeSeats", {
-                        defaultValue: "{{free}} of {{seats}} seats are free.",
-                        free: freeSeats,
-                        seats,
-                      })}
-                    </Text>
-                    {plan.state === "active" && (
-                      <Button size="xs" variant="outline" onClick={() => setAddingSeats(true)}>
-                        {t("invite.addSeats", { defaultValue: "Add seats" })}
-                      </Button>
+            {full ? (
+              <NoFreeSeat seats={seats} onClose={onClose} />
+            ) : (
+              <>
+                <Dialog.Body>
+                  <Stack gap="sm">
+                    {moving && !link.data && (
+                      <Text role="status" color="fg.muted">
+                        {t("invite.moving", { defaultValue: "The project is still moving to the team." })}
+                      </Text>
                     )}
-                  </HStack>
-                )}
-                {error && <AlertMessage compact status="error" title={error.message} />}
-                {copy.error && (
-                  <AlertMessage
-                    compact
-                    status="error"
-                    title={t("invite.copyFailed", {
-                      defaultValue: "Could not copy the link. Select it and copy it yourself.",
-                    })}
-                  />
-                )}
-              </Stack>
-            </Dialog.Body>
-            <Dialog.Footer>
-              {link.error && !link.data ? (
-                <Button size="sm" variant="outline" loading={link.isFetching} onClick={() => void link.refetch()}>
-                  {t("opening.retry")}
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={!url}
-                  loading={reset.isPending}
-                  title={t("invite.resetEffect", { defaultValue: "Earlier links of this team stop working" })}
-                  onClick={() => reset.mutate()}
-                >
-                  {t("invite.reset", { defaultValue: "Reset link" })}
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={!url || reset.isPending}
-                onClick={() => url && copy.mutate(url)}
-              >
-                {isCopied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-                {isCopied
-                  ? t("invite.copied", { defaultValue: "Copied" })
-                  : t("invite.copy", { defaultValue: "Copy link" })}
-              </Button>
-            </Dialog.Footer>
+                    <Input
+                      readOnly
+                      aria-label={t("invite.link", { defaultValue: "Invite link" })}
+                      placeholder={
+                        link.isFetching ? t("invite.creating", { defaultValue: "Creating a link…" }) : undefined
+                      }
+                      value={url ?? ""}
+                      onFocus={(event) => event.target.select()}
+                    />
+                    {link.data && <LinkLimits {...link.data} />}
+                    {seats && <FreeSeats seats={seats} />}
+                    {error && <AlertMessage compact status="error" title={error.message} />}
+                    {copy.error && (
+                      <AlertMessage
+                        compact
+                        status="error"
+                        title={t("invite.copyFailed", {
+                          defaultValue: "Could not copy the link. Select it and copy it yourself.",
+                        })}
+                      />
+                    )}
+                  </Stack>
+                </Dialog.Body>
+                <Dialog.Footer>
+                  {link.error && !link.data ? (
+                    <Button size="sm" variant="outline" loading={link.isFetching} onClick={() => void link.refetch()}>
+                      {t("opening.retry")}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={!url}
+                      loading={reset.isPending}
+                      title={t("invite.resetEffect", { defaultValue: "Earlier links of this team stop working" })}
+                      onClick={() => reset.mutate()}
+                    >
+                      {t("invite.reset", { defaultValue: "Reset link" })}
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={!url || reset.isPending}
+                    onClick={() => url && copy.mutate(url)}
+                  >
+                    <CopyLabel copied={isCopied} />
+                  </Button>
+                </Dialog.Footer>
+              </>
+            )}
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>

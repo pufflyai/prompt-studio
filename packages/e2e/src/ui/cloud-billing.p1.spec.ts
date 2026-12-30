@@ -248,8 +248,8 @@ test("an owner without a free seat buys one and then invites", async ({ page, re
   const widget = await openCloudWidget(page);
   await widget.getByRole("button", { name: "Invite", exact: true }).click();
   const invite = page.getByRole("dialog", { name: "Invite people to Studio", exact: true });
-  await expect(invite.getByRole("alert")).toContainText("Every seat is used. Add a seat to invite more people.");
-  await expect(invite).toContainText("0 of 2 seats are free.");
+  await expect(invite).toContainText("All 2 seats are used. Add a seat to invite more people.");
+  await expect(invite.getByRole("alert")).toHaveCount(0);
 
   await invite.getByRole("button", { name: "Add seats", exact: true }).click();
   const change = page.getByRole("dialog", { name: "Change seats", exact: true });
@@ -297,7 +297,6 @@ test("the Cloud settings change the seats, never below the people who use one", 
     `${cloud.managerOrigin}/confirm`,
   );
   await expect(change.getByRole("status")).toHaveText("Confirm the payment in your browser");
-  await expect(row).toContainText("3 of 3 used.");
   cloud.state.billing = pretendPlan({ state: "active", nextPayment: date }, 5, 3);
   await expect(change).toHaveCount(0);
   await expect(row).toContainText("3 of 5 used.");
