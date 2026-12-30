@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
+import { runAccountInspection } from "../src/account-inspection-command";
 import { createAuthorityFixture, deviceProfile } from "../src/authority.fixture";
 import * as implementation from "../src/index";
 import { createAuthenticationFixture } from "../src/manager-authentication.fixture";
 import { devices, spaceKeys } from "../src/schema";
 import { runAccountFeature } from "./account-feature";
-import { runAccountInspection } from "./account-inspection";
 
 const fixture = createAuthorityFixture(implementation);
 beforeAll(() => fixture.initialize());

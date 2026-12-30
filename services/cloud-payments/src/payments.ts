@@ -1,4 +1,5 @@
 import {
+  type CloudRules,
   connectManager,
   createAccountProfileReader,
   type ManagerAuthentication,
@@ -13,35 +14,35 @@ import { placesToInvite, requirePlaceToInvite, requireSeatsToOwn, requireSeatToJ
 interface PaymentsInput {
   billing: BillingConfig;
   databaseUrl: string;
-  /** The public address of the service. */
-  origin: string;
   microsoftClientId?: string;
 }
 
-// Requests to the payment provider must not hold up the manager, so payments have their own few connections.
+// Payments must not take connections from key renewal.
 const connections = 2;
+
+export const paymentRules: CloudRules = {
+  hasCloud: coveredBySubscription,
+  placesToInvite,
+  requirePlaceToInvite,
+  requirePlaceToJoin: requireSeatToJoin,
+  requirePlacesToOwn: requireSeatsToOwn,
+};
 
 /** Sells Cloud seats on a service that runs the account manager. */
 export const createPayments = (
   input: PaymentsInput,
-  auth: { devices: Pick<ManagerAuthentication["devices"], "identity"> },
+  auth: Pick<ManagerAuthentication, "origin"> & { devices: Pick<ManagerAuthentication["devices"], "identity"> },
 ) => {
   const connection = connectManager(input.databaseUrl, connections);
   const billing = createBilling(
     connection.db,
-    createStripeBilling(input.billing, input.origin),
+    createStripeBilling(input.billing, auth.origin),
     createAccountProfileReader(input.microsoftClientId),
-    `${input.origin}/v1/billing/return`,
+    `${auth.origin}/v1/billing/return`,
   );
   return {
     billing,
-    rules: {
-      hasCloud: coveredBySubscription,
-      placesToInvite,
-      requirePlaceToInvite,
-      requirePlaceToJoin: requireSeatToJoin,
-      requirePlacesToOwn: requireSeatsToOwn,
-    },
+    rules: paymentRules,
     http: billingHttp(billing, auth.devices),
     start(report) {
       const stopSync = startBillingSync(billing, () => report("billing_sync_failed"));

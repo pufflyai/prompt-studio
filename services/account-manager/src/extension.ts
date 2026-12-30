@@ -1,8 +1,9 @@
 /** What a private service needs to run the manager with its own additions. */
 
 export { relayGranted } from "./account-features";
+export { printAccountInspection } from "./account-inspection-command";
 export { createAccountProfileReader } from "./account-profile";
-export type { CloudRules } from "./cloud-rules";
+export { addCloudRules, type CloudRules } from "./cloud-rules";
 export { connectManager, type ManagerDatabase, type ManagerTransaction, readCloudAccess } from "./database";
 export { readBearer } from "./device-http";
 export { DeviceAccessDenied } from "./renewal-errors";

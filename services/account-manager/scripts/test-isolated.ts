@@ -11,7 +11,8 @@ const service = relative(root, process.cwd());
 const isManager = service === "services/account-manager";
 const requested = process.argv.slice(2);
 const priorities = (process.env.TEST_PRIORITIES ?? "P0,P1,P2").split(",");
-const entries = (requested.length ? requested : isManager ? ["src", "scripts"] : ["src"])
+const folders = isManager ? ["src", "scripts"] : ["src"];
+const entries = (requested.length ? requested : folders)
   .flatMap((path) => {
     if (statSync(path).isFile()) return [path];
     return Array.from(new Bun.Glob("**/*.{test,integration}.ts").scanSync({ cwd: path })).map((file) =>

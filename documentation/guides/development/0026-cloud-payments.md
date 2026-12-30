@@ -6,7 +6,7 @@ The hosted service sells Cloud per person. All of it lives in the private `pst-c
 
 - `services/cloud-payments/src/server.ts` starts the account manager and passes it a `ManagerExtension`: rules for who has Cloud and who can join a team, the `/v1/billing` requests, and the background sync.
 - The manager calls these rules inside its own transactions. Without them, it uses grants and `CLOUD_ACCESS`, and a team has no limit. The rules are in `services/account-manager/src/cloud-rules.ts` and do not mention payments.
-- Payments have one table, `cloud_subscriptions`, in the manager's database, with their own migrations in `services/cloud-payments/drizzle/`. They use two connections of their own, so a slow provider does not hold up key renewal.
+- Payments have one table, `cloud_subscriptions`, in the manager's database, with their own migrations in `services/cloud-payments/drizzle/`. They use up to two connections of their own, next to `DATABASE_POOL_MAX`.
 - `infra/cloud-payments/Dockerfile` builds an image that replaces the `account-manager` image of a deployment. It accepts the same settings and commands. Its `migrateAccountManager` also creates the table. Releases do not publish this image yet.
 
 Run the tests with `bun run --cwd services/cloud-payments test:integration`. After changing `src/schema.ts`, run `db:generate` there.
@@ -31,7 +31,11 @@ Payments work only in Stripe's test mode until Teams launches. The service refus
 | `BILLING_EVENT_SECRET` | The signing secret of the webhook |
 | `BILLING_SEAT_PRICE_ID` | The ID of the price for one seat |
 
-A missing value, or `CLOUD_ACCESS=everyone`, stops the service from starting. To turn payments off, go back to the `account-manager` image.
+A missing value, or `CLOUD_ACCESS=everyone`, stops the service from starting.
+
+To turn payments off, first cancel the subscriptions in Stripe, and give Cloud to the people who should keep it with a [grant](0007-account-manager.md#cloud-early-access). Then go back to the `account-manager` image. That image does not read subscriptions. Everyone without a grant loses Cloud at once, and Stripe keeps charging the subscriptions that you did not cancel.
+
+For the [operator inspection](0012-portable-cloud-deployment.md#operator-inspection) of an account, run `services/cloud-payments/scripts/account-inspection.ts`. The manager's own script does not know about subscriptions and shows no Cloud for people who pay.
 
 To change the price, create a new price on the same product and set its ID. People who subscribed before keep paying their old price. The payment page always uses the currency of the price, so it asks for the same amount as the app. Amounts exist only at the provider. Do not write them in code, documentation or tests.
 
