@@ -54,7 +54,7 @@ One subscription belongs to the personal account of the person who pays. It cove
 
 Payments work only in Stripe's test mode until Teams launches. The manager refuses to start with a live key.
 
-1. In Stripe's test mode, create a product with a monthly price for one seat. Set whether the price includes tax. Turn on Stripe Tax, because the payment page calculates it. Turn on only payment methods that support [pending updates](https://docs.stripe.com/billing/subscriptions/pending-updates), such as cards, Link and PayPal. With others, such as SEPA debit, nobody can add seats.
+1. In Stripe's test mode, create a product with a monthly price for one seat. Set the tax behavior of the price to inclusive or exclusive. Without it, payments are not available. Turn on Stripe Tax, because the payment page calculates it. Turn on only payment methods that support [pending updates](https://docs.stripe.com/billing/subscriptions/pending-updates), such as cards, Link and PayPal. With others, such as SEPA debit, nobody can add seats.
 2. In the customer portal settings, allow changing the payment method and reading invoices. Turn off changing quantities and plans, because the manager checks that everyone keeps a seat.
 3. Add a webhook for `https://<manager address>/v1/billing/events` with the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`.
 4. In the settings for failed payments, let Stripe retry for longer than 14 days before it cancels a subscription. Cancelling ends Cloud at once, also when some of the 14 days are left.
@@ -69,7 +69,9 @@ Payments work only in Stripe's test mode until Teams launches. The manager refus
 
 A missing value, or a provider together with `CLOUD_ACCESS=everyone`, stops the manager from starting.
 
-To change the price, create a new price on the same product and set its ID. People who subscribed before keep paying their old price. Amounts exist only at the provider. Do not write them in code, documentation or tests.
+To change the price, create a new price on the same product and set its ID. People who subscribed before keep paying their old price. The payment page always uses the currency of the price, so it asks for the same amount as the app. Amounts exist only at the provider. Do not write them in code, documentation or tests.
+
+If a request answers 503, the log entry `billing.unavailable` names the reason.
 
 ### Requests
 

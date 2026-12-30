@@ -43,6 +43,7 @@ export const pretendStripe = () => {
     periodStart: Math.floor(Date.now() / 1000),
     periodEnd: Math.floor(Date.UTC(2030, 4, 17) / 1000),
     amount: 700,
+    taxBehavior: "inclusive",
     customers: new Map<string, { email?: string; metadata: Record<string, string> }>(),
     subscriptions: [] as PretendSubscription[],
     sessions: [] as PretendSession[],
@@ -65,7 +66,7 @@ export const pretendStripe = () => {
     object: "price",
     currency: "eur",
     unit_amount: amount,
-    tax_behavior: "inclusive",
+    tax_behavior: state.taxBehavior,
     recurring: { interval: "month" },
     product,
   });
@@ -172,6 +173,7 @@ export const pretendStripe = () => {
         known.status = "expired";
         return known;
       }
+      if (form.get("adaptive_pricing[enabled]") !== "false") throw new Refused("The page would convert the price");
       const quantity = Number(form.get("line_items[0][quantity]"));
       const sessionId = id("session");
       const url = `https://pay.example.test/${sessionId}`;
