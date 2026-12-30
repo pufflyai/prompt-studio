@@ -1,5 +1,13 @@
 # harness-codex
 
+## 0.49.0
+
+_2026-12-30_
+
+### Minor Changes
+
+- 133c19e: Sessions can suggest a reply when the agent finishes. Turn on **Suggest replies** in Sessions settings and choose the model. The suggestion appears in the empty chat input and Space fills it in.
+
 ## 0.48.10
 
 _2026-12-22_

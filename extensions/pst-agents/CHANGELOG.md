@@ -1,5 +1,25 @@
 # agents
 
+## 0.8.0
+
+_2026-12-30_
+
+### Minor Changes
+
+- 8841156: Pages use less vertical space. The tabs of a page, its search, filters and buttons share one row.
+- e611134: Read long Supervisor messages in full from Activity. Choose Show full message below a shortened message to expand it in place.
+- 1a18a6c: See a message in Supervisor Activity as soon as you send it, and keep writing while it is delivered. A message that cannot be sent stays in its conversation with the reason, and you can retry or edit it.
+- 0b3e110: See the tickets, sessions, previews and other resources linked to each conversation in Supervisor Activity, and open them beside it.
+- 2516dcc: New Supervisors include a Monday review that suggests updates to memories and instructions in Activity for your approval. Existing Supervisors can add a Monday routine with the weekly schedule.
+
+### Patch Changes
+
+- 3b9e04f: Keep your reply in view when Planner changes load below it in Supervisor Activity.
+- 487095f: Compose native view layouts in each extension and use the shared React entry lifecycle for Planner settings, milestones and Needs attention. Existing commands, routes and saved views keep their identities.
+- 155080b: Show the sender’s Slack display name on messages and replies in Supervisor Activity when available.
+- 0bcbe96: Show Planner changes between Supervisor conversations, collapse long threads and keep upcoming actions and composer controls aligned.
+- ee48de4: Keep Supervisor Activity threads in the order they started when one of them gets a reply.
+
 ## 0.7.1
 
 _2026-12-26_

@@ -1,5 +1,20 @@
 # Prompt Studio Skills
 
+## 0.47.0
+
+_2026-12-30_
+
+### Minor Changes
+
+- 8841156: The skill for building extensions teaches views made of components, pages with sections, and panels. It asks agents to keep headers to one row.
+
+### Patch Changes
+
+- 487095f: Teach extension authors to compose native views and React views in the packaged examples, and list the API version these helpers need.
+- 487095f: Compose controls and panels with their views. Keep extension actions out of workbench chrome while retaining clicked-resource actions and keyboard access.
+- dd9ca64: Point extension authors to the current documentation, including the new guide for adding buttons and panels to a view, and describe what the extension contains.
+- fba6234: Give extension authors only the current steps, without instructions for moving from older releases, and recommend saved records over the deprecated storage collections.
+
 ## 0.46.8
 
 _2026-12-19_
