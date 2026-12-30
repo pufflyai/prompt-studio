@@ -51,6 +51,8 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     refuseBilling: undefined as string | undefined,
     /** The bank asks the person to confirm the payment for more seats in the browser. */
     confirmSeats: false,
+    /** The part of the paid period that is left. */
+    periodLeft: 0.5,
     invites: 0,
     /** Runs when the app asks for the newest projects of the teams. */
     refreshed: () => {},
@@ -133,7 +135,7 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     "GET /billing/seats": (_body, url) => {
       const seats = Number(url.searchParams.get("seats"));
       const more = Math.max(seats - (state.billing?.lines[0]?.count ?? 0), 0);
-      return { seats, dueNow: (more * 725) / 2, total: seats * 725 };
+      return { seats, dueNow: more * 725 * state.periodLeft, total: seats * 725 };
     },
     "POST /billing/seats": ({ seats }) => {
       if (state.confirmSeats) return { status: state.billing, url: `${managerOrigin}/confirm` };

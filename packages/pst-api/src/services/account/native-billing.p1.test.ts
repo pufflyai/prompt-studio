@@ -140,6 +140,13 @@ test("the person reads why a payment request was refused", async () => {
   answer = () => new Response("", { status: 422 });
   for (const path of ["/seats", "/checkout"])
     expect((await ask("POST", path, { seats: 1 })).body.error).toBe("Everyone in your teams needs a seat");
+  for (const [status, reason] of [
+    [402, "The payment was not completed. Go back to the seats you already paid for first, then add more."],
+    [423, "Another change to your seats is not finished yet. Try again in a moment."],
+  ] as const) {
+    answer = () => new Response("", { status });
+    expect((await ask("POST", "/seats", { seats: 3 })).body.error).toBe(reason);
+  }
   answer = () => new Response("", { status: 503 });
   expect((await ask("GET")).body.error).toBe("The payment service is not available. Try again later.");
 });

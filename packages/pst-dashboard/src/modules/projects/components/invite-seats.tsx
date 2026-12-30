@@ -1,8 +1,9 @@
-import { Button, HStack, Text } from "@chakra-ui/react";
+import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { DeviceLogin } from "@pstdio/sdk/client";
 import { ScopedDialog as Dialog } from "@pstdio/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PaymentAlert } from "@/shared/cloud/payment-alert";
 import { SeatsDialog } from "@/shared/cloud/seats-dialog";
 import { boughtSeats, useBilling } from "@/shared/cloud/use-billing";
 
@@ -64,18 +65,22 @@ export const FreeSeats = ({ seats }: { seats: InviteSeats }) => {
 };
 
 /** Takes the place of the link while every seat is used. */
-export const NoFreeSeat = ({ seats, onClose }: { seats: InviteSeats; onClose: () => void }) => {
+export const NoFreeSeat = (props: { login: DeviceLogin; seats: InviteSeats; onClose: () => void }) => {
+  const { login, seats, onClose } = props;
   const { t } = useTranslation("projects");
   const addLabel = useAddLabel();
   return (
     <>
       <Dialog.Body>
-        <Text>
-          {t("invite.noFreeSeat", {
-            defaultValue: "All {{seats}} seats are used. Add a seat to invite more people.",
-            seats: seats.count,
-          })}
-        </Text>
+        <Stack gap="md">
+          <Text>
+            {t("invite.noFreeSeat", {
+              defaultValue: "All {{seats}} seats are used. Add a seat to invite more people.",
+              seats: seats.count,
+            })}
+          </Text>
+          <PaymentAlert login={login} ended={false} plan={seats.plan} onSubscribe={() => {}} />
+        </Stack>
       </Dialog.Body>
       <Dialog.Footer>
         <Button size="sm" variant="ghost" onClick={onClose}>

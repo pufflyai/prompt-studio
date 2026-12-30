@@ -12,6 +12,14 @@ import { type DeviceReadIdentity, matchesDeviceAccount } from "./native-device-r
 import type { createNativeManagerCall } from "./native-manager-call";
 import type { DeviceLogin } from "./native-store";
 
+/** Why the Cloud service refused a request, by the status that it answered. */
+const reasons = new Map([
+  [402, "The payment was not completed. Go back to the seats you already paid for first, then add more."],
+  [422, "Everyone in your teams needs a seat"],
+  [423, "Another change to your seats is not finished yet. Try again in a moment."],
+  [503, "The payment service is not available. Try again later."],
+]);
+
 /** The subscription of the signed-in person. The Cloud service talks to the payment provider, and this host never does. */
 export const createNativeBilling = (input: {
   current: () => Promise<DeviceLogin>;
@@ -32,10 +40,8 @@ export const createNativeBilling = (input: {
       .catch((error: unknown) => {
         if (!(error instanceof ManagerRequestDenied)) throw error;
         if (error.status === 404) return null;
-        if (error.status === 409) throw new AccountRequestError(refused);
-        if (error.status === 422) throw new AccountRequestError("Everyone in your teams needs a seat");
-        if (error.status === 503)
-          throw new AccountRequestError("The payment service is not available. Try again later.");
+        const reason = error.status === 409 ? refused : reasons.get(error.status);
+        if (reason) throw new AccountRequestError(reason);
         throw error;
       });
     return { login, result };

@@ -97,7 +97,7 @@ export const InviteDialog = ({ login, team, projectId, moving, onClose }: Invite
               </Dialog.CloseTrigger>
             </Dialog.Header>
             {full ? (
-              <NoFreeSeat seats={seats} onClose={onClose} />
+              <NoFreeSeat login={login} seats={seats} onClose={onClose} />
             ) : (
               <>
                 <Dialog.Body>

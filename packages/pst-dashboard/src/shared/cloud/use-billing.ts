@@ -34,34 +34,50 @@ export const useBilling = (login?: DeviceLogin, { enabled = true, waiting, stale
   });
 };
 
-const openPage = ({ url }: { url: string }) => {
+export const openPaymentPage = ({ url }: { url: string }) => {
   window.open(url, "_blank", "noopener,noreferrer");
 };
 
 export const boughtSeats = ({ lines }: BillingStatus) => lines.find(({ kind }) => kind === "seat")?.count ?? 0;
 
-/** What this many seats cost. The payment provider works it out, because it depends on the days that are left. */
-export const useSeatCosts = (login: DeviceLogin, seats: number, enabled: boolean) => {
+const seatCostsScope = (login: DeviceLogin, seats: number) => {
   const { billing, expected, queryKey } = billingScope(login);
-  return useQuery({
+  return {
     queryKey: [...queryKey, "seats", seats],
-    queryFn: ({ signal }) => billing.quoteSeats(seats, { signal, expected }),
+    queryFn: ({ signal }: { signal?: AbortSignal }) => billing.quoteSeats(seats, { signal, expected }),
+  };
+};
+
+/** What this many seats cost. The payment provider works it out, because it depends on the days that are left. */
+export const useSeatCosts = (login: DeviceLogin, seats: number, enabled: boolean) =>
+  useQuery({
+    ...seatCostsScope(login, seats),
     enabled,
     gcTime: 0,
     networkMode: "always",
     retry: false,
   });
-};
 
 export const useSeatChange = (login: DeviceLogin) => {
+  const { t } = useTranslation("projects");
   const { billing, expected, queryKey } = billingScope(login);
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: "always",
-    mutationFn: (seats: number) => billing.setSeats(seats, expected),
+    /** `shown` is what the person agreed to pay now. */
+    async mutationFn({ seats, shown }: { seats: number; shown: number }) {
+      // A new period can start while the amount is on the screen, and then the same seats cost more.
+      const costs = seatCostsScope(login, seats);
+      const latest = await costs.queryFn({});
+      if (latest.dueNow > shown) {
+        queryClient.setQueryData(costs.queryKey, latest);
+        throw new Error(t("plan.amountChanged", { defaultValue: "The amount changed. Check it before you pay." }));
+      }
+      return billing.setSeats(seats, expected);
+    },
     onSuccess({ status, url }) {
       queryClient.setQueryData(queryKey, status);
-      if (url) openPage({ url });
+      if (url) openPaymentPage({ url });
     },
   });
 };
@@ -73,9 +89,13 @@ export const usePaymentPages = (login: DeviceLogin) => {
     checkout: useMutation({
       networkMode: "always",
       mutationFn: (seats: number) => billing.checkout(seats, expected),
-      onSuccess: openPage,
+      onSuccess: openPaymentPage,
     }),
-    portal: useMutation({ networkMode: "always", mutationFn: () => billing.portal(expected), onSuccess: openPage }),
+    portal: useMutation({
+      networkMode: "always",
+      mutationFn: () => billing.portal(expected),
+      onSuccess: openPaymentPage,
+    }),
   };
 };
 

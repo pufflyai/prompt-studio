@@ -1,10 +1,10 @@
 import { Button, CloseButton, HStack, Spinner, Stack, Text } from "@chakra-ui/react";
-import type { BillingStatus, DeviceLogin } from "@pstdio/sdk/client";
+import type { BillingSeatsQuote, BillingStatus, DeviceLogin } from "@pstdio/sdk/client";
 import { AlertMessage, ScopedDialog as Dialog, Portal } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isSeatCount, SeatField } from "./seat-field";
-import { boughtSeats, useBilling, useBillingFormat, useSeatChange, useSeatCosts } from "./use-billing";
+import { boughtSeats, openPaymentPage, useBilling, useBillingFormat, useSeatChange, useSeatCosts } from "./use-billing";
 
 interface SeatsDialogProps {
   login: DeviceLogin;
@@ -16,10 +16,44 @@ interface SeatsDialogProps {
   onClose: () => void;
 }
 
+const SeatCosts = ({ plan, quote, more }: { plan: BillingStatus; quote: BillingSeatsQuote; more: boolean }) => {
+  const { t } = useTranslation("projects");
+  const { price, date } = useBillingFormat();
+  const untilPayment = plan.endsOn
+    ? t("plan.moreSeatsUntilEnd", {
+        defaultValue: "You pay only for the days until your subscription ends on {{date}}.",
+        date: date(plan.endsOn),
+      })
+    : t("plan.moreSeats", { defaultValue: "Today you pay only for the days until your next payment." });
+  return (
+    <Stack gap="xs">
+      {more && (
+        <HStack justify="space-between">
+          <Text>{t("plan.today", { defaultValue: "Today" })}</Text>
+          <Text>{price(plan, quote.dueNow)}</Text>
+        </HStack>
+      )}
+      {plan.nextPayment && (
+        <HStack justify="space-between">
+          <Text>
+            {t("plan.nextPayment", { defaultValue: "Next payment on {{date}}", date: date(plan.nextPayment) })}
+          </Text>
+          <Text>{price(plan, quote.total)}</Text>
+        </HStack>
+      )}
+      <Text textStyle="paragraph/S/regular" color="fg.muted">
+        {more
+          ? untilPayment
+          : t("plan.fewerSeats", { defaultValue: "The time that you paid for already is not refunded." })}
+      </Text>
+    </Stack>
+  );
+};
+
 /** Changes how many people the subscription pays for. It always shows the costs first. */
 export const SeatsDialog = ({ login, plan, initial, onChanged, onClose }: SeatsDialogProps) => {
   const { t } = useTranslation("projects");
-  const { price, date } = useBillingFormat();
+  const { price } = useBillingFormat();
   const [value, setValue] = useState(String(initial));
   const seats = Number(value);
   const bought = boughtSeats(plan);
@@ -27,7 +61,8 @@ export const SeatsDialog = ({ login, plan, initial, onChanged, onClose }: SeatsD
   const costs = useSeatCosts(login, seats, changes);
   const change = useSeatChange(login);
   // The bank asked the person to confirm the payment on a page in the browser.
-  const confirming = Boolean(change.data?.url) && !change.isPending;
+  const confirmPage = change.isPending ? undefined : change.data?.url;
+  const confirming = confirmPage !== undefined;
   useBilling(login, { waiting: confirming });
   const confirmed = confirming && bought === seats;
   useEffect(() => {
@@ -38,14 +73,17 @@ export const SeatsDialog = ({ login, plan, initial, onChanged, onClose }: SeatsD
   const more = seats > bought;
   const quote = costs.data;
   const error = change.error ?? costs.error;
-  const save = () =>
-    change.mutate(seats, {
-      onSuccess({ url }) {
-        if (url) return;
-        onChanged?.();
-        onClose();
+  const save = (shown: number) =>
+    change.mutate(
+      { seats, shown },
+      {
+        onSuccess({ url }) {
+          if (url) return;
+          onChanged?.();
+          onClose();
+        },
       },
-    });
+    );
   const payLabel = quote?.dueNow
     ? t("plan.pay", { defaultValue: "Pay {{price}}", price: price(plan, quote.dueNow) })
     : t("plan.save", { defaultValue: "Save" });
@@ -58,7 +96,7 @@ export const SeatsDialog = ({ login, plan, initial, onChanged, onClose }: SeatsD
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                if (quote && !change.isPending && !confirming) save();
+                if (quote && !change.isPending && !confirming) save(quote.dueNow);
               }}
             >
               <Dialog.Header>
@@ -79,37 +117,15 @@ export const SeatsDialog = ({ login, plan, initial, onChanged, onClose }: SeatsD
                   </HStack>
                 ) : (
                   <Stack gap="md">
-                    <SeatField value={value} used={plan.usedSeats} onChange={setValue} />
-                    {changes && quote && (
-                      <Stack gap="xs">
-                        {more && (
-                          <HStack justify="space-between">
-                            <Text>{t("plan.today", { defaultValue: "Today" })}</Text>
-                            <Text>{price(plan, quote.dueNow)}</Text>
-                          </HStack>
-                        )}
-                        {plan.nextPayment && (
-                          <HStack justify="space-between">
-                            <Text>
-                              {t("plan.nextPayment", {
-                                defaultValue: "Next payment on {{date}}",
-                                date: date(plan.nextPayment),
-                              })}
-                            </Text>
-                            <Text>{price(plan, quote.total)}</Text>
-                          </HStack>
-                        )}
-                        <Text textStyle="paragraph/S/regular" color="fg.muted">
-                          {more
-                            ? t("plan.moreSeats", {
-                                defaultValue: "Today you pay only for the days until your next payment.",
-                              })
-                            : t("plan.fewerSeats", {
-                                defaultValue: "The time that you paid for already is not refunded.",
-                              })}
-                        </Text>
-                      </Stack>
-                    )}
+                    <SeatField
+                      value={value}
+                      used={plan.usedSeats}
+                      onChange={(next) => {
+                        setValue(next);
+                        if (change.error) change.reset();
+                      }}
+                    />
+                    {changes && quote && <SeatCosts plan={plan} quote={quote} more={more} />}
                     {error && <AlertMessage compact status="error" title={error.message} />}
                   </Stack>
                 )}
@@ -120,7 +136,11 @@ export const SeatsDialog = ({ login, plan, initial, onChanged, onClose }: SeatsD
                     ? t("cloudPlace.close", { defaultValue: "Close" })
                     : t("cloudPlace.cancel", { defaultValue: "Cancel" })}
                 </Button>
-                {!confirming && (
+                {confirmPage ? (
+                  <Button size="sm" variant="outline" onClick={() => openPaymentPage({ url: confirmPage })}>
+                    {t("plan.openPageAgain", { defaultValue: "Open the payment page again" })}
+                  </Button>
+                ) : (
                   <Button
                     type="submit"
                     size="sm"
