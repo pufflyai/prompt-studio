@@ -6,6 +6,8 @@ import {
   viewerPage,
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
+import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
+import { getWorkbenchQueries } from "../../model/workbench-queries";
 import { executeWorkbenchExtensionCommand } from "./workbench-extension-command";
 
 const command = {
@@ -134,4 +136,31 @@ test("a confirmed Main Add leaves a different tray alone", async () => {
   expect(await pending).toBe("completed");
   expect(w.layout.listPanelInstances("main")).toHaveLength(0);
   await w.dispose();
+});
+
+test("a mutating command run from a menu or table still asks before it writes", async () => {
+  const workbench = createWorkbench();
+  const requests: CommandExecuteRequest[] = [];
+  const context = {
+    workbench,
+    projectId: "project",
+    metadata: { commands: [{ ...command, mutating: true }] },
+    operations: getWorkbenchOperations(getWorkbenchQueries(workbench)),
+    executeCommand: (_id: string, body: CommandExecuteRequest) => {
+      requests.push(body);
+      return { outcome: { status: "success", ok: true, value: "deleted" } };
+    },
+  };
+  const input = { foreground: true as const, params: { path: "file.md" } };
+  const cancelled = executeWorkbenchExtensionCommand(context, command.id, input);
+  workbench.commandPalette.store.getState().confirmation?.resolve(false);
+  await cancelled;
+  expect(requests).toEqual([]);
+  const accepted = executeWorkbenchExtensionCommand(context, command.id, input);
+  const dialog = workbench.commandPalette.store.getState().confirmation!;
+  await dialog.onConfirm!();
+  dialog.resolve(true);
+  expect(await accepted).toBe("deleted");
+  expect(requests.map((request) => request.params)).toEqual([{ path: "file.md", confirmed: true }]);
+  await workbench.dispose();
 });

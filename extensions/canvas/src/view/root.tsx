@@ -66,7 +66,6 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
     const device = createDeviceView({
       canvas: current,
       preferences: client.preferences,
-      camera: () => controller.get().camera,
       apply: (view) => {
         const layout = controller.get();
         const camera = view.camera ?? layout.camera;
@@ -91,6 +90,33 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
       unsubscribe();
     };
   }, [host]);
+  useEffect(() => {
+    if (!visible) return;
+    const client = createWebviewClient<typeof commands>(host);
+    let active = true;
+    let retry: ReturnType<typeof setTimeout>;
+    let watch: ReturnType<(typeof client.streams)["layout.watch"]> | undefined;
+    const observe = async () => {
+      watch = client.streams["layout.watch"]({ canvas: canvas.id });
+      for await (const _ of watch) if (active) await connection.current?.refresh();
+      return (await watch.outcome).ok;
+    };
+    const connect = () => {
+      void observe()
+        .catch(() => false)
+        .then((ok) => {
+          if (!active) return;
+          if (!ok) setError("Reconnecting to saved layout");
+          retry = setTimeout(connect, 2500);
+        });
+    };
+    connect();
+    return () => {
+      active = false;
+      clearTimeout(retry);
+      void watch?.cancel();
+    };
+  }, [host, canvas.id, visible]);
   return (
     <Box w="full" h="full" minH="0" minW="0" display="flex" flexDirection="column">
       {error && (
@@ -111,7 +137,7 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
       <Box flex="1" minH="0" minW="0">
         {runtime ? (
           <FrameHostContext.Provider value={host}>
-            <CanvasStage canvas={canvas} runtime={runtime} visible={visible} />
+            <CanvasStage host={host} canvas={canvas} runtime={runtime} visible={visible} />
           </FrameHostContext.Provider>
         ) : (
           <Text p="sm" textStyle="paragraph/S/regular">

@@ -218,8 +218,9 @@ export const createRelaySocket = (input: RelaySocketInput) => {
     },
     done,
     status: () => ({ connected, busy: dirty || !!running || targeted.size > 0 }),
-    send: (data: unknown) => {
+    send: (data: unknown, disposable = false) => {
       if (!connected || input.signal.aborted || socket?.readyState !== WebSocket.OPEN) return false;
+      if (disposable && socket.bufferedAmount > 0) return false;
       socket.send(typeof data === "string" ? data : JSON.stringify(data));
       return true;
     },

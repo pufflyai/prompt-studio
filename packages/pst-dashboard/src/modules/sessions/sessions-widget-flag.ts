@@ -1,13 +1,15 @@
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
 import { getInstallationSettings, readConfirmedSettings } from "@/shared/settings/synced-settings";
+import { sessionsWidgetId } from "@/shared/workbench/page-navigation";
 import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
 
 // Experiment: the Sessions provider declares a status-bar widget and binds G S to it.
-const widgetRef = () => ({ extensionId: sessionBrowser.pages.sessions.extensionId, id: "sessions" });
-const widgetId = contributionRefId({ ...widgetRef(), kind: "status-bar-item" });
-
 const sessionsWidgetContextKey = "sessionsWidgetEnabled";
-const navigationItemId = contributionRefId({ ...widgetRef(), kind: "navigation-item" });
+const navigationItemId = contributionRefId({
+  extensionId: sessionBrowser.pages.sessions.extensionId,
+  id: "sessions",
+  kind: "navigation-item",
+});
 
 /** The widget replaces the Sessions navigation item while the flag is on. */
 export const sessionsNavigationWhen = (item: { id: string }) =>
@@ -24,13 +26,13 @@ const widgetEnabled = () =>
 export const registerSessionsWidgetFlag = (ctx: WorkbenchModuleContext) => {
   let pageShortcut: Disposable | undefined;
   const sync = () => {
-    const declared = Boolean(ctx.statusBar.getItem(widgetId));
+    const declared = Boolean(ctx.statusBar.getItem(sessionsWidgetId));
     const enabled = declared && widgetEnabled();
-    ctx.statusBar.setItemHidden(widgetId, !enabled);
+    ctx.statusBar.setItemHidden(sessionsWidgetId, !enabled);
     ctx.context.set(sessionsWidgetContextKey, enabled);
     // The provider binds G S to the widget. While the widget is hidden or not drawn, as in Main fullscreen,
     // the host keeps G S on the Sessions page.
-    if (!declared || ctx.statusBar.canOpenItem(widgetId)) {
+    if (!declared || ctx.statusBar.canOpenItem(sessionsWidgetId)) {
       pageShortcut?.dispose();
       pageShortcut = undefined;
       return;
