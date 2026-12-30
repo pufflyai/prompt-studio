@@ -229,6 +229,8 @@ test("one customer that cannot be read does not hold up the others", async () =>
 test("a service without a provider has no payments, and an unavailable provider is named", async () => {
   const without = open(false);
   const { stripe, person, close } = open();
+  // The app could not say whether tax is included.
+  stripe.state.taxBehavior = "unspecified";
   try {
     const casey = await without.person();
     expect(await casey.app("GET", "/v1/billing")).toEqual({
@@ -236,6 +238,9 @@ test("a service without a provider has no payments, and an unavailable provider 
       body: { error: "This service has no payments" },
     });
     const alex = await person();
+    expect((await alex.app("GET", "/v1/billing")).status).toBe(503);
+    stripe.state.taxBehavior = "inclusive";
+    expect((await alex.status()).taxIncluded).toBe(true);
     stripe.state.down = true;
     expect(await alex.app("GET", "/v1/billing")).toEqual({
       status: 503,

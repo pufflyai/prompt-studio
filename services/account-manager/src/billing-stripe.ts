@@ -43,6 +43,9 @@ const seatPriceFrom = (price: Stripe.Price): SeatPrice => {
   const interval = intervalSchema.safeParse(price.recurring?.interval);
   if (price.unit_amount === null || !interval.success)
     throw new BillingUnavailable("The seat price must be a fixed monthly or yearly price");
+  // The provider would decide by the currency, and the app could then say something else than the payment page.
+  if (price.tax_behavior !== "inclusive" && price.tax_behavior !== "exclusive")
+    throw new BillingUnavailable("The seat price must say whether it includes tax");
   return {
     currency: price.currency,
     interval: interval.data,
@@ -167,6 +170,8 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
           customer: customerId,
           customer_update: { address: "auto", name: "auto" },
           automatic_tax: { enabled: true },
+          // The app shows the price in its own currency, so the page must not convert it.
+          adaptive_pricing: { enabled: false },
           tax_id_collection: { enabled: true },
           line_items: [{ price: config.seatPriceId, quantity: seats }],
           success_url: `${returnUrl}?result=paid`,

@@ -55,8 +55,10 @@ export const billingHttp = async (auth: Authentication, request: Request, path: 
     if (error instanceof BillingRefused) return json({ error: error.message }, error.status);
     if (error instanceof InvalidBillingEvent || error instanceof z.ZodError || error instanceof SyntaxError)
       return json({ error: "Invalid request" }, 400);
-    if (error instanceof BillingUnavailable)
+    if (error instanceof BillingUnavailable) {
+      console.error(JSON.stringify({ event: "billing.unavailable", reason: error.message }));
       return json({ error: "The payment service is not available. Try again later." }, 503);
+    }
     throw error;
   }
 };
