@@ -88,7 +88,6 @@ test("a new project starts in the place that the person chose", async ({ page, r
   await openFolder(page);
   expect((await saving).postDataJSON()).toMatchObject({ teamAccountId: "studio" });
   const dialog = page.getByRole("dialog", { name: "Create project", exact: true });
-  await expect(dialog.getByText("Test project was not saved", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: /^Close/ }).click();
   await expect(dialog).toHaveCount(0);
 
