@@ -24,7 +24,11 @@ const readAddress = async (output: ReadableStream<Uint8Array>) => {
   throw new Error("The service did not start");
 };
 
-test("the service starts with payments, answers their requests and stops", async () => {
+test("the service starts with payments, gives Cloud to people who pay and stops", async () => {
+  const { person, subscribe, close } = createBillingFixture(fixture)();
+  const [paying, free] = [await person(), await person()];
+  await subscribe(paying);
+  await close();
   const child = run("server.ts", [], {
     MANAGER_ORIGIN: "https://auth.fixture.test/",
     MANAGER_PORT: "0",
@@ -35,6 +39,8 @@ test("the service starts with payments, answers their requests and stops", async
     SESSION_LIFETIME_SECONDS: "120",
     SESSION_UPDATE_AGE_SECONDS: "60",
     ACCESS_LIFETIME_SECONDS: "30",
+    // The first sync must not reach the real provider.
+    HTTPS_PROXY: "http://127.0.0.1:1",
     BILLING_SECRET: "sk_test_fixture",
     BILLING_EVENT_SECRET: "whsec_fixture",
     BILLING_SEAT_PRICE_ID: "price_fixture",
@@ -43,6 +49,12 @@ test("the service starts with payments, answers their requests and stops", async
     const address = await readAddress(child.stdout);
     const status = async (path: string) => (await fetch(address + path)).status;
     expect(await Promise.all(["/health", "/v1/billing", "/v1/billing/return"].map(status))).toEqual([200, 401, 200]);
+    const features = async ({ accountId, token }: typeof paying) => {
+      const headers = { authorization: `Bearer ${token}` };
+      return (await (await fetch(`${address}/v1/account?accountId=${accountId}`, { headers })).json()).features;
+    };
+    expect(await features(paying)).toEqual({ relay: true });
+    expect(await features(free)).toEqual({ relay: false });
   } finally {
     child.kill("SIGTERM");
   }

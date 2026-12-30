@@ -38,6 +38,7 @@ export const createBillingFixture = (fixture: { databaseUrl: string }) => () => 
       send(method, path, { authorization: `Bearer ${token}` }, body === undefined ? undefined : JSON.stringify(body));
     return {
       accountId,
+      token,
       app,
       hasCloud: async (account = accountId) =>
         (await app("GET", `/v1/account?accountId=${account}`)).body.features.relay as boolean,

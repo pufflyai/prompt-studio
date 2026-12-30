@@ -33,7 +33,7 @@ Payments work only in Stripe's test mode until Teams launches. The service refus
 
 A missing value, or `CLOUD_ACCESS=everyone`, stops the service from starting.
 
-To turn payments off, first cancel the subscriptions in Stripe, and give Cloud to the people who should keep it with a [grant](0007-account-manager.md#cloud-early-access). Then go back to the `account-manager` image. That image does not read subscriptions. Everyone without a grant loses Cloud at once, and Stripe keeps charging the subscriptions that you did not cancel.
+To turn payments off, first give Cloud to the people who should keep it with a [grant](0007-account-manager.md#cloud-early-access). Then cancel the subscriptions in Stripe and go back to the `account-manager` image. That image does not read subscriptions. Everyone without a grant loses Cloud at once, and Stripe keeps charging the subscriptions that you did not cancel.
 
 For the [operator inspection](0012-portable-cloud-deployment.md#operator-inspection) of an account, run `services/cloud-payments/scripts/account-inspection.ts`. The manager's own script does not know about subscriptions and shows no Cloud for people who pay.
 
