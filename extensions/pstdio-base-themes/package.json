@@ -1,6 +1,6 @@
 {
   "name": "base-themes",
-  "version": "0.46.4",
+  "version": "0.46.5",
   "displayName": "Themes",
   "icon": "Palette",
   "description": "Bundled color themes (Monokai, Solarized, Dracula) and the Seti file icon theme.",

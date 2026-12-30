@@ -1,5 +1,13 @@
 # pstdio-cloud
 
+## 0.7.1
+
+_2026-12-30_
+
+### Patch Changes
+
+- 008183c: Use the same version of the shared UI components as the other extensions.
+
 ## 0.7.0
 
 _2026-12-26_
