@@ -1,5 +1,5 @@
 import { Button, CloseButton, Input, Stack, Text } from "@chakra-ui/react";
-import type { DeviceLogin } from "@pstdio/sdk/client";
+import { type DeviceLogin, PstdioApiError } from "@pstdio/sdk/client";
 import { AlertMessage, ScopedDialog as Dialog, Portal } from "@pstdio/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
@@ -79,7 +79,7 @@ export const InviteDialog = ({ login, team, projectId, moving, onClose }: Invite
   const isCopied = Boolean(url && copied === url);
   const error = reset.error ?? link.error;
   // The service decides, because someone with a seat in another team can still be invited here.
-  const full = seats?.free === 0 && Boolean(link.error) && !link.data;
+  const full = link.error instanceof PstdioApiError && link.error.status === 402 && !link.data;
   // A new link has a place for each free seat.
   if (seats?.adding) return <AddSeats login={login} seats={seats} onAdded={() => void link.refetch()} />;
   return (
@@ -96,7 +96,7 @@ export const InviteDialog = ({ login, team, projectId, moving, onClose }: Invite
                 <CloseButton size="sm" aria-label={t("cloudPlace.close", { defaultValue: "Close" })} />
               </Dialog.CloseTrigger>
             </Dialog.Header>
-            {full ? (
+            {full && seats ? (
               <NoFreeSeat login={login} seats={seats} onClose={onClose} />
             ) : (
               <>

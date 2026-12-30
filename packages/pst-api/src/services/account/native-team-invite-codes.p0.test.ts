@@ -86,6 +86,12 @@ test("an invite link names its project, and an older Cloud service says that it 
   ]);
   status = 409;
   await expect(membership.write(request, initial)).rejects.toThrow("This project is not in the team");
+  // The app offers more seats only for this status.
+  status = 402;
+  await expect(membership.write(request, initial)).rejects.toMatchObject({
+    message: "Every seat is used. Add a seat to invite more people.",
+    status: 402,
+  });
   for (status of [404, 405])
     await expect(membership.write(request, initial)).rejects.toThrow(
       "This Cloud service cannot create invite links yet",

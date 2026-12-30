@@ -71,6 +71,8 @@ export const useSeatChange = (login: DeviceLogin) => {
       const latest = await costs.queryFn({});
       if (latest.dueNow > shown) {
         queryClient.setQueryData(costs.queryKey, latest);
+        // The date of the next payment changed too.
+        void queryClient.invalidateQueries({ queryKey, exact: true });
         throw new Error(t("plan.amountChanged", { defaultValue: "The amount changed. Check it before you pay." }));
       }
       return billing.setSeats(seats, expected);

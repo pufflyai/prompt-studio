@@ -246,8 +246,13 @@ test("an owner without a free seat buys one and then invites", async ({ page, re
   cloud.state.places[id] = "studio";
   await cloud.changed(id);
   const widget = await openCloudWidget(page);
+  // Another problem is not blamed on the seats.
+  cloud.state.refuseInvites = "Cloud is away";
   await widget.getByRole("button", { name: "Invite", exact: true }).click();
   const invite = page.getByRole("dialog", { name: "Invite people to Studio", exact: true });
+  await expect(invite.getByRole("alert")).toHaveText("Cloud is away");
+  cloud.state.refuseInvites = undefined;
+  await invite.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(invite).toContainText("All 2 seats are used. Add a seat to invite more people.");
   await expect(invite.getByRole("alert")).toHaveCount(0);
 
@@ -292,6 +297,15 @@ test("the Cloud settings change the seats, never below the people who use one", 
   await save.click();
   await expect(change).toHaveCount(0);
   await expect(row).toContainText("3 of 3 used.");
+
+  // Seats that were paid for already are named, because they cost nothing.
+  cloud.state.paidSeats = 5;
+  await row.getByRole("button", { name: "Change", exact: true }).click();
+  await seats.fill("5");
+  await expect(change).toContainText("You already paid for 5 seats this period.");
+  await expect(save).toBeEnabled();
+  await change.getByRole("button", { name: "Cancel", exact: true }).click();
+  cloud.state.paidSeats = 0;
 
   // The bank wants the person to confirm. The seats start after that.
   cloud.state.confirmSeats = true;

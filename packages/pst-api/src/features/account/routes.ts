@@ -37,7 +37,9 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
   routes.use("/account/projects/:id/devices/:deviceId/commands", enforceDeviceCommandBodyLimit);
   // Account service errors never reach generic API error logging or extension event payloads.
   routes.onError((error, c) =>
-    c.json({ error: error instanceof AccountRequestError ? error.message : accountUnavailableMessage }, 400),
+    error instanceof AccountRequestError
+      ? c.json({ error: error.message }, error.status)
+      : c.json({ error: accountUnavailableMessage }, 400),
   );
   registerProjectPrivacyRoutes(routes, service);
   routes.openapi(createRoute({ method: "post", path: "/account/publisher-identity", tags, responses }), async (c) => {

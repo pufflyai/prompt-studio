@@ -78,7 +78,7 @@ export const createNativeTeamMembership = (input: {
         if (error instanceof ManagerRequestDenied && error.status === 403)
           throw new AccountRequestError("This team action is unavailable to the signed-in account");
         if (error instanceof ManagerRequestDenied && error.status === 402)
-          throw new AccountRequestError(noFreeSeat(path));
+          throw new AccountRequestError(noFreeSeat(path), 402);
         throw error;
       });
     const result = await run(login, call);

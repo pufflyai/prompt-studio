@@ -120,10 +120,10 @@ test("the person sees what seats cost before buying them", async () => {
   answer = (path, body) => {
     calls.push([path, body]);
     return Response.json(
-      body ? { status, url: "https://pay.example.test/confirm" } : { seats: 3, dueNow: 700, total: 2100 },
+      body ? { status, url: "https://pay.example.test/confirm" } : { seats: 3, dueNow: 700, total: 2100, paidSeats: 2 },
     );
   };
-  expect((await ask("GET", "/seats?seats=3")).body).toEqual({ seats: 3, dueNow: 700, total: 2100 });
+  expect((await ask("GET", "/seats?seats=3")).body).toEqual({ seats: 3, dueNow: 700, total: 2100, paidSeats: 2 });
   expect((await ask("POST", "/seats", { seats: 3 })).body).toEqual({ status, url: "https://pay.example.test/confirm" });
   expect((await ask("GET", "/seats?seats=0")).status).toBe(400);
   expect(calls).toEqual([

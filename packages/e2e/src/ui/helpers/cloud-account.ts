@@ -51,6 +51,8 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     refuseBilling: undefined as string | undefined,
     /** The bank asks the person to confirm the payment for more seats in the browser. */
     confirmSeats: false,
+    /** Seats that were removed again in this period. */
+    paidSeats: 0,
     /** The part of the paid period that is left. */
     periodLeft: 0.5,
     invites: 0,
@@ -134,8 +136,9 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     // Half of the month is left.
     "GET /billing/seats": (_body, url) => {
       const seats = Number(url.searchParams.get("seats"));
-      const more = Math.max(seats - (state.billing?.lines[0]?.count ?? 0), 0);
-      return { seats, dueNow: more * 725 * state.periodLeft, total: seats * 725 };
+      const paidSeats = Math.max(state.billing?.lines[0]?.count ?? 0, state.paidSeats);
+      const more = Math.max(seats - paidSeats, 0);
+      return { seats, dueNow: more * 725 * state.periodLeft, total: seats * 725, paidSeats };
     },
     "POST /billing/seats": ({ seats }) => {
       if (state.confirmSeats) return { status: state.billing, url: `${managerOrigin}/confirm` };
@@ -157,8 +160,9 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     "POST /team-membership/write": () => {
       const seats = state.billing?.lines[0]?.count;
       const free = state.billing && seats ? seats - state.billing.usedSeats : 10;
-      const refused = free > 0 ? state.refuseInvites : "Every seat is used. Add a seat to invite more people.";
-      if (refused) return Response.json({ error: refused }, { status: 400 });
+      if (state.refuseInvites) return Response.json({ error: state.refuseInvites }, { status: 400 });
+      if (free <= 0)
+        return Response.json({ error: "Every seat is used. Add a seat to invite more people." }, { status: 402 });
       state.invites += 1;
       return {
         id: `invite-${state.invites}`,

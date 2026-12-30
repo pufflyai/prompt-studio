@@ -41,6 +41,14 @@ const SeatCosts = ({ plan, quote, more }: { plan: BillingStatus; quote: BillingS
           <Text>{price(plan, quote.total)}</Text>
         </HStack>
       )}
+      {quote.paidSeats > boughtSeats(plan) && (
+        <Text textStyle="paragraph/S/regular" color="fg.muted">
+          {t("plan.paidSeats", {
+            defaultValue: "You already paid for {{seats}} seats this period. Up to {{seats}} cost nothing today.",
+            seats: quote.paidSeats,
+          })}
+        </Text>
+      )}
       <Text textStyle="paragraph/S/regular" color="fg.muted">
         {more
           ? untilPayment
