@@ -71,8 +71,6 @@ export const useSeatChange = (login: DeviceLogin) => {
       const latest = await costs.queryFn({});
       if (latest.dueNow > shown) {
         queryClient.setQueryData(costs.queryKey, latest);
-        // The date of the next payment changed too.
-        void queryClient.invalidateQueries({ queryKey, exact: true });
         throw new Error(t("plan.amountChanged", { defaultValue: "The amount changed. Check it before you pay." }));
       }
       return billing.setSeats(seats, expected);
@@ -81,6 +79,8 @@ export const useSeatChange = (login: DeviceLogin) => {
       queryClient.setQueryData(queryKey, status);
       if (url) openPaymentPage({ url });
     },
+    // The number of seats or the next payment can be different from what the person saw.
+    onError: () => queryClient.invalidateQueries({ queryKey, exact: true }),
   });
 };
 

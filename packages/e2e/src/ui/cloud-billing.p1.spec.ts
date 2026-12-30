@@ -266,8 +266,10 @@ test("an owner without a free seat buys one and then invites", async ({ page, re
   // A new month starts while the amount is on the screen. The app never charges more than it showed.
   const changes = () => cloud.state.calls.filter(({ method, path }) => method === "POST" && path === "/billing/seats");
   cloud.state.periodLeft = 1;
+  cloud.state.billing = pretendPlan({ state: "active", nextPayment: "2030-06-17T12:00:00.000Z" }, 2);
   await change.getByRole("button", { name: "Pay €7.25", exact: true }).click();
   await expect(change.getByRole("alert")).toHaveText("The amount changed. Check it before you pay.");
+  await expect(change).toContainText("Next payment on June 17");
   expect(changes()).toEqual([]);
   await change.getByRole("button", { name: "Pay €14.50", exact: true }).click();
   await expect(change).toHaveCount(0);
