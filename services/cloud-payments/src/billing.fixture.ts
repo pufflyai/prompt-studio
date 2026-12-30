@@ -1,12 +1,8 @@
 import { expect } from "bun:test";
 import { resolve } from "node:path";
 import * as manager from "pst-account-manager";
-import {
-  addCloudRules,
-  createAuthenticationFixture,
-  createAuthorityFixture,
-  deviceProfile,
-} from "pst-account-manager/testing";
+import { addCloudRules } from "pst-account-manager/extension";
+import { createAuthenticationFixture, createAuthorityFixture, deviceProfile } from "pst-account-manager/testing";
 import { billingStatusSchema } from "pst-sync-contracts";
 import { migrateAccountManager } from "./index";
 import { createPayments } from "./payments";
@@ -28,7 +24,7 @@ export const createBillingFixture = (fixture: { databaseUrl: string }) => () => 
   const origin = `https://${crypto.randomUUID()}.fixture.test`;
   const authentication = createAuthenticationFixture(fixture.databaseUrl, { origin });
   const { auth, connection } = authentication;
-  const payments = createPayments({ billing: stripe.config, databaseUrl: fixture.databaseUrl, origin }, auth);
+  const payments = createPayments({ billing: stripe.config, databaseUrl: fixture.databaseUrl }, auth);
   addCloudRules(payments.rules);
   const handle = manager.createManagerHandler(auth, origin, undefined, undefined, payments.http);
   const send = async (method: string, path: string, headers: Record<string, string>, body?: string) => {
