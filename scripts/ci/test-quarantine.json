@@ -1,5 +1,41 @@
 [
   {
+    "runner": "bun",
+    "file": "extensions/cloud-control/src/instance-recovery.p0.test.ts",
+    "name": "a fresh instance starts and stops with the released CLI's no-state status output",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "PS-1751",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52641512343/job/162914879487",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52613345815/job/162821076207"
+    ],
+    "removalCriteria": "Restore after resolving the fixture directory lock and verifying both start and stop cycles, state removal and final directory cleanup on the first attempt on Windows x64.",
+    "failureMessageIncludes": [
+      "EBUSY: resource busy or locked, rm",
+      "\\pc-cli-state-",
+      "src/instance-recovery.p0.test.ts:53:14"
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/workspace-navigation-modals.p2.spec.ts",
+    "name": "Files opens without Home and workspace creation stays in a keyboard-accessible modal",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1751",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52641512343/job/162914878876",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52613345815/job/162821076289"
+    ],
+    "removalCriteria": "Remove this signature after resolving the project deletion reset and verifying navigation, keyboard focus, cancellation, creation, project deletion and directory cleanup on the first attempt in Darwin arm64 Chromium.",
+    "failureMessageIncludes": [
+      "apiRequestContext.delete: read ECONNRESET",
+      "→ DELETE http://127.0.0.1:",
+      "/v1/projects/"
+    ]
+  },
+  {
     "runner": "playwright-component",
     "file": "packages/canvas-tests/src/ui/pst-dashboard/session-navigation.p1.spec.ts",
     "name": "the floating Side Panel leaves the session composer operable beside its resources",
