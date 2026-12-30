@@ -1,22 +1,10 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { TagEditor, type TagEditorValue } from "@pstdio/ui";
 import { useState } from "react";
-import { categoryColors, defaultCategories, type MemoryCategory } from "../memory-categories";
+import { categoryColors, type MemoryCategory } from "../memory-categories";
+import { categoryLabels } from "./category-labels";
 import { errorMessage } from "./model";
 import { ErrorMessage, type Translate, useDraftGuard } from "./shared";
-
-export function categoryLabel(t: Translate, category: MemoryCategory) {
-  const labels: Record<string, string> = {
-    general: t("agents.memoryGeneral", "General"),
-    project: t("agents.memoryProject", "Project facts"),
-    preferences: t("agents.memoryPreferences", "Preferences"),
-    workflow: t("agents.memoryWorkflow", "Workflow"),
-    decisions: t("agents.memoryDecisions", "Decisions"),
-  };
-  return defaultCategories.some((c) => c.id === category.id && c.name === category.name)
-    ? labels[category.id]!
-    : category.name;
-}
 
 interface Props {
   categories: MemoryCategory[];
@@ -28,12 +16,12 @@ interface Props {
 }
 
 export function MemoryCategoryEditor({ categories, used, revision, t, save, close }: Props) {
-  const [original] = useState(() => ({ revision, categories }));
+  const [original] = useState(() => ({ revision, categories, labels: categoryLabels(t, categories) }));
   const [draft, setDraft] = useState<TagEditorValue[]>(() =>
     categories.map((category, sortOrder) => ({
       ...category,
       sortOrder,
-      name: categoryLabel(t, category),
+      name: original.labels.get(category.id)!,
       isDefault: category.id === "general" || used.has(category.id),
     })),
   );
@@ -43,7 +31,7 @@ export function MemoryCategoryEditor({ categories, used, revision, t, save, clos
   const stale = revision !== original.revision;
   const rows = draft.map(({ id, name, color, icon }) => {
     const prior = original.categories.find((row) => row.id === id);
-    const savedName = prior && categoryLabel(t, prior) === name ? prior.name : name;
+    const savedName = prior && original.labels.get(id) === name ? prior.name : name;
     return {
       id,
       name: savedName,
@@ -98,13 +86,14 @@ export function MemoryCategoryEditor({ categories, used, revision, t, save, clos
           {issue}
         </Text>
       )}
-      <ErrorMessage error={error} t={t} />
+      <ErrorMessage persistent error={error} t={t} />
       <HStack flexWrap="wrap">
         <Button
           size="sm"
           disabled={busy || !!issue || !dirty}
           onClick={async () => {
             setBusy(true);
+            setError(undefined);
             try {
               await save(original.revision, rows);
               close();

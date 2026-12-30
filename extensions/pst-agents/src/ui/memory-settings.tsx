@@ -4,8 +4,9 @@ import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import { useState } from "react";
 import type { MemoryOperation } from "../memory";
 import { groupMemories } from "../memory-categories";
+import { categoryLabels } from "./category-labels";
 import { AddMemory, DeleteMemoryPrompt, MemoryCard, MemoryList } from "./memory-card";
-import { categoryLabel, MemoryCategoryEditor } from "./memory-category-editor";
+import { MemoryCategoryEditor } from "./memory-category-editor";
 import { acknowledgeDraft, errorMessage } from "./model";
 import { type Client, ErrorMessage, type ScreenProps, useDraftGuard } from "./shared";
 
@@ -104,8 +105,9 @@ function MemoryEntries({ memory, t, locale, refresh, readLatest, apply, manage }
       remove,
     });
   };
+  const labels = categoryLabels(t, memory.categories);
   const categoryOptions = createListCollection({
-    items: memory.categories.map((row) => ({ value: row.id, label: categoryLabel(t, row) })),
+    items: memory.categories.map((row) => ({ value: row.id, label: labels.get(row.id)! })),
   });
   const editor = edit && (
     <Card.Root variant="outline" borderRadius="xs">
@@ -274,7 +276,7 @@ function MemoryEntries({ memory, t, locale, refresh, readLatest, apply, manage }
           <HStack gap="xs">
             <TagSwatch color={category.color} icon={category.icon} />
             <Text as="h3" textStyle="label/M/medium" overflowWrap="anywhere">
-              {categoryLabel(t, category)}
+              {labels.get(category.id)}
             </Text>
             <Text color="fg.muted" textStyle="label/S/regular">
               {entries.length}
