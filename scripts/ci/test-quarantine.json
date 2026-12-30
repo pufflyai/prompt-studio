@@ -35,20 +35,6 @@
   },
   {
     "runner": "packaged-desktop",
-    "file": "clients/desktop/src/e2e/packaged-startup-recovery.p1.spec.ts",
-    "name": "quits from recovery after the runtime crashes",
-    "platforms": ["darwin"],
-    "arch": "x64",
-    "owner": "PS-1757",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/52714644245/job/163153124801",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/52722524668/job/163180981445"
-    ],
-    "removalCriteria": "Trace and repair the delayed exit after Quit. Restore after a first-attempt signed Intel Mac run verifies both runtime crashes, the recovery controls, Quit, exit code zero with no signal within ten seconds and clean teardown.",
-    "failureMessageIncludes": ["Error: Packaged app did not exit gracefully"]
-  },
-  {
-    "runner": "packaged-desktop",
     "file": "clients/desktop/src/e2e/upgrade/packaged-upgrade-budget.p1.spec.ts",
     "name": "completes the upgrade, opens the project and persists an edit within the upgrade budget",
     "platforms": ["win32"],
