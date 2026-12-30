@@ -454,7 +454,7 @@ Open the dashboard. Run `pst` in `~/my-tools`, or open the desktop app, then cho
 
 The table shows the bookmarks you added from the command line. Then try each action:
 
-1. Choose **Add bookmark**, fill in **Title** and **URL**, and choose **Save**. The new row appears.
+1. Choose **Add bookmark**, fill in **Title** and **URL**, and choose **Run**. The new row appears.
 2. Open a row's **Row actions** menu at the end of the row and choose **Toggle read**. Its **Read** cell changes.
 3. Choose the **Unread** tab. Only unread bookmarks remain. Choose **All** to see every bookmark.
 4. Double-click an unread row. It is marked read.
