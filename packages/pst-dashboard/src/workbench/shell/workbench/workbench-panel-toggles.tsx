@@ -61,7 +61,7 @@ export const useWorkbenchPanels = (workbench: WorkbenchCore) => {
 export const useWorkbenchPanelToggles = (workbench: WorkbenchCore) =>
   useWorkbenchPanels(workbench).filter(({ policy }) => (policy.open ? policy.canClose : policy.canOpen));
 
-/** Shared host controls. Desktop hosts mount these beside their project tabs. */
+/** Shared app header controls. */
 export const WorkbenchPanelToggles = (props: {
   workbench: WorkbenchCore;
   regions?: readonly WorkbenchShellOpenRegion[];

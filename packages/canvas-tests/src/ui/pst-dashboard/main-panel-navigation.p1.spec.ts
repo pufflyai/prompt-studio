@@ -7,9 +7,22 @@ test("the navigation header moves Main and preserves its live content", async ({
     page,
     "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#FixedPageWebview",
   );
-  const main = preview.locator('[data-workbench-panel="main"]');
+  // Desktop keeps a previously visited project mounted before the active one.
+  await preview
+    .locator("[data-ui-scope]")
+    .first()
+    .evaluate((active) => {
+      const previous = active.ownerDocument.createElement("div");
+      previous.dataset.uiScope = "";
+      previous.hidden = true;
+      previous.inert = true;
+      previous.innerHTML =
+        '<div><div data-workbench-panel="main"></div><div data-workbench-panel="secondary"></div></div>';
+      active.before(previous);
+    });
+  const main = preview.locator('[data-workbench-panel="main"]:visible');
   const nav = preview.locator('[data-workbench-region="nav"][data-workbench-panel-drag="main"]');
-  const secondary = preview.locator('[data-workbench-panel="secondary"]');
+  const secondary = preview.locator('[data-workbench-panel="secondary"]:visible');
   const draft = main.frameLocator('iframe[title="Headerless webview"]').getByRole("textbox", { name: "Webview draft" });
   await draft.fill("Keep Main's unsaved content");
   await expect(main.locator('[data-workbench-region="nav"]')).toBeVisible();
@@ -26,14 +39,24 @@ test("the navigation header moves Main and preserves its live content", async ({
   });
   const start = (await nav.boundingBox())!;
   const scale = start.height / (await nav.evaluate((node) => node.getBoundingClientRect().height));
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  // A page without a transferable view cannot start a whole-panel drag.
+  const crumb = nav.locator("[data-workbench-page-drag-handle]");
+  const handle = (await crumb.boundingBox())!;
+  const label = handle.x + handle.width / 2;
+  await page.mouse.move(label, handle.y + handle.height / 2);
   await page.mouse.down();
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 28 * scale, { steps: 3 });
+  await page.mouse.move(label, handle.y + handle.height / 2 + 28 * scale, { steps: 3 });
+  await expect(nav).not.toHaveAttribute("data-panel-dragging", "true");
+  await page.mouse.up();
+  const x = start.x + start.width / 2;
+  await page.mouse.move(x, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, start.y + start.height / 2 + 28 * scale, { steps: 3 });
+  await expect(nav).toHaveAttribute("data-panel-dragging", "true");
   // Main stays under the pointer.
   expect((await nav.boundingBox())!.y).toBeCloseTo(start.y + 28 * scale, 0);
   const travel = (await secondary.boundingBox())!.height;
-  const moveToBottom = () =>
-    page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + travel, { steps: 12 });
+  const moveToBottom = () => page.mouse.move(x, start.y + start.height / 2 + travel, { steps: 12 });
   await moveToBottom();
   // Bottom makes room above it before the release.
   await expect
@@ -44,7 +67,7 @@ test("the navigation header moves Main and preserves its live content", async ({
   await expect.poll(async () => (await nav.boundingBox())!.y).toBeCloseTo(start.y, 0);
   await expect(draft).toHaveValue("Keep Main's unsaved content");
   await main.evaluate((element) => Reflect.deleteProperty(element.parentElement!.parentElement!, "moveBefore"));
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.move(x, start.y + start.height / 2);
   await page.mouse.down();
   await moveToBottom();
   await page.mouse.up();
