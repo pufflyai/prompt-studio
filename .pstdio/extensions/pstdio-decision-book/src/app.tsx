@@ -23,7 +23,7 @@ export function BookApp(props: Props) {
     return (
       <Stack p="lg">
         {state.error ? (
-          <AlertMessage status="error" title="Could not load the book">
+          <AlertMessage status="error" dismissible={false} title="Could not load the book">
             {state.error}
             <Button onClick={state.refresh}>Retry</Button>
           </AlertMessage>
@@ -41,7 +41,9 @@ export function BookApp(props: Props) {
   const { isRecord, record } = resolveView(data, hostProps);
   return (
     <Stack h="100dvh" minH="0" minW="0" gap="0" bg="bg" color="fg">
-      {isRecord && !record && <AlertMessage status="error" title="This record is unavailable in this workspace." />}
+      {isRecord && !record && (
+        <AlertMessage status="error" dismissible={false} title="This record is unavailable in this workspace." />
+      )}
       {state.error && (
         <AlertMessage status="error" title="Could not update the book" onClose={() => state.setError("")}>
           {state.error}
