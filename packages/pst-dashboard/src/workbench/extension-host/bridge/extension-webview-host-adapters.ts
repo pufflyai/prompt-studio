@@ -106,6 +106,9 @@ export interface ExtensionWebviewHostAdapters {
   ): MaybePromise<unknown>;
   /** Captured persistence authority used only after editing admission; it outlives its presentation. */
   executeEditingCommand?: ExtensionWebviewHostAdapters["executeCommand"];
+  liveResource?(
+    request: WebviewHostCapabilityParams["resources.live"],
+  ): Promise<WebviewHostCapabilityResults["resources.live"]>;
   streamCommand?(input: WebviewCommandsExecuteParams, signal: AbortSignal): AsyncIterable<CommandStreamClientEvent>;
   commandCompleted?(response: CommandExecutionResult): void;
   hostEvents?: HostEventPublisher;

@@ -1,5 +1,7 @@
 import { Box, Flex, Icon, Text } from "@chakra-ui/react";
+import { type GuestHost, openResourceLive } from "@pstdio/sdk/extensions";
 import { ResizableSplitLayout, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { type BoardEvents, type BoardState, LiveBoard } from "@pstdio/ui/canvas";
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CanvasDefinition } from "../canvas-model";
 import { Button } from "../components/themed-primitives";
@@ -17,12 +19,19 @@ import { ItemFrame } from "./item-frame";
 const ParametersIcon = resolveIconComponent("sliders-horizontal")!;
 const AnimationIcon = resolveIconComponent("film")!;
 interface StageProps {
+  host?: GuestHost;
   visible?: boolean;
   canvas: CanvasDefinition;
   runtime: CanvasRuntime;
 }
 export const CanvasStage = (props: StageProps) => {
   const { canvas, runtime, visible = true } = props;
+  const { host } = props;
+  const [open] = useState(() => {
+    const connect: Parameters<typeof LiveBoard>[0]["open"] = (onUpdate) =>
+      openResourceLive<BoardState, BoardEvents>(host!, { visible: true, onUpdate });
+    return connect;
+  });
   const instructions = useId();
   const selected = useSyncExternalStore(runtime.selection.subscribe, runtime.selection.get);
   const selectedEditable = useSyncExternalStore(runtime.editable.subscribe, () =>
@@ -141,6 +150,7 @@ export const CanvasStage = (props: StageProps) => {
                         ))}
                       </Box>
                     </CanvasViewport>
+                    {host && <LiveBoard active={visible} board={runtime.board} viewport={shell} open={open} />}
                     {visible && selected !== undefined && (
                       <Flex position="absolute" top="sm" right="sm" gap="2xs" data-canvas-control>
                         {hasAnimation && !animationOpen && (
