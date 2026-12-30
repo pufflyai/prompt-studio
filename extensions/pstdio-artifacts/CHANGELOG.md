@@ -1,5 +1,17 @@
 # pstdio-artifacts
 
+## 0.48.0
+
+_2026-12-30_
+
+### Minor Changes
+
+- 8841156: Pages use less vertical space. The tabs of a page, its search, filters and buttons share one row.
+
+### Patch Changes
+
+- 487095f: Compose controls and panels with their views. Keep extension actions out of workbench chrome while retaining clicked-resource actions and keyboard access.
+
 ## 0.47.5
 
 _2026-12-23_

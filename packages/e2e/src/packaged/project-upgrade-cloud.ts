@@ -71,10 +71,13 @@ export const checkCloudProjectUpgrade = async (
     const seen = (device: typeof a, value: string, ticket = seed.firstTicket) =>
       expect(async () => assert.equal(await content(device, ticket), value)).toPass({ timeout: PACKAGED_TEST_TIMEOUT });
     const deviceId = await signInDevice(a, peer.origin);
+    // A cold Linux fixture can spend 39 s on the released host's first download.
+    // The candidate's offline and online edit limits start separately in timedEdit.
+    const initialSyncTimeout = Math.max(PACKAGED_TEST_TIMEOUT, 60_000);
     await a.client.account.syncProject(seed.id);
     await expect
       .poll(async () => syncReady(await a.client.account.projectSyncStatus(seed.id)), {
-        timeout: PACKAGED_TEST_TIMEOUT,
+        timeout: initialSyncTimeout,
       })
       .toBe(true);
     // Released hosts provision their default tools on first launch. Finish the first
@@ -90,7 +93,7 @@ export const checkCloudProjectUpgrade = async (
       // offlineReady alone does not require the reported owners to finish their
       // current work. Wait for this device's sync to settle before opening once.
       .poll(async () => syncReady(await b.client.account.projectSyncStatus(seed.id)), {
-        timeout: PACKAGED_TEST_TIMEOUT,
+        timeout: initialSyncTimeout,
       })
       .toBe(true);
     await b.client.projects.open(seed.id);

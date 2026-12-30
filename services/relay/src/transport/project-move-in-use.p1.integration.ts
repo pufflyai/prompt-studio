@@ -10,6 +10,7 @@ const openProject = () => openMovableProject(fixture);
 beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 
+// A busy move waits 1 s for the reader, then leaves the project open for 3 s before the next attempt.
 test("a project in use moves later, and a write that began before the move is refused after it", async () => {
   const project = await openProject();
   const { context, replica, accountId, projectId, doc, relay, move, runMoves } = project;
@@ -67,7 +68,7 @@ test("a project in use moves later, and a write that began before the move is re
   } finally {
     await project.close();
   }
-});
+}, 10_000);
 
 test("a project moves although its devices keep downloading", async () => {
   const project = await openProject();
@@ -136,7 +137,7 @@ test("removing an old copy that is still being read does not hold up other proje
   } finally {
     await project.close();
   }
-});
+}, 10_000);
 
 // Every request shares a pool of two connections, so one request may never need two of them.
 test("many devices can connect at the same moment", async () => {

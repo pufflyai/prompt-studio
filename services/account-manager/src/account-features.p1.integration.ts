@@ -58,6 +58,8 @@ test("accounts without early access can manage devices but receive no Cloud proj
     expect((await request(`/v1/workbenches/${device.workbenchId}/keys`)).status).toBe(404);
     expect((await request("/v1/workbenches/new-project", {})).status).toBe(403);
     expect((await request("/v1/environment-access", { workbenchId: device.workbenchId })).status).toBe(401);
+    // Without a service that adds payments, there is nothing to buy.
+    expect((await request("/v1/billing")).status).toBe(404);
     expect((await request("/v1/devices/presence", {})).status).toBe(200);
     expect((await request(`/v1/devices/${device.deviceId}/rename`, { name: "Renamed without Cloud" })).status).toBe(
       200,

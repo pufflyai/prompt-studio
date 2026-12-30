@@ -1,7 +1,6 @@
 import type { ReportFailure } from "pst-service-telemetry";
 import { identitySchema, managedExtensionHostHeader, managedExtensionHostVersion } from "pst-sync-contracts";
 import { z } from "zod";
-import { billingHttp } from "./billing-http";
 import { deviceHttp } from "./device-http";
 import type { createManagerAuthentication } from "./manager-authentication";
 import { nativeLogin } from "./native-login";
@@ -78,6 +77,7 @@ export const createManagerHandler = (
   origin: string,
   log: RenewalLog = (event) => console.error(JSON.stringify(event)),
   report: ReportFailure = () => {},
+  added: (request: Request, path: string) => Promise<Response | null> = async () => null,
 ) => {
   const address = new URL(origin);
   const basePath = address.pathname.replace(/\/+$/, "");
@@ -92,7 +92,7 @@ export const createManagerHandler = (
       return teamInvitationWeb(auth, managerAddress, request, path);
     const response =
       (await projectDeletionServiceHttp(auth, request, path)) ??
-      (await billingHttp(auth, request, path)) ??
+      (await added(request, path)) ??
       (await deviceHttp(auth, managerAddress, request));
     if (response) return response;
     if (path === "/v1/sign-in-providers" && request.method === "GET") return json(signInProviders(auth));

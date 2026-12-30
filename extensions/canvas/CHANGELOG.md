@@ -1,5 +1,19 @@
 # canvas
 
+## 0.3.0
+
+_2026-12-30_
+
+### Minor Changes
+
+- 4e2be20: Join a live Canvas review, see temporary frame moves and follow a teammate without saving their camera.
+- 8841156: Pages use less vertical space. The tabs of a page, its search, filters and buttons share one row.
+
+### Patch Changes
+
+- 0ab09eb: A canvas that you open as a tab starts in the side panel.
+- 487095f: Compose native view layouts in each extension and use the shared React entry lifecycle for Planner settings, milestones and Needs attention. Existing commands, routes and saved views keep their identities.
+
 ## 0.2.1
 
 _2026-12-16_
