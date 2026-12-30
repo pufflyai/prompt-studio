@@ -27,6 +27,7 @@ import {
 } from "./project-upgrade-fixture";
 import { assertHomeConflict, assertHomeOpens, checkHomeHistory } from "./project-upgrade-home";
 import { captureUpgradeLayouts } from "./project-upgrade-layout";
+import { startBaselineRegistry } from "./project-upgrade-registry";
 import { stopUpgradeProcess } from "./project-upgrade-shutdown";
 import { preparePublishedHost, versionFromTag } from "./published-host-binary";
 
@@ -228,6 +229,7 @@ const run = async (
   const limitMs = projectUpgradeLimitMs(candidateVersion);
   if (input.profile === "cloud")
     return checkCloudProjectUpgrade(input.home, input.evidence, baseline, candidate, limitMs);
+  const registry = input.profile === "direct" ? await startBaselineRegistry(pair.from) : undefined;
   const launch = async (binary: string, phase: string) => {
     console.log(`[project upgrade ${input.profile}] ${phase}`);
     const controller = new AbortController();
@@ -244,6 +246,9 @@ const run = async (
           PSTDIO_LOG_PATH: join(input.evidence, `${phase}.jsonl`),
           PSTDIO_DEFAULT_EXTENSIONS: "",
           PSTDIO_EXTENSION_CATALOG: "",
+          ...(registry && phase === "baseline"
+            ? { PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry.server.url.origin}` }
+            : {}),
           GITHUB_TOKEN: "",
           GH_TOKEN: "",
         },
@@ -260,7 +265,14 @@ const run = async (
   try {
     runtime = await launch(baseline, "baseline");
     if (input.profile === "direct") {
-      const ticket = await seedDirectUpgrade(upgradeApi(runtime.descriptor), input.home);
+      const api = upgradeApi(runtime.descriptor);
+      const ticket = await seedDirectUpgrade(api, input.home);
+      if (registry) {
+        const tools = await installedProjectTools(api, ticket.id);
+        const planner = tools.find((tool) => tool.extensionId === registry.planner.id && tool.enabled);
+        assert.equal(planner?.version, registry.planner.version, "Released Planner version");
+        await record(input.evidence, "installed-before", tools);
+      }
       await stopUpgradeProcess(runtime.child);
       runtime = undefined;
       const start = performance.now();
@@ -314,6 +326,7 @@ const run = async (
     runtime = undefined;
     await checkHomeHistory(input, state.fixture.id, home);
   } finally {
+    registry?.server.stop(true);
     if (runtime) await stopUpgradeProcess(runtime.child);
   }
 };
