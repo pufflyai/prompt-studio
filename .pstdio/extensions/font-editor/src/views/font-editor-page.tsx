@@ -82,7 +82,13 @@ export const FontEditorPage = (props: FontEditorPageProps) => {
   if (!inspection || !preview || !config) {
     return (
       <Flex height="full" align="center" justify="center">
-        {error ? <AlertMessage status="error">{error}</AlertMessage> : <Spinner />}
+        {error ? (
+          <AlertMessage status="error" dismissible={false}>
+            {error}
+          </AlertMessage>
+        ) : (
+          <Spinner />
+        )}
       </Flex>
     );
   }

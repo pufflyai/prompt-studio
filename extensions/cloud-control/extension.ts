@@ -45,6 +45,7 @@ import { createBranchTemplate, openPromptStudio, runPromptStudio } from "./src/t
 import { commands as testingCommands } from "./src/testing/commands";
 import { templatePublisher, connection as testRunnerConnection } from "./src/testing/connection";
 import { recoverEnvironmentCleanup } from "./src/testing/environment-cleanup";
+import { linkPreview, openPreviewLink, previewKind, resolvePreviews } from "./src/testing/previews";
 import { runRecoveryIndex } from "./src/testing/run-recovery";
 import { settingsSchema as testingSettings } from "./src/testing/settings";
 import { previewWorkspace } from "./src/testing/workspace-preview";
@@ -68,6 +69,9 @@ import { openCloudWorkspace } from "./src/workspaces-commands";
 
 const workspaceCommands = [
   previewWorkspace,
+  linkPreview,
+  resolvePreviews,
+  openPreviewLink,
   ...commands,
   ...testingCommands,
   createBranchTemplate,
@@ -175,6 +179,7 @@ export default defineExtension({
     workspaceActions,
     { ...machineKind, actions: machineActions },
     { ...deployedMachineKind, actions: deployedMachineActions },
+    previewKind,
   ],
   views: [
     instancesView,
