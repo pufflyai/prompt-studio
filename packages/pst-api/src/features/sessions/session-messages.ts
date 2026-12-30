@@ -26,14 +26,7 @@ export const latestReply = (messages: SessionMessage[]) => {
 export const sameReply = (a: ReturnType<typeof latestReply> | null, b: ReturnType<typeof latestReply> | null) =>
   a?.id === b?.id && a?.textDigest === b?.textDigest;
 
-export const persistSessionMessages = async (
-  sessionId: string,
-  messages: SessionMessage[],
-  deps: PersistDeps,
-  completedReply?: { id: string; textDigest: string },
-) => {
-  const session = await deps.sessionService.get(sessionId);
-  if (!session) return null;
+export const messageUsage = (messages: SessionMessage[]) => {
   let usage: ExtensionSessionUsage | null = null;
   for (const message of messages)
     for (const part of message.parts) {
@@ -44,6 +37,18 @@ export const persistSessionMessages = async (
       usage.cache_read_tokens += part.cacheReadTokens ?? 0;
       usage.cache_write_tokens += part.cacheWriteTokens ?? 0;
     }
+  return usage;
+};
+
+export const persistSessionMessages = async (
+  sessionId: string,
+  messages: SessionMessage[],
+  deps: PersistDeps,
+  completedReply?: { id: string; textDigest: string },
+) => {
+  const session = await deps.sessionService.get(sessionId);
+  if (!session) return null;
+  const usage = messageUsage(messages);
   const contentEvent = completedReply ? { kind: "reply" as const, ...completedReply } : undefined;
   const data = Buffer.from(JSON.stringify(messages));
   if (session.session_file_id) {

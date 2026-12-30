@@ -101,7 +101,11 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
     getMessages: (ctx, input) =>
       request(ctx, async (signal) => {
         const command = await requirePiCommand(ctx, { ...options, signal, cwd: input.cwd });
+        // Pi also accepts files and ambiguous ID prefixes. Neither is a stable session identity.
+        if (input.agentSessionId.endsWith(".jsonl") || /[\\/]/.test(input.agentSessionId))
+          throw new Error("Provide the full Pi session ID.");
         const data = await piRequest("get_state", ["--session", input.agentSessionId], command);
+        if (data.sessionId !== input.agentSessionId) throw new Error("Provide the full Pi session ID.");
         if (typeof data.sessionFile !== "string") throw new Error("Pi did not return its session history file.");
         return readPiHistory(data.sessionFile);
       }),
