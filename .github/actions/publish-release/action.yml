@@ -203,6 +203,12 @@ runs:
         VERSION: ${{ inputs.version }}
       run: bun scripts/ci/load-release-images.ts
 
+    # Check the Ubuntu runner's verifier before publishing anything. Quay rebuilds
+    # even versioned Skopeo images and removes the previous digests.
+    - name: Check the service image verifier
+      shell: bash
+      run: skopeo --version
+
     - name: Login to GHCR
       uses: docker/login-action@v3
       with:
@@ -258,7 +264,8 @@ runs:
       run: |
         set -euo pipefail
         docker logout ghcr.io
-        skopeo="quay.io/skopeo/stable@sha256:ad6aa2b49df5d4307fbb1e414cae61b6e4cd11a50ff9dc3e1d30c6461e7b02ca"
+        verified=$(mktemp -d)
+        trap 'rm -rf "$verified"' EXIT
         for service in relay account-manager psx; do
           if ! docker manifest inspect "ghcr.io/$GITHUB_REPOSITORY/$service:$VERSION" > /dev/null; then
             echo "::error::ghcr.io/$GITHUB_REPOSITORY/$service is private. In its package settings, choose Danger Zone > Change visibility > Public, then re-run this job."
@@ -271,8 +278,8 @@ runs:
             test "$digest" = "sha256:$published"
             for arch in amd64 arm64; do
               # Each anonymous download starts without the producer's cached layers.
-              docker run --rm "$skopeo" --override-os linux --override-arch "$arch" \
-                copy --src-no-creds "docker://$image@$digest" dir:/tmp/verified
+              skopeo --override-os linux --override-arch "$arch" \
+                copy --src-no-creds "docker://$image@$digest" "dir:$verified/$service-$arch"
             done
             echo "$image@$digest" >> "$GITHUB_STEP_SUMMARY"
           fi

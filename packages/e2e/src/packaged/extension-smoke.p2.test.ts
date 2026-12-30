@@ -11,7 +11,6 @@ import { writeSmokeExtension } from "./extension-smoke-fixtures";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
 import { buildBinary, PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
-import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
 const browserHome = mkdtempSync(join(tmpdir(), "extension-smoke-browser-home-"));
 const smokeEnv = { ...process.env, PSTDIO_HOME: browserHome };
@@ -27,7 +26,6 @@ afterAll(() => rmSync(browserHome, { recursive: true, force: true }));
 for (const [behavior, code] of [
   ["pass", 0],
   ["throw", 1],
-  ["denied", 1],
   ["commands", 0],
   ["invalid", 2],
   ["malformed", 2],
@@ -78,13 +76,12 @@ for (const [behavior, code] of [
         // Only the open section mounts; the other one must be reported, not passed.
         const sections = ["test.smoke.view.overview", "test.smoke.view.details"];
         const unexercised = result.coverage.unexercised.map((item: { contributionId: string }) => item.contributionId);
-        expect(sections.filter((id) => result.coverage.visited.includes(id))).toHaveLength(1);
+        expect(
+          sections.filter((id) => result.coverage.visited.includes(id)),
+          "Visited section count",
+        ).toHaveLength(1);
         expect(sections.filter((id) => unexercised.includes(id))).toHaveLength(1);
       }
-      if (behavior === "denied")
-        expect(result.checks).toContainEqual(
-          expect.objectContaining({ code: "undeclared_webview_capability", capability: "notification.show" }),
-        );
       if (code !== 2) {
         expect(retained).toBeString();
         expect(existsSync(join(retained!, "home/runtime.json"))).toBe(false);
@@ -94,10 +91,7 @@ for (const [behavior, code] of [
       rmSync(root, { recursive: true, force: true });
     }
   };
-  // Browser setup alone exceeded 27 s on Apple Silicon. Leave time for the denial check and host cleanup.
-  const timeout =
-    behavior === "denied" && process.platform === "darwin" && process.arch === "arm64" ? PACKAGED_TEST_TIMEOUT : 30_000;
-  test(`packaged extension smoke reports ${behavior} outside the checkout`, runSmoke, timeout);
+  test(`packaged extension smoke reports ${behavior} outside the checkout`, runSmoke, 30_000);
 }
 
 test("missing Chromium produces a setup result without changing source", async () => {

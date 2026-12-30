@@ -1,5 +1,17 @@
 # harness-claude-code
 
+## 0.50.0
+
+_2026-12-30_
+
+### Minor Changes
+
+- 133c19e: Sessions can suggest a reply when the agent finishes. Turn on **Suggest replies** in Sessions settings and choose the model. The suggestion appears in the empty chat input and Space fills it in.
+
+### Patch Changes
+
+- 1a2c7fe: Preserve Claude Code answers and error messages on Windows when the prompt process has already exited.
+
 ## 0.49.2
 
 _2026-12-26_

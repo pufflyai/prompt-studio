@@ -53,7 +53,7 @@ test("shows a downloaded update as a movable status widget and asks before resta
       });
     });
     await page.goto(`/projects/${id}/`);
-    await expect(page.getByRole("tab", { name: "Desktop update" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("[data-window-title-bar]").getByRole("button", { name: "Desktop update" })).toBeVisible();
     const button = page.locator("footer").getByRole("button", { name: "Update available", exact: true });
     const widget = page.locator('[data-status-bar-item="desktop.upgrade"]');
     const confirmation = page.getByRole("alertdialog", { name: "Restart app to install upgrade?" });

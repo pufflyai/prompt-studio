@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { conversationFixture } from "pst-benchmarks/writer";
+import { desktopProject } from "../../ui/helpers/desktop-project";
 import { memoryRequest, type readMemoryRuntime } from "../desktop-memory-app";
 
 type Runtime = NonNullable<ReturnType<typeof readMemoryRuntime>>;
@@ -78,7 +79,7 @@ export const seedProject = async (
   assert.equal(conversation.messages.length, conversationFixture.messages);
   await selectProject(page, project.name);
   const openConversation = async () => {
-    await page.getByRole("tab", { name: project.name, exact: true }).click();
+    await desktopProject(page, project.name).click();
     await page.getByRole("option", { name: "Sessions", exact: true }).click();
     await page.getByRole("option", { name: session.title, exact: true }).click();
     await page.locator('[data-testid="content-editable"][contenteditable="true"]:visible').waitFor();
@@ -95,7 +96,7 @@ export const seedProject = async (
   await terminal.fill(conversationFixture.terminal);
   await terminal.press("Enter");
   await expect(page.locator(".xterm:visible .xterm-rows")).toContainText("__memory_idle__");
-  await page.getByRole("tab", { name: project.name, exact: true }).click();
+  await desktopProject(page, project.name).click();
   await page.getByRole("option", { name: "Workspaces", exact: true }).click();
   const workspace = (await request(runtime, `/projects/${project.id}/workspaces`)).items[0];
   await page
@@ -114,26 +115,23 @@ export type ProjectFixture = Awaited<ReturnType<typeof seedProject>>;
 // Desktop owns one workbench per project. Browser URL navigation does not select
 // or navigate an inactive desktop workbench; use the same controls as the user.
 export const selectProject = async (page: Page, name: string) => {
-  const tab = page.getByRole("tab", { name, exact: true });
-  if (await tab.count()) {
-    if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
-  } else {
+  const project = desktopProject(page, name);
+  if (!(await project.isVisible())) {
     const picker = page.getByRole("dialog").filter({
       has: page.getByRole("button", { name: "Create project", exact: true }),
     });
-    if (!(await picker.isVisible()))
-      await page.getByRole("button", { name: "Open / create project", exact: true }).click();
+    if (!(await picker.isVisible())) await page.getByRole("button", { name: "Switch project", exact: true }).click();
     await picker.getByText(name, { exact: true }).click();
   }
   // First opening a prepared project's workbench can outlast the default assertion allowance.
   // Measured switches still record their complete elapsed time against the fixed product budget.
-  await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
+  await expect(project).toBeVisible({ timeout: 30_000 });
 };
 export const projectActions = (runtime: Runtime, page: Page, fixture: ProjectFixture) => ({
   async home() {
     await selectProject(page, fixture.project.name);
     // Selecting the already active project leaves its open Sidenav level.
-    await page.getByRole("tab", { name: fixture.project.name, exact: true }).click();
+    await desktopProject(page, fixture.project.name).click();
   },
   async conversation() {
     await this.home();
@@ -164,10 +162,7 @@ export const projectActions = (runtime: Runtime, page: Page, fixture: ProjectFix
   },
   async verify() {
     // Restoration must select the saved project itself, before any corrective click.
-    await expect(page.getByRole("tab", { name: fixture.project.name, exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(desktopProject(page, fixture.project.name)).toBeVisible();
     const conversation = await request(runtime, `/sessions/${fixture.session.id}/conversation`);
     assert.deepEqual(conversation.messages, fixture.expectedMessages, "Saved conversation changed");
     await this.conversation();
