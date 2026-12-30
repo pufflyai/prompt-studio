@@ -1,5 +1,15 @@
 # pstdio-terminal
 
+## 0.2.4
+
+_2026-12-30_
+
+### Patch Changes
+
+- 487095f: Compose controls and panels with their views. Keep extension actions out of workbench chrome while retaining clicked-resource actions and keyboard access.
+- 8841156: Build views from Prompt Studio's components.
+- 487095f: Compose native view layouts in each extension and use the shared React entry lifecycle for Planner settings, milestones and Needs attention. Existing commands, routes and saved views keep their identities.
+
 ## 0.2.3
 
 _2026-12-16_

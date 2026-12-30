@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { expect } from "@playwright/test";
 import { runScenario } from "pst-benchmarks/writer";
+import { desktopProject } from "../../ui/helpers/desktop-project";
 import { afterPaint, desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions, request, seedProject, wait } from "./desktop-project";
 import { installStreamingClock } from "./streaming-clock";
@@ -92,15 +93,9 @@ await runScenario("B4", (capture) =>
       });
       await measure("project-switch", async () => {
         await projectActions(first.runtime, first.page, second).conversation();
-        await expect(first.page.getByRole("tab", { name: second.project.name, exact: true })).toHaveAttribute(
-          "aria-selected",
-          "true",
-        );
+        await expect(desktopProject(first.page, second.project.name)).toBeVisible();
         await actions.conversation();
-        await expect(first.page.getByRole("tab", { name: first.fixture.project.name, exact: true })).toHaveAttribute(
-          "aria-selected",
-          "true",
-        );
+        await expect(desktopProject(first.page, first.fixture.project.name)).toBeVisible();
         await first.page.evaluate(() => {
           window.criticalStream.visible = true;
         });

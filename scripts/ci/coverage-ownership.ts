@@ -27,7 +27,7 @@ const nativeCli = new Set([
   "packaged-document-sync-smoke",
   "packaged-cloud-project-recovery",
 ]);
-const sharedDesktop = new Set(["packaged-project-tab-order", "desktop-theme", "desktop-performance-capture"]);
+const sharedDesktop = new Set(["packaged-project-window", "desktop-theme", "desktop-performance-capture"]);
 const desktopReasons: Record<string, string> = {
   "packaged-active-work": "Native quit with a live terminal and real shell signals",
   "packaged-attached-recovery": "Native backend ownership and process shutdown",

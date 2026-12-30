@@ -74,7 +74,7 @@ Use a fresh test account or a disposable remote machine. Keep the account throug
    On Windows, install with Setup, then open a new PowerShell and Command Prompt. Run `where.exe pst` and `pst --version`; expect the desktop installation’s stable `bin\pst.cmd` and the version shown in About. Keep an existing user PATH entry containing `%USERPROFILE%` and confirm setup preserves it. Uninstall after the update check and confirm only the desktop command and its PATH entry are removed.
    On Linux, install the DEB, then run `command -v pst` and `pst --version`; expect `/usr/bin/pst` and the desktop version. Reinstall the DEB and confirm the command still works. Uninstall and confirm its link is removed. Repeat with an independent command at `/usr/bin/pst` and confirm installation and removal preserve it.
 2. Confirm the startup screen and workbench appear. Create a test project and check that the default extensions load.
-3. Create a second project, switch between project tabs, close one tab, and reopen it. Check that every tab responds to clicks.
+3. Use Switch project to create a second project and return to the first. Right-click its name and choose Open in new window. Verify each window can switch projects independently.
 4. Create a ticket and a workspace. Edit and save a small file. Open a terminal and run a command that prints the working directory.
 5. If an agent is installed, confirm it appears in the harness selector and run a short session. On Windows, launch the app from the Start menu after installing the agent so the test exercises the user's normal executable search path.
 6. Quit the app through its native menu. Confirm any active-work prompt is accurate, confirm stopping that test work, and check that the app exits.

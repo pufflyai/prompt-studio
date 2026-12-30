@@ -1,5 +1,20 @@
 # pstdio-workspaces
 
+## 0.5.0
+
+_2026-12-30_
+
+### Minor Changes
+
+- 8841156: Pages use less vertical space. The tabs of a page, its search, filters and buttons share one row.
+- 487095f: Opening a ticket or a workspace keeps the project navigation in place. A ticket's files, requests, workspaces and sessions are in its Properties panel, where the properties are a group you can collapse. A workspace lists its sessions with its related resources. Creating, renaming and deleting in Workspaces use the app's own dialogs. A session's related resources have no button while there are none.
+
+### Patch Changes
+
+- 487095f: Compose controls and panels with their views. Keep extension actions out of workbench chrome while retaining clicked-resource actions and keyboard access.
+- dd9ca64: Explain what the extension adds, how to install it and where to learn more.
+- 487095f: Compose native view layouts in each extension and use the shared React entry lifecycle for Planner settings, milestones and Needs attention. Existing commands, routes and saved views keep their identities.
+
 ## 0.4.4
 
 _2026-12-23_

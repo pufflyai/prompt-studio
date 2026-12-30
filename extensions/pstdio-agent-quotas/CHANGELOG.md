@@ -1,5 +1,13 @@
 # agent-quotas
 
+## 0.4.2
+
+_2026-12-30_
+
+### Patch Changes
+
+- 008183c: Use the same version of the shared UI components as the other extensions.
+
 ## 0.4.1
 
 _2026-12-26_
