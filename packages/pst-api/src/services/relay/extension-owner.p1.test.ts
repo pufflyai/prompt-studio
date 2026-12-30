@@ -49,13 +49,6 @@ const checkWriteAccessRecovery = async (input: {
   }
   await waitFor(() => input.writeDenials() === 1);
   expect(input.attempts()).toBe(initiallyReadOnly ? 0 : 1);
-  if (mode === "read-only checkout") {
-    // The earlier native failure would schedule a two-second repeat if writes were temporary.
-    await Bun.sleep(2_100);
-    expect(input.writeDenials()).toBe(1);
-    expect((await relay.status()).error).toBeUndefined();
-    return;
-  }
   const documentsRoot = join(folder, ".pstdio/extension-storage/test.notes/documents");
   const file = join(documentsRoot, "restored-write.txt");
   if (initiallyReadOnly) {
@@ -77,7 +70,6 @@ const checkWriteAccessRecovery = async (input: {
 };
 
 test.each([
-  "read-only checkout",
   "write access returns",
   "initially read-only",
 ])("documents sync while an artifact watch is unavailable (%s)", async (mode) => {

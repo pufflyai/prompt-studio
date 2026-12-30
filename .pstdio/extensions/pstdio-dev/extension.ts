@@ -34,8 +34,8 @@ import {
   isolatedPreviewResourceView,
 } from "./src/preview-resource-view";
 import { healthSync, releaseCommands } from "./src/releases/commands";
+import { reviewCommands } from "./src/reviews/commands";
 import { tourCommand } from "./src/tour/commands";
-import { reviewCommands } from "./src/visual-reviews/commands";
 
 const hasTour = Boolean(process.env.PSTDIO_PREVIEW_TOUR);
 
@@ -205,6 +205,11 @@ export default defineExtension({
       id: "analyze-agent-sessions",
       title: "Analyze agent sessions",
       source: packageAsset("./skills/analyze-agent-sessions", import.meta.url),
+    }),
+    defineSkill({
+      id: "hand-off-review",
+      title: "Hand off a review",
+      source: packageAsset("./skills/hand-off-review", import.meta.url),
     }),
     defineSkill({
       id: "restore-repository",

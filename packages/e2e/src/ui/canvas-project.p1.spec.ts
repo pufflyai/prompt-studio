@@ -2,7 +2,9 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { expect, test as playwrightTest } from "@playwright/test";
+import { type APIRequestContext, expect, test as playwrightTest } from "@playwright/test";
+import { e2eExtension } from "../default-extensions";
+import { exerciseBoardPeers } from "../helpers/board-live-peer";
 import { folderProjectInput } from "../helpers/folder-project";
 import { stopChildProcess } from "../scripts/child-process";
 
@@ -27,6 +29,24 @@ const test = playwrightTest.extend<{ canvasProject: CanvasProject }>({
     }
   },
 });
+
+const installCanvas = async (request: APIRequestContext, projectId: string) => {
+  const sourcePath = e2eExtension("canvas").source;
+  const enabled = await request.post(`/v1/projects/${projectId}/extensions/installed/canvas/enable`, {
+    data: {
+      displayName: "UI Canvas",
+      extensionId: "pstdio.canvas",
+      manifest: { id: "pstdio.canvas", name: "canvas" },
+      name: "canvas",
+      sourceHash: "canvas-project-test",
+      sourceKind: "local_path",
+      sourcePath,
+      sourceRef: null,
+      version: "0.2.1",
+    },
+  });
+  expect(enabled.ok(), await enabled.text()).toBe(true);
+};
 
 const writeProject = (root: string, label: string, color = "rgb(0, 128, 0)") => {
   const files: Record<string, string> = {
@@ -76,11 +96,15 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     expect(created.ok(), await created.text()).toBe(true);
     const project = (await created.json()) as { id: string };
     canvasProject.projectId = project.id;
+    await installCanvas(request, project.id);
     // Opened before any build exists, the navigation tree must fill in once the watcher writes one.
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${project.id}/extensions/pstdio.canvas/canvases`);
     await expect(page.getByText("UI Canvas", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Components", { exact: true })).toHaveCount(0);
+    // Wait for the first read to finish before writing the first manifest. The mount may still be unavailable.
+    const empty = page.frameLocator('iframe[title="UI Canvas"]:visible');
+    await expect(empty.getByText(/Start the canvas watcher|UI Canvas needs the project's local folder/)).toBeVisible();
     watcher = spawn("bun", [join(repoRoot, "packages/canvas/bin/pstdio-canvas.ts"), "watch", "--root", root], {
       stdio: "inherit",
     });
@@ -103,6 +127,25 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     const viewer = page.frameLocator('iframe[title="UI Canvas"]:visible');
     const frame = viewer.frameLocator('iframe[data-frame-ready="true"]');
     await expect(frame.getByRole("button", { name: "Version 1: Save" })).toBeVisible({ timeout: 30_000 });
+
+    await viewer.getByRole("button", { name: "Join live", exact: true }).press("Enter");
+    await viewer.getByRole("button", { name: "Join live view" }).click();
+    await expect(viewer.getByText(/keep editing/)).toBeVisible();
+    await viewer.getByRole("button", { name: "Leave live view" }).click();
+    await page.keyboard.press("Escape");
+
+    // A focused move handle must cancel the preview before pointerup can save it.
+    const handle = viewer.getByRole("button", { name: "Move Primary" });
+    await handle.hover();
+    const start = await handle.boundingBox();
+    if (!start) throw new Error("Missing frame handle");
+    await page.mouse.down();
+    await page.mouse.move(start.x + 98, start.y + 84, { steps: 6 });
+    await expect.poll(async () => (await handle.boundingBox())!.x - start.x).toBeGreaterThan(55);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect.poll(async () => (await handle.boundingBox())!.x).toBeCloseTo(start.x, 0);
+    await viewer.locator("[data-canvas-viewport]").press("Escape");
 
     // A project font must load inside the opaque preview from its own offline build.
     const faces = await frame
@@ -170,6 +213,7 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     await parameters.getByRole("button", { name: "Save", exact: true }).last().click();
     await expect.poll(() => readValues("alternate.json")).toEqual({ label: "Save" });
     expect(readValues("default.json")).toEqual({ label: "Save" });
+    await exerciseBoardPeers(page, "UI Canvas");
   } finally {
     await stopChildProcess(watcher);
   }
@@ -207,6 +251,7 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     expect(created.ok(), await created.text()).toBe(true);
     const project = (await created.json()) as { id: string };
     canvasProject.projectId = project.id;
+    await installCanvas(request, project.id);
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${project.id}/extensions/pstdio.canvas/canvases`);
     const viewer = page.frameLocator('iframe[title="UI Canvas"]:visible');
@@ -235,7 +280,7 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
       "sandbox",
       "allow-scripts allow-forms",
     );
-    await viewerDocument.dispose();
+    await viewerDocument?.dispose();
     await viewer.locator("[data-canvas-select]:visible").click();
     await frame.getByRole("textbox", { name: "Preview note" }).fill("Keep this draft");
     await page.getByText("Button", { exact: true }).first().click();

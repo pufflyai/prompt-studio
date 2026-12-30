@@ -1,4 +1,5 @@
 import type { LiveClientMessage, LiveControlMessage, LiveServerMessage } from "pst-sync-contracts";
+import { resourceLivePrefix } from "pst-sync-contracts";
 
 type Entry = { message: LiveControlMessage; remove: LiveControlMessage; count: number };
 const different = (source: Map<string, Entry>, target: Map<string, Entry>) => {
@@ -6,7 +7,7 @@ const different = (source: Map<string, Entry>, target: Map<string, Entry>) => {
 };
 
 /** Reconcile routing state one acknowledged operation at a time; never retain live payloads. */
-export const createLiveControls = (
+const createQueue = (
   send: (message: LiveClientMessage) => boolean,
   refused: () => void,
   accepted: (message: LiveControlMessage) => void,
@@ -89,6 +90,31 @@ export const createLiveControls = (
         if (--entry.count === 0) desired.delete(key);
         flush();
       };
+    },
+  };
+};
+
+// A rate-limited resource subscription must not hold up document catch-up or its readiness.
+export const createLiveControls = (...args: Parameters<typeof createQueue>) => {
+  const normal = createQueue(...args);
+  const resources = createQueue(...args);
+  return {
+    pending: normal.pending,
+    reset() {
+      normal.reset();
+      resources.reset();
+    },
+    ready() {
+      normal.ready();
+      resources.ready();
+    },
+    result(event: Parameters<typeof normal.result>[0]) {
+      normal.result(event);
+      resources.result(event);
+    },
+    retain(key: string, message: LiveControlMessage, remove: LiveControlMessage) {
+      const queue = "topic" in message && message.topic.startsWith(resourceLivePrefix) ? resources : normal;
+      return queue.retain(key, message, remove);
     },
   };
 };

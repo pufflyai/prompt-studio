@@ -19,6 +19,13 @@ test("only the selected frame can send viewport input", () => {
     navigateFrame(pan, "form", runtime);
     const moved = { ...initial.camera, x: initial.camera.x + 20, y: initial.camera.y + 30 };
     expect(runtime.get().camera).toEqual(moved);
+    const inputs: unknown[] = [];
+    const off = runtime.board.onFrameInput((input) => inputs.push(input));
+    navigateFrame({ ...pan, type: "pointer", x: 10, y: 15 }, "form", runtime);
+    navigateFrame({ ...pan, type: "escape" }, "form", runtime);
+    navigateFrame({ ...pan, type: "escape" }, "controls", runtime);
+    expect(inputs).toEqual([runtime.frameAnchor("form", { x: 10, y: 15 }), "escape"]);
+    off();
     runtime.select("controls");
     navigateFrame(pan, "form", runtime);
     expect(runtime.get().camera).toEqual(moved);

@@ -28,6 +28,8 @@ const point = (value: unknown) => {
   const record = object(value);
   return finite(record.x) && finite(record.y) ? boundedPoint({ x: record.x, y: record.y }) : undefined;
 };
+// Leave the first frame handle below the live controls on a fresh board and on reset.
+export const initialCamera = { x: 24, y: 64, zoom: 1 };
 export const readLayout = (input: unknown, items: readonly PlacedItem[]) => {
   const document = object(input);
   const saved = document.version === 1 ? document : {};
@@ -37,9 +39,9 @@ export const readLayout = (input: unknown, items: readonly PlacedItem[]) => {
   return {
     version: 1 as const,
     camera: boundedCamera({
-      x: finite(camera.x) ? camera.x : 24,
-      y: finite(camera.y) ? camera.y : 24,
-      zoom: finite(camera.zoom) ? camera.zoom : 1,
+      x: finite(camera.x) ? camera.x : initialCamera.x,
+      y: finite(camera.y) ? camera.y : initialCamera.y,
+      zoom: finite(camera.zoom) ? camera.zoom : initialCamera.zoom,
     }),
     positions: Object.fromEntries(
       items.map((item) => [item.id, point(positions[item.id]) ?? boundedPoint(item.position)]),

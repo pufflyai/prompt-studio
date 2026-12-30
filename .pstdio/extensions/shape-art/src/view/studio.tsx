@@ -109,7 +109,11 @@ export const Studio = (props: { host: GuestHost }) => {
           <Text textStyle="label/S/medium">{mode === "explore" ? "Explore" : "Export pair"}</Text>
         )}
       </Header>
-      {error ? <AlertMessage status="error">{error}</AlertMessage> : null}
+      {error ? (
+        <AlertMessage status="error" dismissible={Boolean(draft)}>
+          {error}
+        </AlertMessage>
+      ) : null}
       {!draft && !error && <Spinner size="sm" />}
       {draft && edit && (
         <>

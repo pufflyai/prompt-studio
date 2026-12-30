@@ -3,13 +3,14 @@ import type { CanvasDefinition } from "./canvas-model";
 import { object, readLayout, updateLayout } from "./layout";
 import { migrateLayouts } from "./layout-migration";
 
-const recordId = (storage: ExtensionStorageApi, canvas: CanvasDefinition) => storage.records.id(`layout:${canvas.id}`);
+export const layoutRecordId = (storage: ExtensionStorageApi, canvas: CanvasDefinition) =>
+  storage.records.id(`layout:${canvas.id}`);
 const field = (key: string) => `/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
 // Only frame positions are shared with the project. The camera and frame themes stay on each device
 // (see view-state.ts); old records may still hold them, and they are ignored.
 export const loadLayout = async (storage: ExtensionStorageApi, canvas: CanvasDefinition) => {
   await migrateLayouts(storage);
-  const record = await storage.records.read(recordId(storage, canvas));
+  const record = await storage.records.read(layoutRecordId(storage, canvas));
   const value = object(record.value);
   const positions = Object.fromEntries(
     Object.entries(value)
@@ -30,7 +31,7 @@ export const saveLayout = async (storage: ExtensionStorageApi, canvas: CanvasDef
   for (const item of moved) set[field(`position:${item.id}`)] = { ...next.positions[item.id] };
   await storage.records.commit({
     operationId: crypto.randomUUID(),
-    edits: [{ recordId: recordId(storage, canvas), set }],
+    edits: [{ recordId: layoutRecordId(storage, canvas), set }],
   });
   return loadLayout(storage, canvas);
 };

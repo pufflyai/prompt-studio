@@ -3,6 +3,7 @@ import { identitySchema } from "../wire";
 import { payloadSchema, sequenceSchema, syncIdSchema } from "./envelopes";
 
 /** Live routing evolves independently of the durable HTTP protocol. */
+export const resourceLivePrefix = "resource_live_v1_";
 export const liveProtocolVersion = 2;
 export const liveProtocolHeader = "pstdio-live-protocol";
 const space = { spaceOwner: identitySchema.nullable() };
@@ -29,7 +30,13 @@ export const liveServerMessageSchema = z.discriminatedUnion("type", [
     requestId: identitySchema,
     retryAfterMs: z.number().nonnegative().nullable(),
   }),
-  z.strictObject({ type: z.literal("event"), ...topic, deviceId: identitySchema, payload: payloadSchema }),
+  z.strictObject({
+    type: z.literal("event"),
+    ...topic,
+    personId: identitySchema.optional(),
+    deviceId: identitySchema,
+    payload: payloadSchema,
+  }),
   z.strictObject({ type: z.literal("subscribers"), ...topic, active: z.boolean() }),
   z.strictObject({
     type: z.enum(["changed", "discovered"]),
