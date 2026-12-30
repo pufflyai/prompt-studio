@@ -78,7 +78,7 @@ test("more seats are paid now, and fewer lower the next payment", async () => {
     expect((await buy(5)).body).toMatchObject({ status: { total: 3500, usedSeats: 1 } });
     await join(alex, team, await person());
     await join(alex, team, await person());
-    expect(await buy(2)).toEqual({ status: 409, body: { error: "Everyone in your teams needs a seat" } });
+    expect(await buy(2)).toEqual({ status: 422, body: { error: "Everyone in your teams needs a seat" } });
     expect((await buy(3)).body.status.total).toBe(2100);
     expect((await inviteLink(alex)(team)).status).toBe(402);
     // Five seats are paid until the next payment, so two of the four new ones cost nothing now.

@@ -6,10 +6,19 @@ import { accounts, subscriptions } from "./schema";
 import { countUsedSeats, limitSeats } from "./seats";
 
 /** The request makes no sense for the subscription as it is now. */
-export class BillingRefused extends Error {}
+export class BillingRefused extends Error {
+  readonly status: number = 409;
+}
+
+/** More people use a seat than the number that was asked for. */
+class TooFewSeats extends BillingRefused {
+  override readonly status = 422;
+  constructor() {
+    super("Everyone in your teams needs a seat");
+  }
+}
 
 const alreadyPaid = "This account already has a subscription";
-const tooFewSeats = "Everyone in your teams needs a seat";
 const graceMs = 14 * 86_400_000;
 
 type ReadProfile = (db: Pick<ManagerDatabase, "select">, accountId: string) => Promise<{ email: string } | undefined>;
@@ -79,7 +88,7 @@ export const createBilling = (
   const requireSeats = async (accountId: string, seats: number) => {
     const { customerId, found } = await requireSubscription(accountId);
     if (found.state === "late") throw new BillingRefused("Pay the open invoice first");
-    if (seats < (await countUsedSeats(db, accountId))) throw new BillingRefused(tooFewSeats);
+    if (seats < (await countUsedSeats(db, accountId))) throw new TooFewSeats();
     return { customerId, found };
   };
 
@@ -112,7 +121,7 @@ export const createBilling = (
       if (found?.state === "active") throw new BillingRefused(alreadyPaid);
       if (found?.state === "late") return { url: await provider.portal(customerId, returnUrl) };
       // Nobody can join on more seats than this page sells while it is open.
-      if (!(await limitSeats(db, accountId, seats))) throw new BillingRefused(tooFewSeats);
+      if (!(await limitSeats(db, accountId, seats))) throw new TooFewSeats();
       const url = await provider.checkout(customerId, seats, returnUrl);
       // An earlier page can be paid until the new one replaces it.
       if ((await read(accountId, customerId))?.state === "active") throw new BillingRefused(alreadyPaid);
@@ -130,7 +139,7 @@ export const createBilling = (
     async setSeats(accountId: string, seats: number): Promise<BillingSeatsResult> {
       const { customerId, found } = await requireSeats(accountId, seats);
       // Fewer seats count at once, so that nobody takes one that is going away.
-      if (seats < found.seats && !(await limitSeats(db, accountId, seats))) throw new BillingRefused(tooFewSeats);
+      if (seats < found.seats && !(await limitSeats(db, accountId, seats))) throw new TooFewSeats();
       const url = await provider.setSeats(found, seats).catch(async (error) => {
         await read(accountId, customerId).catch(() => undefined);
         throw error;

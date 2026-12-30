@@ -53,7 +53,7 @@ export const billingHttp = async (auth: Authentication, request: Request, path: 
     return await route(auth, request, path);
   } catch (error) {
     if (error instanceof DeviceAccessDenied) return json({ error: "Authentication unavailable" }, 401);
-    if (error instanceof BillingRefused) return json({ error: error.message }, 409);
+    if (error instanceof BillingRefused) return json({ error: error.message }, error.status);
     if (error instanceof InvalidBillingEvent || error instanceof z.ZodError || error instanceof SyntaxError)
       return json({ error: "Invalid request" }, 400);
     if (error instanceof BillingUnavailable)
