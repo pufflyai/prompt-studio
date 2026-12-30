@@ -29,8 +29,8 @@ export const PlanOffer = ({ plan }: { plan: BillingStatus }) => {
                 <Text textStyle="heading/M">{price(plan, seat.amount)}</Text>
                 <Text textStyle="label/S/regular" color="fg.muted">
                   {plan.interval === "year"
-                    ? t("plan.perPersonYear", { defaultValue: "per person / year" })
-                    : t("plan.perPersonMonth", { defaultValue: "per person / month" })}
+                    ? t("plan.perSeatYear", { defaultValue: "per seat / year" })
+                    : t("plan.perSeatMonth", { defaultValue: "per seat / month" })}
                 </Text>
               </HStack>
               <Text textStyle="label/S/regular" color="fg.muted">

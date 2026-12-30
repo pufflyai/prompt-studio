@@ -56,7 +56,7 @@ export const PaymentAlert = ({ login, ended, plan, onSubscribe }: PaymentAlertPr
       status={checkout.error ? "error" : "warning"}
       title={checkout.error?.message ?? (plan.pausesOn ? effect(plan.pausesOn) : failed)}
       endElement={
-        <Button loading={checkout.isPending} onClick={() => checkout.mutate()}>
+        <Button loading={checkout.isPending} onClick={() => checkout.mutate(plan.usedSeats)}>
           {t("plan.updatePayment", { defaultValue: "Update payment" })}
         </Button>
       }

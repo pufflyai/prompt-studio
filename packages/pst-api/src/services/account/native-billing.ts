@@ -1,4 +1,10 @@
-import { type BillingStatus, billingLinkSchema, billingStatusSchema } from "pst-sync-contracts";
+import {
+  type BillingStatus,
+  billingLinkSchema,
+  billingSeatsQuoteSchema,
+  billingSeatsResultSchema,
+  billingStatusSchema,
+} from "pst-sync-contracts";
 import { AccountRequestError } from "./account-errors";
 import { ManagerRequestDenied } from "./manager-client";
 import type { createNativeCloudState } from "./native-cloud-state";
@@ -27,6 +33,7 @@ export const createNativeBilling = (input: {
         if (!(error instanceof ManagerRequestDenied)) throw error;
         if (error.status === 404) return null;
         if (error.status === 409) throw new AccountRequestError(refused);
+        if (error.status === 422) throw new AccountRequestError("Everyone in your teams needs a seat");
         if (error.status === 503)
           throw new AccountRequestError("The payment service is not available. Try again later.");
         throw error;
@@ -34,10 +41,10 @@ export const createNativeBilling = (input: {
     return { login, result };
   };
 
-  const openPage = async (path: string, refused: string, expected?: DeviceReadIdentity) => {
-    const { result } = await request(path, refused, { body: {}, expected });
+  const requirePayments = async (...input: Parameters<typeof request>) => {
+    const { result } = await request(...input);
     if (result === null) throw new AccountRequestError("This Cloud service has no payments");
-    return billingLinkSchema.parse(result);
+    return result;
   };
 
   /** The last refresh found no Cloud access for this person, or for a team that they own. */
@@ -46,6 +53,7 @@ export const createNativeBilling = (input: {
     input.cloud.teamStatus(login).teamAccounts?.some((team) => team.role === "owner" && !team.features.relay);
 
   const noSubscription = "This account has no subscription";
+  const notPaid = "Only a paid subscription can change its seats";
   return {
     /** Null means that this Cloud service has no payments, such as a self-hosted one. */
     async status(expected?: DeviceReadIdentity, signal?: AbortSignal): Promise<BillingStatus | null> {
@@ -56,13 +64,20 @@ export const createNativeBilling = (input: {
       if (status.state === "active" && lacksCloud(login)) await input.refresh();
       return status;
     },
-    checkout: (expected?: DeviceReadIdentity) =>
-      openPage("/checkout", "This account already has a subscription", expected),
-    portal: (expected?: DeviceReadIdentity) => openPage("/portal", noSubscription, expected),
+    checkout: async (seats: number, expected?: DeviceReadIdentity) =>
+      billingLinkSchema.parse(
+        await requirePayments("/checkout", "This account already has a subscription", { body: { seats }, expected }),
+      ),
+    portal: async (expected?: DeviceReadIdentity) =>
+      billingLinkSchema.parse(await requirePayments("/portal", noSubscription, { body: {}, expected })),
+    quoteSeats: async (seats: number, expected?: DeviceReadIdentity, signal?: AbortSignal) =>
+      billingSeatsQuoteSchema.parse(await requirePayments(`/seats?seats=${seats}`, notPaid, { expected, signal })),
+    setSeats: async (seats: number, expected?: DeviceReadIdentity) =>
+      billingSeatsResultSchema.parse(await requirePayments("/seats", notPaid, { body: { seats }, expected })),
     async setCancellation(cancel: boolean, expected?: DeviceReadIdentity) {
-      const { result } = await request("/cancellation", noSubscription, { body: { cancel }, expected });
-      if (result === null) throw new AccountRequestError("This Cloud service has no payments");
-      return billingStatusSchema.parse(result);
+      return billingStatusSchema.parse(
+        await requirePayments("/cancellation", noSubscription, { body: { cancel }, expected }),
+      );
     },
   };
 };

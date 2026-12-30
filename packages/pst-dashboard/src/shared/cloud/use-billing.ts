@@ -38,13 +38,41 @@ const openPage = ({ url }: { url: string }) => {
   window.open(url, "_blank", "noopener,noreferrer");
 };
 
+export const boughtSeats = ({ lines }: BillingStatus) => lines.find(({ kind }) => kind === "seat")?.count ?? 0;
+
+/** What this many seats cost. The payment provider works it out, because it depends on the days that are left. */
+export const useSeatCosts = (login: DeviceLogin, seats: number, enabled: boolean) => {
+  const { billing, expected, queryKey } = billingScope(login);
+  return useQuery({
+    queryKey: [...queryKey, "seats", seats],
+    queryFn: ({ signal }) => billing.quoteSeats(seats, { signal, expected }),
+    enabled,
+    gcTime: 0,
+    networkMode: "always",
+    retry: false,
+  });
+};
+
+export const useSeatChange = (login: DeviceLogin) => {
+  const { billing, expected, queryKey } = billingScope(login);
+  const queryClient = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: (seats: number) => billing.setSeats(seats, expected),
+    onSuccess({ status, url }) {
+      queryClient.setQueryData(queryKey, status);
+      if (url) openPage({ url });
+    },
+  });
+};
+
 /** Both pages belong to the payment provider and open in the browser. */
 export const usePaymentPages = (login: DeviceLogin) => {
   const { billing, expected } = billingScope(login);
   return {
     checkout: useMutation({
       networkMode: "always",
-      mutationFn: () => billing.checkout(expected),
+      mutationFn: (seats: number) => billing.checkout(seats, expected),
       onSuccess: openPage,
     }),
     portal: useMutation({ networkMode: "always", mutationFn: () => billing.portal(expected), onSuccess: openPage }),

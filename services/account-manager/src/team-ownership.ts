@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import type { TeamOwnershipDecision } from "pst-sync-contracts";
 import type { ManagerTransaction } from "./database";
 import { accounts, teamMembers, teamOwnershipOffers } from "./schema";
+import { requireSeatsToOwn } from "./seats";
 import { TeamMembershipDenied } from "./teams";
 
 const find = async (transaction: ManagerTransaction, accountId: string) => {
@@ -111,6 +112,7 @@ export const finishOwnershipOffer = async (
     // Demote first to respect the unique-owner index. The transaction publishes both roles together.
     await setRole(transaction, accountId, offer.ownerUserId, "owner", "member");
     await setRole(transaction, accountId, offer.recipientUserId, "member", "owner");
+    await requireSeatsToOwn(transaction, offer.recipientUserId);
   }
   await transaction.update(teamOwnershipOffers).set({ state }).where(eq(teamOwnershipOffers.accountId, accountId));
 };

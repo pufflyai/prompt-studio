@@ -6,13 +6,21 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { hasEnded, PaymentAlert } from "@/shared/cloud/payment-alert";
 import { PlanOffer, useTaxNote } from "@/shared/cloud/plan-offer";
+import { SeatsDialog } from "@/shared/cloud/seats-dialog";
 import { SubscribeDialog } from "@/shared/cloud/subscribe-dialog";
-import { useBilling, useBillingFormat, useCancellation, usePaymentPages } from "@/shared/cloud/use-billing";
+import {
+  boughtSeats,
+  useBilling,
+  useBillingFormat,
+  useCancellation,
+  usePaymentPages,
+} from "@/shared/cloud/use-billing";
 
-const Costs = ({ plan }: { plan: BillingStatus }) => {
+const Costs = ({ login, plan }: { login: DeviceLogin; plan: BillingStatus }) => {
   const { t } = useTranslation("projects");
   const { price, date } = useBillingFormat();
   const taxNote = useTaxNote();
+  const [changing, setChanging] = useState(false);
   const title = plan.nextPayment
     ? t("plan.nextPayment", { defaultValue: "Next payment on {{date}}", date: date(plan.nextPayment) })
     : t("plan.title", { defaultValue: "Plan" });
@@ -21,9 +29,11 @@ const Costs = ({ plan }: { plan: BillingStatus }) => {
       {plan.lines.map(({ kind, count, amount, total }) => (
         <SettingsRow
           key={kind}
-          label={t("plan.people", { defaultValue: "People" })}
-          description={t("plan.peopleEffect", {
-            defaultValue: "You and everyone in your teams. Each person counts once.",
+          label={t("plan.seats", { defaultValue: "Seats" })}
+          description={t("plan.seatsUsed", {
+            defaultValue: "{{used}} of {{seats}} used. Someone in several of your teams uses one.",
+            used: plan.usedSeats,
+            seats: count,
           })}
         >
           <HStack gap="md">
@@ -33,12 +43,20 @@ const Costs = ({ plan }: { plan: BillingStatus }) => {
             <Text minW="12" textAlign="end">
               {price(plan, total)}
             </Text>
+            {plan.state === "active" && (
+              <Button size="xs" variant="outline" onClick={() => setChanging(true)}>
+                {t("plan.change", { defaultValue: "Change" })}
+              </Button>
+            )}
           </HStack>
         </SettingsRow>
       ))}
       <SettingsRow label={t("plan.total", { defaultValue: "Total" })} description={taxNote(plan)}>
         <Text textStyle="label/M/medium">{price(plan, plan.total)}</Text>
       </SettingsRow>
+      {changing && (
+        <SeatsDialog login={login} plan={plan} initial={boughtSeats(plan)} onClose={() => setChanging(false)} />
+      )}
     </SettingsGroup>
   );
 };
@@ -120,7 +138,7 @@ export const CloudPlan = ({ login, account }: { login: DeviceLogin; account: Acc
       <PaymentAlert login={login} ended={ended} plan={plan} onSubscribe={() => setSubscribing(true)} />
       {pays ? (
         <>
-          <Costs plan={plan} />
+          <Costs login={login} plan={plan} />
           <Subscription login={login} plan={plan} />
         </>
       ) : (

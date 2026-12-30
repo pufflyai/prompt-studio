@@ -84,6 +84,11 @@ const describe = (subscription: Stripe.Subscription, productId: string) => {
 };
 export type ProviderSubscription = ReturnType<typeof describe>;
 
+const isProration = ({ parent }: Stripe.InvoiceLineItem) =>
+  Boolean(parent?.subscription_item_details?.proration ?? parent?.invoice_item_details?.proration);
+const lineWithTax = ({ amount, taxes }: Stripe.InvoiceLineItem) =>
+  (taxes ?? []).reduce((sum, tax) => (tax.tax_behavior === "exclusive" ? sum + tax.amount : sum), amount);
+
 const providerErrors = async <T>(action: () => Promise<T>) => {
   try {
     return await action();
@@ -186,21 +191,42 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
       ),
     setCancellation: (subscriptionId: string, cancel: boolean) =>
       providerErrors(() => stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: cancel })),
+    /** What the person pays now for this many seats. Seats that this month was paid for already cost nothing. */
+    quoteSeats: ({ subscriptionId, seatItemId, seats, paidSeats }: ProviderSubscription, count: number) =>
+      providerErrors(async () => {
+        if (count <= paidSeats) return 0;
+        const preview = await stripe.invoices.createPreview({
+          subscription: subscriptionId,
+          subscription_details: {
+            items: [{ id: seatItemId, quantity: seats + count - paidSeats }],
+            proration_behavior: "always_invoice",
+          },
+        });
+        // The preview can also contain the next period, which is not paid now.
+        return preview.lines.data.filter(isProration).reduce((sum, line) => sum + lineWithTax(line), 0);
+      }),
     /**
-     * Someone who joins is charged for the rest of the month. Someone who leaves is not refunded, so their place
-     * can be used again this month without another charge.
+     * More seats are paid now, for the rest of the month. Fewer seats are not refunded, so they can come back this
+     * month without another charge. Returns the page for a payment that needs the person. Until they pay there, the
+     * provider keeps the old number.
      */
-    setSeats: ({ seatItemId, seats, paidSeats, paidUntil }: ProviderSubscription, count: number) =>
+    setSeats: ({ subscriptionId, seatItemId, seats, paidSeats, paidUntil }: ProviderSubscription, count: number) =>
       providerErrors(async () => {
         const metadata = { paidSeats: String(paidSeats), paidUntil: String(paidUntil.getTime() / 1000) };
         const free = Math.min(count, paidSeats);
         if (free !== seats)
           await stripe.subscriptionItems.update(seatItemId, { quantity: free, proration_behavior: "none", metadata });
-        if (count > free)
-          await stripe.subscriptionItems.update(seatItemId, {
-            quantity: count,
-            proration_behavior: "create_prorations",
-          });
+        if (count === free) return undefined;
+        const { pending_update: pending, latest_invoice: invoice } = await stripe.subscriptions.update(subscriptionId, {
+          items: [{ id: seatItemId, quantity: count }],
+          proration_behavior: "always_invoice",
+          payment_behavior: "pending_if_incomplete",
+          expand: ["latest_invoice"],
+        });
+        if (!pending) return undefined;
+        if (!invoice || typeof invoice === "string" || !invoice.hosted_invoice_url)
+          throw new BillingUnavailable("The payment for the seats has no page");
+        return invoice.hosted_invoice_url;
       }),
     /** Customers of this service with a subscription that has not ended. */
     customers: () =>

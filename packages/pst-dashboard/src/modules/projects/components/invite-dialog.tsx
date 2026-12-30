@@ -1,4 +1,4 @@
-import { Button, CloseButton, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, CloseButton, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { DeviceLogin } from "@pstdio/sdk/client";
 import { AlertMessage, ScopedDialog as Dialog, Portal } from "@pstdio/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,7 +7,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
-import { useBilling, useBillingFormat } from "@/shared/cloud/use-billing";
+import { SeatsDialog } from "@/shared/cloud/seats-dialog";
+import { boughtSeats, useBilling } from "@/shared/cloud/use-billing";
 
 interface InviteDialogProps {
   login: DeviceLogin;
@@ -26,9 +27,10 @@ export const InviteDialog = ({ login, team, projectId, moving, onClose }: Invite
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState<string>();
   const { data: plan } = useBilling(login);
-  const { price } = useBillingFormat();
+  const [addingSeats, setAddingSeats] = useState(false);
   const pays = plan?.state === "active" || plan?.state === "late";
-  const seat = pays && plan.lines.find(({ kind }) => kind === "seat");
+  const seats = pays ? boughtSeats(plan) : 0;
+  const freeSeats = pays ? Math.max(seats - plan.usedSeats, 0) : 0;
   const { accountId, managerOrigin } = login;
   const createLink = (reset?: true) =>
     getRuntimeApiClient(runtime).account.writeTeamMembership(
@@ -58,6 +60,17 @@ export const InviteDialog = ({ login, team, projectId, moving, onClose }: Invite
   const url = link.data?.url;
   const isCopied = Boolean(url && copied === url);
   const error = reset.error ?? link.error;
+  if (plan && addingSeats)
+    return (
+      <SeatsDialog
+        login={login}
+        plan={plan}
+        initial={seats + 1}
+        // A new link has a place for each free seat.
+        onChanged={() => void link.refetch()}
+        onClose={() => setAddingSeats(false)}
+      />
+    );
   return (
     <Dialog.Root open size="sm" placement="center" onOpenChange={({ open }) => !open && onClose()}>
       <Portal>
@@ -98,18 +111,21 @@ export const InviteDialog = ({ login, team, projectId, moving, onClose }: Invite
                     })}
                   </Text>
                 )}
-                {seat && (
-                  <Text textStyle="paragraph/S/regular" color="fg.muted">
-                    {plan.interval === "year"
-                      ? t("invite.costYear", {
-                          defaultValue: "Each person who joins adds {{price}} a year.",
-                          price: price(plan, seat.amount),
-                        })
-                      : t("invite.costMonth", {
-                          defaultValue: "Each person who joins adds {{price}} a month.",
-                          price: price(plan, seat.amount),
-                        })}
-                  </Text>
+                {pays && (
+                  <HStack justify="space-between">
+                    <Text textStyle="paragraph/S/regular" color="fg.muted">
+                      {t("invite.freeSeats", {
+                        defaultValue: "{{free}} of {{seats}} seats are free.",
+                        free: freeSeats,
+                        seats,
+                      })}
+                    </Text>
+                    {plan.state === "active" && (
+                      <Button size="xs" variant="outline" onClick={() => setAddingSeats(true)}>
+                        {t("invite.addSeats", { defaultValue: "Add seats" })}
+                      </Button>
+                    )}
+                  </HStack>
                 )}
                 {error && <AlertMessage compact status="error" title={error.message} />}
                 {copy.error && (

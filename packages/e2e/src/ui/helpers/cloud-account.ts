@@ -15,13 +15,14 @@ export interface PretendTeam {
 }
 
 /** The amounts are invented. Prices only ever come from the payment provider. */
-export const pretendPlan = (change: Partial<BillingStatus> = {}, people = 1): BillingStatus => ({
+export const pretendPlan = (change: Partial<BillingStatus> = {}, seats = 1, usedSeats = seats): BillingStatus => ({
   state: "none",
   currency: "eur",
   interval: "month",
   taxIncluded: true,
-  lines: [{ kind: "seat", count: people, amount: 725, total: people * 725 }],
-  total: people * 725,
+  lines: [{ kind: "seat", count: seats, amount: 725, total: seats * 725 }],
+  total: seats * 725,
+  usedSeats,
   ...change,
 });
 
@@ -48,6 +49,8 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     /** Null for a Cloud service without payments. */
     billing: null as BillingStatus | null,
     refuseBilling: undefined as string | undefined,
+    /** The bank asks the person to confirm the payment for more seats in the browser. */
+    confirmSeats: false,
     invites: 0,
     /** Runs when the app asks for the newest projects of the teams. */
     refreshed: () => {},
@@ -126,6 +129,18 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
         ? Response.json({ error: state.refuseBilling }, { status: 400 })
         : Response.json(state.billing),
     "POST /billing/checkout": () => ({ url: `${managerOrigin}/pay` }),
+    // Half of the month is left.
+    "GET /billing/seats": (_body, url) => {
+      const seats = Number(url.searchParams.get("seats"));
+      const more = Math.max(seats - (state.billing?.lines[0]?.count ?? 0), 0);
+      return { seats, dueNow: (more * 725) / 2, total: seats * 725 };
+    },
+    "POST /billing/seats": ({ seats }) => {
+      if (state.confirmSeats) return { status: state.billing, url: `${managerOrigin}/confirm` };
+      const { nextPayment, usedSeats } = state.billing!;
+      state.billing = pretendPlan({ state: "active", nextPayment }, seats, usedSeats);
+      return { status: state.billing };
+    },
     "POST /billing/portal": () => ({ url: `${managerOrigin}/invoices` }),
     "POST /billing/cancellation": ({ cancel }) => {
       const date = "2030-05-17T12:00:00.000Z";
@@ -138,13 +153,16 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       return state.teams.map(teamAccount);
     },
     "POST /team-membership/write": () => {
-      if (state.refuseInvites) return Response.json({ error: state.refuseInvites }, { status: 400 });
+      const seats = state.billing?.lines[0]?.count;
+      const free = state.billing && seats ? seats - state.billing.usedSeats : 10;
+      const refused = free > 0 ? state.refuseInvites : "Every seat is used. Add a seat to invite more people.";
+      if (refused) return Response.json({ error: refused }, { status: 400 });
       state.invites += 1;
       return {
         id: `invite-${state.invites}`,
         url: `${managerOrigin}/team-invitation#link-${state.invites}`,
         expiresAt: "2030-05-17T12:00:00.000Z",
-        usesLeft: 10,
+        usesLeft: Math.min(free, 10),
       };
     },
     "POST /teams": ({ name }) => {

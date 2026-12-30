@@ -5,6 +5,8 @@ import {
   type AccountLoginStatus,
   type AccountSignInProvider,
   type AccountStatus,
+  type BillingSeatsQuote,
+  type BillingSeatsResult,
   type BillingStatus,
   type CloudDeploymentSelection,
   type CloudDeploymentStatus,
@@ -37,6 +39,8 @@ export type {
   AccountDevice,
   AccountSignInProvider,
   AccountStatus,
+  BillingSeatsQuote,
+  BillingSeatsResult,
   BillingStatus,
   CloudDeploymentSelection,
   CloudDeploymentStatus,
@@ -142,9 +146,20 @@ export const createAccountClient = (request: RequestFn) => {
         request<BillingStatus | null>(`/v1/account/billing${expectedIdentityQuery(options?.expected)}`, {
           signal: options?.signal,
         }),
-      /** Creates a payment page for a new subscription, or for a payment that failed. */
-      checkout: (expected?: AccountReadIdentity) =>
-        request<{ url: string }>("/v1/account/billing/checkout", { method: "POST", body: { expected } }),
+      /** Creates a payment page for a new subscription with this many seats, or for a payment that failed. */
+      checkout: (seats: number, expected?: AccountReadIdentity) =>
+        request<{ url: string }>("/v1/account/billing/checkout", { method: "POST", body: { seats, expected } }),
+      /** What this many seats cost now, for the rest of the paid time, and with each next payment. */
+      quoteSeats: (seats: number, options?: AccountReadOptions & { expected?: AccountReadIdentity }) => {
+        const query = new URLSearchParams({ seats: String(seats), ...options?.expected });
+        return request<BillingSeatsQuote>(`/v1/account/billing/seats?${query}`, { signal: options?.signal });
+      },
+      /**
+       * Changes the number of seats. More seats are charged to the saved payment method at once. If the result has a
+       * `url`, the new seats start after the person paid on that page.
+       */
+      setSeats: (seats: number, expected?: AccountReadIdentity) =>
+        request<BillingSeatsResult>("/v1/account/billing/seats", { method: "POST", body: { seats, expected } }),
       /** Creates a page for the payment method and the invoices. */
       portal: (expected?: AccountReadIdentity) =>
         request<{ url: string }>("/v1/account/billing/portal", { method: "POST", body: { expected } }),

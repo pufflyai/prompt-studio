@@ -29,23 +29,34 @@ test("sharing with a team starts the subscription and finishes after the payment
   await widget.getByRole("button", { name: "Share with a team", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Share with a team", exact: true });
   await expect(dialog).toContainText("€7.25");
-  await expect(dialog).toContainText("per person / month");
+  await expect(dialog).toContainText("per seat / month");
   await expect(dialog).toContainText("VAT included");
   const pay = dialog.getByRole("button", { name: "Continue to payment", exact: true });
   await expect(pay).toBeDisabled();
+  const seats = dialog.getByRole("spinbutton", { name: "Seats", exact: true });
+  await expect(seats).toHaveValue("2");
   await expect(dialog.getByRole("textbox", { name: "Team name" })).toBeFocused();
   await page.keyboard.type("Studio");
+  await seats.fill("");
+  await expect(pay).toBeDisabled();
+  await seats.fill("3");
+  await expect(dialog).toContainText("€21.75");
   expect(await opensPage(page, pay)).toBe(`${cloud.managerOrigin}/pay`);
   await expect(dialog.getByRole("status")).toHaveText("Finish paying in your browser");
   await opensPage(page, dialog.getByRole("button", { name: "Open the payment page again", exact: true }));
   await expect(dialog.getByRole("status")).toHaveText("Finish paying in your browser");
   expect(cloud.state.teams).toEqual([]);
+  expect(cloud.state.calls.filter(({ path }) => path === "/billing/checkout").map(({ body }) => body)).toMatchObject([
+    { seats: 3 },
+    { seats: 3 },
+  ]);
 
   cloud.state.access = true;
-  cloud.state.billing = pretendPlan({ state: "active", nextPayment: date });
+  cloud.state.billing = pretendPlan({ state: "active", nextPayment: date }, 3, 1);
   const invite = page.getByRole("dialog", { name: "Invite people to Studio", exact: true });
   await expect(invite.getByRole("textbox", { name: "Invite link" })).toHaveValue(/#link-1$/);
-  await expect(invite).toContainText("Each person who joins adds €7.25 a month.");
+  await expect(invite).toContainText("Up to 2 people can join");
+  await expect(invite).toContainText("2 of 3 seats are free.");
   await expect(dialog).toHaveCount(0);
   expect(cloud.state.places[id]).toBe("new-team");
   await invite.getByRole("button", { name: "Close", exact: true }).click();
@@ -113,13 +124,14 @@ test("a failed payment and an ended subscription each offer the way back", async
 
 test("the Cloud settings show what the person pays and let them cancel", async ({ page, request }) => {
   const cloud = await pretendCloud(page, request, { signedIn: true });
-  cloud.state.billing = pretendPlan({ state: "active", nextPayment: date }, 3);
+  cloud.state.billing = pretendPlan({ state: "active", nextPayment: date }, 3, 2);
   await cloud.openProject("Launch plan");
   await showPaymentPages(page, cloud.managerOrigin);
   const widget = await openCloudWidget(page);
   await widget.getByRole("button", { name: "Cloud settings", exact: true }).click();
   const settings = page.getByRole("dialog").filter({ hasText: "Next payment on" });
   await expect(settings).toContainText("3 × €7.25");
+  await expect(settings).toContainText("2 of 3 used.");
   await expect(settings.getByText("€21.75", { exact: true })).toHaveCount(2);
   const invoices = settings.getByRole("group", { name: "Payment method and invoices" });
   expect(await opensPage(page, invoices.getByRole("button", { name: "Open" }))).toBe(`${cloud.managerOrigin}/invoices`);
@@ -223,4 +235,70 @@ test("the Cloud settings say when the payment service cannot be reached", async 
   cloud.state.billing = pretendPlan({ state: "active", nextPayment: date });
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByText(/^Next payment on .*17/)).toBeVisible();
+});
+
+test("an owner without a free seat buys one and then invites", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.billing = pretendPlan({ state: "active", nextPayment: date }, 2);
+  cloud.state.teams = [{ accountId: "studio", name: "Studio", role: "owner" }];
+  const id = await cloud.openProject("Launch plan");
+  await showPaymentPages(page, cloud.managerOrigin);
+  cloud.state.places[id] = "studio";
+  await cloud.changed(id);
+  const widget = await openCloudWidget(page);
+  await widget.getByRole("button", { name: "Invite", exact: true }).click();
+  const invite = page.getByRole("dialog", { name: "Invite people to Studio", exact: true });
+  await expect(invite.getByRole("alert")).toContainText("Every seat is used. Add a seat to invite more people.");
+  await expect(invite).toContainText("0 of 2 seats are free.");
+
+  await invite.getByRole("button", { name: "Add seats", exact: true }).click();
+  const change = page.getByRole("dialog", { name: "Change seats", exact: true });
+  const seats = change.getByRole("spinbutton", { name: "Seats", exact: true });
+  await expect(seats).toHaveValue("3");
+  await expect(change).toContainText("€21.75");
+  await seats.fill("4");
+  await expect(change).toContainText("€29");
+  // The app never charges more than it showed.
+  expect(cloud.state.calls.filter(({ path }) => path === "/billing/seats")).toEqual([]);
+  await change.getByRole("button", { name: "Pay €7.25", exact: true }).click();
+  await expect(change).toHaveCount(0);
+  await expect(invite.getByRole("textbox", { name: "Invite link" })).toHaveValue(/#link-1$/);
+  await expect(invite).toContainText("2 of 4 seats are free.");
+  await expect(invite).toContainText("Up to 2 people can join");
+});
+
+test("the Cloud settings change the seats, never below the people who use one", async ({ page, request }) => {
+  const cloud = await pretendCloud(page, request, { signedIn: true });
+  cloud.state.billing = pretendPlan({ state: "active", nextPayment: date }, 5, 3);
+  await cloud.openProject("Launch plan");
+  await showPaymentPages(page, cloud.managerOrigin);
+  const widget = await openCloudWidget(page);
+  await widget.getByRole("button", { name: "Cloud settings", exact: true }).click();
+  const row = page.getByRole("group", { name: "Seats", exact: true });
+  await row.getByRole("button", { name: "Change", exact: true }).click();
+  const change = page.getByRole("dialog", { name: "Change seats", exact: true });
+  const seats = change.getByRole("spinbutton", { name: "Seats", exact: true });
+  const save = change.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeDisabled();
+  await seats.fill("2");
+  await expect(save).toBeDisabled();
+  await seats.fill("3");
+  await expect(change).toContainText("The time that you paid for already is not refunded.");
+  await expect(change.getByText("Today", { exact: true })).toHaveCount(0);
+  await save.click();
+  await expect(change).toHaveCount(0);
+  await expect(row).toContainText("3 of 3 used.");
+
+  // The bank wants the person to confirm. The seats start after that.
+  cloud.state.confirmSeats = true;
+  await row.getByRole("button", { name: "Change", exact: true }).click();
+  await seats.fill("5");
+  expect(await opensPage(page, change.getByRole("button", { name: "Pay €7.25", exact: true }))).toBe(
+    `${cloud.managerOrigin}/confirm`,
+  );
+  await expect(change.getByRole("status")).toHaveText("Confirm the payment in your browser");
+  await expect(row).toContainText("3 of 3 used.");
+  cloud.state.billing = pretendPlan({ state: "active", nextPayment: date }, 5, 3);
+  await expect(change).toHaveCount(0);
+  await expect(row).toContainText("3 of 5 used.");
 });

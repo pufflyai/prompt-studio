@@ -4,6 +4,8 @@ export {
   type AccountSignInError,
   type AccountSignInProvider,
   accountSignInProviderSchema,
+  type BillingSeatsQuote,
+  type BillingSeatsResult,
   type BillingStatus,
   type CreatedTeamInvitation,
   type CreatedTeamInviteCode,

@@ -1,5 +1,12 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
-import { billingCancellationSchema, billingLinkSchema, billingStatusSchema } from "pst-sync-contracts";
+import {
+  billingCancellationSchema,
+  billingLinkSchema,
+  billingSeatsQuoteSchema,
+  billingSeatsResultSchema,
+  billingSeatsSchema,
+  billingStatusSchema,
+} from "pst-sync-contracts";
 import type { createNativeBilling } from "../../services/account/native-billing";
 import type { AppBindings } from "../../types";
 import { expectedAccountIdentity, expectedAccountQuery, readExpectedAccount } from "./read-identity";
@@ -11,6 +18,9 @@ const responses = <T extends z.ZodType>(description: string, schema: T) => ({
   400: { description: "The payment request was refused.", ...json(z.object({ error: z.string() })) },
 });
 const request = { body: { required: true, ...json(z.strictObject({ expected: expectedAccountIdentity.optional() })) } };
+const seatsRequest = {
+  body: { required: true, ...json(billingSeatsSchema.extend({ expected: expectedAccountIdentity.optional() })) },
+};
 const page = responses("A payment page to open in the browser.", billingLinkSchema);
 
 export function registerBillingRoutes(
@@ -32,8 +42,51 @@ export function registerBillingRoutes(
     },
   );
   routes.openapi(
-    createRoute({ method: "post", path: "/account/billing/checkout", tags, request, responses: page }),
-    async (c) => c.json(await service.checkout(c.req.valid("json").expected), 200),
+    createRoute({
+      method: "post",
+      path: "/account/billing/checkout",
+      tags,
+      request: seatsRequest,
+      responses: page,
+    }),
+    async (c) => {
+      const { seats, expected } = c.req.valid("json");
+      return c.json(await service.checkout(seats, expected), 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: "get",
+      path: "/account/billing/seats",
+      description: "Read what a number of seats costs now, and with each next payment.",
+      tags,
+      request: {
+        query: expectedAccountQuery.safeExtend({ seats: z.coerce.number().pipe(billingSeatsSchema.shape.seats) }),
+      },
+      responses: responses("The costs.", billingSeatsQuoteSchema),
+    }),
+    async (c) => {
+      c.header("cache-control", "no-store");
+      const query = c.req.valid("query");
+      return c.json(await service.quoteSeats(query.seats, readExpectedAccount(query), c.req.raw.signal), 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: "post",
+      path: "/account/billing/seats",
+      description: "Change the number of seats. More seats are paid at once.",
+      tags,
+      request: seatsRequest,
+      responses: responses(
+        "The subscription, and a payment page if the payment needs the person.",
+        billingSeatsResultSchema,
+      ),
+    }),
+    async (c) => {
+      const { seats, expected } = c.req.valid("json");
+      return c.json(await service.setSeats(seats, expected), 200);
+    },
   );
   routes.openapi(
     createRoute({ method: "post", path: "/account/billing/portal", tags, request, responses: page }),

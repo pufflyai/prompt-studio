@@ -1,82 +1,15 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import { billingStatusSchema } from "pst-sync-contracts";
-import { createAuthorityFixture, deviceProfile } from "./authority.fixture";
+import { createAuthorityFixture } from "./authority.fixture";
+import { createBillingFixture } from "./billing.fixture";
 import * as implementation from "./index";
-import { createAuthenticationFixture } from "./manager-authentication.fixture";
 import { subscriptions } from "./schema";
-import { pretendStripe } from "./stripe.fixture";
 
 const fixture = createAuthorityFixture(implementation);
 beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 
-const open = (withBilling = true) => {
-  const stripe = pretendStripe();
-  // Each test is its own service, because the tests share one database.
-  const origin = `https://${crypto.randomUUID()}.fixture.test`;
-  const authentication = createAuthenticationFixture(fixture.databaseUrl, {
-    origin,
-    ...(withBilling && { billing: stripe.config }),
-  });
-  const { auth, connection } = authentication;
-  const handle = implementation.createManagerHandler(auth, origin);
-  const send = async (method: string, path: string, headers: Record<string, string>, body?: string) => {
-    const response = await handle(new Request(origin + path, { method, headers, body }));
-    return { status: response.status, body: await response.json() };
-  };
-  const person = async () => {
-    const login = await authentication.login(crypto.randomUUID());
-    const { accountId, token } = await auth.loginDevice(login.headers, deviceProfile());
-    const app = (method: string, path: string, body?: unknown) =>
-      send(method, path, { authorization: `Bearer ${token}` }, body === undefined ? undefined : JSON.stringify(body));
-    return {
-      accountId,
-      app,
-      hasCloud: async (account = accountId) =>
-        (await app("GET", `/v1/account?accountId=${account}`)).body.features.relay as boolean,
-      paused: async (account = accountId) =>
-        (await app("GET", `/v1/account?accountId=${account}`)).body.pausedProjects as string[] | undefined,
-      status: async () => {
-        const { status, body } = await app("GET", "/v1/billing");
-        expect(status).toBe(200);
-        return billingStatusSchema.parse(body);
-      },
-      createTeam: async () =>
-        (await app("POST", "/v1/teams", { name: "Studio", membersOpenAllProjects: true })).body.accountId as string,
-    };
-  };
-  type Person = Awaited<ReturnType<typeof person>>;
-  const notify = async (type: string, customer: string, secret?: string) => {
-    const { body, signature } = await stripe.event(type, customer, secret);
-    return (await send("POST", "/v1/billing/events", { "stripe-signature": signature }, body)).status;
-  };
-  return {
-    stripe,
-    auth,
-    person,
-    notify,
-    connection,
-    /** Subscribes like a person in the browser, then the provider tells the service. */
-    subscribe: async ({ app }: Person) => {
-      const { status, body } = await app("POST", "/v1/billing/checkout");
-      expect(status).toBe(201);
-      expect(body.url).toStartWith("https://pay.example.test/session");
-      const row = stripe.pay();
-      expect(await notify("checkout.session.completed", row.customer)).toBe(200);
-      return row;
-    },
-    join: async (owner: Person, team: string, member: Person) => {
-      const { url } = (await owner.app("POST", `/v1/teams/${team}/invite-links`, {})).body;
-      const joined = await member.app("POST", "/v1/team-invitations/accept", { secret: new URL(url).hash.slice(1) });
-      expect(joined.status).toBe(200);
-    },
-    close: async () => {
-      stripe.close();
-      await Promise.all([auth.close(), connection.close()]);
-    },
-  };
-};
+const open = createBillingFixture(fixture);
 
 test("paying turns Cloud on for the owner, their teams and everyone in them, and ending it turns it off", async () => {
   const { stripe, person, subscribe, join, notify, close } = open();
@@ -87,9 +20,12 @@ test("paying turns Cloud on for the owner, their teams and everyone in them, and
     const team = await alex.createTeam();
     await join(alex, team, morgan);
     expect(await Promise.all([alex.hasCloud(), alex.hasCloud(team), morgan.hasCloud()])).toEqual([false, false, false]);
-    expect(await alex.status()).toMatchObject({ state: "none", total: 1400 });
+    expect(await alex.status()).toMatchObject({ state: "none", total: 1400, usedSeats: 2 });
 
-    const row = await subscribe(alex);
+    expect((await alex.app("POST", "/v1/billing/checkout", { seats: 1 })).body.error).toBe(
+      "Everyone in your teams needs a seat",
+    );
+    const row = await subscribe(alex, 2);
     expect(stripe.state.customers.get(row.customer)?.metadata.accountId).toBe(alex.accountId);
     expect(row.quantity).toBe(2);
     expect(await Promise.all([alex.hasCloud(), alex.hasCloud(team), morgan.hasCloud(team), morgan.hasCloud()])).toEqual(
@@ -115,65 +51,13 @@ test("paying turns Cloud on for the owner, their teams and everyone in them, and
       undefined,
     ]);
 
-    const again = await subscribe(alex);
+    const again = await subscribe(alex, 2);
     expect(again.customer).toBe(row.customer);
     expect(await alex.hasCloud(team)).toBe(true);
     expect(await alex.paused(team)).toBeUndefined();
     // The end of the first subscription is delivered again.
     expect(await notify("customer.subscription.deleted", row.customer)).toBe(200);
     expect(await alex.hasCloud(team)).toBe(true);
-  } finally {
-    await close();
-  }
-});
-
-test("someone in two teams is counted once, and a member can join while the provider is down", async () => {
-  const { stripe, auth, person, subscribe, join, connection, close } = open();
-  try {
-    const alex = await person();
-    const morgan = await person();
-    const teams = [await alex.createTeam(), await alex.createTeam()];
-    const row = await subscribe(alex);
-    expect(row.quantity).toBe(1);
-
-    stripe.state.down = true;
-    for (const team of teams) await join(alex, team, morgan);
-    expect(await morgan.hasCloud()).toBe(true);
-    await expect(auth.billing!.sendSeats()).rejects.toThrow();
-    expect(row.quantity).toBe(1);
-
-    stripe.state.down = false;
-    await auth.billing!.sendSeats();
-    expect(row.quantity).toBe(2);
-    await auth.billing!.sendSeats();
-    expect((await alex.app("POST", `/v1/teams/${teams[0]}/members/${morgan.accountId}/remove`, {})).status).toBe(200);
-    await auth.billing!.sendSeats();
-    expect(row.quantity).toBe(2);
-    expect((await morgan.app("POST", `/v1/teams/${teams[1]}/leave`, {})).status).toBe(200);
-    await auth.billing!.sendSeats();
-    expect(row.quantity).toBe(1);
-    // Leaving is not refunded, so the place can be used again until the next payment.
-    await join(alex, teams[0], morgan);
-    await auth.billing!.sendSeats();
-    const casey = await person();
-    await join(alex, teams[0], casey);
-    await auth.billing!.sendSeats();
-    await alex.app("POST", `/v1/teams/${teams[0]}/members/${casey.accountId}/remove`, {});
-    await alex.app("POST", `/v1/teams/${teams[0]}/members/${morgan.accountId}/remove`, {});
-    await auth.billing!.sendSeats();
-    stripe.state.periodEnd += 30 * 86_400;
-    await join(alex, teams[0], morgan);
-    await auth.billing!.sendSeats();
-    expect(stripe.state.seatChanges).toEqual([
-      { quantity: 2, proration: "create_prorations" },
-      { quantity: 1, proration: "none" },
-      { quantity: 2, proration: "none" },
-      { quantity: 3, proration: "create_prorations" },
-      { quantity: 1, proration: "none" },
-      { quantity: 2, proration: "create_prorations" },
-    ]);
-    const [saved] = await connection.db.select().from(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
-    expect(saved.seats).toBe(2);
   } finally {
     await close();
   }
@@ -200,7 +84,7 @@ test("after a failed payment Cloud stays on for 14 days, and paying again resume
       .where(eq(subscriptions.accountId, alex.accountId));
     expect(await alex.hasCloud()).toBe(false);
     // Subscribing again opens the page that repairs the payment, not a second subscription.
-    const { body } = await alex.app("POST", "/v1/billing/checkout");
+    const { body } = await alex.app("POST", "/v1/billing/checkout", { seats: 1 });
     expect(body.url).toBe(`https://pay.example.test/portal/${row.customer}`);
     expect(stripe.state.sessions).toHaveLength(1);
 
@@ -219,13 +103,14 @@ test("amounts come from the provider, and a new price does not change what a sub
     const alex = await person();
     const terms = { currency: "eur", interval: "month", taxIncluded: true } as const;
     const lines = [{ kind: "seat" as const, count: 1, amount: 700, total: 700 }];
-    expect(await alex.status()).toEqual({ ...terms, state: "none", lines, total: 700 });
+    expect(await alex.status()).toEqual({ ...terms, state: "none", lines, total: 700, usedSeats: 1 });
     await subscribe(alex);
     expect(await alex.status()).toEqual({
       ...terms,
       state: "active",
       lines,
       total: 700,
+      usedSeats: 1,
       nextPayment: "2030-05-17T00:00:00.000Z",
     });
     stripe.state.amount = 900;
@@ -242,7 +127,7 @@ test("amounts come from the provider, and a new price does not change what a sub
 });
 
 test("a person cannot start two subscriptions, or manage one that does not exist", async () => {
-  const { stripe, person, join, close } = open();
+  const { stripe, person, close } = open();
   try {
     const alex = await person();
     for (const [method, path, body] of [
@@ -253,27 +138,25 @@ test("a person cannot start two subscriptions, or manage one that does not exist
         status: 409,
         body: { error: "This account has no subscription" },
       });
-    const page = async () => (await alex.app("POST", "/v1/billing/checkout")).body.url as string;
+    const page = async (seats = 1) => (await alex.app("POST", "/v1/billing/checkout", { seats })).body.url as string;
     const first = await page();
     // Asking again must not close the page on which someone is paying already.
     expect(await page()).toBe(first);
     expect(stripe.state.customers.size).toBe(1);
-    // Another person makes the amount on that page wrong.
-    await join(alex, await alex.createTeam(), await person());
-    expect(await page()).not.toBe(first);
+    expect(await page(2)).not.toBe(first);
     expect(stripe.state.sessions.map(({ status, quantity }) => [status, quantity])).toEqual([
       ["expired", 1],
       ["open", 2],
     ]);
     stripe.state.sessions[1]!.status = "expired";
     // Two devices at once end up on the same page.
-    const pages = await Promise.all([1, 2, 3].map(() => alex.app("POST", "/v1/billing/checkout")));
+    const pages = await Promise.all([1, 2, 3].map(() => alex.app("POST", "/v1/billing/checkout", { seats: 2 })));
     const open = stripe.state.sessions.filter(({ status }) => status === "open");
     expect(open).toHaveLength(1);
     expect(pages.map(({ body }) => body.url)).toContain(open[0]!.url);
     stripe.pay(open[0]);
     // The event has not arrived yet.
-    expect((await alex.app("POST", "/v1/billing/checkout")).body).toEqual({
+    expect((await alex.app("POST", "/v1/billing/checkout", { seats: 1 })).body).toEqual({
       error: "This account already has a subscription",
     });
     expect(await alex.hasCloud()).toBe(true);
@@ -297,7 +180,7 @@ test("only signed events count, and missed ones are repaired, also after a resto
     row.status = "active";
     await connection.db.delete(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
     // Before the next full read, a person who pays already cannot buy a second subscription.
-    expect((await alex.app("POST", "/v1/billing/checkout")).status).toBe(409);
+    expect((await alex.app("POST", "/v1/billing/checkout", { seats: 1 })).status).toBe(409);
     expect(stripe.state.customers.size).toBe(1);
     expect(await alex.hasCloud()).toBe(true);
     await connection.db.delete(subscriptions).where(eq(subscriptions.accountId, alex.accountId));
@@ -329,17 +212,15 @@ test("a restored database does not give an unpaid subscription more time", async
   }
 });
 
-test("one customer that cannot be read does not hold up the seats of the others", async () => {
-  const { stripe, auth, person, subscribe, join, close } = open();
+test("one customer that cannot be read does not hold up the others", async () => {
+  const { stripe, auth, person, subscribe, close } = open();
   try {
-    const [broken, alex, morgan] = [await person(), await person(), await person()];
+    const [broken, alex] = [await person(), await person()];
     stripe.state.unreadable.add((await subscribe(broken)).customer);
-    const team = await alex.createTeam();
     const row = await subscribe(alex);
-    await join(alex, team, morgan);
+    row.status = "canceled";
     expect(await auth.billing!.readAll()).toBe(1);
-    await auth.billing!.sendSeats();
-    expect(row.quantity).toBe(2);
+    expect(await alex.hasCloud()).toBe(false);
   } finally {
     await close();
   }

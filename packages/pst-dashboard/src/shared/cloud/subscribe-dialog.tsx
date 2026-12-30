@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { createTeam } from "./create-team";
 import { PlanOffer } from "./plan-offer";
+import { SeatField, useNewSeats } from "./seat-field";
 import { useBilling, useBillingFormat, usePaymentPages } from "./use-billing";
 
 /** What the person wanted to do. It happens after the payment. A team without an ID is created first. */
@@ -40,7 +41,10 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
   const nameInput = useRef<HTMLInputElement>(null);
   const [paying, setPaying] = useState(false);
   const { data: plan, error, refetch } = useBilling(login, { waiting: paying });
+  // Sharing needs a seat for at least one more person.
+  const newSeats = useNewSeats(plan, goal.kind === "team" ? 2 : 1);
   const namesTeam = goal.kind === "team" && !goal.teamId;
+  const ready = !paying && Boolean(plan) && newSeats.valid && (!namesTeam || Boolean(name.trim()));
   const finish = useMutation({
     networkMode: "always",
     async mutationFn() {
@@ -57,7 +61,7 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
   const paid = paying && plan?.state === "active";
   const pay = () => {
     if (plan?.state === "active") return setPaying(true);
-    checkout.mutate(undefined, { onSuccess: () => setPaying(true) });
+    checkout.mutate(newSeats.seats, { onSuccess: () => setPaying(true) });
   };
   const { mutate: finishGoal, isIdle } = finish;
   useEffect(() => {
@@ -82,7 +86,7 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!paying && plan && (!namesTeam || name.trim())) pay();
+                if (ready) pay();
               }}
             >
               <Dialog.Header>
@@ -120,9 +124,10 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
                   {!paying && plan && (
                     <>
                       <PlanOffer plan={plan} />
+                      <SeatField {...newSeats.field} />
                       <HStack justify="space-between">
                         <Text textStyle="label/M/medium">{t("plan.today", { defaultValue: "Today" })}</Text>
-                        <Text textStyle="label/M/medium">{price(plan, plan.total)}</Text>
+                        <Text textStyle="label/M/medium">{newSeats.valid && price(plan, newSeats.total)}</Text>
                       </HStack>
                     </>
                   )}
@@ -150,13 +155,7 @@ export const SubscribeDialog = ({ login, goal, onSubscribed, onClose }: Subscrib
                   </Button>
                 )}
                 {!paying && plan && (
-                  <Button
-                    type="submit"
-                    size="sm"
-                    variant="primary"
-                    loading={checkout.isPending}
-                    disabled={namesTeam && !name.trim()}
-                  >
+                  <Button type="submit" size="sm" variant="primary" loading={checkout.isPending} disabled={!ready}>
                     {t("plan.continue", { defaultValue: "Continue to payment" })}
                   </Button>
                 )}
