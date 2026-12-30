@@ -4,6 +4,8 @@ CREATE TABLE "manager_subscriptions" (
 	"subscriptionId" text,
 	"state" text DEFAULT 'none' NOT NULL,
 	"seats" integer DEFAULT 0 NOT NULL,
+	"pageEndsAt" timestamp with time zone,
+	"changingUntil" timestamp with time zone,
 	"pausesOn" timestamp with time zone,
 	"readAt" timestamp with time zone,
 	CONSTRAINT "manager_subscriptions_customerId_unique" UNIQUE("customerId")

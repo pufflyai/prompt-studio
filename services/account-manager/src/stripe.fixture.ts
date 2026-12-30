@@ -17,11 +17,19 @@ interface PretendSession {
   quantity: number;
   status: string;
   created: number;
+  expires_at: number;
   url: string;
   metadata: Record<string, string>;
 }
 
-class Refused extends Error {}
+class Refused extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
+  }
+}
 
 const eventSecret = "whsec_fixture_only";
 const product = "product-seat";
@@ -41,6 +49,12 @@ export const pretendStripe = () => {
     seatChanges: [] as { quantity: number; proration: string }[],
     /** The bank asks the person to confirm the next payment for more seats. */
     asksToConfirm: false,
+    /** The next change of seats is made, but its answer gets lost. */
+    losesAnswer: false,
+    /** Tax on top of the price, in the preview of a payment. */
+    taxOnTop: 0,
+    /** Runs before a change of seats is made. */
+    beforeChange: undefined as (() => Promise<unknown>) | undefined,
   };
   let next = 1;
   const run = crypto.randomUUID();
@@ -100,15 +114,18 @@ export const pretendStripe = () => {
       );
       return list(rows.map((row) => subscription(row, !customer)));
     },
-    "POST subscriptions": (form, target) => {
+    "POST subscriptions": async (form, target) => {
       const row = find(target);
       if (form.has("cancel_at_period_end")) row.cancelAtPeriodEnd = form.get("cancel_at_period_end") === "true";
       if (!form.has("items[0][quantity]")) return subscription(row);
       const latest = { id: id("invoice"), hosted_invoice_url: "https://pay.example.test/confirm" };
+      if (state.asksToConfirm && form.get("payment_behavior") === "error_if_incomplete")
+        throw new Refused("The payment needs the person", 402);
       if (state.asksToConfirm) return { ...subscription(row), pending_update: {}, latest_invoice: latest };
       const quantity = Number(form.get("items[0][quantity]"));
       row.quantity = quantity;
       state.seatChanges.push({ quantity, proration: form.get("proration_behavior")! });
+      if (state.losesAnswer) throw new Refused("The answer got lost");
       return { ...subscription(row), pending_update: null, latest_invoice: latest };
     },
     // Half of the month is left. The next period is in the preview too.
@@ -117,7 +134,10 @@ export const pretendStripe = () => {
       const quantity = Number(form.get("subscription_details[items][0][quantity]"));
       const line = (amount: number, proration: boolean) => ({
         amount,
-        taxes: [{ amount: 1, tax_behavior: "inclusive" }],
+        taxes: [
+          { amount: 1, tax_behavior: "inclusive" },
+          ...(state.taxOnTop ? [{ amount: amount * state.taxOnTop, tax_behavior: "exclusive" }] : []),
+        ],
         parent: { subscription_item_details: { proration } },
       });
       return {
@@ -128,7 +148,12 @@ export const pretendStripe = () => {
         ]),
       };
     },
-    "POST subscription_items": (form, target) => {
+    "GET subscription_items": (_query, target) => ({
+      id: target,
+      quantity: find(target.replace("item-", "")).quantity,
+    }),
+    "POST subscription_items": async (form, target) => {
+      await state.beforeChange?.();
       const quantity = Number(form.get("quantity"));
       const row = find(target.replace("item-", ""));
       row.quantity = quantity;
@@ -151,7 +176,8 @@ export const pretendStripe = () => {
       const url = `https://pay.example.test/${sessionId}`;
       const metadata = { price: form.get("metadata[price]")!, seats: form.get("metadata[seats]")! };
       const customer = form.get("customer")!;
-      const session = { id: sessionId, customer, quantity, status: "open", created: next, url, metadata };
+      const expires_at = Math.floor(Date.now() / 1000) + 86_400;
+      const session = { id: sessionId, customer, quantity, status: "open", created: next, expires_at, url, metadata };
       state.sessions.push(session);
       return session;
     },
@@ -176,7 +202,8 @@ export const pretendStripe = () => {
         ? Response.json({ error: { type: "api_error", message: "Down" } }, { status: 400 })
         : answer(request).then(Response.json, (error: unknown) => {
             if (!(error instanceof Refused)) throw error;
-            return Response.json({ error: { type: "invalid_request_error", message: error.message } }, { status: 400 });
+            const type = error.status === 402 ? "card_error" : "invalid_request_error";
+            return Response.json({ error: { type, message: error.message } }, { status: error.status });
           }),
   });
 

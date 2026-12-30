@@ -1,6 +1,7 @@
 import { type BillingStatus, billingStatusSchema } from "pst-sync-contracts";
 import Stripe from "stripe";
 import { z } from "zod";
+import { BillingUnavailable, InvalidBillingEvent, PaymentNotCompleted } from "./billing-errors";
 
 export const billingConfigSchema = z.strictObject({
   secret: z.string().min(1),
@@ -10,10 +11,6 @@ export const billingConfigSchema = z.strictObject({
   address: z.url().optional(),
 });
 export type BillingConfig = z.infer<typeof billingConfigSchema>;
-
-/** The provider did not answer, or answered with an error that the person cannot fix. */
-export class BillingUnavailable extends Error {}
-export class InvalidBillingEvent extends Error {}
 
 export const billingConfigFromEnvironment = (env: Record<string, string | undefined>): BillingConfig | undefined => {
   if (!env.BILLING_PROVIDER) return undefined;
@@ -163,7 +160,7 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
         const metadata = { price: config.seatPriceId, seats: String(seats) };
         const [current] = await openPages();
         if (current?.url && current.metadata?.price === metadata.price && current.metadata.seats === metadata.seats)
-          return current.url;
+          return { url: current.url, endsAt: date(current.expires_at) };
         await stripe.checkout.sessions.create({
           mode: "subscription",
           metadata,
@@ -183,7 +180,7 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
             if (!(error instanceof Stripe.errors.StripeInvalidRequestError)) throw error;
           });
         if (!newest?.url) throw new BillingUnavailable("The payment page has no address");
-        return newest.url;
+        return { url: newest.url, endsAt: date(newest.expires_at) };
       }),
     portal: (customerId: string, returnUrl: string) =>
       providerErrors(
@@ -213,16 +210,30 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
     setSeats: ({ subscriptionId, seatItemId, seats, paidSeats, paidUntil }: ProviderSubscription, count: number) =>
       providerErrors(async () => {
         const metadata = { paidSeats: String(paidSeats), paidUntil: String(paidUntil.getTime() / 1000) };
+        const changeForFree = (quantity: number) =>
+          stripe.subscriptionItems.update(seatItemId, { quantity, proration_behavior: "none", metadata });
+        const buy = (behavior: "pending_if_incomplete" | "error_if_incomplete") =>
+          stripe.subscriptions.update(subscriptionId, {
+            items: [{ id: seatItemId, quantity: count }],
+            proration_behavior: "always_invoice",
+            payment_behavior: behavior,
+            expand: ["latest_invoice"],
+          });
         const free = Math.min(count, paidSeats);
-        if (free !== seats)
-          await stripe.subscriptionItems.update(seatItemId, { quantity: free, proration_behavior: "none", metadata });
+        if (free !== seats) await changeForFree(free);
         if (count === free) return undefined;
-        const { pending_update: pending, latest_invoice: invoice } = await stripe.subscriptions.update(subscriptionId, {
-          items: [{ id: seatItemId, quantity: count }],
-          proration_behavior: "always_invoice",
-          payment_behavior: "pending_if_incomplete",
-          expand: ["latest_invoice"],
-        });
+        if (free !== seats) {
+          // A payment that waits for the person would leave the free seats in the next bill, also if they never pay.
+          await buy("error_if_incomplete").catch(async (error) => {
+            // The answer can get lost after the payment.
+            if ((await stripe.subscriptionItems.retrieve(seatItemId)).quantity === count) return;
+            await changeForFree(seats);
+            if (!(error instanceof Stripe.errors.StripeError) || error.statusCode !== 402) throw error;
+            throw new PaymentNotCompleted();
+          });
+          return undefined;
+        }
+        const { pending_update: pending, latest_invoice: invoice } = await buy("pending_if_incomplete");
         if (!pending) return undefined;
         if (!invoice || typeof invoice === "string" || !invoice.hosted_invoice_url)
           throw new BillingUnavailable("The payment for the seats has no page");

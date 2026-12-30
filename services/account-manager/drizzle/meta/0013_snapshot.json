@@ -1,5 +1,5 @@
 {
-  "id": "62c9a4fa-bba4-440e-835e-3e35cefc6c6f",
+  "id": "f746613d-721b-4ad9-8c7b-a3108a5209a4",
   "prevId": "059f390f-97df-4cd8-8f88-68b896b8fcd8",
   "version": "7",
   "dialect": "postgresql",
@@ -1025,6 +1025,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "pageEndsAt": {
+          "name": "pageEndsAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "changingUntil": {
+          "name": "changingUntil",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "pausesOn": {
           "name": "pausesOn",

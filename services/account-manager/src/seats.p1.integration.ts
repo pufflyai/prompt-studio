@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { createAuthorityFixture } from "./authority.fixture";
 import { createBillingFixture } from "./billing.fixture";
 import * as implementation from "./index";
@@ -154,6 +154,131 @@ test("a new owner needs a seat for everyone in the team", async () => {
     stripe.state.subscriptions[1]!.quantity = 4;
     await notify("customer.subscription.updated", stripe.state.subscriptions[1]!.customer);
     expect((await inviteLink(morgan)(team)).body.usesLeft).toBe(1);
+  } finally {
+    await close();
+  }
+});
+
+test("a payment that is not completed does not raise the next payment", async () => {
+  const { stripe, person, subscribe, close } = open();
+  try {
+    const alex = await person();
+    const row = await subscribe(alex, 5);
+    const buy = (seats: number) => alex.app("POST", "/v1/billing/seats", { seats });
+    await buy(3);
+    stripe.state.asksToConfirm = true;
+    expect(await buy(7)).toEqual({
+      status: 402,
+      body: { error: "The payment was not completed. Go back to the seats you already paid for first, then add more." },
+    });
+    expect(row.quantity).toBe(3);
+    // The paid seats still cost nothing, and from there the person can pay on a page.
+    expect((await buy(5)).body).toMatchObject({ status: { total: 3500 } });
+    expect((await buy(7)).body).toMatchObject({ url: "https://pay.example.test/confirm", status: { total: 3500 } });
+
+    await buy(3);
+    stripe.state.asksToConfirm = false;
+    stripe.state.losesAnswer = true;
+    expect((await buy(7)).body).toMatchObject({ status: { total: 4900 } });
+  } finally {
+    await close();
+  }
+});
+
+test("the seats of an ended subscription or a closed payment page limit nobody", async () => {
+  const { person, subscribe, join, notify, connection, close } = open();
+  try {
+    const [alex, casey] = [await person(), await person()];
+    const [team, other] = [await alex.createTeam(), await casey.createTeam()];
+    const row = await subscribe(alex, 1);
+    expect((await inviteLink(alex)(team)).status).toBe(402);
+    row.status = "canceled";
+    await notify("customer.subscription.deleted", row.customer);
+    await join(alex, team, await person());
+
+    expect((await casey.app("POST", "/v1/billing/checkout", { seats: 1 })).status).toBe(201);
+    expect((await inviteLink(casey)(other)).status).toBe(402);
+    await connection.db
+      .update(subscriptions)
+      .set({ pageEndsAt: sql`now() - interval '1 second'` })
+      .where(eq(subscriptions.accountId, casey.accountId));
+    await join(casey, other, await person());
+  } finally {
+    await close();
+  }
+});
+
+test("while seats go away, nobody takes one and no other device changes them", async () => {
+  const { stripe, person, subscribe, notify, close } = open();
+  try {
+    const [alex, morgan] = [await person(), await person()];
+    const team = await alex.createTeam();
+    const row = await subscribe(alex, 3);
+    const secret = new URL((await inviteLink(alex)(team)).body.url).hash.slice(1);
+    const buy = (seats: number) => alex.app("POST", "/v1/billing/seats", { seats });
+    const during: number[] = [];
+    stripe.state.beforeChange = async () => {
+      stripe.state.beforeChange = undefined;
+      // The provider still has the old number when this event arrives.
+      await notify("customer.subscription.updated", row.customer);
+      during.push((await morgan.app("POST", "/v1/team-invitations/accept", { secret })).status);
+      during.push((await buy(5)).status);
+    };
+    expect((await buy(1)).body).toMatchObject({ status: { total: 700, usedSeats: 1 } });
+    expect(during).toEqual([402, 423]);
+    expect(row.quantity).toBe(1);
+    // The next change is not refused.
+    expect((await buy(2)).status).toBe(200);
+    expect((await morgan.app("POST", "/v1/team-invitations/accept", { secret })).status).toBe(200);
+  } finally {
+    await close();
+  }
+});
+
+test("someone who joins while the first payment page opens has a seat on it", async () => {
+  const { person, connection, close } = open();
+  try {
+    const [alex, morgan] = [await person(), await person()];
+    const team = await alex.createTeam();
+    const secret = new URL((await inviteLink(alex)(team)).body.url).hash.slice(1);
+    // The payer's lock is taken, so both wait for it at the same time.
+    const both = await connection.db.transaction(async (transaction) => {
+      await transaction.execute(sql`SELECT pg_advisory_xact_lock(2, hashtext(${alex.accountId}))`);
+      const started = [
+        morgan.app("POST", "/v1/team-invitations/accept", { secret }),
+        alex.app("POST", "/v1/billing/checkout", { seats: 1 }),
+      ];
+      for (let waiting = 0; waiting < 2; await Bun.sleep(20)) {
+        const { rows } = await transaction.execute<{ count: number }>(
+          sql`SELECT count(*)::int AS count FROM pg_locks WHERE locktype = 'advisory' AND classid = 2 AND NOT granted
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+        );
+        waiting = rows[0]!.count;
+      }
+      return started;
+    });
+    const statuses = (await Promise.all(both)).map(({ status }) => status);
+    // Whoever comes second is refused: Morgan without a seat, or a page with too few of them.
+    expect([
+      [200, 422],
+      [402, 201],
+    ]).toContainEqual(statuses);
+  } finally {
+    await close();
+  }
+});
+
+test("seats can change while the subscription is going to end, and tax on top is part of the price", async () => {
+  const { stripe, person, subscribe, close } = open();
+  try {
+    const alex = await person();
+    await subscribe(alex, 2);
+    await alex.app("POST", "/v1/billing/cancellation", { cancel: true });
+    stripe.state.taxOnTop = 0.2;
+    expect((await alex.app("GET", "/v1/billing/seats?seats=4")).body).toMatchObject({ dueNow: 840 });
+    const { status } = (await alex.app("POST", "/v1/billing/seats", { seats: 4 })).body;
+    expect(status).toMatchObject({ total: 2800, endsOn: "2030-05-17T00:00:00.000Z" });
+    expect(status.nextPayment).toBeUndefined();
   } finally {
     await close();
   }
