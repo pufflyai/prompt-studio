@@ -225,11 +225,12 @@ export const createStripeBilling = (config: BillingConfig, service: string) => {
         if (free !== seats) {
           // A payment that waits for the person would leave the free seats in the next bill, also if they never pay.
           await buy("error_if_incomplete").catch(async (error) => {
-            // The answer can get lost after the payment.
-            if ((await stripe.subscriptionItems.retrieve(seatItemId)).quantity === count) return;
-            await changeForFree(seats);
-            if (!(error instanceof Stripe.errors.StripeError) || error.statusCode !== 402) throw error;
-            throw new PaymentNotCompleted();
+            if (error instanceof Stripe.errors.StripeError && error.statusCode === 402) {
+              await changeForFree(seats);
+              throw new PaymentNotCompleted();
+            }
+            // Without a clear answer, the payment can still go through. Going back could take away seats that are paid.
+            if ((await stripe.subscriptionItems.retrieve(seatItemId)).quantity !== count) throw error;
           });
           return undefined;
         }

@@ -74,7 +74,7 @@ test("more seats are paid now, and fewer lower the next payment", async () => {
     const buy = (seats: number) => alex.app("POST", "/v1/billing/seats", { seats });
     const quote = async (seats: number) => (await alex.app("GET", `/v1/billing/seats?seats=${seats}`)).body;
     // Half of the month is left.
-    expect(await quote(5)).toEqual({ seats: 5, dueNow: 1050, total: 3500 });
+    expect(await quote(5)).toEqual({ seats: 5, dueNow: 1050, total: 3500, paidSeats: 2 });
     expect((await buy(5)).body).toMatchObject({ status: { total: 3500, usedSeats: 1 } });
     await join(alex, team, await person());
     await join(alex, team, await person());
@@ -178,7 +178,12 @@ test("a payment that is not completed does not raise the next payment", async ()
 
     await buy(3);
     stripe.state.asksToConfirm = false;
-    stripe.state.losesAnswer = true;
+    // The payment can still go through, so nothing is taken back.
+    stripe.state.losesAnswer = "before";
+    expect((await buy(7)).status).toBe(503);
+    expect(row.quantity).toBe(5);
+    await buy(3);
+    stripe.state.losesAnswer = "after";
     expect((await buy(7)).body).toMatchObject({ status: { total: 4900 } });
   } finally {
     await close();
