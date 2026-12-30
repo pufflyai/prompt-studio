@@ -425,16 +425,22 @@ test("changing a memory category preserves its text and source", async () => {
       provenance,
     },
   ]);
-  const categorized = await applyMemory(ctx.storage, agent.id, first.revision, [
+  const general = await applyMemory(ctx.storage, agent.id, first.revision, [
+    { kind: "categorize", entryId: "fact", category: "general" },
+  ]);
+  expect(general.entries).toEqual([{ ...first.entries[0], category: "general" }]);
+  const categorized = await applyMemory(ctx.storage, agent.id, general.revision, [
     {
       kind: "categorize",
       entryId: "fact",
       category: "project",
     },
   ]);
-  expect(categorized.entries).toEqual([
-    { entryId: "fact", category: "project", content: "Use Riverstone", provenance },
+  expect(categorized.entries).toEqual([{ ...first.entries[0], category: "project", editedAt: categorized.createdAt }]);
+  const unchanged = await applyMemory(ctx.storage, agent.id, categorized.revision, [
+    { kind: "categorize", entryId: "fact", category: "project" },
   ]);
+  expect(unchanged.entries).toEqual(categorized.entries);
 });
 
 test("Activity consults saved history when the conversation snapshot predates the final message", async () => {

@@ -107,6 +107,8 @@
   "agents.remove": "Supprimer",
   "agents.confirmRemoveMemory": "Supprimer ce souvenir ?",
   "agents.memoryEntry": "Souvenir",
+  "agents.memoryAdded": "Ajouté le",
+  "agents.memoryEdited": "Modifié le",
   "agents.memoryChanged": "La mémoire a changé. Votre brouillon est conservé. Vérifiez le dernier souvenir enregistré avant de l’appliquer.",
   "agents.memoryDeleted": "Ce souvenir a été supprimé. Ce brouillon ne peut pas le remplacer.",
   "agents.reviewLatest": "Vérifier la dernière version",

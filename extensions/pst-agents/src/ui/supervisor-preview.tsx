@@ -11,13 +11,27 @@ import type { Translate } from "./shared";
 
 interface PreviewEntry {
   id: string;
+  createdAt?: string;
+  editedAt?: string;
   category: MemoryCategory;
   content: string;
 }
 export function PreviewMemories({ t }: { t: Translate }) {
+  const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
   const [entries, setEntries] = useState<PreviewEntry[]>([
-    { id: "project", category: "project", content: "**Project codename:** Riverstone" },
-    { id: "workflow", category: "workflow", content: "Run focused checks before proposing a change." },
+    {
+      id: "project",
+      category: "project",
+      content: "**Project codename:** Riverstone",
+      createdAt: "2026-04-03T08:30:00Z",
+    },
+    {
+      id: "workflow",
+      category: "workflow",
+      content: "Run focused checks before proposing a change.",
+      createdAt: "2026-04-04T10:00:00Z",
+      editedAt: "2026-04-06T14:15:00Z",
+    },
   ]);
   const [edit, setEdit] = useState<PreviewEntry>();
   const [deleting, setDeleting] = useState(false);
@@ -46,8 +60,17 @@ export function PreviewMemories({ t }: { t: Translate }) {
             disabled={!deleting && !edit.content.trim()}
             onClick={() => {
               if (deleting) setEntries(entries.filter((entry) => entry.id !== edit.id));
-              else if (edit.id) setEntries(entries.map((entry) => (entry.id === edit.id ? edit : entry)));
-              else setEntries([...entries, { ...edit, id: crypto.randomUUID() }]);
+              else if (edit.id) {
+                setEntries(
+                  entries.map((entry) =>
+                    entry.id === edit.id && entry.content !== edit.content
+                      ? { ...edit, editedAt: new Date().toISOString() }
+                      : entry,
+                  ),
+                );
+              } else {
+                setEntries([...entries, { ...edit, id: crypto.randomUUID(), createdAt: new Date().toISOString() }]);
+              }
               close();
             }}
           >
@@ -76,6 +99,9 @@ export function PreviewMemories({ t }: { t: Translate }) {
                 key={entry.id}
                 content={entry.content}
                 category={entry.category}
+                createdAt={entry.createdAt}
+                editedAt={entry.editedAt}
+                dateTime={dateTime}
                 t={t}
                 disabled={!!edit}
                 onEdit={() => setEdit(entry)}

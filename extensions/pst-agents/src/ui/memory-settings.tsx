@@ -13,7 +13,8 @@ interface MemorySettingsProps extends ScreenProps {
   data: Settings;
   refresh(): Promise<void>;
 }
-export function MemorySettings({ client, agentId, t, data, refresh }: MemorySettingsProps) {
+export function MemorySettings({ client, agentId, t, locale, data, refresh }: MemorySettingsProps) {
+  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const [edit, setEdit] = useState<{
     entryId: string;
     isNew: boolean;
@@ -227,6 +228,9 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
                 key={entry.entryId}
                 content={entry.content}
                 category={entry.category}
+                createdAt={entry.createdAt}
+                editedAt={entry.editedAt}
+                dateTime={dateTime}
                 t={t}
                 disabled={!!edit}
                 onEdit={() => begin(entry)}

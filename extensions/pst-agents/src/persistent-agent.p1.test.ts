@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import type { ExtensionSession, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
@@ -9,6 +9,7 @@ import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import { agentRef, configureAgent, createAgent } from "./profiles";
 import { readRun, wakeAgent } from "./runs";
+import { memoryKey, saveRecords, stageMarkdown } from "./storage";
 import { planOpening } from "./supervisor-defaults";
 import { views } from "./views";
 
@@ -127,6 +128,48 @@ describe("approved project knowledge", () => {
     expect(revisions.records).toHaveLength(1);
   });
 
+  test("each memory keeps its own creation and last edit times across saves and rollback", async () => {
+    const { ctx, agent } = await fixture();
+    const first = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
+      { kind: "add", entryId: "fact", content: "Original", provenance },
+      { kind: "add", entryId: "other", content: "Unchanged", provenance },
+    ]);
+    expect(first.entries[0]).toMatchObject({ createdAt: first.createdAt });
+    expect(first.entries[0]).not.toHaveProperty("editedAt");
+
+    setSystemTime(Date.now() + 60_000);
+    try {
+      const edited = await applyMemory(ctx.storage, agent.id, first.revision, [
+        { kind: "replace", entryId: "fact", content: "Revised", provenance },
+      ]);
+      const saved = await readMemory(ctx.storage, agent.id);
+      expect(saved.entries[0]).toMatchObject({ createdAt: first.createdAt, editedAt: edited.createdAt });
+      expect(saved.entries[1]).toEqual(first.entries[1]);
+      expect(saved.markdown).toBe("Revised\n\nUnchanged");
+
+      const restored = await rollbackMemory(ctx.storage, agent.id, edited.revision, first.revision);
+      expect(restored.entries).toEqual(first.entries);
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  test("editing an older memory records only its known edit time", async () => {
+    const { ctx, agent } = await fixture();
+    const { storage } = ctx;
+    await saveRecords(storage, [
+      {
+        recordId: storage.records.id(memoryKey(agent.memoryRevision)),
+        set: { "/entries": [{ entryId: "fact", length: 3, provenance }], "/used": 3 },
+        asset: await stageMarkdown(storage, "Old"),
+      },
+    ]);
+    const edited = await applyMemory(storage, agent.id, agent.memoryRevision, [
+      { kind: "replace", entryId: "fact", content: "Updated", provenance },
+    ]);
+    expect(edited.entries[0]).toEqual({ entryId: "fact", content: "Updated", provenance, editedAt: edited.createdAt });
+  });
+
   test("saves long memory without a document character cap", async () => {
     const { ctx, agent } = await fixture();
     const saved = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
@@ -191,7 +234,7 @@ describe("approved project knowledge", () => {
     });
     await editor.onApply(ctx, { renderer, values: { ...values, "deleted:edited": "restore" } });
 
-    expect((await readMemory(ctx.storage, agent.id)).entries).toEqual([
+    expect((await readMemory(ctx.storage, agent.id)).entries).toMatchObject([
       { entryId: "retained", content: "Current retained entry", provenance },
       { entryId: "edited", content: "Restored draft content", provenance },
     ]);

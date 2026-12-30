@@ -41,6 +41,8 @@ Supervisor uses the default project folder. Saving Supervisor configuration move
 
 ## Project memory
 
+Each card shows when the memory was added and when its text or category was last edited, in your local time. Older entries show only the times recorded since this feature was introduced. Restoring a revision restores its saved timestamps. These dates stay out of MEMORY.md.
+
 Keep project facts in MEMORY.md and manage its individual entry cards in **Supervisor → Memories**. It holds up to 128 entries of NFC-normalized Markdown, with no limit on the total length. A stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
 
 ```sh

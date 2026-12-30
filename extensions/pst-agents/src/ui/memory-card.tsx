@@ -49,21 +49,20 @@ export function MemoryList({ children }: { children: ReactNode }) {
   );
 }
 
-export function MemoryCard({
-  content,
-  category = "general",
-  disabled,
-  onEdit,
-  onDelete,
-  t,
-}: {
+interface MemoryCardProps {
   content: string;
   category?: MemoryCategory;
+  createdAt?: string;
+  editedAt?: string;
+  dateTime: Intl.DateTimeFormat;
   disabled?: boolean;
   onEdit(): void;
   onDelete(): void;
   t: Translate;
-}) {
+}
+
+export function MemoryCard(props: MemoryCardProps) {
+  const { content, category = "general", createdAt, editedAt, dateTime, disabled, onEdit, onDelete, t } = props;
   const CategoryIcon = categoryIcons[category];
   const edit = t("agents.edit", "Edit");
   const remove = t("agents.deleteMemory", "Delete memory");
@@ -77,6 +76,20 @@ export function MemoryCard({
       </Tooltip>
       <Box minW="0" flex="1" overflowWrap="anywhere">
         <LazyRichMessage key={content} defaultState={content} fullWidth />
+        {(createdAt || editedAt) && (
+          <HStack gap="xs" flexWrap="wrap" color="fg.muted" textStyle="label/S/regular" mt="2xs">
+            {createdAt && (
+              <time dateTime={createdAt}>
+                {t("agents.memoryAdded", "Added")} {dateTime.format(new Date(createdAt))}
+              </time>
+            )}
+            {editedAt && (
+              <time dateTime={editedAt}>
+                {t("agents.memoryEdited", "Edited")} {dateTime.format(new Date(editedAt))}
+              </time>
+            )}
+          </HStack>
+        )}
       </Box>
       <HStack gap="2xs" flexShrink="0" color="fg.muted">
         <Tooltip content={edit}>

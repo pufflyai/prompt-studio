@@ -27,13 +27,17 @@ const source = z
     "A request needs a session and a message needs a request.",
   );
 
-const entryInfo = z.strictObject({
+const entryFields = z.strictObject({
   entryId,
   category: z.enum(memoryCategories).optional(),
   provenance: z.array(source).min(1).max(4),
+});
+const entryInfo = entryFields.extend({
+  createdAt: z.iso.datetime().optional(),
+  editedAt: z.iso.datetime().optional(),
   length: z.number().int().positive(),
 });
-const entryInput = entryInfo.omit({ length: true }).extend({ content: z.string().min(1).max(20_000) });
+const entryInput = entryFields.extend({ content: z.string().min(1).max(20_000) });
 const operationsSchema = z
   .array(
     z.discriminatedUnion("kind", [
@@ -57,7 +61,7 @@ const revisionSchema = z.strictObject({
   previousRevision: z.string().optional(),
   restoredFrom: z.string().optional(),
 });
-type Entry = z.infer<typeof entryInput>;
+type Entry = Omit<z.infer<typeof entryInfo>, "length"> & { content: string };
 
 export async function readMemory(storage: ExtensionStorageApi, agentId: string, revision?: string) {
   const selected = revision ?? (await loadAgent(storage, agentId)).agent.memoryRevision;
@@ -81,6 +85,7 @@ export async function stageMemory(
   storage: ExtensionStorageApi,
   observed: Awaited<ReturnType<typeof loadAgent>>,
   entries: Entry[],
+  createdAt: string,
   restoredFrom?: string,
 ) {
   if (entries.length > maxEntries) throw new Error(`Keep at most ${maxEntries} memory entries.`);
@@ -96,7 +101,7 @@ export async function stageMemory(
   const metadata = {
     agentId: agent.id,
     revision,
-    createdAt: new Date().toISOString(),
+    createdAt,
     used,
     entries: entries.map(({ content, ...entry }) => ({ ...entry, length: content.length })),
     previousRevision: agent.memoryRevision,
@@ -105,7 +110,7 @@ export async function stageMemory(
   return { observed, asset, metadata, result: { ...metadata, entries, markdown } };
 }
 
-function editEntry(entries: Map<string, Entry>, operation: MemoryOperation) {
+function editEntry(entries: Map<string, Entry>, operation: MemoryOperation, now: string) {
   const { entryId, kind } = operation;
   const previous = entries.get(entryId);
   if (kind === "add" ? !!previous : !previous) {
@@ -115,14 +120,22 @@ function editEntry(entries: Map<string, Entry>, operation: MemoryOperation) {
     entries.delete(entryId);
     return;
   }
+  const category = operation.category ?? previous?.category;
+  const categoryChanged = (category ?? "general") !== (previous?.category ?? "general");
   if (kind === "categorize") {
-    entries.set(entryId, { ...previous!, category: operation.category });
+    entries.set(entryId, { ...previous!, category, ...(categoryChanged ? { editedAt: now } : {}) });
     return;
   }
   const content = normalizeMarkdown(operation.content);
   if (!content.trim()) throw new Error("Memory entries need text.");
-  const category = operation.category ?? previous?.category;
-  entries.set(entryId, { entryId, content, provenance: operation.provenance, ...(category ? { category } : {}) });
+  entries.set(entryId, {
+    ...(previous ?? { createdAt: now }),
+    entryId,
+    content,
+    provenance: operation.provenance,
+    ...(category ? { category } : {}),
+    ...(previous && (categoryChanged || content !== previous.content) ? { editedAt: now } : {}),
+  });
 }
 
 export async function planMemory(
@@ -147,8 +160,9 @@ export async function planMemory(
   if (new Set(operations.map((operation) => operation.entryId)).size !== operations.length) {
     throw new Error("A memory batch can change each entry only once.");
   }
-  for (const operation of operations) editEntry(entries, operation);
-  return stageMemory(storage, observed, [...entries.values()]);
+  const now = new Date().toISOString();
+  for (const operation of operations) editEntry(entries, operation, now);
+  return stageMemory(storage, observed, [...entries.values()], now);
 }
 
 async function publishMemory(
@@ -189,5 +203,6 @@ export async function rollbackMemory(
   const observed = await loadAgent(storage, agentId);
   if (observed.agent.memoryRevision !== expectedRevision) throw new StaleRevision();
   const prior = await readMemory(storage, agentId, fromRevision);
-  return publishMemory(storage, await stageMemory(storage, observed, prior.entries, fromRevision), verifyAdmission);
+  const restored = await stageMemory(storage, observed, prior.entries, new Date().toISOString(), fromRevision);
+  return publishMemory(storage, restored, verifyAdmission);
 }
