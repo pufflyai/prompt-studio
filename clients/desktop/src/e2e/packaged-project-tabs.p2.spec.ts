@@ -9,15 +9,15 @@ import {
   type PackagedApp,
   removePackagedHome,
 } from "./packaged-app-helpers";
-import { createPackagedProject, openPackagedProject } from "./packaged-project-helpers";
+import { createPackagedProject, openPackagedProject, projectButton } from "./packaged-project-helpers";
 
-test("reports a failed tab write and recovers when the next tab change can be saved", async ({
+test("reports a failed project write and recovers when the next change can be saved", async ({
   browserName: _browserName,
 }, testInfo) => {
   const home = createPackagedHome();
   let app: PackagedApp | null = null;
   try {
-    // Tab persistence uses no agent harness; default extension installs would only delay project creation.
+    // Project persistence uses no agent harness; default extension installs would only delay project creation.
     app = await launchPackagedApp(home, { PSTDIO_DEFAULT_EXTENSIONS: "[]" });
     const first = await createPackagedProject(app, "First project");
     const second = await createPackagedProject(app, "Second project");
@@ -30,12 +30,12 @@ test("reports a failed tab write and recovers when the next tab change can be sa
       exact: true,
     });
     await expect(systemErrors).toBeVisible();
-    await expect(systemErrors).toContainText("Could not save project tabs");
+    await expect(systemErrors).toContainText("Could not save open projects");
     await expect(
-      app.page.getByRole("status").filter({ hasText: "System errors: Could not save project tabs" }),
-    ).toHaveText("System errors: Could not save project tabs");
+      app.page.getByRole("status").filter({ hasText: "System errors: Could not save open projects" }),
+    ).toHaveText("System errors: Could not save open projects");
     await systemErrors.click();
-    const error = app.page.getByLabel("System error list").getByText("Could not save project tabs", { exact: true });
+    const error = app.page.getByLabel("System error list").getByText("Could not save open projects", { exact: true });
     await expect(error).toBeVisible();
     const screenshot = testInfo.outputPath("desktop-project-tabs-save-error.png");
     await app.page.screenshot({ path: screenshot, animations: "disabled" });
@@ -45,10 +45,7 @@ test("reports a failed tab write and recovers when the next tab change can be sa
     await openPackagedProject(app.page, second);
     await expect(error).not.toBeVisible();
     await expect(systemErrors).not.toBeVisible();
-    await expect(app.page.getByRole("tablist", { name: "Project tabs" }).getByRole("tab")).toHaveText([
-      first.name,
-      second.name,
-    ]);
+    await expect(projectButton(app.page, second.name)).toBeVisible();
     const saved = JSON.parse(readFileSync(join(home, "electron-user-data", "project-tabs.json"), "utf8"));
     expect(saved).toEqual({ projectIds: [first.id, second.id] });
   } finally {
@@ -57,7 +54,7 @@ test("reports a failed tab write and recovers when the next tab change can be sa
   }
 });
 
-test("opens a project created through the folder picker in its own tab", async ({ browserName: _browserName }) => {
+test("opens a project created through the folder picker in the header", async ({ browserName: _browserName }) => {
   const home = createPackagedHome();
   let app: PackagedApp | null = null;
   try {
@@ -68,7 +65,7 @@ test("opens a project created through the folder picker in its own tab", async (
     const folder = join(home, "created-folders", "Created project");
     mkdirSync(folder, { recursive: true });
 
-    await app.page.getByRole("button", { name: "Open / create project", exact: true }).click();
+    await app.page.getByRole("button", { name: "Switch project", exact: true }).click();
     await app.page.getByRole("dialog").getByRole("button", { name: "Create project", exact: true }).click();
     const picker = app.page.getByRole("dialog").filter({ hasText: "Open project folder" });
     const folderPath = picker.getByRole("textbox", { name: "Folder path", exact: true });
@@ -76,14 +73,7 @@ test("opens a project created through the folder picker in its own tab", async (
     await folderPath.press("Enter");
     await picker.getByRole("button", { name: "Open folder", exact: true }).click();
 
-    await expect(app.page.getByRole("tab", { name: "Created project", exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(app.page.getByRole("tablist", { name: "Project tabs" }).getByRole("tab")).toHaveText([
-      existing.name,
-      "Created project",
-    ]);
+    await expect(projectButton(app.page, "Created project")).toBeVisible();
   } finally {
     await disposePackagedApp(app);
     await removePackagedHome(home);

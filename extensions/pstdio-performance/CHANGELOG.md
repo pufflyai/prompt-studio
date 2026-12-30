@@ -1,5 +1,13 @@
 # pstdio-performance
 
+## 0.2.7
+
+_2026-12-30_
+
+### Patch Changes
+
+- 008183c: Use the same version of the shared UI components as the other extensions.
+
 ## 0.2.6
 
 _2026-12-19_

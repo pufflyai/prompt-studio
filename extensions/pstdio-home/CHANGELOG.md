@@ -1,5 +1,14 @@
 # pstdio-home
 
+## 0.4.5
+
+_2026-12-30_
+
+### Patch Changes
+
+- 8841156: Build views from Prompt Studio's components.
+- 008183c: Use the same version of the shared UI components as the other extensions.
+
 ## 0.4.4
 
 _2026-12-23_

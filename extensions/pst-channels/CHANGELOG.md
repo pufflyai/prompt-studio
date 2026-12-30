@@ -1,5 +1,15 @@
 # channels
 
+## 0.7.3
+
+_2026-12-30_
+
+### Patch Changes
+
+- 8841156: Build views from Prompt Studio's components.
+- 487095f: Compose native view layouts in each extension and use the shared React entry lifecycle for Planner settings, milestones and Needs attention. Existing commands, routes and saved views keep their identities.
+- 155080b: Show the sender’s Slack display name on messages and replies in Supervisor Activity when available.
+
 ## 0.7.2
 
 _2026-12-26_
