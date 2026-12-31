@@ -35,7 +35,31 @@ for await (const line of createInterface({ input: process.stdin })) {
       });
       break;
     case "session/new":
-      send({ id, result: { sessionId } });
+      send({
+        id,
+        result: {
+          sessionId,
+          configOptions: [
+            {
+              id: "engine",
+              name: "Model",
+              category: "model",
+              type: "select",
+              currentValue: "one",
+              options: [
+                { value: "one", name: "One" },
+                { value: "two", name: "Two" },
+              ],
+            },
+          ],
+        },
+      });
+      break;
+    case "session/set_config_option":
+      if (params.configId !== "engine" || params.value !== "two")
+        send({ id, error: { code: -32602, message: "Invalid model selector" } });
+      else send({ id, result: { configOptions: [] } });
+
       break;
     case "session/load":
       update("user_message_chunk", "Past");

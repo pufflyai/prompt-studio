@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import type {
   HarnessContext,
   HarnessStartInput,
@@ -7,7 +8,7 @@ import type {
 } from "pst-api-contracts/extension-kernel";
 import { createAcpHarness } from "./client";
 
-const command = [process.execPath, `${import.meta.dir}/agent.fixture.ts`];
+const command = [process.execPath, fileURLToPath(new URL("./agent.fixture.ts", import.meta.url))];
 const cwd = process.cwd();
 const processes = new Set<ProcessHandle>();
 const spawn: HarnessContext["process"]["spawn"] = (input) => {
@@ -62,6 +63,7 @@ test("ACP one-time approvals, replay suppression, cancellation and cleanup", asy
     },
   };
   const first = await harness.start(ctx, {
+    model: "two",
     ...input,
     approvals: { requestApproval: async (req) => ({ id: req.id, decision: "approve" }) },
   });

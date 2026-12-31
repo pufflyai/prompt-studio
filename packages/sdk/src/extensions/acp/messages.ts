@@ -12,6 +12,7 @@ const toolPart = (update: ToolCallUpdate, previous?: ToolPart): ToolPart => {
       status,
       input: update.rawInput ?? previous?.state?.input,
       output: update.rawOutput ?? update.content ?? previous?.state?.output,
+      resultSummary: update.rawOutput == null && update.content == null ? previous?.state?.resultSummary : undefined,
     },
   };
 };
@@ -37,11 +38,12 @@ export const createAcpMessages = (sink?: HarnessEventSink, offset = sink?.getMes
   let title: string | undefined;
   const write = (index: number, message: SessionMessage) => {
     const op = messages[index] ? "replace" : "add";
-    messages[index] = message;
-    sink?.push({ op, path: `/messages/${index + offset}`, value: normalizeMessageResults(message) });
+    const bounded = normalizeMessageResults(message);
+    messages[index] = bounded;
+    sink?.push({ op, path: `/messages/${index + offset}`, value: bounded });
   };
-  const next = (role: SessionMessage["role"]): SessionMessage => ({
-    id: crypto.randomUUID(),
+  const next = (role: SessionMessage["role"], id?: string | null): SessionMessage => ({
+    id: id ?? `acp-${role}-${offset + messages.length}`,
     role,
     parts: [],
     index: offset + messages.length,
@@ -73,7 +75,8 @@ export const createAcpMessages = (sink?: HarnessEventSink, offset = sink?.getMes
         const role = update.sessionUpdate === "user_message_chunk" ? "user" : "assistant";
         const type = update.sessionUpdate === "agent_thought_chunk" ? "reasoning" : "text";
         const last = messages.at(-1);
-        const current = last?.role === role ? last : next(role);
+        const messageId = update.messageId;
+        const current = last?.role === role && (!messageId || last.id === messageId) ? last : next(role, messageId);
         const parts = appendContent(current, update.content, type);
         write(current === last ? messages.length - 1 : messages.length, { ...current, parts });
         break;

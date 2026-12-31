@@ -12,6 +12,8 @@ export interface HistoryRecoveryInput {
 }
 
 export interface HistoryProjection {
+  /** Native protocols that emit complete message identities can preserve adjacent same-role messages. */
+  preserveMessageBoundaries?: boolean;
   key?: (message: SessionMessage) => string;
   merge?: (known: SessionMessage, native: SessionMessage) => SessionMessage;
   isGenerated?: (message: SessionMessage) => boolean;
@@ -81,13 +83,14 @@ const combineTextRuns = (messages: SessionMessage[]) => {
 };
 
 export const reconcileMessageHistory = (input: HistoryRecoveryInput, projection: HistoryProjection = {}) => {
+  const group = projection.preserveMessageBoundaries ? (messages: SessionMessage[]) => messages : combineTextRuns;
   const key = projection.key ?? historyMessageKey;
   const merge = projection.merge ?? mergeHistoryMetadata;
   const generated = projection.isGenerated ?? isUsage;
   const mergeTurn = (known: SessionMessage[], native: SessionMessage[]) => {
     const startsWithUser = known[0]?.role === "user" && native[0]?.role === "user";
     const body = (turn: SessionMessage[]) =>
-      combineTextRuns(turn.slice(startsWithUser ? 1 : 0).filter((message) => !generated(message)));
+      group(turn.slice(startsWithUser ? 1 : 0).filter((message) => !generated(message)));
     const shown = known.flatMap((message) =>
       message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])),
     );
@@ -98,7 +101,9 @@ export const reconcileMessageHistory = (input: HistoryRecoveryInput, projection:
       time: (message) => message.createdAt,
       // Sources can split one reply into different chunks; text the user already saw is not missing.
       covered: (message) =>
-        message.parts.length > 0 && message.parts.every((part) => part.type === "text" && saved.includes(part.text)),
+        !projection.preserveMessageBoundaries &&
+        message.parts.length > 0 &&
+        message.parts.every((part) => part.type === "text" && saved.includes(part.text)),
     });
     const metadata = [...native.filter(generated)];
     const counts = new Map<string, number>();
@@ -121,7 +126,7 @@ export const reconcileMessageHistory = (input: HistoryRecoveryInput, projection:
       merge: mergeTurn,
       refineKey: (known, native) =>
         historyTurnEvidence(known, native, prompt, (turn) =>
-          combineTextRuns(turn.slice(1).filter((message) => !generated(message))).map(key),
+          group(turn.slice(1).filter((message) => !generated(message))).map(key),
         ),
       time: (turn) => turn[0]?.createdAt,
     });

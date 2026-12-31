@@ -15,6 +15,7 @@ const fixtureAgents = [
     name: "Fake Agent",
     availability: { type: "INSTALLED" },
     capabilities: ["SessionFork"],
+    supportsHistory: true,
     supportsModels: true,
   },
   ...[
@@ -27,6 +28,7 @@ const fixtureAgents = [
     availability: { type: "INSTALLED" },
     params: { planning: { type: "boolean", label: "Planning", defaultValue: false, control: "command" } },
     capabilities: ["SessionFork"],
+    supportsHistory: true,
     supportsModels: true,
   })),
 ];

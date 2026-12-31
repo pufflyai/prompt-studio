@@ -1,4 +1,4 @@
-import type { NewSessionResponse, PromptResponse } from "@agentclientprotocol/sdk";
+import type { NewSessionResponse, PromptResponse, SessionConfigOption } from "@agentclientprotocol/sdk";
 import { reconcileMessageHistory } from "pst-api-contracts";
 import type {
   HarnessContext,
@@ -62,13 +62,17 @@ export const createAcpHarness = (command: string[]) => {
     if (!sessionId) {
       const session = await peer.agent.request<NewSessionResponse>("session/new", setup);
       if (!session.sessionId) throw new Error("The agent did not return an ACP session ID.");
-      return session.sessionId;
+      return session;
     }
     // During reattachment the caller already has a checkpoint. Only stream the new turn.
-    if (capabilities.sessionCapabilities?.resume) await peer.agent.request("session/resume", { ...setup, sessionId });
-    else if (capabilities.loadSession) await peer.agent.request("session/load", { ...setup, sessionId });
-    else throw new Error("This ACP agent cannot resume a disconnected session.");
-    return sessionId;
+    if (!capabilities.sessionCapabilities?.resume && !capabilities.loadSession)
+      throw new Error("This ACP agent cannot resume a disconnected session.");
+    const method = capabilities.sessionCapabilities?.resume ? "session/resume" : "session/load";
+    const { configOptions } = await peer.agent.request<{ configOptions?: SessionConfigOption[] | null }>(method, {
+      ...setup,
+      sessionId,
+    });
+    return { sessionId, configOptions };
   };
   const run = async (ctx: HarnessContext, input: HarnessStartInput | HarnessResumeInput): Promise<HarnessSession> => {
     input.signal?.throwIfAborted();
@@ -78,13 +82,19 @@ export const createAcpHarness = (command: string[]) => {
     input.signal?.addEventListener("abort", abort, { once: true });
     const timeout = setTimeout(abort, 30000);
     try {
-      const agentSessionId = await attach(peer, resume?.agentSessionId);
-      if (input.model)
-        await peer.agent.request("session/set_config_option", {
-          sessionId: agentSessionId,
-          configId: "model",
-          value: input.model,
-        });
+      const { sessionId: agentSessionId, configOptions } = await attach(peer, resume?.agentSessionId);
+      if (input.model) {
+        const selector = configOptions?.find(
+          (option) => option.type === "select" && (option.category === "model" || option.id === "model"),
+        );
+        if (!selector) throw new Error("The agent does not offer model selection for this session.");
+        if (selector.currentValue !== input.model)
+          await peer.agent.request("session/set_config_option", {
+            sessionId: agentSessionId,
+            configId: selector.id,
+            value: input.model,
+          });
+      }
       clearTimeout(timeout);
       input.signal?.throwIfAborted();
       const stream = createAcpMessages(input.events, resume?.messageOffset);
@@ -138,6 +148,6 @@ export const createAcpHarness = (command: string[]) => {
     start: run,
     resume: run,
     recoverMessages: (_ctx: HarnessContext, input: Parameters<typeof reconcileMessageHistory>[0]) =>
-      reconcileMessageHistory(input),
+      reconcileMessageHistory(input, { preserveMessageBoundaries: true }),
   };
 };

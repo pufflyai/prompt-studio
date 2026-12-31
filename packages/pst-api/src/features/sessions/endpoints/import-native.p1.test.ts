@@ -25,6 +25,22 @@ test("import reads native history once, rejects duplicate owners and resumes the
         nextCursor: input.cursor ? undefined : "page2",
       }),
       getMessages: (_ctx, input) => {
+        if (input.agentSessionId === "large")
+          return [
+            {
+              role: "assistant",
+              id: "tool",
+              parts: [
+                {
+                  type: "tool",
+                  tool: "log",
+                  callId: "log1",
+                  status: "completed",
+                  state: { status: "completed", output: "x".repeat(1024 * 1024) },
+                },
+              ],
+            },
+          ];
         if (input.agentSessionId === "missing") return [];
         if (input.agentSessionId === "malformed") return [{ ...history[0]!, createdAt: Number.NaN }];
         roots.push(input.cwd);
@@ -75,6 +91,11 @@ test("import reads native history once, rejects duplicate owners and resumes the
     expect((await post(`/v1/sessions/${session.id}/archive`, {})).status).toBe(200);
     expect((await run(nativeId)).status).toBe(409);
     expect(await list("page2")).toEqual({ sessions: [{ agentSessionId: "OtherSession", title: "Another" }] });
+    const large = await run("large");
+    expect(large.status).toBe(201);
+    const saved = await handle.deps.sessionService.get(((await large.json()) as { id: string }).id);
+    const checkpoint = await handle.deps.fileService.get(saved!.session_file_id!);
+    expect(Bun.file(checkpoint!.storage_path).size).toBeLessThan(270000);
     const imports = await Promise.all([run("OtherSession"), run("OtherSession")]);
     expect(imports.map((r) => r.status).sort()).toEqual([201, 409]);
     expect(await handle.deps.sessionService.listByAgentSession(agent, "OtherSession")).toHaveLength(1);

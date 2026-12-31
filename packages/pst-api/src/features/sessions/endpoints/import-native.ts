@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   nativeSessionImportSchema,
+  normalizeMessageResults,
   type SessionMessage,
   sessionCreateResponseSchema,
   sessionMessageSchema,
@@ -48,6 +49,14 @@ const historyTitle = (messages: SessionMessage[]) => {
 
 export const canonicalSessionId = (id: string) => (z.guid().safeParse(id).success ? id.toLowerCase() : id);
 
+const prepareCheckpoint = (history: SessionMessage[]) => {
+  if (!sessionMessageSchema.array().safeParse(history).success) return null;
+  const messages = history.map(normalizeMessageResults);
+  const data = Buffer.from(JSON.stringify(messages));
+  if (!sessionMessageSchema.array().safeParse(JSON.parse(data.toString("utf8"))).success) return null;
+  return { messages, data };
+};
+
 const duplicate = "This conversation already has a Prompt Studio session.";
 export const importNativeHandler =
   (deps: SessionsRouteDeps): AppRouteHandler<typeof importNativeRoute> =>
@@ -66,18 +75,18 @@ export const importNativeHandler =
       return c.json({ error: "Choose an enabled harness that supports native history." }, 400);
 
     if (await deps.sessionService.hasAgentSession(agent, agentSessionId)) return c.json({ error: duplicate }, 409);
-    const messages = await harness
+    const history = await harness
       .getMessages({ agentSessionId, cwd, workspace: toHarnessWorkspaceContext(workspace) }, { projectId })
       .catch(() => null);
-    if (!messages)
+    if (!history)
       return c.json(
         { error: "Could not read the conversation. Check the harness, session ID and working folder." },
         400,
       );
-    if (!messages.length) return c.json({ error: "No conversation history found for this session." }, 404);
-    const data = Buffer.from(JSON.stringify(messages));
-    if (!sessionMessageSchema.array().safeParse(JSON.parse(data.toString("utf8"))).success)
-      return c.json({ error: "The harness returned unreadable conversation history." }, 400);
+    if (!history.length) return c.json({ error: "No conversation history found for this session." }, 404);
+    const checkpoint = prepareCheckpoint(history);
+    if (!checkpoint) return c.json({ error: "The harness returned unreadable conversation history." }, 400);
+    const { messages, data } = checkpoint;
     const result = await saveConversation(
       deps,
       workspace,
