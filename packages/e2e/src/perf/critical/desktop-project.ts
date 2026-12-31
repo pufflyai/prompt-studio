@@ -36,18 +36,25 @@ export const workbench = async (
   await page!.addInitScript(() => {
     if (window === window.top) localStorage.setItem("onboarding-complete", "true");
   });
+  // A stalled renderer may never answer another evaluation after a mount timeout.
+  const renderer = { crashed: false, pageErrors: 0, loaded: false };
+  const crash = () => {
+    renderer.crashed = true;
+  };
+  const pageError = () => {
+    renderer.pageErrors++;
+  };
+  const load = () => {
+    renderer.loaded = true;
+  };
+  page!.on("crash", crash).on("pageerror", pageError).on("load", load);
   try {
     await expect(page!.locator("#root")).not.toBeEmpty();
   } catch (error) {
-    const state = await page!
-      .evaluate(() => ({
-        ready: document.readyState,
-        scripts: document.scripts.length,
-        paints: performance.getEntriesByType("paint").map(({ name, startTime }) => ({ name, startTime })),
-      }))
-      .catch(() => undefined);
-    console.error("Workbench mount failed", state);
+    console.error("Workbench events during mount", renderer);
     throw error;
+  } finally {
+    page!.off("crash", crash).off("pageerror", pageError).off("load", load);
   }
   return page!;
 };
