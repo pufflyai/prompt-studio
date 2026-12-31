@@ -272,3 +272,24 @@ test("close installs a newer canonical history before a finishing draft releases
     f.document.destroy();
   }
 });
+
+test("a replacement receives a peer snapshot sent before the new handle arrives", async () => {
+  const f = await fixture();
+  f.hold(async () => {
+    throw Object.assign(new Error("lost receipt"), { code: "session_closed", retryable: false });
+  });
+  f.session.transact((text) => text.insert(text.length, " local"));
+  await expect(f.session.flush()).rejects.toMatchObject({ code: "session_closed" });
+  f.hold(undefined);
+  f.duringRecovery(async () => {
+    f.document.getText("content").insert(0, "remote ");
+  });
+  try {
+    await f.session.retry();
+    expect(f.session.getSnapshot().text.toString()).toBe("remote source local");
+    expect(f.session.getSnapshot().pending).toBe(false);
+  } finally {
+    await f.session.close();
+    f.document.destroy();
+  }
+});

@@ -1,5 +1,6 @@
 import type { CDPSession } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
+import { installProjectFixture } from "../scripts/fixture-test";
 import { expect, test } from "../scripts/webview-test";
 import { uiOrigin } from "../ui-server";
 import { deleteAllProjects } from "./helpers/session-follow-up";
@@ -52,30 +53,69 @@ test("host messages to a webview leave no listeners on the host window", async (
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
   try {
+    await installProjectFixture(request, "commandObserver", project.id, uiOrigin);
     await page.addInitScript((projectId: string) => {
       localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
     }, project.id);
     await page.goto(`/projects/${project.id}/extensions/test.webview-host/host`);
     const lab = page.frameLocator('iframe[title="Host page"]');
+    const observer = page.frameLocator('iframe[title="Counter observer"]').getByLabel("Counter updates");
+    await expect(observer).toHaveText("Waiting");
     const increment = lab.getByRole("button", { name: "Increment" });
     await expect(lab.getByText("0", { exact: true })).toBeVisible();
 
     await increment.click();
     await expect(lab.getByText("1", { exact: true })).toBeVisible();
+    await expect(observer).toHaveText("Changed");
     const baseline = await hostMessageListeners(cdp);
 
-    // Each command sends the webview a props update and command events over the bridge.
+    // The observer subscribes to refresh events but never executes commands.
     for (let counter = 2; counter <= 6; counter += 1) {
       await increment.click();
       await expect(lab.getByText(String(counter), { exact: true })).toBeVisible();
     }
 
+    await expect(observer).not.toHaveAttribute("data-received-command");
     await expect.poll(() => hostMessageListeners(cdp)).toBeLessThanOrEqual(baseline);
     expect((await request.delete(`${uiOrigin}/v1/projects/${project.id}`)).ok()).toBe(true);
     await expect(page.locator("iframe")).toHaveCount(0);
     await expect.poll(() => hostMessageListeners(cdp)).toBeLessThanOrEqual(withoutWebviews);
   } finally {
     await cdp.detach().catch(() => {});
+    await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
+  }
+});
+
+test("status widgets keep receiving events when navigation leaves the workbench open", async ({ page, request }) => {
+  await deleteAllProjects(request);
+  const response = await request.post(`${uiOrigin}/v1/projects`, {
+    data: folderProjectInput({ name: "Retained status widget" }),
+  });
+  expect(response.ok()).toBe(true);
+  const project = (await response.json()) as { id: string };
+  try {
+    await installProjectFixture(request, "commandObserver", project.id, uiOrigin);
+    const path = `/projects/${project.id}/extensions/test.webview-host/host`;
+    await page.goto(path);
+    const observer = page.frameLocator('iframe[title="Counter observer"]').getByLabel("Counter updates");
+    const increment = page.frameLocator('iframe[title="Host page"]').getByRole("button", { name: "Increment" });
+    await expect(observer).toHaveText("Waiting");
+    await expect(observer).toBeVisible();
+    await expect(increment).toBeVisible();
+    const original = await observer.elementHandle();
+
+    // Chromium runs beforeunload for the frames, but a 204 leaves the original document in place.
+    await page.route("**/no-content", (route) => route.fulfill({ status: 204 }));
+    await Promise.all([
+      page.waitForResponse("**/no-content"),
+      page.evaluate(() => window.location.assign("/no-content")),
+    ]);
+    await expect(page).toHaveURL(path);
+    await expect(observer).toBeVisible();
+    await increment.click();
+    await expect(observer).toHaveText("Changed");
+    expect(await observer.evaluate((node, initial) => node === initial, original)).toBe(true);
+  } finally {
     await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
   }
 });

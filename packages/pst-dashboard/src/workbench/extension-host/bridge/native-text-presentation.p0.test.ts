@@ -355,23 +355,57 @@ test.each([
   }
 });
 
-test("Retry keeps edits whose disposed retained text connection never acknowledged them", async () => {
+test.each([
+  "before submit",
+  "after submit",
+  "failed recovery",
+  "refused reopen",
+  "refused close",
+  "source changed",
+] as const)("Retry saves pending updates on a new connection without overwriting concurrent edits (%s)", async (scenario) => {
   const f = fixture();
   const owner = createRetainedTextPresentation(f.connect);
+  const session = await owner.open();
   try {
-    const session = await owner.open();
-    f.setConnectionDisposed(true);
+    if (scenario === "after submit") f.loseSubmitReply();
+    else f.setConnectionDisposed(true);
     session.transact((text) => text.insert(text.length, " unsaved"));
     await expect(session.flush()).rejects.toMatchObject({ code: "session_closed" });
-
-    await expect(owner.retry()).rejects.toMatchObject({ code: "session_closed" });
-    expect(owner.owns(session)).toBe(true);
-    expect(session.getSnapshot().pending).toBe(true);
-    expect(session.getSnapshot().text.toString()).toBe("source unsaved");
-    expect(f.calls.filter((call) => call === "connect")).toHaveLength(1);
+    f.document.getText("content").insert(0, "remote ");
+    if (scenario === "source changed") {
+      f.changeSource();
+      await expect(owner.retry()).rejects.toMatchObject({ code: "source_retired" });
+      expect(session.getSnapshot().pending).toBe(true);
+      expect(session.getSnapshot().text.toString()).toBe("source unsaved");
+      expect(f.document.getText("content").toString()).toBe("remote source");
+      return;
+    }
+    if (scenario === "refused close") {
+      await expect(owner.close()).rejects.toMatchObject({ code: "session_closed" });
+      expect(owner.owns(session)).toBe(true);
+      expect(await owner.resume()).toBe(session);
+    }
+    if (scenario === "refused reopen") {
+      await expect(owner.open()).rejects.toMatchObject({ code: "session_closed" });
+      expect(owner.owns(session)).toBe(true);
+    }
+    if (scenario === "failed recovery") {
+      f.refuseConnection();
+      await expect(owner.retry()).rejects.toMatchObject({ code: "source_unavailable" });
+      expect(owner.owns(session)).toBe(true);
+      expect(session.getSnapshot().pending).toBe(true);
+    }
+    const recovered = await owner.retry();
+    expect(recovered).toBe(session);
+    expect(session.getSnapshot().pending).toBe(false);
+    expect(session.getSnapshot().error).toBeUndefined();
+    expect(session.getSnapshot().text.toString()).toBe("remote source unsaved");
+    expect(f.calls.filter((call) => call === "replayed")).toHaveLength(1);
+    session.transact((text) => text.insert(text.length, " again"));
+    await session.flush();
+    expect(f.document.getText("content").toString()).toBe("remote source unsaved again");
   } finally {
-    // Authoritative removal is the explicit discard path for this test's refused edits.
-    f.workbench.resources.removed(f.placement.resource!);
+    if (session.getSnapshot().pending) f.workbench.resources.removed(f.placement.resource!);
     await owner.close();
     await f.stop();
   }
@@ -423,6 +457,29 @@ test("ordinary close drains both an opening native editor and its replacement pr
   } finally {
     f.resume();
     await replacement.close();
+    await f.stop();
+  }
+});
+
+test("Retry reconnects the parent before saving a frozen editor draft", async () => {
+  const f = fixture();
+  const owner = createRetainedTextPresentation(f.connect);
+  const session = await owner.open();
+  const draft = session.createDraft();
+  draft.text.insert(draft.text.length, " draft");
+  f.setConnectionDisposed(true);
+  try {
+    await expect(draft.commit()).rejects.toMatchObject({ code: "session_closed" });
+    expect(session.getSnapshot().pending).toBe(true);
+    await owner.retry();
+    expect(session.getSnapshot().pending).toBe(false);
+    expect(f.document.getText("content").toString()).toBe("source draft");
+    session.transact((text) => text.insert(0, "more "));
+    await session.flush();
+    expect(f.document.getText("content").toString()).toBe("more source draft");
+  } finally {
+    if (session.getSnapshot().pending) f.workbench.resources.removed(f.placement.resource!);
+    await owner.close();
     await f.stop();
   }
 });
