@@ -29,11 +29,21 @@ const Example = (props: ExampleProps) => {
     </Box>
   );
 };
-export default { title: "Extensions/UI Canvas/Workspace", fullscreen: true };
-export const Interactive = { name: "Arrange frames", render: () => <Example canvas={interactionFixture} /> };
-export const ZoomedOut = () => <Example canvas={interactionFixture} zoom={0.5} />;
-export const SelectedFrame = () => <Example canvas={interactionFixture} selected="project-form" />;
-export const Populated = () => <Example canvas={populatedFixture} zoom={0.3} />;
-export const IntrinsicDocumentation = () => <Example canvas={documentationFixture} zoom={0.2} />;
+export default { title: "Extensions/UI Canvas/Workspace" };
+export const Interactive = {
+  name: "Arrange frames",
+  fullscreen: true,
+  render: () => <Example canvas={interactionFixture} />,
+};
+export const ZoomedOut = { fullscreen: true, render: () => <Example canvas={interactionFixture} zoom={0.5} /> };
+export const SelectedFrame = {
+  fullscreen: true,
+  render: () => <Example canvas={interactionFixture} selected="project-form" />,
+};
+export const Populated = { fullscreen: true, render: () => <Example canvas={populatedFixture} zoom={0.3} /> };
+export const IntrinsicDocumentation = {
+  fullscreen: true,
+  render: () => <Example canvas={documentationFixture} zoom={0.2} />,
+};
 
-export const Loading = { name: "Loading", fullscreen: false, ...LoadingPreview };
+export const Loading = { name: "Loading", ...LoadingPreview };

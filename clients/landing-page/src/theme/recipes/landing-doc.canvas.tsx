@@ -152,7 +152,7 @@ export const BlogIndex = {
 export const PostHeader = {
   ...article,
   name: "Blog post",
-  description: "Choose the multi-section article and widen the frame to the xl breakpoint to see the page outline.",
+  description: "The multi-section article previews long content. The website shows its outline on wide screens.",
   args: { ...article.args, outline: false },
   controls: { ...article.controls, outline: { type: "boolean", label: "Multi-section article" } },
   render: ({ longTitle, outline }: { longTitle: boolean; outline: boolean }) => (

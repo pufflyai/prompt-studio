@@ -4,7 +4,6 @@
 "artifacts": patch
 "canvas": patch
 "cloud": patch
-"cloud-control": patch
 "home": patch
 "performance": patch
 "planner": patch
