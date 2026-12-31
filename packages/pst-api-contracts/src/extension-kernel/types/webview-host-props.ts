@@ -52,6 +52,4 @@ export interface WebviewHostProps {
     bundle: Record<string, string>;
     defaultBundle: Record<string, string>;
   };
-  /** @deprecated Subscribe through client.events or useCommandQuery.refreshOn. */
-  lastCommand?: unknown;
 }
