@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { ManagerRequestDenied } from "./manager-client";
 import type { DeviceLogin } from "./native-store";
 import { createNativeTeamMembership } from "./native-team-membership";
 
@@ -62,4 +63,31 @@ test("a code created during a sign-in change is not returned to the new account"
   await expect(membership.write({ op: "inviteCode", accountId: "team" }, initial)).rejects.toThrow(
     "The signed-in account changed",
   );
+});
+
+test("an invite link names its project, and an older Cloud service says that it cannot make one", async () => {
+  const link = { id: "link", url: `https://manager.fixture.test/accounts/v1/team-invitation#${code}`, usesLeft: 10 };
+  const calls: { path: string; body?: unknown }[] = [];
+  let status = 201;
+  const membership = createNativeTeamMembership({
+    current: async () => initial,
+    refresh: async () => {},
+    localProjectNames: async () => new Map(),
+    call: async (path, body) => {
+      calls.push({ path, body });
+      if (status !== 201) throw new ManagerRequestDenied(status);
+      return { ...link, expiresAt: metadata.expiresAt };
+    },
+  });
+  const request = { op: "inviteLink", accountId: "team/one", workbenchId: "product-launch" } as const;
+  expect(await membership.write(request, initial)).toEqual({ ...link, expiresAt: metadata.expiresAt });
+  expect(calls).toEqual([
+    { path: "/v1/teams/team%2Fone/invite-links", body: { workbenchId: "product-launch", reset: undefined } },
+  ]);
+  status = 409;
+  await expect(membership.write(request, initial)).rejects.toThrow("This project is not in the team");
+  for (status of [404, 405])
+    await expect(membership.write(request, initial)).rejects.toThrow(
+      "This Cloud service cannot create invite links yet",
+    );
 });
