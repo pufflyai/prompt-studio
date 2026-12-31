@@ -7,11 +7,11 @@ import {
   ChangesWithoutOptions as ChangesWithoutOptionsPreview,
   CreateWorkspaceModal as CreateFromDevicePreview,
   DeviceContextMenu as DeviceContextMenuPreview,
-} from "./device-menus.examples";
+} from "../.canvas/device-menus.examples";
 import {
   FileOperations as FileOperationsPreview,
   GitIgnoredEntries as GitIgnoredEntriesPreview,
-} from "./file-explorer.examples";
+} from "../.canvas/file-explorer.examples";
 
 export default {
   title: "Extensions/Workspaces/Overview",
