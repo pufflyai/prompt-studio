@@ -1,0 +1,59 @@
+import { Box, Text } from "@chakra-ui/react";
+import type { CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
+import { getWriter } from "@/lib/sync/collections";
+import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench } from "@/workbench/public/index";
+import { Workbench, WorkbenchThemeProvider } from "@/workbench/public/react";
+import { createHeadersModule } from "../../headers/module";
+import { ProjectStoryFixture } from "../data/project-story-fixture";
+import { createProjectsModule } from "../module";
+import { AppHeader } from "./app-header";
+
+export default {
+  description:
+    "Project selection and panel controls stay above all workbench panels, matching the desktop shell. Page history and breadcrumbs share the app header.",
+  fullscreen: true,
+} satisfies CanvasMeta;
+
+export const AppAndPageHeaders = () => {
+  const [workbench] = useState(() => {
+    const page = { kind: "page", extensionId: "preview", id: "project" } as const;
+    const workbench = createWorkbench({ defaultPage: page });
+    workbench.modes.registerMode({ id: "project", activate() {} });
+    workbench.views.registerView({
+      id: "overview",
+      title: "Overview",
+      body: { kind: "react", render: () => <Text p="md">Project overview</Text> },
+    });
+    workbench.pages.registerPage({
+      id: "project",
+      ref: page,
+      title: "Overview",
+      path: "project",
+      modeId: "project",
+      view: { kind: "view", id: "overview" },
+    });
+    getWriter("projects")?.truncateAndWrite([{ id: "project", name: "Project" }]);
+    workbench.registerModule(createProjectsModule({ initialProjectId: "project" }));
+    workbench.registerModule(createHeadersModule());
+    selectDashboardProject(workbench, { id: "project", name: "Project" });
+    workbench.pageLocations.setProject("project");
+    workbench.pageLocations.navigate({ kind: "page", page });
+    return workbench;
+  });
+  return (
+    <ProjectStoryFixture>
+      <WorkbenchThemeProvider>
+        <Box h="100dvh">
+          <Workbench
+            workbench={workbench}
+            panelControlsPlacement="host"
+            keepTitleBarInFullscreen
+            titleBar={<AppHeader workbench={workbench} />}
+          />
+        </Box>
+      </WorkbenchThemeProvider>
+    </ProjectStoryFixture>
+  );
+};

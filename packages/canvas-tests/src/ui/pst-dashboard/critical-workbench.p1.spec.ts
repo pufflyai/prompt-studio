@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("status details preload and retain their state across closing and reopening", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/workbench/workbench-status-bar.canvas.tsx#DetailPopover",
+    "packages/pstdio-workbench/src/react/header/content-header.canvas.tsx#DetailPopover",
   );
   const trigger = preview.getByRole("button", { name: "Activity", exact: true });
   const initial = preview.getByRole("button", { name: "Activity checked 0 times", includeHidden: true });
@@ -32,7 +32,7 @@ test("status details preload and retain their state across closing and reopening
 test("a status widget follows the pointer along the bar and Escape returns it", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/workbench/workbench-status-bar.canvas.tsx#ReorderableItems",
+    "packages/pstdio-workbench/src/react/header/content-header.canvas.tsx#ReorderableItems",
     undefined,
     1120,
   );
@@ -77,7 +77,7 @@ test("a status widget follows the pointer along the bar and Escape returns it", 
 test("switching projects starts project views fresh", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/workbench/project-switch.canvas.tsx#KeepsShellMounted",
+    "packages/pstdio-workbench/src/react/workbench/main-navigation.canvas.tsx#KeepsShellMounted",
   );
   await expect(preview.getByText("Project A content", { exact: true })).toBeVisible();
   await preview.getByRole("button", { name: "Notes edited 0 times" }).click();
@@ -171,7 +171,7 @@ test("moving a panel preserves its draft", async ({ page }) => {
 test("single Bottom tabs use tab destinations while Side is closed", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/region/whole-panel-placement.canvas.tsx#Interactive",
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#Interactive",
   );
   const original = preview.locator('[data-workbench-panel="side"]:visible');
   await original.getByRole("tab").first().click({ button: "right" });

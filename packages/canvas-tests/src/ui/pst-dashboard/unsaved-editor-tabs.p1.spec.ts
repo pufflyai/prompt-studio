@@ -4,7 +4,7 @@ import { openCanvasPreview } from "../preview";
 test("unsaved edits remain accessible without clipping Close in a crowded tab", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/region/region-tabs-crowded.canvas.tsx#UnsavedEditors",
+    "packages/pstdio-workbench/src/react/region/region-tabs.canvas.tsx#UnsavedEditors",
   );
   const dots = preview.locator("[data-tab-unsaved]");
   await expect(dots).toHaveCount(0);

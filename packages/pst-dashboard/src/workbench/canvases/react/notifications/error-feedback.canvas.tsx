@@ -8,6 +8,9 @@ import { WorkbenchActionErrors } from "../../../shell/notifications/action-error
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
 import { WorkbenchStatusBar } from "../../../shell/workbench/workbench-panels";
+import { frame, variants } from "../../example-frame";
+import * as DesktopUpdateProgressExamples from "./desktop-update-progress.examples";
+import * as ExtensionCommandProgressExamples from "./extension-command-progress.examples";
 
 const ErrorFeedback = (props: {
   errorCount?: number;
@@ -161,38 +164,70 @@ const ErrorFeedback = (props: {
   );
 };
 const meta = {
-  title: "Product/Workbench/Feedback/Error feedback",
   component: ErrorFeedback,
   description:
     "Local failures stay near their action without moving content. System activity appears only while notices exist. Move and align it like other status widgets, open its details, then dismiss the last notice to hide it.",
   fullscreen: true,
 } satisfies CanvasMeta<typeof ErrorFeedback>;
-export default meta;
+
 type Story = CanvasFrame<typeof meta>;
-export const SystemAndActionErrors: Story = {
+const SystemAndActionErrorsState: Story = {
   id: "pstdio-workbench-reference-core-api-error-feedback--system-and-action-errors",
 };
-export const TwelveSystemErrors: Story = {
+const TwelveSystemErrorsState: Story = {
   id: "pstdio-workbench-reference-core-api-error-feedback--twelve-system-errors",
   args: { errorCount: 12 },
 };
-export const RecoveryActions: Story = {
+const RecoveryActions: Story = {
   id: "pstdio-workbench-reference-core-api-error-feedback--recovery-actions",
   args: { errorCount: 1, showLocalFailure: true },
 };
-export const LongSystemErrors: Story = {
+const LongSystemErrors: Story = {
   id: "pstdio-workbench-reference-core-api-error-feedback--long-system-errors",
   args: { errorCount: 12, longMessages: true },
 };
-export const HundredSystemErrors: Story = {
+const HundredSystemErrors: Story = {
   id: "pstdio-workbench-reference-core-api-error-feedback--hundred-system-errors",
   args: { errorCount: 100 },
 };
-export const HiddenStatusBar: Story = {
+const HiddenStatusBarState: Story = {
   id: "pstdio-workbench-reference-core-api-error-feedback--hidden-status-bar",
   args: { statusHidden: true },
 };
-export const DetachedTab: Story = {
+const DetachedTabState: Story = {
   id: "pstdio-workbench-reference-core-api-error-feedback--detached-tab",
   args: { detached: true },
+};
+
+export default { title: "Product/Workbench/Feedback" };
+
+export const TwelveSystemErrors = {
+  name: "Error feedback",
+  fullscreen: true,
+  ...variants(meta, {
+    "Twelve system errors": TwelveSystemErrorsState,
+    "Recovery actions": RecoveryActions,
+    "Long system errors": LongSystemErrors,
+    "Hundred system errors": HundredSystemErrors,
+  }),
+};
+
+export const SystemAndActionErrors = {
+  name: "System and action errors",
+  fullscreen: true,
+  ...frame(meta, SystemAndActionErrorsState),
+};
+
+export const HiddenStatusBar = { name: "Hidden status bar", fullscreen: true, ...frame(meta, HiddenStatusBarState) };
+
+export const DetachedTab = { name: "Detached tab", fullscreen: true, ...frame(meta, DetachedTabState) };
+
+export const DesktopUpdateProgress = {
+  name: "Desktop updates",
+  ...frame(DesktopUpdateProgressExamples.default, DesktopUpdateProgressExamples.DesktopUpdateProgress),
+};
+
+export const PublicationProgress = {
+  name: "Publishing progress",
+  ...frame(ExtensionCommandProgressExamples.default, ExtensionCommandProgressExamples.PublicationProgress),
 };

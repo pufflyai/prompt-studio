@@ -2,6 +2,7 @@ import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { useState } from "react";
+import { SwitchHarness as SwitchHarnessPreview } from "./meter-readout.examples";
 import { QuotaSurface } from "./quota-surface";
 import type { ProviderQuotas } from "./shared";
 
@@ -114,7 +115,7 @@ const Preview = (props: PreviewProps) => {
   );
 };
 
-export default { title: "Extensions/Agent quotas", component: Preview } satisfies CanvasMeta<typeof Preview>;
+export default { title: "Extensions/Agent Quotas/Overview", component: Preview } satisfies CanvasMeta<typeof Preview>;
 
 export const Overview: CanvasFrame<PreviewProps> = {
   name: "All harnesses expanded",
@@ -142,3 +143,5 @@ export const Unavailable: CanvasFrame<PreviewProps> = {
     "Every harness keeps its name and empty label. Sign-in guidance stays visible. There is no dashboard control.",
   args: { state: "unavailable" },
 };
+
+export const SwitchHarness = { name: "Switch harness", render: () => <SwitchHarnessPreview /> };

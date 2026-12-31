@@ -1,49 +1,71 @@
-import { Box, Button, Flex, Stack } from "@chakra-ui/react";
-import { useRef, useState } from "react";
-import { useLevelMotion } from "../../../renderers/tree/sidenav-level-transition";
-import { TreeViewport } from "../../../renderers/tree/tree-viewport";
-import { createArrangementWorkbench } from "../../../shell/region/panel-arrangement-workbench";
-import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
-import { Workbench } from "../../../shell/workbench/workbench";
+import { frame, variants } from "../../example-frame";
+import * as OverlayNavigationExamples from "../region/overlay-navigation.examples";
+import * as SessionNavigationExamples from "../region/session-navigation.examples";
+import * as TreeViewportExamples from "../region/tree-viewport.examples";
+import * as MainNavigationExamples from "./main-navigation.examples";
+import * as PendingExtensionPropsExamples from "./pending-extension-props.examples";
+import * as PreviewLoadReturnExamples from "./preview-load-return.examples";
+import * as ProjectSwitchExamples from "./project-switch.examples";
 
-export default { title: "Product/Workbench/Main navigation", fullscreen: true };
-const Preview = (props: { bottom?: boolean; dark?: boolean }) => {
-  const [workbench] = useState(() => {
-    const core = createArrangementWorkbench();
-    if (props.bottom) core.shell.repositionPanel("main", "bottom");
-    return core;
-  });
-  return (
-    <WorkbenchThemeProvider initialThemePreference={props.dark ? "pstdio-dark" : "pstdio-light"}>
-      <Box h="100dvh">
-        <Workbench workbench={workbench} />
-      </Box>
-    </WorkbenchThemeProvider>
-  );
+export default { title: "Product/Workbench/Navigation/Pages and projects" };
+
+export const MainAboveBottom = {
+  name: "Panel order",
+  fullscreen: true,
+  ...variants(MainNavigationExamples.default, {
+    "Main above bottom": MainNavigationExamples.MainAboveBottom,
+    "Main below bottom": MainNavigationExamples.MainBelowBottom,
+    "Main below bottom dark": MainNavigationExamples.MainBelowBottomDark,
+  }),
 };
-export const MainAboveBottom = () => <Preview />;
-export const MainBelowBottom = () => <Preview bottom />;
-export const MainBelowBottomDark = () => <Preview bottom dark />;
 
-export const SidenavLevelTransition = () => {
-  const [depth, setDepth] = useState(0);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const transition = useLevelMotion(depth, false);
-  return (
-    <WorkbenchThemeProvider initialThemePreference="pstdio-light">
-      <Flex direction="column" h="100dvh" w="16rem" p="sm" borderRightWidth="1px">
-        <TreeViewport scrollRef={scrollRef} levelTransition={transition} onScroll={() => {}}>
-          <Stack gap="xs">
-            {depth > 0 && (
-              <Button variant="ghost" onClick={() => setDepth(depth - 1)}>
-                Back
-              </Button>
-            )}
-            {depth < 2 && <Button onClick={() => setDepth(depth + 1)}>{depth ? "Open archive" : "Open pages"}</Button>}
-            {["Project", "Pages", "Archive"][depth]}
-          </Stack>
-        </TreeViewport>
-      </Flex>
-    </WorkbenchThemeProvider>
-  );
+export const SidenavLevelTransition = {
+  name: "Sidenav level transition",
+  fullscreen: true,
+  ...frame(MainNavigationExamples.default, MainNavigationExamples.SidenavLevelTransition),
+};
+
+export const DuringMount = {
+  name: "Changes during startup",
+  fullscreen: true,
+  ...frame(PendingExtensionPropsExamples.default, PendingExtensionPropsExamples.DuringMount),
+};
+
+export const LoadingPreviewReturn = {
+  name: "Return to a preview",
+  fullscreen: true,
+  ...frame(PreviewLoadReturnExamples.default, PreviewLoadReturnExamples.LoadingPreviewReturn),
+};
+
+export const KeepsShellMounted = {
+  name: "Switch projects",
+  fullscreen: true,
+  ...frame(ProjectSwitchExamples.default, ProjectSwitchExamples.KeepsShellMounted),
+};
+
+export const Navigation = {
+  name: "Dismiss overlays",
+  fullscreen: true,
+  ...frame(OverlayNavigationExamples.default, OverlayNavigationExamples.Navigation),
+};
+
+export const ComposerWithResources = {
+  name: "Compose with resources",
+  fullscreen: true,
+  ...frame(SessionNavigationExamples.default, SessionNavigationExamples.ComposerWithResources),
+};
+
+export const Interactive = {
+  name: "Session navigation",
+  fullscreen: true,
+  ...frame(SessionNavigationExamples.default, SessionNavigationExamples.Interactive),
+};
+
+export const InPanelMenu = {
+  name: "Tree placement",
+  fullscreen: true,
+  ...variants(TreeViewportExamples.default, {
+    "In panel menu": TreeViewportExamples.InPanelMenu,
+    "In main panel": TreeViewportExamples.InMainPanel,
+  }),
 };

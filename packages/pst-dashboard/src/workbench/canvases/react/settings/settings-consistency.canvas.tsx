@@ -1,27 +1,74 @@
-import type { CanvasMeta } from "@pstdio/canvas";
-import { SettingsPreview } from "../../../shell/settings/settings-preview";
-import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
+import { frame, variants } from "../../example-frame";
+import * as PreferenceSavesExamples from "../renderers/settings/preference-saves.examples";
+import * as WorkflowStatusSettingsExamples from "../statuses/workflow-status-settings.examples";
+import * as AppWideExtensionSettingsExamples from "./app-wide-extension-settings.examples";
+import * as SettingsConsistencyExamples from "./settings-consistency.examples";
+import * as SettingsEmbeddedViewsExamples from "./settings-embedded-views.examples";
+import * as SettingsOverlayExamples from "./settings-overlay.examples";
+import * as SettingsProgressiveLoadingExamples from "./settings-progressive-loading.examples";
 
-const themeStorage = { getItem: () => null, setItem: () => {} };
-export default {
-  title: "Product/Workbench/Settings/Consistent settings",
-  component: SettingsPreview,
+export default { title: "Product/Settings/Navigation" };
+
+export const ExtensionSettings = {
+  name: "Consistent settings",
   fullscreen: true,
-  description:
-    "Production settings shell with a standard md gap between navigation groups, fixed-height header with Reset/Save icon buttons shown only for unsaved edits, leave warning and skeletons. Preview values stay in local state.",
-  decorators: [
-    (Frame, { theme }) => (
-      <WorkbenchThemeProvider defaultThemePreference={theme.id} themePreferences={[theme]} themeStorage={themeStorage}>
-        <Frame />
-      </WorkbenchThemeProvider>
-    ),
-  ],
-} satisfies CanvasMeta<typeof SettingsPreview>;
-export const Settings = {
-  description:
-    "Open Project → Danger zone to preview the Delete project control and confirmation used for local projects, including when Cloud asks you to sign in again.",
+  ...variants(SettingsConsistencyExamples.default, {
+    "Extension settings": SettingsConsistencyExamples.ExtensionSettings,
+    "Navigation loading": SettingsConsistencyExamples.NavigationLoading,
+    "Content loading": SettingsConsistencyExamples.ContentLoading,
+    "Navigation and content loading": SettingsConsistencyExamples.NavigationAndContentLoading,
+  }),
 };
-export const ExtensionSettings = { args: { extensionViews: true } };
-export const NavigationLoading = { args: { navigationLoading: true } };
-export const ContentLoading = { args: { contentLoading: true } };
-export const NavigationAndContentLoading = { args: { navigationLoading: true, contentLoading: true } };
+
+export const Settings = {
+  name: "Settings",
+  fullscreen: true,
+  ...frame(SettingsConsistencyExamples.default, SettingsConsistencyExamples.Settings),
+};
+
+export const FirstProject = {
+  name: "Shared preferences",
+  fullscreen: true,
+  ...variants(AppWideExtensionSettingsExamples.default, {
+    "First project": AppWideExtensionSettingsExamples.FirstProject,
+    "Second project": AppWideExtensionSettingsExamples.SecondProject,
+  }),
+};
+
+export const IndependentEventsAndDisposal = {
+  name: "Embedded view",
+  fullscreen: true,
+  ...frame(SettingsEmbeddedViewsExamples.default, SettingsEmbeddedViewsExamples.IndependentEventsAndDisposal),
+};
+
+export const CenteredClose = {
+  name: "Settings dialog",
+  fullscreen: true,
+  ...variants(SettingsOverlayExamples.default, {
+    "Centered close": SettingsOverlayExamples.CenteredClose,
+    "Navigation retention": SettingsOverlayExamples.NavigationRetention,
+  }),
+};
+
+export const IndependentCollections = {
+  name: "Independent loading",
+  fullscreen: true,
+  ...frame(SettingsProgressiveLoadingExamples.default, SettingsProgressiveLoadingExamples.IndependentCollections),
+};
+
+export const Saves = {
+  name: "Save preferences",
+  ...frame(PreferenceSavesExamples.default, PreferenceSavesExamples.Saves),
+};
+
+export const SeveralProvidersAndReadOnly = {
+  name: "Workflow status editor",
+  fullscreen: true,
+  ...variants(WorkflowStatusSettingsExamples.default, {
+    "Several providers and read only": WorkflowStatusSettingsExamples.SeveralProvidersAndReadOnly,
+    Loading: WorkflowStatusSettingsExamples.Loading,
+    "Already loaded": WorkflowStatusSettingsExamples.AlreadyLoaded,
+    "Save failure": WorkflowStatusSettingsExamples.SaveFailure,
+    "Provider isolation": WorkflowStatusSettingsExamples.ProviderIsolation,
+  }),
+};

@@ -3,6 +3,8 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { AttachedMenu, ResizableSplitLayout, ScrollArea } from "@pstdio/ui";
 import { useState } from "react";
 import { DEFAULT_SUITES, PLATFORMS } from "../benchmarks/platforms";
+import { StartupTimeline as StartupTimelinePreview } from "../startup/startup.examples";
+import { StorageReportView as StorageReportViewPreview } from "../storage/storage.examples";
 import { storyRefs, storyRuns } from "../webview/story-runs";
 import { RunForm, type RunRequest } from "./run-form";
 import { RunList } from "./run-list";
@@ -59,7 +61,7 @@ const RunsStory = (props: RunsStoryProps) => {
   );
 };
 const meta: CanvasMeta<typeof RunsStory> = {
-  title: "Extensions/Prompt Studio Dev/Benchmark runs",
+  title: "Extensions/Prompt Studio Dev/Diagnostics",
   component: RunsStory,
   fullscreen: true,
   description:
@@ -73,4 +75,12 @@ export const Runs: Story = {
 export const GitHubSignedOut: Story = {
   id: "extensions-prompt-studio-dev-benchmark-runs--git-hub-signed-out",
   args: { error: "GitHub CLI is not available or not signed in. Install gh and run `gh auth login` in this project." },
+};
+
+export const StartupTimeline = { name: "Startup timeline", fullscreen: true, render: () => <StartupTimelinePreview /> };
+
+export const StorageReportView = {
+  name: "Storage report view",
+  fullscreen: true,
+  render: () => <StorageReportViewPreview />,
 };

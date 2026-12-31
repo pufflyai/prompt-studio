@@ -4,6 +4,12 @@ import { type ComponentProps, useRef, useState } from "react";
 import type { Command, RegisteredCommand } from "../../../model/index";
 import { CommandParamsDialog } from "../../../shell/command-palette/command-params-dialog";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
+import { frame, variants } from "../../example-frame";
+import * as CommandConfirmationDialogExamples from "./command-confirmation-dialog.examples";
+import * as CommandPaletteShortcutsExamples from "./command-palette-shortcuts.examples";
+import * as CommandResourceOptionsExamples from "./command-resource-options.examples";
+import * as RendererCreateDialogExamples from "./renderer-create-dialog.examples";
+import * as ResourceSearchExamples from "./resource-search.examples";
 
 const registerCommand = (command: Command) =>
   ({
@@ -108,7 +114,6 @@ const CommandParameterExample = (props: ComponentProps<typeof CommandParamsDialo
   );
 };
 const meta = {
-  title: "Product/Workbench/Commands/Command parameters",
   component: CommandParamsDialog,
   description:
     "Command parameter schemas in @pstdio/sdk/extensions describe input fields. The host renders the form, validates it, and passes normalized values to the command.",
@@ -126,9 +131,9 @@ const meta = {
     ),
   ],
 } satisfies CanvasMeta<typeof CommandParamsDialog>;
-export default meta;
+
 type Story = CanvasFrame<typeof meta>;
-export const NumberParameter: Story = {
+const NumberParameterState: Story = {
   id: "pstdio-workbench-guides-command-parameters--number-parameter",
   render: (args) => <CommandParameterExample {...args} />,
   args: {
@@ -138,7 +143,7 @@ export const NumberParameter: Story = {
     },
   },
 };
-export const RefineTicket: Story = {
+const RefineTicket: Story = {
   id: "pstdio-workbench-guides-command-parameters--refine-ticket",
   render: (args) => <CommandParameterExample {...args} />,
   args: {
@@ -148,7 +153,7 @@ export const RefineTicket: Story = {
     },
   },
 };
-export const EveryControl: Story = {
+const EveryControl: Story = {
   id: "pstdio-workbench-guides-command-parameters--every-control",
   render: (args) => <CommandParameterExample {...args} />,
   args: {
@@ -158,7 +163,7 @@ export const EveryControl: Story = {
     },
   },
 };
-export const FilesParameter: Story = {
+const FilesParameter: Story = {
   id: "pstdio-workbench-guides-command-parameters--files-parameter",
   render: (args) => <CommandParameterExample {...args} />,
   args: {
@@ -199,7 +204,7 @@ const dynamicRequest = {
     },
   },
 };
-export const DependentOptions: Story = {
+const DependentOptionsState: Story = {
   id: "pstdio-workbench-guides-command-parameters--dependent-options",
   render: (args) => <CommandParameterExample {...args} />,
   args: {
@@ -209,14 +214,14 @@ export const DependentOptions: Story = {
     ],
   },
 };
-export const LoadingOptions: Story = {
+const LoadingOptions: Story = {
   id: "pstdio-workbench-guides-command-parameters--loading-options",
-  ...DependentOptions,
+  ...DependentOptionsState,
   args: { request: dynamicRequest, executeOptionCommand: () => new Promise(() => {}) },
 };
-export const FailedOptions: Story = {
+const FailedOptions: Story = {
   id: "pstdio-workbench-guides-command-parameters--failed-options",
-  ...DependentOptions,
+  ...DependentOptionsState,
   args: {
     request: dynamicRequest,
     executeOptionCommand: async () => {
@@ -224,9 +229,9 @@ export const FailedOptions: Story = {
     },
   },
 };
-export const EmptyOptions: Story = {
+const EmptyOptions: Story = {
   id: "pstdio-workbench-guides-command-parameters--empty-options",
-  ...DependentOptions,
+  ...DependentOptionsState,
   args: { request: dynamicRequest, executeOptionCommand: async () => [] },
 };
 // The planner's "Implement ticket": when work cannot start, Run keeps the dialog open
@@ -249,7 +254,7 @@ const startWorkCommand = registerCommand({
     },
   },
 });
-export const RunFailed: Story = {
+const RunFailed: Story = {
   id: "pstdio-workbench-guides-command-parameters--run-failed",
   render: (args) => <CommandParameterExample {...args} />,
   args: {
@@ -267,7 +272,7 @@ const renameNoteCommand = registerCommand({
   resourceMutation: { kind: "rename", resourceType: "note", idParam: "noteId", labelParam: "title" },
 });
 
-export const RenameNoteWithPendingSave: Story = {
+const RenameNoteWithPendingSaveState: Story = {
   args: { onClose: () => false },
   render: (args) => {
     const [title, setTitle] = useState("Meeting notes");
@@ -311,4 +316,68 @@ export const RenameNoteWithPendingSave: Story = {
       </Stack>
     );
   },
+};
+
+export default { title: "Product/Commands/Dialogs" };
+
+export const NumberParameter = {
+  name: "Fields",
+  ...variants(meta, {
+    "Number parameter": NumberParameterState,
+    "Refine ticket": RefineTicket,
+    "Every control": EveryControl,
+    "Files parameter": FilesParameter,
+  }),
+};
+
+export const DependentOptions = {
+  name: "Option loading",
+  ...variants(meta, {
+    "Dependent options": DependentOptionsState,
+    "Loading options": LoadingOptions,
+    "Failed options": FailedOptions,
+    "Empty options": EmptyOptions,
+    "Run failed": RunFailed,
+  }),
+};
+
+export const RenameNoteWithPendingSave = {
+  name: "Rename note with pending save",
+  ...frame(meta, RenameNoteWithPendingSaveState),
+};
+
+export const DeleteSession = {
+  name: "Confirmation",
+  ...variants(CommandConfirmationDialogExamples.default, {
+    "Delete session": CommandConfirmationDialogExamples.DeleteSession,
+    "Archive queued session": CommandConfirmationDialogExamples.ArchiveQueuedSession,
+    "Retry failure": CommandConfirmationDialogExamples.RetryFailure,
+    "Delete file": CommandConfirmationDialogExamples.DeleteFile,
+  }),
+};
+
+export const HiddenResourceDependency = {
+  name: "Resource options",
+  ...frame(CommandResourceOptionsExamples.default, CommandResourceOptionsExamples.HiddenResourceDependency),
+};
+
+export const SharedCreationForm = {
+  name: "Create a resource",
+  fullscreen: true,
+  ...frame(RendererCreateDialogExamples.default, RendererCreateDialogExamples.SharedCreationForm),
+};
+
+export const FullHistory = {
+  name: "Resource search",
+  ...variants(ResourceSearchExamples.default, {
+    "Full history": ResourceSearchExamples.FullHistory,
+    Empty: ResourceSearchExamples.Empty,
+    "Status indicators": ResourceSearchExamples.StatusIndicators,
+    "Owner icons": ResourceSearchExamples.OwnerIcons,
+  }),
+};
+
+export const AssignedShortcuts = {
+  name: "Assigned shortcuts",
+  ...frame(CommandPaletteShortcutsExamples.default, CommandPaletteShortcutsExamples.AssignedShortcuts),
 };

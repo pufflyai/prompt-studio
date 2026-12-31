@@ -7,6 +7,10 @@ import { createWorkbench, getWorkbenchRenderers } from "../../../../model";
 import { WorkbenchKanbanView } from "../../../../renderers/kanban/kanban-view";
 import { resolveKanbanRendererStorageKey } from "../../../../renderers/kanban/kanban-view-storage";
 import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-provider";
+import { frame, variants } from "../../../example-frame";
+import * as PagedCollectionsExamples from "../paged-collections.examples";
+import * as KanbanMovePreviewExamples from "./kanban-move-preview.examples";
+import * as RowTargetNavigationExamples from "./row-target-navigation.examples";
 
 const placement = { instanceId: "sample-lane", panelId: "sample-lane", closable: false };
 const storage = resolveKanbanRendererStorageKey("sample-lane", placement);
@@ -189,10 +193,51 @@ const SampleLane = ({ disclose = true }: { disclose?: boolean }) => {
     </WorkbenchThemeProvider>
   );
 };
-export default { title: "Product/Workbench/Views/Kanban/Compact lane" } satisfies CanvasMeta;
-export const InlineRows: CanvasFrame = { id: "kanban-compact-lane--inline-rows", render: () => <SampleLane /> };
+const meta = {} satisfies CanvasMeta;
+const InlineRowsState: CanvasFrame = { id: "kanban-compact-lane--inline-rows", render: () => <SampleLane /> };
 
-export const WithoutDisclosure: CanvasFrame = {
+const WithoutDisclosureState: CanvasFrame = {
   id: "kanban-compact-lane--without-disclosure",
   render: () => <SampleLane disclose={false} />,
+};
+
+export default { title: "Product/Workbench/Views/Boards and collections" };
+
+export const InlineRows = { name: "Inline rows", ...frame(meta, InlineRowsState) };
+
+export const WithoutDisclosure = { name: "Without disclosure", ...frame(meta, WithoutDisclosureState) };
+
+export const MoveBeforeSave = {
+  name: "Move preview",
+  ...variants(KanbanMovePreviewExamples.default, {
+    "Move before save": KanbanMovePreviewExamples.MoveBeforeSave,
+    "Restore after failure": KanbanMovePreviewExamples.RestoreAfterFailure,
+    "Property before save": KanbanMovePreviewExamples.PropertyBeforeSave,
+    "Property failure": KanbanMovePreviewExamples.PropertyFailure,
+    "List property before save": KanbanMovePreviewExamples.ListPropertyBeforeSave,
+    "Later property survives failure": KanbanMovePreviewExamples.LaterPropertySurvivesFailure,
+  }),
+};
+
+export const ImmediatePage = {
+  name: "Row target navigation",
+  fullscreen: true,
+  ...variants(RowTargetNavigationExamples.default, {
+    "Immediate page": RowTargetNavigationExamples.ImmediatePage,
+    "Badge opens side panel": RowTargetNavigationExamples.BadgeOpensSidePanel,
+  }),
+};
+
+export const HiddenPageState = {
+  name: "Paged collections",
+  fullscreen: true,
+  ...variants(PagedCollectionsExamples.default, {
+    "Hidden page state": PagedCollectionsExamples.HiddenPageState,
+    Loading: PagedCollectionsExamples.Loading,
+    "Refresh and page boundary": PagedCollectionsExamples.RefreshAndPageBoundary,
+    "Empty results": PagedCollectionsExamples.EmptyResults,
+    "Filters and sorts": PagedCollectionsExamples.FiltersAndSorts,
+    "Rapid navigation": PagedCollectionsExamples.RapidNavigation,
+    "Search starts from first page": PagedCollectionsExamples.SearchStartsFromFirstPage,
+  }),
 };

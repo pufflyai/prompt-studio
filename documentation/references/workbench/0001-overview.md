@@ -114,6 +114,6 @@ Fullscreen uses its temporary Side overlay without changing the saved layout.
 
 Panel content stays mounted while closed, so minimizing and reopening preserves drafts. See the
 [menu selection gallery](../../../packages/ui/examples/gallery/gallery/overlays.canvas.tsx)
-and [Side Panel stories](../../../packages/pst-dashboard/src/workbench/canvases/examples/side-panel/side-panel.canvas.tsx).
+and [Side Panel stories](../../../packages/pst-dashboard/src/workbench/canvases/examples/workbench.canvas.tsx).
 
 *Updated at: 2026-12-28*

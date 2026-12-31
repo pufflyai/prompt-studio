@@ -4,7 +4,7 @@ import { openCanvasPreview } from "../preview";
 test("a keep-open tab action runs immediately and dismissal does not replay it", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/region/region-tab-actions.canvas.tsx#EditableTitleAndBoundResource",
+    "packages/pstdio-workbench/src/react/region/region-tabs.canvas.tsx#EditableTitleAndBoundResource",
   );
   await preview.getByRole("button", { name: "Note actions" }).click();
   const action = preview.getByRole("menuitem", { name: "Next revision" });

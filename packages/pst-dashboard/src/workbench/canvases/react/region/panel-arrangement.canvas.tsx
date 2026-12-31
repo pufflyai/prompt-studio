@@ -4,16 +4,18 @@ import { Activity, useState } from "react";
 import { createArrangementWorkbench } from "../../../shell/region/panel-arrangement-workbench";
 import { createWorkbenchTerminalModule } from "../../../shell/terminal/terminal-module";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
+import { frame, variants } from "../../example-frame";
 import { WorkbenchStory } from "../../examples/workbench-story";
+import * as DropFeedbackExamples from "./drop-feedback.examples";
+import * as WholePanelPlacementExamples from "./whole-panel-placement.examples";
 
 const meta = {
-  title: "Product/Workbench/Panels/Panel arrangement",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;
-export default meta;
+
 type Story = CanvasFrame<typeof meta>;
-export const HeaderlessMain: Story = {
+const HeaderlessMainState: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--headerless-main",
   args: { workbench: createArrangementWorkbench() },
 };
@@ -33,7 +35,7 @@ const headerlessWebview = (
     />
   </Box>
 );
-export const HeaderlessWebview: Story = {
+const HeaderlessWebview: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--headerless-webview",
   args: { workbench: createArrangementWorkbench(false, headerlessWebview) },
 };
@@ -55,11 +57,11 @@ fixedPageWorkbench.modes.getMode("arrangement")!.regionSettings = {
   side: { acceptsTabs: false },
   secondary: { acceptsTabs: false },
 };
-export const FixedPageWebview: Story = {
+const FixedPageWebviewState: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--fixed-page-webview",
   args: { workbench: fixedPageWorkbench },
 };
-export const Crowded: Story = {
+const Crowded: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--crowded",
   args: { workbench: createArrangementWorkbench(true) },
 };
@@ -68,7 +70,7 @@ const secondarySession = secondaryWorkbench.layout
   .getLayout()
   .regions.side.widgets.find((widget) => widget.tabRetention === "preview")!;
 secondaryWorkbench.movePanel(secondarySession.widgetId, "secondary");
-export const SecondarySession: Story = {
+const SecondarySession: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--secondary-session",
   args: { workbench: secondaryWorkbench },
 };
@@ -79,7 +81,7 @@ shortDestination.layout.updateWidgetPlacement(shortTab.widgetId, {
   title: "T",
   resource: { ...shortTab.resource!, label: "T" },
 });
-export const ShortDestinationTab: Story = {
+const ShortDestinationTab: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--short-destination-tab",
   args: { workbench: shortDestination },
 };
@@ -87,14 +89,14 @@ const movedPageWorkbench = createArrangementWorkbench();
 for (const session of movedPageWorkbench.layout.getLayout().regions.side.widgets)
   movedPageWorkbench.closePlacement(session.placementIdentity!);
 movedPageWorkbench.movePanel(movedPageWorkbench.pages.getContent()!.widgetId, "side");
-export const MovedSingleView: Story = {
+const MovedSingleView: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--moved-single-view",
   args: { workbench: movedPageWorkbench },
 };
 const floatingWorkbench = createArrangementWorkbench();
 floatingWorkbench.registerModule(createWorkbenchTerminalModule());
 floatingWorkbench.sidePanel.setMode("floating");
-export const DetachedSide: Story = {
+const DetachedSideState: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--detached-side",
   description:
     "Open the Add panel dropdown or a tab context menu to create a session without dragging the floating panel. Both movement modes preserve menu activation and drafts. Drag the header in Snap to alignment mode to show the drop targets in place of the resize handles.",
@@ -109,7 +111,7 @@ terminalWorkbench.shellPlacements.openPlacement({
   open: "pin",
 });
 terminalWorkbench.shell.setRegionOpen("secondary", true);
-export const TerminalIcons: Story = {
+const TerminalIcons: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--terminal-icons",
   args: { workbench: terminalWorkbench },
 };
@@ -124,43 +126,43 @@ void previewInsertionWorkbench.navigation.openTarget({
   resource: { type: "session", id: "kept-preview", label: "Unpinned session to keep" },
   open: "preview",
 });
-export const PreviewInsertion: Story = {
+const PreviewInsertion: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--preview-insertion",
   args: { workbench: previewInsertionWorkbench },
 };
 const neverOpenedBottom = createArrangementWorkbench(false, undefined, false);
-export const ClosedBottom: Story = {
+const ClosedBottomState: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--closed-bottom",
   args: { workbench: neverOpenedBottom },
 };
 const closedSide = createArrangementWorkbench(false, undefined, false, "secondary");
-export const ClosedSide: Story = {
+const ClosedSideState: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--closed-side",
   args: { workbench: closedSide },
 };
 const closedReversed = createArrangementWorkbench(false, undefined, false, "secondary");
 closedReversed.shell.repositionPanel("side", "left");
 closedReversed.shell.repositionPanel("secondary", "top");
-export const ClosedReversed: Story = {
+const ClosedReversed: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--closed-reversed",
   args: { workbench: closedReversed },
 };
 const positioned = createArrangementWorkbench();
 positioned.shell.repositionPanel("side", "left");
 positioned.shell.repositionPanel("secondary", "top");
-export const Repositioned: Story = {
+const Repositioned: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--repositioned",
   args: { workbench: positioned },
 };
 const closedLeftSide = createArrangementWorkbench(false, undefined, false, "secondary");
 closedLeftSide.shell.repositionPanel("side", "left");
-export const ClosedLeftSide: Story = {
+const ClosedLeftSide: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--closed-left-side",
   args: { workbench: closedLeftSide },
 };
 const closedTopBottom = createArrangementWorkbench(false, undefined, false);
 closedTopBottom.shell.repositionPanel("secondary", "top");
-export const ClosedTopBottom: Story = {
+const ClosedTopBottom: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--closed-top-bottom",
   args: { workbench: closedTopBottom },
 };
@@ -174,19 +176,19 @@ const createLastTabWorkbench = (region: "side" | "secondary", movable = true) =>
   workbench.modes.getMode("arrangement")!.regionSettings = { [region]: { movable } };
   return workbench;
 };
-export const LastSideTab: Story = {
+const LastSideTabState: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--last-side-tab",
   args: { workbench: createLastTabWorkbench("side") },
 };
-export const LastBottomTab: Story = {
+const LastBottomTab: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--last-bottom-tab",
   args: { workbench: createLastTabWorkbench("secondary") },
 };
-export const FixedLastSideTab: Story = {
+const FixedLastSideTab: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--fixed-last-side-tab",
   args: { workbench: createLastTabWorkbench("side", false) },
 };
-export const FixedLastBottomTab: Story = {
+const FixedLastBottomTab: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--fixed-last-bottom-tab",
   args: { workbench: createLastTabWorkbench("secondary", false) },
 };
@@ -196,7 +198,7 @@ bottomTabsWorkbench.shellPlacements.registerPlacement({
   region: "sidenav",
   item: { kind: "view", view: { kind: "view", id: "page" }, presence: "fixed" },
 });
-export const BottomTabs: Story = {
+const BottomTabsState: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--bottom-tabs",
   description:
     "Close panels with their header toggles or by dragging their dividers to the edge. Drag inward to reopen.",
@@ -220,7 +222,7 @@ const SessionSwitchWorkbench = (props: { workbench: ReturnType<typeof createArra
     </WorkbenchThemeProvider>
   );
 };
-export const SessionSwitchKeepsMainView: Story = {
+const SessionSwitchKeepsMainView: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--session-switch-keeps-main-view",
   args: {
     workbench: createArrangementWorkbench(
@@ -231,4 +233,88 @@ export const SessionSwitchKeepsMainView: Story = {
     ),
   },
   render: (args) => <SessionSwitchWorkbench workbench={args.workbench} />,
+};
+
+export default { title: "Product/Workbench/Panels/Layout" };
+
+export const HeaderlessMain = {
+  name: "Layout",
+  fullscreen: true,
+  ...variants(meta, {
+    "Headerless main": HeaderlessMainState,
+    "Headerless webview": HeaderlessWebview,
+    Crowded: Crowded,
+    "Secondary session": SecondarySession,
+    "Short destination tab": ShortDestinationTab,
+    "Moved single view": MovedSingleView,
+    "Terminal icons": TerminalIcons,
+    "Preview insertion": PreviewInsertion,
+  }),
+};
+
+export const ClosedSide = {
+  name: "Closed panels",
+  fullscreen: true,
+  ...variants(meta, {
+    "Closed side": ClosedSideState,
+    "Closed reversed": ClosedReversed,
+    Repositioned: Repositioned,
+    "Closed left side": ClosedLeftSide,
+    "Closed top bottom": ClosedTopBottom,
+  }),
+};
+
+export const LastSideTab = {
+  name: "Last tab",
+  fullscreen: true,
+  ...variants(meta, {
+    "Last side tab": LastSideTabState,
+    "Last bottom tab": LastBottomTab,
+    "Fixed last side tab": FixedLastSideTab,
+    "Fixed last bottom tab": FixedLastBottomTab,
+    "Session switch keeps main view": SessionSwitchKeepsMainView,
+  }),
+};
+
+export const FixedPageWebview = { name: "Fixed page webview", fullscreen: true, ...frame(meta, FixedPageWebviewState) };
+
+export const DetachedSide = { name: "Detached side", fullscreen: true, ...frame(meta, DetachedSideState) };
+
+export const ClosedBottom = { name: "Closed bottom", fullscreen: true, ...frame(meta, ClosedBottomState) };
+
+export const BottomTabs = { name: "Bottom tabs", fullscreen: true, ...frame(meta, BottomTabsState) };
+
+export const DropFeedback = {
+  name: "Drop feedback",
+  fullscreen: true,
+  ...variants(DropFeedbackExamples.default, {
+    "Preview insertion": DropFeedbackExamples.PreviewInsertion,
+    "Dark preview insertion": DropFeedbackExamples.DarkPreviewInsertion,
+    "Pinned insertion": DropFeedbackExamples.PinnedInsertion,
+    "Floating insertion": DropFeedbackExamples.FloatingInsertion,
+  }),
+};
+
+export const Dark = {
+  name: "Panel placement",
+  fullscreen: true,
+  ...variants(WholePanelPlacementExamples.default, {
+    Dark: WholePanelPlacementExamples.Dark,
+    Reversed: WholePanelPlacementExamples.Reversed,
+    Restricted: WholePanelPlacementExamples.Restricted,
+    "Move actions": WholePanelPlacementExamples.MoveActions,
+    "Reversed move actions": WholePanelPlacementExamples.ReversedMoveActions,
+  }),
+};
+
+export const Interactive = {
+  name: "Move an entire panel",
+  fullscreen: true,
+  ...frame(WholePanelPlacementExamples.default, WholePanelPlacementExamples.Interactive),
+};
+
+export const EmbeddedNavigation = {
+  name: "Embedded navigation",
+  fullscreen: true,
+  ...frame(WholePanelPlacementExamples.default, WholePanelPlacementExamples.EmbeddedNavigation),
 };

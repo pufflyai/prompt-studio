@@ -23,7 +23,7 @@
 
 ## Evidence
 
-- [Compiled Canvas fixture](../../packages/pst-dashboard/src/workbench/canvases/compiled-fixtures/page-return.canvas.tsx).
+- [Compiled browser fixture](../../packages/pst-dashboard/src/workbench/canvases/compiled-fixtures/page-return.fixture.tsx).
 - [Page return regression](../../packages/canvas-tests/src/ui/pst-dashboard/page-return.p1.spec.ts)
   received two Home views before the fix and one afterward; it also preserves draft
   state before expiry and verifies a fresh view after expiry.

@@ -1,92 +1,46 @@
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "../../model/index";
-import { createCanvasArtifactsBridgeDocument } from "./artifacts-webview/bridge-document.canvas-fixture";
-import { createArtifactsWebviewExampleModule } from "./artifacts-webview/module";
-import { createFileRendererErrorStoryModule, createFileRendererStoryModule } from "./file-renderer/module";
-import { createHelloWorldModule } from "./hello-world/module";
-import { createHostTerminalWorkbench } from "./host-terminal-story";
-import { createKanbanRendererStoryModule } from "./kanban-renderer/module";
-import { createLayoutScopeExampleWorkbench } from "./layout-scope/module";
-import { createPageCompositionWorkbench } from "./page-composition/module";
-import { createPreferenceSchemasExampleModule } from "./preferences/module";
-import { createRegionMapModule } from "./region-map/module";
-import { WorkbenchStory } from "./workbench-story";
+import { frame, variants } from "../example-frame";
+import * as SidePanelExamples from "./side-panel/side-panel.examples";
+import * as TerminalThemeExamples from "./terminal-theme.examples";
+import * as WorkbenchExamples from "./workbench.examples";
 
-const meta = {
-  title: "Product/Reference/Core API/Visual states",
-  description:
-    "Host API reference for the dashboard Workbench module. These APIs build the application shell. Extension authors should use the separate Extension API reference.",
+export default { title: "Product/Reference/Workbench" };
+
+export const PageComposition = {
+  name: "Pages and views",
   fullscreen: true,
-} satisfies CanvasMeta;
-export default meta;
-type Story = CanvasFrame<typeof meta>;
-const helloWorldWorkbench = createWorkbench();
-helloWorldWorkbench.registerModule(createHelloWorldModule());
-const pageCompositionWorkbench = createPageCompositionWorkbench();
-const regionMapWorkbench = createWorkbench();
-regionMapWorkbench.registerModule(createRegionMapModule());
-const artifactsWebviewWorkbench = createWorkbench();
-artifactsWebviewWorkbench.registerModule(
-  createArtifactsWebviewExampleModule({ createBridgeDocument: createCanvasArtifactsBridgeDocument }),
-);
-const kanbanRendererWorkbench = createWorkbench();
-kanbanRendererWorkbench.registerModule(createKanbanRendererStoryModule());
-const fileRendererWorkbench = createWorkbench();
-fileRendererWorkbench.registerModule(createFileRendererStoryModule());
-const fileRendererErrorWorkbench = createWorkbench();
-fileRendererErrorWorkbench.registerModule(createFileRendererErrorStoryModule());
-const preferenceSchemasWorkbench = createWorkbench();
-preferenceSchemasWorkbench.registerModule(createPreferenceSchemasExampleModule());
-const layoutScopeWorkbench = createLayoutScopeExampleWorkbench();
-const hostTerminalWorkbench = createHostTerminalWorkbench();
-export const PageComposition: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--page-composition",
-  description:
-    "A page names the view that fills Main. Its mode owns the panels beside it, so opening a page in another mode swaps both at once.",
-  render: () => <WorkbenchStory workbench={pageCompositionWorkbench} />,
+  ...variants(WorkbenchExamples.default, {
+    "Page composition": WorkbenchExamples.PageComposition,
+    "Hello world": WorkbenchExamples.HelloWorld,
+    "Artifacts webview": WorkbenchExamples.ArtifactsWebview,
+    "Kanban renderer": WorkbenchExamples.KanbanRenderer,
+    "File renderer": WorkbenchExamples.FileRenderer,
+    "File renderer load error": WorkbenchExamples.FileRendererLoadError,
+  }),
 };
-export const HelloWorld: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--hello-world",
-  description: "The smallest complete View and placement registration.",
-  render: () => <WorkbenchStory workbench={helloWorldWorkbench} />,
+
+export const RegionMap = {
+  name: "Layout and preferences",
+  fullscreen: true,
+  ...variants(WorkbenchExamples.default, {
+    "Region map": WorkbenchExamples.RegionMap,
+    "Layout scope": WorkbenchExamples.LayoutScope,
+    "Preference schemas": WorkbenchExamples.PreferenceSchemas,
+    "Host terminal": WorkbenchExamples.HostTerminal,
+  }),
 };
-export const RegionMap: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--region-map",
-  description: "Every supported workbench placement region. This is an API map, not a suggested product layout.",
-  render: () => <WorkbenchStory workbench={regionMapWorkbench} />,
+
+export const AttachedOnly = {
+  name: "Side panel",
+  fullscreen: true,
+  ...variants(SidePanelExamples.default, {
+    "Attached only": SidePanelExamples.AttachedOnly,
+    Floating: SidePanelExamples.Floating,
+    "Empty shell": SidePanelExamples.EmptyShell,
+  }),
 };
-export const ArtifactsWebview: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--artifacts-webview",
-  description: "A webview with explicit bridge capabilities for commands and artifact access.",
-  render: () => <WorkbenchStory workbench={artifactsWebviewWorkbench} />,
-};
-export const KanbanRenderer: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--kanban-renderer",
-  description: "The built-in board renderer driven by an extension-owned schema, query, and mutations.",
-  render: () => <WorkbenchStory workbench={kanbanRendererWorkbench} />,
-};
-export const FileRenderer: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--file-renderer",
-  description: "The native file renderer selects an editor or preview from the loaded MIME type.",
-  render: () => <WorkbenchStory workbench={fileRendererWorkbench} />,
-};
-export const FileRendererLoadError: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--file-renderer-load-error",
-  description: "A file loader failure is contained in the panel and leaves the rest of the workbench usable.",
-  render: () => <WorkbenchStory workbench={fileRendererErrorWorkbench} />,
-};
-export const LayoutScope: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--layout-scope",
-  description: "Layout scopes isolate user panel arrangements by project or workspace.",
-  render: () => <WorkbenchStory workbench={layoutScopeWorkbench} />,
-};
-export const PreferenceSchemas: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--preference-schemas",
-  description: "Typed preference schemas drive shared controls, defaults, validation, and scoped storage.",
-  render: () => <WorkbenchStory workbench={preferenceSchemasWorkbench} />,
-};
-export const HostTerminal: Story = {
-  id: "pstdio-workbench-reference-core-api-visual-states--host-terminal",
-  description: "The host provides terminal process operations while the workbench owns the panel UI.",
-  render: () => <WorkbenchStory workbench={hostTerminalWorkbench} />,
+
+export const ThemeChangesKeepSession = {
+  name: "Theme changes keep session",
+  fullscreen: true,
+  ...frame(TerminalThemeExamples.default, TerminalThemeExamples.ThemeChangesKeepSession),
 };

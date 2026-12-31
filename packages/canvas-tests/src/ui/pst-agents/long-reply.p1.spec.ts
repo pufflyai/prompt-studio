@@ -44,7 +44,7 @@ test("a reply that cannot load keeps its start and offers another try", async ({
 test("an expanded message stays open when its session gets a new turn", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#NewTurnWhileExpanded",
   );
   await message(preview, "report").getByRole("button", { name: "Show full message" }).click();
   const ending = preview.getByText("The report ends here.");
@@ -67,7 +67,7 @@ test("an expanded message stays open when its session gets a new turn", async ({
 test("an expanded message keeps its place when later messages collapse the thread", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#NewTurnWhileExpanded",
   );
   await message(preview, "report").getByRole("button", { name: "Show full message" }).click();
   await expect(preview.getByText("The report ends here.")).toBeVisible();
@@ -79,7 +79,7 @@ test("an expanded message keeps its place when later messages collapse the threa
 test("a finished wake without a reply says so instead of offering another try", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#NewTurnWhileExpanded",
   );
   const wake = message(preview, "tools");
   await wake.getByRole("button", { name: "Show reply" }).click();
@@ -90,7 +90,7 @@ test("a finished wake without a reply says so instead of offering another try", 
 test("a wake reply opened early stays open when its saved answer arrives", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#NewTurnWhileExpanded",
   );
   await message(preview, "wake").getByRole("button", { name: "Show reply" }).click();
   await expect(preview.getByText("No step was slow.")).toBeVisible();
@@ -102,7 +102,7 @@ test("a wake reply opened early stays open when its saved answer arrives", async
 test("a message expanded during its run shows the rest once the run ends", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#NewTurnWhileExpanded",
   );
   await message(preview, "live").getByRole("button", { name: "Show full message" }).click();
   await expect(preview.getByText("Then the notes.")).toBeVisible();
@@ -114,7 +114,7 @@ test("a message expanded during its run shows the rest once the run ends", async
 test("Show full message on an opening message stays clear of the linked resources below it", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-refresh.canvas.tsx#NewTurnWhileExpanded",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#NewTurnWhileExpanded",
   );
   const thread = message(preview, "notes");
   const links = thread.getByRole("group", { name: "Linked resources" });

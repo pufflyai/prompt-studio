@@ -76,7 +76,7 @@ test("navigation groups of different heights never cover each other on release",
 test("status widgets make room for one held at the end of the bar", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/workbench/workbench-status-bar.canvas.tsx#ReorderableItems",
+    "packages/pstdio-workbench/src/react/header/content-header.canvas.tsx#ReorderableItems",
     undefined,
     1120,
   );
@@ -124,7 +124,7 @@ test("status widgets make room for one held at the end of the bar", async ({ pag
 test("a dragged tool stays on its action bar", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/action-bar/action-bar.canvas.tsx#ToolsAndDocumentMenu",
+    "packages/pstdio-workbench/src/react/renderers/controls/controls-view.canvas.tsx#ToolsAndDocumentMenu",
   );
   const toolbar = preview.getByRole("toolbar", { name: "Tools" });
   const tool = toolbar.locator('[data-action-bar-item="move"]');

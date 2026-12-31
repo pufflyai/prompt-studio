@@ -1,33 +1,55 @@
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { PageReplacementExample } from "../page-composition/module";
-import { ResourceTabsExample } from "./resource-tabs-example";
-import { StaticPlacementExample } from "./static-placement-example";
-import { TabPresentationExample } from "./tab-presentation-example";
+import { frame, variants } from "../../example-frame";
+import * as EditingSessionsExamples from "../editing-sessions/editing-sessions.examples";
+import * as GenericCollectionRendererExamples from "../generic-collection-renderer/generic-collection-renderer.examples";
+import * as RenderersExamples from "../renderers/renderers.examples";
+import * as ResourceMenuSlotsExamples from "../resource-menu-slots/resource-menu-slots.examples";
+import * as ApiExamples from "./api.examples";
 
-const meta = {
-  title: "Product/Reference/Examples/Panels and pages",
-  description: "This Core API guide explains static and resource placements, then shows complete page replacement.",
-} satisfies CanvasMeta;
-export default meta;
-type Story = CanvasFrame<typeof meta>;
-export const StaticPlacement: Story = {
-  id: "pstdio-workbench-guides-panels-and-pages--static-placement",
-  name: "Static placement",
-  render: () => <StaticPlacementExample />,
+export default { title: "Product/Reference/Extension views" };
+
+export const StaticPlacement = {
+  name: "Panels and pages",
+  ...variants(ApiExamples.default, {
+    "Static placement": ApiExamples.StaticPlacement,
+    "Tab presentation": ApiExamples.TabPresentation,
+    "Page replacement": ApiExamples.PageReplacement,
+  }),
 };
-export const ResourceTabs: Story = {
-  id: "pstdio-workbench-guides-panels-and-pages--resource-tabs",
-  name: "Resource placement",
-  description: "Right-click a resource tab for its actions. Clicking the tab again closes that menu.",
-  render: () => <ResourceTabsExample />,
+
+export const ResourceTabs = { name: "Resource placement", ...frame(ApiExamples.default, ApiExamples.ResourceTabs) };
+
+export const TwoResourceKinds = {
+  name: "Resource menus",
+  fullscreen: true,
+  ...frame(ResourceMenuSlotsExamples.default, ResourceMenuSlotsExamples.TwoResourceKinds),
 };
-export const TabPresentation: Story = {
-  id: "pstdio-workbench-guides-panels-and-pages--tab-presentation",
-  name: "Tab presentation",
-  render: () => <TabPresentationExample />,
+
+export const ExtensionOwnedRules = {
+  name: "Extension rules",
+  fullscreen: true,
+  ...frame(GenericCollectionRendererExamples.default, GenericCollectionRendererExamples.ExtensionOwnedRules),
 };
-export const PageReplacement: Story = {
-  id: "pstdio-workbench-guides-panels-and-pages--page-replacement",
-  name: "Page replacement",
-  render: () => <PageReplacementExample />,
+
+export const ChooseRenderer = {
+  name: "Renderers",
+  ...variants(RenderersExamples.default, {
+    "0. Choose a renderer": RenderersExamples.ChooseRenderer,
+    "1. React view": RenderersExamples.ReactView,
+    "2. Tree": RenderersExamples.Tree,
+    "3. Controls": RenderersExamples.Controls,
+    "4. Data table": RenderersExamples.DataTable,
+    "5. Kanban": RenderersExamples.Kanban,
+    "6. File": RenderersExamples.File,
+    "7. Webview": RenderersExamples.Webview,
+  }),
+};
+
+export const Playground = {
+  name: "Shared editing",
+  fullscreen: true,
+  ...variants(EditingSessionsExamples.default, {
+    Playground: EditingSessionsExamples.Playground,
+    "Held saves and gestures": EditingSessionsExamples.HeldSavesAndGestures,
+    "Failed save retry": EditingSessionsExamples.FailedSaveRetry,
+  }),
 };

@@ -4,6 +4,7 @@ import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/
 import { ScopedDialog as Dialog } from "@pstdio/ui";
 import type { AgentInfo } from "pst-api-contracts";
 import { type ReactNode, useState } from "react";
+import { frame, variants } from "../../../workbench/public/canvas";
 import { ExtensionsPanelView } from "./extensions-panel-view";
 
 const installedExtensions: ProjectExtensionInstance[] = [
@@ -189,7 +190,6 @@ const ExtensionsPreview = ({ children }: { children: ReactNode }) => {
   );
 };
 const meta: CanvasMeta<typeof ExtensionsPanelView> = {
-  title: "Product/Settings/Extensions/Manage extensions",
   component: ExtensionsPanelView,
   decorators: [
     (Frame) => (
@@ -202,9 +202,9 @@ const meta: CanvasMeta<typeof ExtensionsPanelView> = {
   fullscreen: true,
   args: { onUpgrade: noop, onDropFolder: noop, installMenu: { onFolder: noop, onGitHub: noop } },
 };
-export default meta;
+
 type Story = CanvasFrame<typeof ExtensionsPanelView>;
-export const Populated: Story = {
+const PopulatedState: Story = {
   id: "projectsettings-extensionspanel--populated",
   description: "The list and search show individual extensions even when the inventory also contains packs.",
   args: {
@@ -252,7 +252,7 @@ const remoteAgent: AgentInfo = {
   capabilities: [],
   availability: { type: "NOT_FOUND", reason: "Connect a machine in this extension's settings." },
 };
-export const HarnessUnavailable: Story = {
+const HarnessUnavailableState: Story = {
   id: "projectsettings-extensionspanel--harness-unavailable",
   args: {
     extensions: [remote],
@@ -262,29 +262,29 @@ export const HarnessUnavailable: Story = {
     agents: [remoteAgent],
   },
 };
-export const HarnessCheckUnknown: Story = {
+const HarnessCheckUnknown: Story = {
   id: "projectsettings-extensionspanel--harness-check-unknown",
-  args: { ...HarnessUnavailable.args, agents: undefined },
+  args: { ...HarnessUnavailableState.args, agents: undefined },
 };
-export const HarnessAndExtensionIssues: Story = {
+const HarnessAndExtensionIssues: Story = {
   id: "projectsettings-extensionspanel--harness-and-extension-issues",
   args: {
-    ...HarnessUnavailable.args,
+    ...HarnessUnavailableState.args,
     diagnostics: [{ ...diagnostics[0]!, extensionId: remote.extensionId }],
   },
 };
-export const LongHarnessReason: Story = {
+const LongHarnessReasonState: Story = {
   id: "projectsettings-extensionspanel--long-harness-reason",
   args: {
-    ...HarnessUnavailable.args,
+    ...HarnessUnavailableState.args,
     agents: [{ ...remoteAgent, availability: { type: "NOT_FOUND", reason: `RemoteEndpoint/${"a".repeat(280)}` } }],
   },
 };
-export const HarnessDisabled: Story = {
+const HarnessDisabled: Story = {
   id: "projectsettings-extensionspanel--harness-disabled",
-  args: { ...HarnessUnavailable.args, extensions: [{ ...remote, enabled: false, status: "disabled" }] },
+  args: { ...HarnessUnavailableState.args, extensions: [{ ...remote, enabled: false, status: "disabled" }] },
 };
-export const Empty: Story = {
+const Empty: Story = {
   id: "projectsettings-extensionspanel--empty",
   args: {
     extensions: [],
@@ -292,7 +292,7 @@ export const Empty: Story = {
     diagnostics: [],
   },
 };
-export const Mutating: Story = {
+const Mutating: Story = {
   id: "projectsettings-extensionspanel--mutating",
   args: {
     extensions: installedExtensions,
@@ -301,7 +301,7 @@ export const Mutating: Story = {
     actionStates: { "planner-instance": { operation: "toggle", status: "running", label: "Updating Project Planner" } },
   },
 };
-export const InstallingMultipleAvailableExtensions: Story = {
+const InstallingMultipleAvailableExtensions: Story = {
   id: "projectsettings-extensionspanel--installing-multiple-available-extensions",
   args: {
     extensions: installedExtensions,
@@ -313,7 +313,7 @@ export const InstallingMultipleAvailableExtensions: Story = {
     },
   },
 };
-export const HealthPopoverOpen: Story = {
+const HealthPopoverOpen: Story = {
   id: "projectsettings-extensionspanel--health-popover-open",
   args: {
     extensions: installedExtensions,
@@ -322,7 +322,7 @@ export const HealthPopoverOpen: Story = {
   },
 };
 // A catalog extension that fails to load can take a newer release, so the popover offers Upgrade.
-export const FailedCatalogExtension: Story = {
+const FailedCatalogExtensionState: Story = {
   id: "projectsettings-extensionspanel--failed-catalog-extension",
   args: {
     extensions: [{ ...failedExtension, canUpgrade: true }],
@@ -331,7 +331,7 @@ export const FailedCatalogExtension: Story = {
   },
 };
 // A local source is fixed where it lives, so the popover offers Copy error only.
-export const FailedLocalExtension: Story = {
+const FailedLocalExtensionState: Story = {
   id: "projectsettings-extensionspanel--failed-local-extension",
   args: {
     extensions: [
@@ -349,7 +349,7 @@ export const FailedLocalExtension: Story = {
 };
 // Bundler errors repeat for every view and can run to hundreds of lines. The message scrolls inside
 // the popover, so the title and Copy error stay in reach.
-export const FailedWithLongError: Story = {
+const FailedWithLongErrorState: Story = {
   id: "projectsettings-extensionspanel--failed-with-long-error",
   args: {
     extensions: [
@@ -385,7 +385,7 @@ export const FailedWithLongError: Story = {
 };
 // Each row that can take a newer release shows an upgrade button, and the header offers one action
 // for all of them.
-export const UpgradesAvailable: Story = {
+const UpgradesAvailableState: Story = {
   id: "projectsettings-extensionspanel--upgrades-available",
   args: {
     extensions: installedExtensions,
@@ -394,7 +394,7 @@ export const UpgradesAvailable: Story = {
     onUpgradeAll: noop,
   },
 };
-export const UpgradingOneExtension: Story = {
+const UpgradingOneExtension: Story = {
   id: "projectsettings-extensionspanel--upgrading-one-extension",
   args: {
     extensions: installedExtensions,
@@ -406,7 +406,7 @@ export const UpgradingOneExtension: Story = {
   },
 };
 // Two installs can run at once; each active row identifies the extension and elapsed time.
-export const UpgradingAll: Story = {
+const UpgradingAll: Story = {
   id: "projectsettings-extensionspanel--upgrading-all",
   args: {
     extensions: installedExtensions,
@@ -420,7 +420,7 @@ export const UpgradingAll: Story = {
   },
 };
 // No row can take a newer release, so there are no row upgrade buttons and no Upgrade all.
-export const NothingToUpgrade: Story = {
+const NothingToUpgrade: Story = {
   id: "projectsettings-extensionspanel--nothing-to-upgrade",
   args: {
     extensions: installedExtensions.map((extension) => ({ ...extension, canUpgrade: false })),
@@ -428,7 +428,7 @@ export const NothingToUpgrade: Story = {
     diagnostics: [],
   },
 };
-export const AddingLocalFolder: Story = {
+const AddingLocalFolderState: Story = {
   id: "projectsettings-extensionspanel--adding-local-folder",
   args: {
     extensions: installedExtensions,
@@ -439,7 +439,7 @@ export const AddingLocalFolder: Story = {
 };
 // A copy that follows a shared OneDrive folder shows Shared folder instead of its author, and its folder's
 // edits arrive through Upgrade.
-export const LinkedSharedFolder: Story = {
+const LinkedSharedFolder: Story = {
   id: "projectsettings-extensionspanel--linked-shared-folder",
   args: {
     extensions: [
@@ -461,7 +461,7 @@ export const LinkedSharedFolder: Story = {
     diagnostics: [],
   },
 };
-export const LinkingSharedFolder: Story = {
+const LinkingSharedFolder: Story = {
   id: "projectsettings-extensionspanel--linking-shared-folder",
   args: {
     extensions: installedExtensions,
@@ -471,7 +471,7 @@ export const LinkingSharedFolder: Story = {
   },
 };
 
-export const LongIdentities: Story = {
+const LongIdentities: Story = {
   id: "projectsettings-extensionspanel--long-identities",
   args: {
     extensions: installedExtensions.map((extension) => ({
@@ -486,13 +486,85 @@ export const LongIdentities: Story = {
   },
 };
 
-export const VersionLabels: Story = {
+const VersionLabels: Story = {
   args: {
-    ...Populated.args,
+    ...PopulatedState.args,
     extensions: [
       installedExtensions[0]!,
       { ...installedExtensions[1]!, version: "1.2.3-beta.1" },
       { ...installedExtensions[2]!, version: undefined },
     ],
   },
+};
+
+export default { title: "Product/Settings/Extensions/Manage extensions" };
+
+export const Populated = {
+  name: "Installed extensions",
+  fullscreen: true,
+  ...variants(meta, {
+    Populated: PopulatedState,
+    Empty: Empty,
+    Mutating: Mutating,
+    "Installing multiple available extensions": InstallingMultipleAvailableExtensions,
+    "Health popover open": HealthPopoverOpen,
+    "Long identities": LongIdentities,
+    "Version labels": VersionLabels,
+  }),
+};
+
+export const HarnessUnavailable = {
+  name: "Harness status",
+  fullscreen: true,
+  ...variants(meta, {
+    "Harness unavailable": HarnessUnavailableState,
+    "Harness check unknown": HarnessCheckUnknown,
+    "Harness and extension issues": HarnessAndExtensionIssues,
+    "Harness disabled": HarnessDisabled,
+  }),
+};
+
+export const UpgradesAvailable = {
+  name: "Upgrades",
+  fullscreen: true,
+  ...variants(meta, {
+    "Upgrades available": UpgradesAvailableState,
+    "Upgrading one extension": UpgradingOneExtension,
+    "Upgrading all": UpgradingAll,
+    "Nothing to upgrade": NothingToUpgrade,
+  }),
+};
+
+export const AddingLocalFolder = {
+  name: "Local folders",
+  fullscreen: true,
+  ...variants(meta, {
+    "Adding local folder": AddingLocalFolderState,
+    "Linked shared folder": LinkedSharedFolder,
+    "Linking shared folder": LinkingSharedFolder,
+  }),
+};
+
+export const FailedCatalogExtension = {
+  name: "Catalog error",
+  fullscreen: true,
+  ...frame(meta, FailedCatalogExtensionState),
+};
+
+export const LongHarnessReason = {
+  name: "Long harness reason",
+  fullscreen: true,
+  ...frame(meta, LongHarnessReasonState),
+};
+
+export const FailedLocalExtension = {
+  name: "Failed local extension",
+  fullscreen: true,
+  ...frame(meta, FailedLocalExtensionState),
+};
+
+export const FailedWithLongError = {
+  name: "Failed with long error",
+  fullscreen: true,
+  ...frame(meta, FailedWithLongErrorState),
 };

@@ -7,7 +7,7 @@ const canvas = "packages/pstdio-workbench/src/react/renderers/tree/tree-connecti
 test("an initial connection failure stays quiet and recovers automatically", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/renderers/renderer-connection-recovery.canvas.tsx#InitialConnectionFailure",
+    "packages/pstdio-workbench/src/react/renderers/renderer-read-notice.canvas.tsx#InitialConnectionFailure",
   );
   await expect(preview.getByText(/^Read attempts [1-9]/)).toBeVisible();
   await expect(preview.getByText("Could not connect to the backend.", { exact: true })).toHaveCount(0);

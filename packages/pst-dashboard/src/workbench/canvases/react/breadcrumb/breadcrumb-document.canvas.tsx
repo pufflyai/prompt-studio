@@ -1,98 +1,55 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { useState } from "react";
-import { createWorkbench } from "../../../model/index";
-import { WorkbenchBreadcrumbView } from "../../../shell/breadcrumb/breadcrumb-view";
-import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
+import { frame, variants } from "../../example-frame";
+import * as BreadcrumbActionsExamplesExamples from "../header/breadcrumb-actions.examples";
+import * as BreadcrumbActionsExamples from "./breadcrumb-actions.examples";
+import * as BreadcrumbDocumentExamples from "./breadcrumb-document.examples";
+import * as PageContextExamples from "./page-context.examples";
+import * as PageGroupingExamples from "./page-grouping.examples";
 
-const DocumentBreadcrumb = () => {
-  const [width, setWidth] = useState<"full" | "80" | "28" | "4.5rem">("full");
-  const [workbench] = useState(() => {
-    const w = createWorkbench();
-    const ref = (id: string) => ({ kind: "page" as const, extensionId: "story", id });
-    const ticket = { type: "ticket", id: "one", label: "PS-1 Annual planning", icon: "file-text" };
-    const document = { ...ticket, metadata: { document: "brief" } };
-    w.modes.registerMode({ id: "project", activate() {} });
-    w.resources.registerKind({ kind: "ticket", label: "Ticket" });
-    w.views.registerView({ id: "editor", title: "Editor", body: { kind: "react", render: () => null } });
-    w.commands.registerCommand({ id: "edit-document", label: "Document controls" }, { execute() {} });
-    w.pages.registerPage({
-      id: "tickets",
-      ref: ref("tickets"),
-      title: "Tickets",
-      path: "tickets",
-      modeId: "project",
-      view: { kind: "view", id: "editor" },
-    });
-    for (const id of ["ticket", "document"]) {
-      w.pages.registerPage({
-        id,
-        ref: ref(id),
-        title: id === "document" ? "Quarterly planning brief" : "Ticket",
-        path: id,
-        modeId: "project",
-        parentId: id === "document" ? "ticket" : "tickets",
-        resource: { kinds: [{ kind: "resource-kind", id: "ticket" }] },
-        ...(id === "document" ? { document: { metadataKey: "document" } } : {}),
-        view: { kind: "view", id: "editor" },
-        tab: {
-          getSnapshot: () => ({
-            menu: [
-              {
-                id: "document",
-                rows: [
-                  {
-                    id: "controls",
-                    label: "Document controls",
-                    action: { kind: "command", commandId: "edit-document" },
-                  },
-                ],
-              },
-            ],
-          }),
-        },
-      });
-    }
-    w.pageLocations.setProject("story");
-    w.pageLocations.navigate({
-      kind: "page",
-      page: ref("document"),
-      resource: document,
-      parent: { kind: "page", page: ref("ticket"), resource: ticket },
-    });
-    return w;
-  });
-  return (
-    <WorkbenchThemeProvider>
-      <Stack align="start">
-        <Stack direction="row" flexWrap="wrap">
-          <Button size="xs" variant="outline" onClick={() => setWidth("80")}>
-            Narrow breadcrumb
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => setWidth("28")}>
-            Narrow to parent
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => setWidth("4.5rem")}>
-            Narrow to parent icon
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => setWidth("full")}>
-            Restore breadcrumb width
-          </Button>
-        </Stack>
-        <Box width={width} maxW="full">
-          <WorkbenchBreadcrumbView workbench={workbench} />
-        </Box>
-      </Stack>
-    </WorkbenchThemeProvider>
-  );
+export default { title: "Product/Workbench/Navigation/Breadcrumbs" };
+
+export const ParentResourceAndDocument = {
+  name: "Document breadcrumb",
+  ...frame(BreadcrumbDocumentExamples.default, BreadcrumbDocumentExamples.ParentResourceAndDocument),
 };
-const meta = {
-  title: "Product/Workbench/Navigation/Breadcrumbs/Document breadcrumb",
-  component: DocumentBreadcrumb,
-} satisfies CanvasMeta<typeof DocumentBreadcrumb>;
-export default meta;
-type Story = CanvasFrame<typeof meta>;
-export const ParentResourceAndDocument: Story = {
-  id: "pstdio-workbench-guides-document-breadcrumb--parent-resource-and-document",
-  description: "Narrow the breadcrumb and hover over the clipped document or parent label to see its full text.",
+
+export const SelectedNote = {
+  name: "Resource actions",
+  ...variants(BreadcrumbActionsExamples.default, {
+    "Selected note": BreadcrumbActionsExamples.SelectedNote,
+    "Optimistic resource actions": BreadcrumbActionsExamples.OptimisticResourceActions,
+  }),
+};
+
+export const CollectionDocument = {
+  name: "Page context",
+  fullscreen: true,
+  ...variants(PageContextExamples.default, {
+    "Collection document": PageContextExamples.CollectionDocument,
+    "Routed resource": PageContextExamples.RoutedResource,
+    "Routed context view": PageContextExamples.RoutedContextView,
+    "Page composer": PageContextExamples.PageComposer,
+    "Session status": PageContextExamples.SessionStatus,
+  }),
+};
+
+export const Landing = {
+  name: "Page grouping breadcrumbs",
+  fullscreen: true,
+  ...variants(PageGroupingExamples.default, {
+    Landing: PageGroupingExamples.Landing,
+    "Selected resource": PageGroupingExamples.SelectedResource,
+    "Renderer label": PageGroupingExamples.RendererLabel,
+    "Browser parent": PageGroupingExamples.BrowserParent,
+  }),
+};
+
+export const ResourcePage = {
+  name: "Page actions",
+  fullscreen: true,
+  ...variants(BreadcrumbActionsExamplesExamples.default, {
+    "Resource page": BreadcrumbActionsExamplesExamples.ResourcePage,
+    "Plain page": BreadcrumbActionsExamplesExamples.PlainPage,
+    "Contributed panel actions": BreadcrumbActionsExamplesExamples.ContributedPanelActions,
+    "Planner cleanup board": BreadcrumbActionsExamplesExamples.PlannerCleanupBoard,
+  }),
 };

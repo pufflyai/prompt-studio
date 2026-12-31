@@ -1,51 +1,48 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
-import { PstdioConnectionError } from "@pstdio/sdk/client";
-import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import { AlertMessage } from "@pstdio/ui";
-import { useEffect, useState } from "react";
+import * as ExtensionConnectionSettingsExamples from "../../modules/extensions/components/extension-connection-settings.examples";
+import * as ExtensionOauthConnectionControlsExamples from "../../modules/extensions/components/extension-oauth-connection-controls.examples";
+import * as ExtensionSettingsFormExamples from "../../modules/extensions/components/extension-settings-form.examples";
+import { frame, variants } from "../../workbench/canvases/example-frame";
+import * as CatalogConnectionRecoveryExamples from "./catalog-connection-recovery.examples";
+import * as ExtensionReloadBannerExamples from "./components/extension-reload-banner.examples";
+import * as PausedExtensionViewExamples from "./components/paused-extension-view.examples";
 
-const CatalogConnectionRecovery = () => {
-  const [backend] = useState(() => ({ available: false, failure: new PstdioConnectionError("Dropped response") }));
-  const [attempts, setAttempts] = useState(0);
-  const [active, setActive] = useState(true);
-  const [queries] = useState(() => createScopedQueryClient({ runtimeId: "canvas", extensionId: "catalog" }));
-  const query = queries.query({
-    id: "extensions",
-    read: () => {
-      setAttempts((count) => count + 1);
-      if (!backend.available) throw backend.failure;
-      return "Loaded extensions";
-    },
-  });
-  const snapshot = useScopedQuery(query, active);
-  useEffect(() => () => queries.dispose(), [queries]);
-  return (
-    <Stack gap="md" p="md">
-      <Text>Read attempts {attempts}</Text>
-      <Button
-        onClick={() => {
-          backend.available = true;
-        }}
-      >
-        Restore response
-      </Button>
-      <Button onClick={() => setActive(!active)}>{active ? "Hide page" : "Show page"}</Button>
-      {active ? (
-        <>
-          {snapshot.error ? <AlertMessage status="error">{snapshot.error.message}</AlertMessage> : null}
-          {snapshot.loading ? <Text>Loading extensions</Text> : null}
-          {snapshot.data ? <Text>{snapshot.data}</Text> : null}
-        </>
-      ) : null}
-    </Stack>
-  );
+export default { title: "Product/Settings/Extensions/Connections" };
+
+export const InitialConnectionFailure = {
+  name: "Reconnect the catalog",
+  ...frame(CatalogConnectionRecoveryExamples.default, CatalogConnectionRecoveryExamples.InitialConnectionFailure),
 };
 
-export default {
-  title: "Product/Settings/Extensions/Connection recovery",
-  component: CatalogConnectionRecovery,
-  description:
-    "Displayed catalog reads recover quietly. Hiding the page stops its retries; imperative query errors still settle normally.",
+export const Connections = {
+  name: "Connections",
+  ...frame(ExtensionConnectionSettingsExamples.default, ExtensionConnectionSettingsExamples.Connections),
 };
-export const InitialConnectionFailure = {};
+
+export const BrowserSignIn = {
+  name: "Browser sign in",
+  ...frame(ExtensionOauthConnectionControlsExamples.default, ExtensionOauthConnectionControlsExamples.BrowserSignIn),
+};
+
+export const Loaded = {
+  name: "Settings form",
+  ...variants(ExtensionSettingsFormExamples.default, {
+    Loaded: ExtensionSettingsFormExamples.Loaded,
+    "Loading options": ExtensionSettingsFormExamples.LoadingOptions,
+    "Options failed": ExtensionSettingsFormExamples.OptionsFailed,
+    "Saved value not listed": ExtensionSettingsFormExamples.SavedValueNotListed,
+    "No options": ExtensionSettingsFormExamples.NoOptions,
+  }),
+};
+
+export const ReloadExtension = {
+  name: "Reload an extension",
+  ...frame(ExtensionReloadBannerExamples.default, ExtensionReloadBannerExamples.ReloadExtension),
+};
+
+export const Panel = {
+  name: "Paused extension",
+  ...variants(PausedExtensionViewExamples.default, {
+    Panel: PausedExtensionViewExamples.Panel,
+    Chrome: PausedExtensionViewExamples.Chrome,
+  }),
+};

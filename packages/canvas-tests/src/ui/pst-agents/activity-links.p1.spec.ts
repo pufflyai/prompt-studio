@@ -10,7 +10,7 @@ const hostCalls = async (preview: FrameLocator) =>
 test("expanding a long conversation keeps the revealed messages and header within reach", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowAndReturn",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#FollowAndReturn",
     undefined,
     380,
   );
@@ -36,7 +36,7 @@ test("a Supervisor reply opens a ticket in another project through the host and 
 }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowAndReturn",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#FollowAndReturn",
   );
   // Each turn marks its prompt and its answer; the link is in the answer.
   const reply = preview.locator('[data-activity-item="linked"][data-activity-part="answer"]');
@@ -83,7 +83,7 @@ test("a Supervisor reply opens a ticket in another project through the host and 
 test("Back to All Activity loads older pages until the saved reply is shown", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowFromAllActivity",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#FollowFromAllActivity",
   );
   const reply = preview.locator('[data-activity-item="linked"][data-activity-part="answer"]');
   await preview.getByRole("button", { name: "Show 28 additional messages" }).click();
@@ -107,7 +107,7 @@ test("Back to All Activity loads older pages until the saved reply is shown", as
 test("opening a standalone Planner change clears the previous message target", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowAndReturn",
+    "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#FollowAndReturn",
   );
   await preview.locator('[data-activity-item="later-13"][data-activity-part="prompt"]').click();
   await preview.getByRole("button", { name: "Updated PS-7 · Tags" }).click();

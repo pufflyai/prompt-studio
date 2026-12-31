@@ -3,7 +3,7 @@ import { useState } from "react";
 import { applyChange, initial, type Shape } from "./model";
 import { Surface } from "./surface";
 
-export default { title: "Board/Shared shape editor", fullscreen: true };
+export default { title: "Extensions/Board/Shared shape editor", fullscreen: true };
 export const SharedBoard = () => {
   const [items, set] = useState<Shape[]>([initial]);
   return (

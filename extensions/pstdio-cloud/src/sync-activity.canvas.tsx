@@ -1,12 +1,23 @@
 import { HStack, Stack } from "@chakra-ui/react";
 import { createWebviewClient, type ProjectSyncStatus } from "@pstdio/sdk/extensions";
 import { useState } from "react";
+import { AccountSignIn as AccountSignInPreview } from "./account-sign-in-actions.examples";
 import { Button } from "./button";
 import { CloudContext } from "./cloud-context";
+import {
+  Downloading as DownloadingPreview,
+  SetupFailed as SetupFailedPreview,
+  Synced as SyncedPreview,
+  SyncStopped as SyncStoppedPreview,
+} from "./cloud-details.examples";
 import type { cloudCommands } from "./project-state";
 import { SyncActivity, SyncProgress } from "./sync-activity";
+import { TeamManagement as TeamManagementPreview } from "./team-settings.examples";
 
-export default { title: "Cloud/Sync activity", description: "Synthetic project data sources and file transfers." };
+export default {
+  title: "Extensions/Prompt Studio Cloud/Account and sync",
+  description: "Synthetic project data sources and file transfers.",
+};
 
 const modes = ["Waiting", "Downloading", "Uploading", "Offline", "Synced"] as const;
 export const DownloadDetails = () => {
@@ -92,4 +103,34 @@ export const DownloadDetails = () => {
       </Stack>
     </CloudContext>
   );
+};
+
+export const AccountSignIn = {
+  name: "Account sign in",
+  description: "Choose among the providers enabled on this deployment.",
+  render: () => <AccountSignInPreview />,
+};
+
+const states = {
+  Downloading: DownloadingPreview,
+  Synced: SyncedPreview,
+  "Setup failed": SetupFailedPreview,
+  "Sync stopped": SyncStoppedPreview,
+};
+export const Downloading = {
+  name: "Sync details",
+  args: { state: "Downloading" },
+  controls: {
+    state: { type: "select", label: "State", options: Object.keys(states).map((value) => ({ value, label: value })) },
+  },
+  render: ({ state }: { state: keyof typeof states }) => {
+    const Preview = states[state] ?? states.Downloading;
+    return <Preview />;
+  },
+};
+
+export const TeamManagement = {
+  name: "Team settings",
+  description: "Production Teams UI with a synthetic local account bridge. No host requests or real records.",
+  ...TeamManagementPreview,
 };
