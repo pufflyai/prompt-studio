@@ -36,7 +36,19 @@ export const workbench = async (
   await page!.addInitScript(() => {
     if (window === window.top) localStorage.setItem("onboarding-complete", "true");
   });
-  await expect(page!.locator("#root")).not.toBeEmpty();
+  try {
+    await expect(page!.locator("#root")).not.toBeEmpty();
+  } catch (error) {
+    const state = await page!
+      .evaluate(() => ({
+        ready: document.readyState,
+        scripts: document.scripts.length,
+        paints: performance.getEntriesByType("paint").map(({ name, startTime }) => ({ name, startTime })),
+      }))
+      .catch(() => undefined);
+    console.error("Workbench mount failed", state);
+    throw error;
+  }
   return page!;
 };
 
@@ -85,13 +97,14 @@ export const seedProject = async (
     await page.locator('[data-testid="content-editable"][contenteditable="true"]:visible').waitFor();
   };
   await openConversation();
-  const showBottom = page.getByRole("button", { name: "Show Bottom Panel", exact: true });
-  if (await showBottom.isVisible()) await showBottom.click();
-  await page
-    .locator('[data-workbench-panel-header="secondary"]')
-    .getByRole("button", { name: "Add panel", exact: true })
-    .click();
-  await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
+  // Project mode provides Main and Side. The terminal is addable in Side.
+  await showSidePanel(page);
+  const add = page
+    .locator('[data-workbench-panel-header="side"]')
+    .getByRole("button", { name: "Add panel", exact: true });
+  const menu = await add.getAttribute("aria-haspopup");
+  await add.click();
+  if (menu === "menu") await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
   const terminal = page.getByRole("textbox", { name: "Terminal input" });
   await terminal.fill(conversationFixture.terminal);
   await terminal.press("Enter");
@@ -127,6 +140,11 @@ export const selectProject = async (page: Page, name: string) => {
   // Measured switches still record their complete elapsed time against the fixed product budget.
   await expect(project).toBeVisible({ timeout: 30_000 });
 };
+const showSidePanel = async (page: Page) => {
+  const show = page.getByRole("button", { name: "Show Side Panel", exact: true });
+  if (await show.isVisible()) await show.click();
+};
+
 export const projectActions = (runtime: Runtime, page: Page, fixture: ProjectFixture) => ({
   async home() {
     await selectProject(page, fixture.project.name);
@@ -156,8 +174,7 @@ export const projectActions = (runtime: Runtime, page: Page, fixture: ProjectFix
     await expect(page.locator(".monaco-editor:visible .view-lines")).toContainText("memoryWorkload");
   },
   async terminal() {
-    const show = page.getByRole("button", { name: "Show Bottom Panel", exact: true });
-    if (await show.isVisible()) await show.click();
+    await showSidePanel(page);
     await expect(page.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
   },
   async verify() {
