@@ -10,5 +10,6 @@ test(
   async () => {
     await withPackagedPlanner(expectGithubResources, ["github", "workbench-fixture"]);
   },
-  PACKAGED_TEST_TIMEOUT,
+  // Cold project setup installs the GitHub and Planner fixtures before the first command.
+  Math.max(PACKAGED_TEST_TIMEOUT, 60_000),
 );
