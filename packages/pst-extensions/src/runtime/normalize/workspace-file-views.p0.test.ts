@@ -28,11 +28,12 @@ const workspace = source("workspaces", {
       title: "Files",
       path: "files",
       mode: workbenchModes.project,
-      view: { kind: "view", extensionId: "pstdio.files", id: "file" },
+      view: { kind: "view", id: "folder" },
     }),
   ],
   views: [
     changes,
+    defineView({ id: "folder", title: "Folder", body: { kind: "tree", body: async () => [] } }),
     defineView({
       id: "workspace",
       title: "Workspace",
@@ -55,6 +56,11 @@ test("the public file views follow Files regardless of installation order", () =
   for (const pair of [[workspace, files], [files, workspace], [workspace], [files]]) {
     const runtime = normalizeExtensionSources(pair);
     expect([...runtime.diagnostics, ...collectConventionDiagnostics(runtime)]).toEqual([]);
+    if (pair.includes(workspace)) {
+      expect(runtime.pages[0].contribution.main).toMatchObject({
+        view: { extensionId: "pstdio.workspaces", id: pair.length === 2 ? "file" : "folder" },
+      });
+    }
     const tabs = runtime.views.find((view) => view.localId === "workspace")?.contribution.body;
     if (pair.includes(workspace))
       expect(tabs).toMatchObject({

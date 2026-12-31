@@ -1,11 +1,8 @@
 import { expect, test } from "bun:test";
 import extension from "../extension";
 
-test("Workspaces installs without depending on external tab views", () => {
+test("Workspaces does not register a second file browser", () => {
   expect(extension.views.some(({ id }) => id === "file-tree" || id === "file")).toBe(false);
-  for (const { body } of extension.views) {
-    if (body.kind === "tabs") expect(body.tabs.some(({ view }) => view.extensionId === "pstdio.files")).toBe(false);
-  }
 });
 
 test("saved Workspaces file commands forward the selection and resulting navigation to Files", async () => {

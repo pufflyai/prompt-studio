@@ -6,9 +6,11 @@ import type { Accumulator, RegistryIndex } from "./accumulator";
 export const connectWorkspaceFileViews = (runtime: Accumulator, index: RegistryIndex) => {
   const page = runtime.pages.find(({ id }) => id === contributionRefId(workspacePages.files));
   const main = page?.contribution.main;
-  if (!page || main?.kind !== "view" || main.view.extensionId !== "pstdio.files") return;
-  const file = index.viewIds.get(contributionRefId(main.view));
+  if (!page || main?.kind !== "view" || main.view.extensionId !== page.extensionId || main.view.id !== "folder") return;
+  const file = index.viewIds.get(contributionRefId({ ...workspaceViews.file, extensionId: "pstdio.files" }));
   if (!file || file.contribution.body.kind !== "file") return;
+  const fileRef = file.contribution.ref;
+  page.contribution = { ...page.contribution, main: { ...main, view: workspaceViews.file } };
 
   // Preserve references embedded in third-party extensions built before the
   // split. Both identities use the same Files handlers, including their owner.
@@ -31,7 +33,7 @@ export const connectWorkspaceFileViews = (runtime: Accumulator, index: RegistryI
     if (view.extensionId !== page.extensionId || !["folder", "workspace"].includes(view.localId)) continue;
     const body = view.contribution.body;
     if (body.kind !== "tabs" || body.tabs.some((tab) => tab.id === "files")) continue;
-    const files = { id: "files", title: file.contribution.title, icon: "files", view: main.view };
+    const files = { id: "files", title: file.contribution.title, icon: "files", view: fileRef };
     view.contribution = { ...view.contribution, body: { ...body, tabs: [files, ...body.tabs] } };
   }
 };

@@ -46,8 +46,8 @@ test("lists each session of the workspace once, linked or not", async () => {
   expect(rows[1].resource?.metadata).toEqual({ status: "completed" });
 });
 
-test("opening project Files opens the file view by itself", () => {
-  expect(files.main).toMatchObject({ view: { id: "file" } });
+test("the old files page can register with Workspaces alone", () => {
+  expect(files.main.view).toEqual(folder.main.view);
 });
 
 test("Related resources is reachable from the workspace views", () => {

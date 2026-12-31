@@ -28,8 +28,8 @@ export const files = definePage({
   parent: workspaces.ref,
   resource,
   document: workspaceFileDocument,
-  // Keep old links to the project file browser working.
-  view: { kind: "view", extensionId: "pstdio.files", id: "file" },
+  // Old links fall back to their folder until the host connects Files.
+  view: folderView.ref,
   reuseViewForResources: true,
 });
 export const folder = definePage({
