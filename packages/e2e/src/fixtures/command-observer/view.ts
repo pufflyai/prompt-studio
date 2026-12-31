@@ -12,7 +12,7 @@ export default defineExtensionView({
     observe(propsStore.get());
     const unsubscribe = propsStore.subscribe(observe);
     const unsubscribeEvents = createWebviewClient<Record<never, never>>(host).events.subscribe(
-      { kind: "event", id: "changed" },
+      { kind: "event", extensionId: "test.webview-host", id: "changed" },
       () => {
         output.textContent = "Changed";
       },

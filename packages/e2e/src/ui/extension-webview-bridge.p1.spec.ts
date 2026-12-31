@@ -1,5 +1,6 @@
 import type { CDPSession } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
+import { installProjectFixture } from "../scripts/fixture-test";
 import { expect, test } from "../scripts/webview-test";
 import { uiOrigin } from "../ui-server";
 import { deleteAllProjects } from "./helpers/session-follow-up";
@@ -52,6 +53,7 @@ test("host messages to a webview leave no listeners on the host window", async (
   expect(response.ok()).toBe(true);
   const project = (await response.json()) as { id: string };
   try {
+    await installProjectFixture(request, "commandObserver", project.id, uiOrigin);
     await page.addInitScript((projectId: string) => {
       localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
     }, project.id);
