@@ -65,14 +65,18 @@ export const listGeminiSessions = async (cwd?: string, home = join(homedir(), ".
     const marker = (await readFile(join(directory, ".project_root"), "utf8")).trim();
     if (!marker || projectKey(marker) !== projectKey(cwd)) return { sessions: [] };
     const chats = join(directory, "chats");
-    const sessions = [];
+    // Gemini can leave the old JSON file next to the migrated JSONL transcript.
+    const latest = new Map<string, { agentSessionId: string; title: string; updatedAt: string }>();
     for (const entry of await readdir(chats, { withFileTypes: true })) {
       if (!entry.isFile() || !/^session-.*\.jsonl?$/.test(entry.name)) continue;
       const path = join(chats, entry.name);
       const info = await describe(path).catch(() => undefined);
-      if (info) sessions.push({ ...info, updatedAt: new Date(Bun.file(path).lastModified).toISOString() });
+      if (!info) continue;
+      const updatedAt = new Date(Bun.file(path).lastModified).toISOString();
+      const previous = latest.get(info.agentSessionId);
+      if (!previous || updatedAt > previous.updatedAt) latest.set(info.agentSessionId, { ...info, updatedAt });
     }
-    return { sessions: sessions.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
+    return { sessions: [...latest.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { sessions: [] };
     throw error;

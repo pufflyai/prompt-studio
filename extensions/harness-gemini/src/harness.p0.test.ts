@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HarnessContext } from "@pstdio/sdk/extensions";
@@ -26,9 +26,11 @@ test("Gemini hides the private context that precedes the first prompt", () => {
 test("Gemini discovery reads only the indexed workspace without starting Gemini", async () => {
   const home = await mkdtemp(join(tmpdir(), "gemini-discovery-"));
   try {
-    await Bun.write(join(home, "projects.json"), JSON.stringify({ projects: { "/repo": "repo" } }));
+    const cwd = join(home, "Repo");
+    const key = process.platform === "win32" ? cwd.toLowerCase() : cwd;
+    await Bun.write(join(home, "projects.json"), JSON.stringify({ projects: { [key]: "repo" } }));
     const folder = join(home, "tmp", "repo");
-    await Bun.write(join(folder, ".project_root"), "/repo");
+    await Bun.write(join(folder, ".project_root"), cwd);
     await Bun.write(
       join(folder, "chats/session-now.jsonl"),
       [
@@ -39,9 +41,7 @@ test("Gemini discovery reads only the indexed workspace without starting Gemini"
         .map((x) => JSON.stringify(x))
         .join("\n"),
     );
-    expect((await listGeminiSessions("/repo", home)).sessions).toMatchObject([
-      { agentSessionId: id, title: "A question" },
-    ]);
+    expect((await listGeminiSessions(cwd, home)).sessions).toMatchObject([{ agentSessionId: id, title: "A question" }]);
     await Bun.write(
       join(folder, "chats/session-legacy.json"),
       JSON.stringify(
@@ -53,10 +53,15 @@ test("Gemini discovery reads only the indexed workspace without starting Gemini"
         2,
       ),
     );
-    expect((await listGeminiSessions("/repo", home)).sessions.map((item) => item.title)).toContain(
-      "Older conversation",
-    );
-    expect((await listGeminiSessions("/elsewhere", home)).sessions).toEqual([]);
+    expect((await listGeminiSessions(cwd, home)).sessions.map((item) => item.title)).toContain("Older conversation");
+    const migrated = join(folder, "chats/session-now.json");
+    await Bun.write(migrated, JSON.stringify({ sessionId: id, messages: [{ type: "user", content: "Old title" }] }));
+    await utimes(migrated, 1, 1);
+    const page = await listGeminiSessions(cwd, home);
+    expect(page.sessions.filter((item) => item.agentSessionId === id).map((item) => item.title)).toEqual([
+      "A question",
+    ]);
+    expect((await listGeminiSessions(join(home, "elsewhere"), home)).sessions).toEqual([]);
   } finally {
     await rm(home, { recursive: true, force: true });
   }
