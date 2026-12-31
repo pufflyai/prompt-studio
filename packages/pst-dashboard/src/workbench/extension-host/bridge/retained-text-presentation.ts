@@ -32,21 +32,32 @@ export const createRetainedTextPresentation = (connect: () => NativeTextPresenta
     return session;
   };
   let retry = replace;
+  // A refused replacement also leaves the original session responsible for its
+  // pending updates. Closing it again would run the same failed flush.
+  const recover = () => (current && admitted?.getSnapshot().pending ? current.retry() : retry());
   return {
+    session: () => admitted,
     owns: (session: TextEditingSession) => session === admitted,
     open: () => run(replace),
     // A real placement close may have drained the session while its DOM survived.
     resume: () =>
       run(async () => {
         const state = admitted?.getSnapshot();
-        if (!admitted || state?.closing || state?.error?.code === "session_closed") return replace();
+        if (!admitted || state?.closing) return replace();
+        if (state?.error?.code === "session_closed") return recover();
         return admitted;
       }),
-    retry: () => run(() => retry()),
+    retry: () => run(recover),
     close: () =>
       run(async () => {
+        const previous = admitted;
         admitted = undefined;
-        await current?.close();
+        try {
+          await current?.close();
+        } catch (error) {
+          if (previous?.getSnapshot().pending) admitted = previous;
+          throw error;
+        }
       }),
   };
 };

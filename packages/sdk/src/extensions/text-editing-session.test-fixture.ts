@@ -25,6 +25,7 @@ export const textEditingSessionFixture = async (editable = true, generation?: st
   const projects: number[] = [];
   let beforeAck: (() => void) | undefined;
   let loseAck = false;
+  let duringRecovery: (() => Promise<void>) | undefined;
   let retireDraft = false;
   let memberId = "";
   const open = async (input: Extract<TextEditingRequest, { operation: "open" }>) => {
@@ -40,7 +41,15 @@ export const textEditingSessionFixture = async (editable = true, generation?: st
       revision++;
     }
     if (input.pendingUpdate) await hold?.();
-    return { handle: input.memberId, grant: { token: "fixture" }, snapshot: await snapshot() };
+    const reply = await snapshot();
+    if (input.pendingUpdate && duringRecovery) {
+      await duringRecovery();
+      revision++;
+      for (const listener of listeners)
+        listener({ type: "snapshot", memberId, handle: "renewed", version: 1, snapshot: await snapshot() });
+      return { handle: "renewed", grant: { token: "fresh" }, snapshot: reply };
+    }
+    return { handle: input.memberId, grant: { token: "fixture" }, snapshot: reply };
   };
   const host = {
     call: async (_name: string, input: TextEditingRequest) => {
@@ -99,6 +108,9 @@ export const textEditingSessionFixture = async (editable = true, generation?: st
     },
     readonly: () => {
       editable = false;
+    },
+    duringRecovery(handler: () => Promise<void>) {
+      duringRecovery = handler;
     },
     loseAck: () => {
       loseAck = true;

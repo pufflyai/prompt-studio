@@ -75,4 +75,6 @@ export const verifyEmptyPanelAddition = async (page: Page) => {
   await expect(side.getByRole("tab")).toHaveCount(0);
   expect(await sideTabs.evaluate((watcher) => watcher.stop())).toBe(false);
   await sideTabs.dispose();
+  // The new tab appears before its composer takes focus. Let that finish before using the Side header keyboard menu.
+  await expect(bottomContent.locator('[data-testid="content-editable"][contenteditable="true"]:visible')).toBeFocused();
 };

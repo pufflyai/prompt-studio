@@ -53,12 +53,7 @@ const createBackendReader = (input: BackendReaderInput) => {
         );
         assertAuthority();
         signal.throwIfAborted();
-        publishExtensionCommandEvent(
-          response,
-          { projectId },
-          runtime,
-          requireReadOnly ? { publishOutcome: false } : undefined,
-        );
+        publishExtensionCommandEvent(response, { projectId }, runtime);
         return getCommandValue(response.outcome);
       };
     },

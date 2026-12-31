@@ -19,11 +19,7 @@ import {
   type WebviewFrameVisibility,
 } from "@/workbench/public/extensions";
 import type { WorkbenchCore, WorkbenchPanelInstance, WorkbenchTerminalController } from "@/workbench/public/index";
-import {
-  type ExtensionCommandEvent,
-  publishExtensionCommandEvent,
-  subscribeToExtensionCommandFeed,
-} from "../extension-webview-broadcast";
+import { publishExtensionCommandEvent } from "../extension-webview-broadcast";
 import { createDashboardExtensionWebviewAdapters } from "../extension-webview-capabilities";
 import { usePausedExtensions } from "../paused-extensions";
 import { useExecuteExtensionCommand, useProjectExtensions } from "../use-project-extensions";
@@ -192,14 +188,11 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const hostEvents = useHostEvents(props);
   const liveResource = useResourceLive(hostEvents, projectId, extensionId, resource ?? props.placement?.resource);
   const { pageLocation, pageParams } = useWebviewPageProps(props.workbench, props.placement);
-  const [lastCommand, setLastCommand] = useState<ExtensionCommandEvent | null>(null);
   const locale = useWebviewLocale();
   const paused = usePausedExtensions();
   const installedExtensionId = webview?.runtimeUrl
     ? parseExtensionWebviewPath(webview.runtimeUrl)?.scope.installedExtensionId
     : undefined;
-  useEffect(() => subscribeToExtensionCommandFeed((event) => setLastCommand(event)), []);
-
   if (!webview) return null;
 
   const colorScheme = getThemePreferenceMode(themePreference, themePreferences);
@@ -356,7 +349,6 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
             : undefined,
           themePreference,
           locale,
-          lastCommand,
           resource,
           pageLocation,
           statusBarContext: props.statusBarContext,

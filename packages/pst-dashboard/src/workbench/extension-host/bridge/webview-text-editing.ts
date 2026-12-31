@@ -2,6 +2,7 @@ import type { TextEditingTransportClient } from "@pstdio/sdk/client";
 import type { NativeDocumentTarget } from "pst-api-contracts";
 import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
+import { closedTextView } from "../../model/text-editing/closed-text-view";
 import { createPlacementTextRequester } from "../../model/text-editing/placement-text-guests";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";
 
@@ -22,7 +23,7 @@ export const createWorkbenchTextEditingAdapter = (input: WorkbenchTextEditingInp
   const invocation = workbench.viewers.capturePlacementContext(placement);
   const assertCurrent = () => {
     if (workbench.pages.store.getState().projectId !== projectId || invocation.isViewerCurrent?.() === false)
-      throw Object.assign(new Error("This text view is no longer open"), { code: "session_closed", retryable: false });
+      throw closedTextView();
   };
   const target = textTarget && {
     ...textTarget,
