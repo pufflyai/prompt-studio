@@ -33,7 +33,7 @@ The desktop app, `pst`, and the `@pstdio/sdk` package share one version number. 
 
 ### Open a link from another app
 
-When you open a `pst://extension-resource/…` link that includes a `projectId`, your computer can launch Prompt Studio or bring its window forward. The project must be available on this device. The link opens through the project's configured resource opener.
+When you open a `pst://extension-resource/…` link that includes a `projectId`, your computer can launch Prompt Studio or bring its window forward. The project must be available on this device, except for a link from a team invitation, which offers to download the shared project. The link opens through the project's configured resource opener.
 
 Previously saved dashboard URLs with a `pstdio://` resource parameter still work. For a direct link from another app, use `pst://`.
 

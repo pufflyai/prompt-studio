@@ -69,6 +69,20 @@ test("macOS URLs and forwarded launches restore the window that owns the project
   expect(primary.events).toEqual(["restore", "show", "focus"]);
 });
 
+test("a web page that only opens the app brings back its window on macOS", () => {
+  const app = new EventEmitter();
+  const primary = controller();
+  const links = connectResourceLinks(
+    app as App,
+    [],
+    () => primary,
+    () => undefined,
+  );
+  app.emit("open-url", { preventDefault: () => {} }, "pst://open");
+  expect(primary.events).toEqual(["restore", "show", "focus"]);
+  expect(links.take(primary)).toBeUndefined();
+});
+
 test("external inputs cannot supply lifecycle pages, unscoped resources or extra parameters", () => {
   const primary = controller();
   for (const uri of [

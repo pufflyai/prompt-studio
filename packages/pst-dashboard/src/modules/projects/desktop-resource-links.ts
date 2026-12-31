@@ -1,11 +1,12 @@
 import { isInitialCollectionsSyncComplete, subscribeCollections } from "@/lib/sync/collections";
+import { createDashboardResource } from "@/shared/app/resources";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import {
   getDashboardExtensionsRegisteredProjectId,
   subscribeDashboardExtensionsRegisteredProject,
 } from "@/shared/extensions/extension-readiness";
 import { openDashboardResource } from "@/shared/workbench/resource-openers";
-import type { ResourceRef } from "@/workbench/public/index";
+import { type ResourceRef, standardResourceIcons } from "@/workbench/public/index";
 import { getLocalProjectDeletion } from "./data/local-project-deletion";
 import { findDashboardProjectRow } from "./data/project-data";
 import type { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
@@ -25,8 +26,25 @@ const hasResourceLinks = (value: unknown): value is ResourceLinkBridge =>
       typeof value.takeResourceLink === "function",
   );
 
+/** An invite link opens a whole project, which this device may not have yet. */
+const openProjectLink = (tabs: DesktopProjectTabsController, projectId: string) => {
+  if (findDashboardProjectRow(projectId) && !getLocalProjectDeletion().hidden(projectId)) {
+    tabs.select(projectId);
+    return;
+  }
+  const title = "Shared project";
+  tabs.getActiveWorkbench()?.overlays.openOverlay(dashboardWidgetIds.sharedProject, {
+    title,
+    resource: createDashboardResource("project", projectId, title, standardResourceIcons.project, projectId),
+  });
+};
+
 const openLink = (tabs: DesktopProjectTabsController, resource: ResourceRef) => {
   const { projectId } = resource;
+  if (projectId && resource.type === "project" && resource.extensionId === "pstdio") {
+    openProjectLink(tabs, projectId);
+    return;
+  }
   if (!projectId || !findDashboardProjectRow(projectId) || getLocalProjectDeletion().hidden(projectId)) {
     tabs
       .getActiveWorkbench()

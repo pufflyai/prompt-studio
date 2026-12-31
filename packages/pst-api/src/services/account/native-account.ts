@@ -159,7 +159,6 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     resolveEnrollmentProvider,
   );
   const cloud = createNativeCloudState();
-  const { projectsFor } = cloud;
   const privateData = bindPrivateProjectFiles(input, () => projectMembership.localProjectIds());
   let update: (connections: RelayWorkbench[]) => Promise<void> = async () => {};
   let retryProject: ProjectSyncRetry = async () => {};
@@ -200,7 +199,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   });
 
   const readProjectStatus = (id: string, login: DeviceLogin | null) =>
-    connectionSyncStatus(id, login, projectsFor, projectStatus, missing);
+    connectionSyncStatus(id, login, cloud.projectsFor, projectStatus, missing);
   const teams = createNativeTeams({
     ...input,
     sealPrivateData: privateData.seal,
@@ -208,6 +207,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     call,
     copies,
     refresh: () => refresh(),
+    teamsRead: (login) => cloud.teamsRead(login),
     personalProjects: (login) => catalog.knownProjectIds(login),
   });
   const catalog = createProjectCloudCatalog({
@@ -241,9 +241,9 @@ export const createNativeAccount = (input: NativeAccountInput) => {
       exists: input.projects.get,
       recovering: missing.recovering,
     });
-    await admitTeams(login, await admitPrivateProjects(local, privateData.seal), projectsFor(login), update);
+    await admitTeams(login, await admitPrivateProjects(local, privateData.seal), cloud.projectsFor(login), update);
     if (recoverMissing) missing.recover(await admitPrivateProjects(absent, privateData.seal));
-    await away.settle(login, projectsFor);
+    await away.settle(login, cloud.projectsFor);
   };
   const load = async () => {
     poller.clear();

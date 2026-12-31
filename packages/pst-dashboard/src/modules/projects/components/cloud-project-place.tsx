@@ -3,7 +3,7 @@ import type { AccountStatus, DeviceLogin } from "@pstdio/sdk/client";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { AlertMessage, SearchableMenu, Tooltip } from "@pstdio/ui";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
@@ -19,11 +19,13 @@ import {
   useChangePlace,
   useProjectPlace,
 } from "../data/project-place";
+import { InviteDialog } from "./invite-dialog";
 import { LeavePlace } from "./leave-place";
 import { NewTeamDialog } from "./new-team-dialog";
 import { placeIcon, usePlaceName } from "./place-names";
 
-const TeamPeople = ({ teamId, login }: { teamId: string; login: DeviceLogin }) => {
+const TeamPeople = ({ teamId, login, onInvite }: { teamId: string; login: DeviceLogin; onInvite?: () => void }) => {
+  const { t } = useTranslation("projects");
   const runtime = getRuntimeCollections();
   const { accountId, managerOrigin } = login;
   const { data: people } = useScopedQuery(
@@ -38,16 +40,23 @@ const TeamPeople = ({ teamId, login }: { teamId: string; login: DeviceLogin }) =
         ),
     }),
   );
-  if (!people?.length) return null;
   return (
-    <HStack gap="2xs" flexWrap="wrap">
-      {people.map((person) => (
-        <Tooltip key={person.userId} content={person.name}>
-          <Avatar.Root size="2xs" role="img" aria-label={person.name}>
-            <Avatar.Fallback name={person.name} />
-          </Avatar.Root>
-        </Tooltip>
-      ))}
+    <HStack gap="sm" justify="space-between">
+      <HStack gap="2xs" flexWrap="wrap">
+        {people?.map((person) => (
+          <Tooltip key={person.userId} content={person.name}>
+            <Avatar.Root size="2xs" role="img" aria-label={person.name}>
+              <Avatar.Fallback name={person.name} />
+            </Avatar.Root>
+          </Tooltip>
+        ))}
+      </HStack>
+      {onInvite && (
+        <Button size="xs" variant="ghost" flexShrink="0" onClick={onInvite}>
+          <UserPlus size={14} aria-hidden />
+          {t("invite.open", { defaultValue: "Invite" })}
+        </Button>
+      )}
     </HStack>
   );
 };
@@ -129,18 +138,28 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
   const { account, place, pending, movingTo, error, dismissError } = useProjectPlace(projectId);
   const change = useChangePlace();
   const placeName = usePlaceName(account);
-  const [leaving, setLeaving] = useState<{ from: ProjectPlace; to: ProjectPlace }>();
+  const [leaving, setLeaving] = useState<{ from: ProjectPlace; to: ProjectPlace; invite?: boolean }>();
   const [creatingTeam, setCreatingTeam] = useState(false);
+  const [inviting, setInviting] = useState<string>();
   if (!account) return null;
   const Icon = placeIcon(place);
   const shared = isTeamPlace(place);
-  const moveTo = (to: ProjectPlace) => change.mutate({ projectId, to });
+  const moveTo = (to: ProjectPlace, onSuccess?: () => void) => change.mutate({ projectId, to }, { onSuccess });
+  const owned = ownedTeams(account);
+  const invitedTeam = owned.find((team) => team.accountId === inviting);
   // Everybody else stops getting changes, so this asks first. Another device can have shared the project since the
   // last render, for example while a new team was created.
+  const placeNow = () => projectPlace(getDashboardAccountStatusQuery().getSnapshot().data, projectId);
   const choose = (to: ProjectPlace) => {
-    const from = projectPlace(getDashboardAccountStatusQuery().getSnapshot().data, projectId);
+    const from = placeNow();
     if (to !== from && (isTeamPlace(from) || to === "device")) setLeaving({ from, to });
     else moveTo(to);
+  };
+  const moveAndInvite = (to: ProjectPlace) => moveTo(to, () => setInviting(to));
+  const shareWith = (to: string) => {
+    const from = placeNow();
+    if (isTeamPlace(from)) setLeaving({ from, to, invite: true });
+    else moveAndInvite(to);
   };
 
   return (
@@ -176,18 +195,34 @@ export const CloudProjectPlace = ({ login, projectId, projectName }: CloudProjec
         </Text>
       )}
       {error && <AlertMessage compact status="error" title={error.message} onClose={dismissError} />}
-      {shared && <TeamPeople key={place} teamId={place} login={login} />}
+      {shared && (
+        <TeamPeople
+          key={place}
+          teamId={place}
+          login={login}
+          onInvite={owned.some((team) => team.accountId === place) ? () => setInviting(place) : undefined}
+        />
+      )}
+      {invitedTeam && (
+        <InviteDialog
+          login={login}
+          team={{ id: invitedTeam.accountId, name: invitedTeam.name }}
+          projectId={projectId}
+          moving={account.teamProjects?.[projectId] !== invitedTeam.accountId}
+          onClose={() => setInviting(undefined)}
+        />
+      )}
       {leaving?.from === place && (
         <LeavePlace
           projectName={projectName}
           from={place}
           to={leaving.to}
           placeName={placeName}
-          onConfirm={() => moveTo(leaving.to)}
+          onConfirm={() => (leaving.invite ? moveAndInvite(leaving.to) : moveTo(leaving.to))}
           onClose={() => setLeaving(undefined)}
         />
       )}
-      {creatingTeam && <NewTeamDialog login={login} onClose={() => setCreatingTeam(false)} onCreated={choose} />}
+      {creatingTeam && <NewTeamDialog login={login} onClose={() => setCreatingTeam(false)} onCreated={shareWith} />}
     </Stack>
   );
 };

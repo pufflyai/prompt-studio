@@ -82,8 +82,13 @@ test("a project moves to all devices, to a new team and back", async ({ page, re
   await dialog.getByRole("textbox", { name: "Team name" }).fill("Studio");
   await dialog.getByRole("textbox", { name: "Team name" }).press("Enter");
   await expect(dialog).toHaveCount(0);
+  const invite = page.getByRole("dialog", { name: "Invite people to Studio", exact: true });
+  await expect(invite.getByRole("textbox", { name: "Invite link" })).toHaveValue(/#link-1$/);
+  await invite.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(invite).toHaveCount(0);
   await expect(place).toHaveText("Studio");
   await expect(cloudItem(page)).toHaveText("Synced · Studio");
+  await expect(widget.getByRole("button", { name: "Invite", exact: true })).toHaveCount(1);
   expect(cloud.state.calls).toContainEqual(
     expect.objectContaining({ path: "/teams", body: expect.objectContaining({ name: "Studio" }) }),
   );
@@ -95,9 +100,19 @@ test("a project moves to all devices, to a new team and back", async ({ page, re
   await dialog.getByRole("button", { name: "Create team", exact: true }).click();
   const move = page.getByRole("dialog", { name: "Move Launch plan to Partners?", exact: true });
   await expect(move).toContainText("Studio stops getting changes. Everyone keeps the copy they have.");
+  // Until Cloud has moved the project, a link could not open it.
+  cloud.state.slowMoves = true;
   await move.getByRole("button", { name: "Move", exact: true }).click();
+  const partners = page.getByRole("dialog", { name: "Invite people to Partners", exact: true });
+  await expect(partners.getByRole("status")).toHaveText("The project is still moving to the team.");
+  await expect(partners.getByRole("button", { name: "Copy link", exact: true })).toBeDisabled();
+  expect(cloud.state.invites).toBe(1);
+  cloud.state.places[id] = "team-2";
+  await cloud.changed(id);
+  await expect(partners.getByRole("textbox", { name: "Invite link" })).toHaveValue(/#link-2$/);
+  expect(cloud.state.calls.at(-1)?.body).toMatchObject({ request: { accountId: "team-2", workbenchId: id } });
+  await partners.getByRole("button", { name: "Close", exact: true }).click();
   await expect(place).toHaveText("Partners");
-  expect(cloud.state.places[id]).toBe("team-2");
 
   await choose("Only this device");
   const confirm = page.getByRole("dialog", { name: "Stop sharing Launch plan?", exact: true });
@@ -286,6 +301,7 @@ test("a member sees the team of a project but cannot take it out", async ({ page
   const widget = await openCloudWidget(page);
   await expect(widget.getByText("Guests", { exact: true })).toBeVisible();
   await expect(widget.getByRole("button", { name: placeMenu })).toHaveCount(0);
+  await expect(widget.getByRole("button", { name: "Invite", exact: true })).toHaveCount(0);
 });
 
 test("an account without Cloud access is told so", async ({ page, request }) => {

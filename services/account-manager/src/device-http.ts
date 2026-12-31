@@ -3,6 +3,7 @@ import {
   managedExtensionHostHeader,
   managedExtensionHostVersion,
   startProjectDeletionSchema,
+  teamInviteLinkInputSchema,
   teamInviteRecipientSchema,
   teamInviteSecretSchema,
   teamOwnershipAnswerSchema,
@@ -138,6 +139,20 @@ const teamInviteCodeRoute = async (devices: Authentication["devices"], request: 
   if (request.method !== "POST") return null;
   z.strictObject({}).parse(await request.json());
   return json(await devices.inviteCode(token, id), 201);
+};
+
+const teamInviteLinkRoute = async (
+  devices: Authentication["devices"],
+  address: string,
+  request: Request,
+  path: string,
+) => {
+  const match = /^\/v1\/teams\/([^/]+)\/invite-links$/.exec(path);
+  if (!match || request.method !== "POST") return null;
+  const token = bearer(request);
+  const input = teamInviteLinkInputSchema.parse(await request.json());
+  const { secret, ...link } = await devices.inviteLink(token, decodeURIComponent(match[1]), input);
+  return json({ ...link, url: `${address}/v1/team-invitation#${secret}` }, 201);
 };
 
 const createInvitation = async (auth: Authentication, address: string, request: Request, id: string, token: string) => {
@@ -288,6 +303,7 @@ export const deviceHttp = async (auth: Authentication, address: string, request:
       (path === "/v1/teams" ? await teamRoute(auth.devices, request) : null) ??
       (await teamManagedHttp(auth, request, path)) ??
       (await teamInviteCodeRoute(auth.devices, request, path)) ??
+      (await teamInviteLinkRoute(auth.devices, address, request, path)) ??
       (await teamMembershipRoute(auth, address, request, path)) ??
       (await teamInvitationRoute(auth.devices, request, path)) ??
       (await teamProjectAccessRoute(auth.devices, request, path)) ??

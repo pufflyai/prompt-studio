@@ -30,6 +30,7 @@ import {
 } from "./project-selection-sync";
 import { registerProjectSetupCommand } from "./project-setup-command";
 import { registerCloudProjectChoice } from "./register-cloud-project-choice";
+import { registerSharedProject } from "./register-shared-project";
 
 const CreateProjectWidget = lazyPanel(async () => ({
   default: (await import("./components/create-project-widget")).CreateProjectWidget,
@@ -284,6 +285,7 @@ export const createProjectsModule = (input: CreateProjectsModuleInput = {}) =>
       const setupRequests = getProjectSetupRequests();
       registerProjectSetupCommand(ctx, setupRequests);
       registerProjectFolder(ctx);
+      registerSharedProject(ctx);
       registerProjectSelectionMode(ctx);
       registerProjects(ctx);
       const openCloudChoice = registerCloudProjectChoice(ctx);

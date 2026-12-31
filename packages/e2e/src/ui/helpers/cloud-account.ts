@@ -26,10 +26,16 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     /** "you", or the account ID of a team. */
     places: {} as Record<string, string>,
     cloudOnly: [] as { id: string; name: string; teamId?: string }[],
+    /** The team that this device's copy belongs to, also after the person left it. */
+    copyOwners: {} as Record<string, string>,
     refuseMoves: undefined as string | undefined,
     /** Cloud answers a move before it has finished. The test then calls `finishMove`. */
     slowMoves: false,
     moving: {} as Record<string, string>,
+    refuseInvites: undefined as string | undefined,
+    invites: 0,
+    /** Runs when the app asks for the newest projects of the teams. */
+    refreshed: () => {},
     calls: [] as { method: string; path: string; body?: unknown }[],
   };
   const teamAccount = ({ relay = true, ...team }: PretendTeam) => ({ ...team, features: { relay } });
@@ -51,7 +57,7 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     cloudProjectsLoaded: state.reachable,
     cloudProjects: inPlace((place) => place === "you").map(([id]) => id),
     teamProjects: !state.reachable ? undefined : Object.fromEntries(inPlace((place) => place !== "you")),
-    teamProjectOwners: Object.fromEntries(inPlace((place) => place !== "you")),
+    teamProjectOwners: { ...state.copyOwners, ...Object.fromEntries(inPlace((place) => place !== "you")) },
     movingProjects: !state.signedIn
       ? undefined
       : Object.fromEntries(Object.entries(state.moving).map(([id, to]) => [id, to === "you" ? accountId : to])),
@@ -62,7 +68,13 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
     membershipKnown: true,
     projects: state.cloudOnly
       .filter(({ teamId }) => (teamId ?? accountId) === scope)
-      .map(({ id, name }) => ({ id, name, presence: "cloud-only", devices: [] })),
+      .map(({ id, name }) => ({
+        id,
+        name,
+        presence: "cloud-only",
+        online: true,
+        actions: { removeLocal: false, download: true, deleteCloud: false },
+      })),
     deletions: [],
   });
   // biome-ignore lint/suspicious/noExplicitAny: each request has its own small body
@@ -88,6 +100,21 @@ export const pretendCloud = async (page: Page, request: APIRequestContext, input
       { userId: "alex", name: "Alex Kim", role: "owner" },
       { userId: "morgan", name: "Morgan Lee", role: "member" },
     ],
+    "GET /teams": (_body, url) => {
+      if (url.searchParams.has("refresh")) state.refreshed();
+      if (!state.reachable) return Response.json({ error: "Cloud is away" }, { status: 400 });
+      return state.teams.map(teamAccount);
+    },
+    "POST /team-membership/write": () => {
+      if (state.refuseInvites) return Response.json({ error: state.refuseInvites }, { status: 400 });
+      state.invites += 1;
+      return {
+        id: `invite-${state.invites}`,
+        url: `${managerOrigin}/team-invitation#link-${state.invites}`,
+        expiresAt: "2030-05-17T12:00:00.000Z",
+        usesLeft: 10,
+      };
+    },
     "POST /teams": ({ name }) => {
       const team: PretendTeam = {
         accountId: state.teams.length ? `team-${state.teams.length + 1}` : "new-team",

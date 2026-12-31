@@ -85,7 +85,7 @@ test("a Microsoft work invitation is bound to a verified directory object before
       post(`/v1/team-invitation/${action}`, { secret: invite.secret }, headers);
     const challenge = await browser("inspect", choice);
     expect(challenge.status).toBe(401);
-    expect(await challenge.json()).toMatchObject({ provider: "microsoft" });
+    expect(await challenge.json()).toMatchObject({ providers: ["microsoft"] });
 
     const signInPath = `${config.origin}/v1/team-invitation`;
     const signInStart = await post("/api/auth/sign-in/social", {
@@ -119,7 +119,7 @@ test("a Microsoft work invitation is bound to a verified directory object before
     expect(await (await browser("inspect", old, intended)).json()).toMatchObject({ state: "canceled" });
     const joined = await browser("accept", choice, intended);
     expect(joined.status).toBe(200);
-    expect(await (await browser("accept", choice, intended)).json()).toEqual({ accountId, state: "joined" });
+    expect(await (await browser("accept", choice, intended)).json()).toMatchObject({ accountId, state: "joined" });
 
     expect((await post(invitationPath, recipient, credentials)).status).toBe(403);
     const employee = await auth.loginDevice(new Headers(intended), { ...deviceProfile(), provider: "microsoft" });
