@@ -209,8 +209,10 @@ test.each([
           first.transact((text) => text.insert(text.length, " pending"));
           await expect(first.flush()).rejects.toMatchObject({ code: "session_closed" });
         });
-        await settle(() => !!result.openingError);
-        expect(result!.openingError).toBe("Could not save. Try again.");
+        await settle(() => !first.getSnapshot().pending);
+        expect([...errors]).toEqual([]);
+        expect(first.getSnapshot().pending).toBe(false);
+        expect(f.document.getText("content").toString()).toBe("source pending");
         expect(result!.session).toBe(first);
         expect(first.getSnapshot().text.toString()).toBe("source pending");
         expect(attempts).toBe(1);

@@ -161,7 +161,7 @@ export const createTextEditingPump = (input: TextPumpInput) => {
       await adopt(replica);
     }
   };
-  return async () => {
+  const submit = async () => {
     try {
       await run();
     } catch (error) {
@@ -170,4 +170,5 @@ export const createTextEditingPump = (input: TextPumpInput) => {
       await run();
     }
   };
+  return { submit, recoverConnection };
 };

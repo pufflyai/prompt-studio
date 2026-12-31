@@ -18,6 +18,8 @@ export const nativeTextFixture = () => {
   let refuseSubmit = false;
   let disposedConnection = false;
   let revision = 1;
+  let sourceIdentity = "a".repeat(64);
+  let loseSubmitReply = false;
   const snapshot = () => ({
     state: Buffer.from(Y.encodeStateAsUpdate(document)).toString("base64"),
     seedId: "history",
@@ -26,7 +28,34 @@ export const nativeTextFixture = () => {
     editable: true,
   });
   const reply = (value?: unknown) => Response.json({ ok: true, value });
-  type WireRequest = { operation: string; memberId: string; update?: string };
+  type WireRequest = {
+    operation: string;
+    memberId: string;
+    update?: string;
+    sourceIdentity?: string;
+    pendingUpdate?: string;
+    sourceState?: string;
+  };
+  const openMember = async (input: WireRequest) => {
+    if (input.pendingUpdate) {
+      if (!input.sourceState || input.sourceIdentity !== sourceIdentity)
+        return Response.json({
+          ok: false,
+          error: { code: "source_retired", message: "Source changed", retryable: false },
+        });
+      Y.applyUpdate(document, Buffer.from(input.pendingUpdate, "base64"));
+      revision++;
+      calls.push("replayed");
+    }
+    entered.resolve();
+    if (holdOpen) await release.promise;
+    return reply({
+      handle: input.memberId,
+      grant: { token: "selected" },
+      sourceIdentity,
+      snapshot: snapshot(),
+    });
+  };
   const call = async (input: WireRequest) => {
     const operation = input.operation;
     calls.push(operation);
@@ -36,16 +65,7 @@ export const nativeTextFixture = () => {
         error: { code: "session_closed", message: "This text connection was disposed", retryable: false },
       });
     if (operation === "current") return reply({ token: "selected" });
-    if (operation === "open") {
-      entered.resolve();
-      if (holdOpen) await release.promise;
-      return reply({
-        handle: input.memberId,
-        grant: { token: "selected" },
-        sourceIdentity: "a".repeat(64),
-        snapshot: snapshot(),
-      });
-    }
+    if (operation === "open") return openMember(input);
     if (operation === "submit") {
       if (refuseSubmit)
         return Response.json({
@@ -54,6 +74,11 @@ export const nativeTextFixture = () => {
         });
       Y.applyUpdate(document, Buffer.from(input.update!, "base64"));
       revision++;
+      if (loseSubmitReply) {
+        loseSubmitReply = false;
+        disposedConnection = true;
+        return Response.json({ ok: false, error: { code: "session_closed", message: "Reply lost", retryable: false } });
+      }
       return reply(snapshot());
     }
     if (operation === "snapshot") return reply(snapshot());
@@ -134,6 +159,12 @@ export const nativeTextFixture = () => {
     document,
     entered: entered.promise,
     connectionEntered: connectionEntered.promise,
+    changeSource() {
+      sourceIdentity = "b".repeat(64);
+    },
+    loseSubmitReply() {
+      loseSubmitReply = true;
+    },
     holdConnection() {
       holdConnection = true;
     },
