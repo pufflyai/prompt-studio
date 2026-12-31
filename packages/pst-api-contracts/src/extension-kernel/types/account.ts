@@ -6,6 +6,7 @@ import type {
   AccountStatus,
   CloudDeploymentSelection,
   CloudDeploymentStatus,
+  CreateTeamOptions,
   DeviceLogin,
   TeamAccount,
   TeamMembershipRead,
@@ -14,7 +15,7 @@ import type {
   TeamMembershipWriteResult,
 } from "../../account";
 import type { CloudWorkspaceRequest, CloudWorkspaceResponse, CloudWorkspaceSession } from "../../cloud-workspaces";
-import type { ProjectReturnAction, ProjectSyncStatus } from "../../project-sync";
+import type { ProjectPlaceResult, ProjectReturnAction, ProjectSyncStatus } from "../../project-sync";
 
 export type {
   AccountDevice,
@@ -27,6 +28,7 @@ export type {
   CloudDeploymentSelection,
   CloudDeploymentStatus,
   CreatedTeamInviteCode,
+  CreateTeamOptions,
   DeviceLogin,
   ManagedExtension,
   TeamAccount,
@@ -44,6 +46,7 @@ export type {
   TeamProjectAccess,
 } from "../../account";
 export type {
+  ProjectPlaceResult,
   ProjectReturnAction,
   ProjectReturnRecord,
   ProjectSyncFile,
@@ -74,7 +77,11 @@ export interface ExtensionAccountApi {
   /** Sends a workspace operation with the native account's scoped grant. The caller never receives credentials. */
   workspaceRequest(request: CloudWorkspaceRequest): Promise<CloudWorkspaceResponse>;
   /** Creates a team owned by the signed-in person. Pass the displayed identity to reject a changed sign-in. */
-  createTeam(name: string, expected?: Pick<DeviceLogin, "accountId" | "managerOrigin">): Promise<TeamAccount>;
+  createTeam(
+    name: string,
+    expected?: Pick<DeviceLogin, "accountId" | "managerOrigin">,
+    options?: CreateTeamOptions,
+  ): Promise<TeamAccount>;
   readTeamMembership<Request extends TeamMembershipRead>(
     request: Request,
     expected?: Pick<DeviceLogin, "accountId" | "managerOrigin">,
@@ -108,6 +115,11 @@ export interface ExtensionAccountApi {
   retryProjectSyncSource(sourceId: string, projectId?: string): Promise<void>;
   /** Syncs the project on every device of the account that has it. */
   syncProject(projectId?: string): Promise<void>;
+  /**
+   * Puts the project in a team the person owns, or without a team on their own devices. It starts syncing if it was
+   * local, and keeps its history if it synced somewhere else. Everyone who has it follows by themselves.
+   */
+  moveProject(to: { teamAccountId?: string }, projectId?: string): Promise<ProjectPlaceResult>;
   /**
    * Makes the project local on every device. Each device keeps its copy and the encrypted
    * Cloud data stays, so syncing again merges the copies.

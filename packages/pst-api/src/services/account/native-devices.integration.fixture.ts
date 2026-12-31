@@ -97,6 +97,26 @@ try {
   assert.equal((await call(laptop, `/account/projects/${teamProject.id}`, "DELETE")).status, 200);
   await desktop.account.refresh();
 
+  // Sharing a synced project moves it. The other device follows by itself, and nothing returns for review.
+  const place = `/account/projects/${project.id}/place`;
+  const scopeOf = (host: typeof laptop) => host.synced().find(({ workbenchId }) => workbenchId === project.id);
+  for (const [host, other, teamId] of [
+    [laptop, desktop, teamAccountId],
+    [desktop, laptop, undefined],
+  ] as const) {
+    const moved = await call(host, place, "PUT", { teamAccountId: teamId });
+    assert.deepEqual([moved.status, moved.body], [200, { state: "moved" }]);
+    await other.account.refresh();
+    for (const device of [host, other]) {
+      assert.equal(scopeOf(device)?.accountId, teamId ?? laptopLogin.accountId);
+      assert.equal(scopeOf(device)?.userId, teamId && laptopLogin.accountId);
+      assert.equal(Boolean(scopeOf(device)?.grantId), Boolean(teamId));
+      assert.equal((await device.deps.extensionStorageService.cloudReturn.status(project.id)).state, null);
+    }
+  }
+  const unowned = await call<{ error: string }>(laptop, place, "PUT", { teamAccountId: "unknown-team" });
+  assert.deepEqual([unowned.status, unowned.body.error], [400, "Only the team owner can add a project to the team"]);
+
   for (const host of [laptop, desktop]) {
     const listed = await devices(host);
     assert.deepEqual(listed.map((device) => device.id).sort(), [laptopLogin.deviceId, desktopLogin.deviceId].sort());

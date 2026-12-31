@@ -83,3 +83,8 @@ export interface ProjectSyncSource {
   error?: string;
   files: ProjectSyncFile[];
 }
+
+/** `moving` means Cloud is still moving the stored data. The project keeps syncing and changes place by itself. */
+export interface ProjectPlaceResult {
+  state: "moved" | "moving";
+}

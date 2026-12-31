@@ -207,7 +207,7 @@ open. Page large collections before registering them and keep labels within
 
 ### Cloud account and sync status
 
-The `account.read` and `account.manage` capabilities give a webview the device's Cloud account. `client.account` has the same methods as [`ctx.account`](0034-context-services.md#cloud-account-and-sync-status). Declare `account.read` for `client.account.status`, `loginStatus`, `devices`, and `projectSyncStatus`. Declare `account.manage` for `client.account.login`, `cancelLogin`, `logout`, `renameDevice`, `removeDevice`, `syncProject`, `stopProjectSync`, and `resolveReturnedChanges`. Without a project ID, a call uses the webview's project.
+The `account.read` and `account.manage` capabilities give a webview the device's Cloud account. `client.account` has the same methods as [`ctx.account`](0034-context-services.md#cloud-account-and-sync-status). Declare `account.read` for `client.account.status`, `loginStatus`, `devices`, and `projectSyncStatus`. Declare `account.manage` for `client.account.login`, `cancelLogin`, `logout`, `renameDevice`, `removeDevice`, `syncProject`, `moveProject`, `stopProjectSync`, and `resolveReturnedChanges`. Without a project ID, a call uses the webview's project.
 
 ```ts
 const client = createWebviewClient<typeof commands>(host);

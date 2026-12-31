@@ -1,3 +1,4 @@
+import type { CreateTeamOptions } from "pst-api-contracts";
 import { accountScopedPath, type TeamAccount, teamAccountSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import type { RelayWorkbench } from "../relay/runtime";
@@ -7,17 +8,21 @@ import { type DeviceReadIdentity, matchesDeviceAccount } from "./native-device-r
 import type { createNativeManagerCall } from "./native-manager-call";
 import { type DeviceLogin, type ScopedDeviceLogin, scopeDeviceLogin } from "./native-store";
 import type { createProjectCopyStore } from "./project-copy-store";
+import { createProjectFollower } from "./project-place";
+import { createTeamClaimStore } from "./team-claim-store";
 
 type Project = { id: string; name: string };
 export const createNativeTeams = (input: {
-  sealPrivateData: (projectId: string) => Promise<void>;
+  file: string;
+  sealPrivateData: (projectId: string) => Promise<unknown>;
   current: () => Promise<DeviceLogin>;
   call: ReturnType<typeof createNativeManagerCall>;
   copies: ReturnType<typeof createProjectCopyStore>;
   refresh: () => Promise<void>;
   personalProjects: (login: DeviceLogin) => Promise<string[] | undefined>;
-  project: (id: string) => Promise<Project | null>;
+  projects: { get: (id: string) => Promise<Project | null> };
 }) => {
+  const claims = createTeamClaimStore(input.file);
   const read = async (login: DeviceLogin, signal?: AbortSignal): Promise<TeamAccount[]> => {
     try {
       return z
@@ -39,12 +44,15 @@ export const createNativeTeams = (input: {
 
   const acceptDiscovery = async (login: DeviceLogin, connection: RelayWorkbench) => {
     const { accountId, workbenchId: projectId, managerOrigin } = connection;
-    if (accountId === login.accountId)
-      return !(await input.copies.teamProjects()).some((row) => row.projectId === projectId);
-    if ((await input.personalProjects(login))?.includes(projectId)) return false;
+    const inTeam = (await input.copies.teamProjects()).some((row) => row.projectId === projectId);
+    if (accountId === login.accountId) return !inTeam;
+    // The personal list can be older than a move into the team that this device already followed.
+    if (!inTeam && (await input.personalProjects(login))?.includes(projectId)) return false;
+    const binding = { accountId, managerOrigin, projectId };
     return input.copies.bindTeamProject(
-      { accountId, managerOrigin, projectId },
-      async () => !(await input.project(projectId)),
+      binding,
+      // A project that is here already is only the team's when this device gave it to that team.
+      async () => !(await input.projects.get(projectId)) || (await claims.has(binding)),
     );
   };
 
@@ -68,6 +76,9 @@ export const createNativeTeams = (input: {
     };
     return {
       matches,
+      /** Another team has this project. Opening its folder must not take it away from the people there. */
+      inAnotherTeam: async (projectId: string) =>
+        (await input.copies.teamProjects()).some((row) => row.projectId === projectId && row.accountId !== accountId),
       async reserve(projectId: string) {
         await input.sealPrivateData(projectId);
         if (
@@ -85,13 +96,16 @@ export const createNativeTeams = (input: {
   return {
     read,
     owner,
+    follower: (login: DeviceLogin) => createProjectFollower(input.copies, login),
     acceptDiscovery,
+    /** Every team was read, so a download that left the personal list and is in none of them has ended. */
+    forgetDeparted: (login: DeviceLogin) => input.copies.forgetDeparted(login),
     prepareProject,
     async localProjectNames(managerOrigin: string, accountId: string) {
       const rows = (await input.copies.teamProjects()).filter(
         (row) => row.managerOrigin === managerOrigin && row.accountId === accountId,
       );
-      const projects = await Promise.all(rows.map(({ projectId }) => input.project(projectId)));
+      const projects = await Promise.all(rows.map(({ projectId }) => input.projects.get(projectId)));
       return new Map(projects.flatMap((project) => (project ? [[project.id, project.name]] : [])));
     },
     async list(signal?: AbortSignal) {
@@ -100,11 +114,19 @@ export const createNativeTeams = (input: {
       if ((await input.current()).token !== login.token) throw new AccountRequestError("The signed-in account changed");
       return teams;
     },
-    async create(name: string, expected?: DeviceReadIdentity) {
+    async create(name: string, expected?: DeviceReadIdentity, options?: CreateTeamOptions) {
       const login = await input.current();
       if (expected && !matchesDeviceAccount(login, expected))
         throw new AccountRequestError("The signed-in account changed");
-      const team = teamAccountSchema.parse(await input.call("/v1/teams", { name }, login.token, undefined, login));
+      const team = teamAccountSchema.parse(
+        await input.call(
+          "/v1/teams",
+          { name, ...(options?.membersOpenAllProjects && options) },
+          login.token,
+          undefined,
+          login,
+        ),
+      );
       await input.refresh();
       const current = await input.current();
       if (current.token !== login.token || !matchesDeviceAccount(current, login))

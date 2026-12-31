@@ -35,9 +35,14 @@ export const teamsCommand = {
       .command(
         "create <name>",
         "Create a Cloud team",
-        (command) => command.positional("name", { type: "string", demandOption: true }),
-        async ({ name }) => {
-          print(await apiClient().account.createTeam(name));
+        (command) =>
+          command.positional("name", { type: "string", demandOption: true }).option("open-to-members", {
+            type: "boolean",
+            default: false,
+            describe: "Everyone in the team can open all of its projects",
+          }),
+        async ({ name, openToMembers }) => {
+          print(await apiClient().account.createTeam(name, undefined, { membersOpenAllProjects: openToMembers }));
         },
       )
       .command("members <accountId>", "List a team's members", team, async ({ accountId }) => {

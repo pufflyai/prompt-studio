@@ -119,6 +119,7 @@ const unavailableAccount: ExtensionAccountApi = {
   projectSyncStatus: unavailableAccountCall,
   retryProjectSyncSource: unavailableAccountCall,
   syncProject: unavailableAccountCall,
+  moveProject: unavailableAccountCall,
   stopProjectSync: unavailableAccountCall,
   resolveReturnedChanges: unavailableAccountCall,
 };

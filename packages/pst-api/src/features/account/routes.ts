@@ -113,14 +113,20 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
       request: {
         body: {
           required: true,
-          ...json(z.object({ name: z.string().trim().min(1).max(100), expected: expectedAccountIdentity.optional() })),
+          ...json(
+            z.object({
+              name: z.string().trim().min(1).max(100),
+              expected: expectedAccountIdentity.optional(),
+              options: z.strictObject({ membersOpenAllProjects: z.boolean().optional() }).optional(),
+            }),
+          ),
         },
       },
       responses,
     }),
     async (c) => {
-      const { name, expected } = c.req.valid("json");
-      return c.json(await service.createTeam(name, expected), 200);
+      const { name, expected, options } = c.req.valid("json");
+      return c.json(await service.createTeam(name, expected, options), 200);
     },
   );
   routes.openapi(
@@ -198,6 +204,17 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
   routes.openapi(
     createRoute({ method: "put", path: "/account/projects/{id}", tags, request: { params }, responses }),
     async (c) => c.json(await service.syncProject(c.req.valid("param").id), 200),
+  );
+  routes.openapi(
+    createRoute({
+      method: "put",
+      path: "/account/projects/{id}/place",
+      description: "Put a project in a team the signed-in person owns, or on their own devices.",
+      tags,
+      request: { params, body: json(z.strictObject({ teamAccountId: z.string().min(1).optional() })) },
+      responses,
+    }),
+    async (c) => c.json(await service.moveProject(c.req.valid("param").id, c.req.valid("json").teamAccountId), 200),
   );
   routes.openapi(
     createRoute({ method: "delete", path: "/account/projects/{id}", tags, request: { params }, responses }),

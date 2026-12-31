@@ -9,7 +9,6 @@ import { createAccountRefresh, createAccountWatch } from "./account-refresh";
 import { readAccountStatus } from "./account-status";
 import { createCloudDeploymentSettings } from "./cloud-deployment-settings";
 import { createDeviceIdentity } from "./device-identity";
-import { createManagedProjectCopies } from "./managed-project-copies";
 import { readSignInProviders } from "./manager-client";
 import { createMissingProjectRecovery } from "./missing-project-recovery";
 import { type CloudReturn, createNativeCloudReturn } from "./native-cloud-return";
@@ -25,12 +24,11 @@ import { createNativeTeamMembership } from "./native-team-membership";
 import { createNativeTeams } from "./native-teams";
 import { createNativeWorkspaceRequests, workspaceSession } from "./native-workspaces";
 import { admitPrivateProjects } from "./private-project-admission";
+import { createProjectAuthority } from "./project-authority";
 import { createProjectCloudCatalog } from "./project-cloud-catalog";
 import { createProjectCopyStore } from "./project-copy-store";
 import { createProjectMembership } from "./project-membership";
-import { createProjectParticipant, createSessionApprovalCheck } from "./project-participant";
 import { createProjectPrivateData } from "./project-private-data";
-import { canPublishProjectExtensions } from "./project-publication-access";
 import { initialProjectSyncStatus, recoveringProjectSyncStatus } from "./project-sync-readiness";
 import { createTeamSyncAdmission } from "./team-sync-admission";
 
@@ -189,7 +187,6 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     changed: () => new AccountRequestError("The account changed before the device read completed"),
     removed: () => new AccountRequestError("This device was removed from your account. Log in again with pst login"),
   });
-  const projectParticipant = createProjectParticipant({ copies, readLogin, call });
   const managed = createNativeManagedExtensions({
     file: input.file,
     current,
@@ -204,13 +201,13 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   const readProjectStatus = (id: string, login: DeviceLogin | null) =>
     connectionSyncStatus(id, login, projectsFor, projectStatus, missing);
   const teams = createNativeTeams({
+    ...input,
     sealPrivateData: privateData.seal,
     current,
     call,
     copies,
     refresh: () => refresh(),
     personalProjects: (login) => catalog.knownProjectIds(login),
-    project: input.projects.get,
   });
   const catalog = createProjectCloudCatalog({
     accountFile: input.file,
@@ -296,7 +293,11 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     catalog,
     current,
     status,
-    sealPrivateData: privateData.seal,
+    call,
+    teams: teams.read,
+    signal: shutdown.signal,
+    privateData,
+    refresh,
   });
   return {
     ...catalog,
@@ -305,12 +306,9 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     workspaceRequest: createNativeWorkspaceRequests({ current, manager: call, shutdown: shutdown.signal }),
     publisherIdentity: createPublisherIdentity(current, call),
     ...projectMembership,
-    projectParticipant,
-    canApproveSession: createSessionApprovalCheck(copies, projectParticipant),
+    ...createProjectAuthority(input.projects, { copies, readLogin, call }),
     privateData,
     ...nativeTeamActions(teams, membership, managed),
-    managedProjectCopies: createManagedProjectCopies({ copies, login: readLogin, exists: input.projects.get }),
-    canPublishProjectExtensions: canPublishProjectExtensions({ copies, readLogin, call }),
     ...createDeviceIdentity({ current, store, call }),
     sendDeviceCommand: commands.send,
     start(

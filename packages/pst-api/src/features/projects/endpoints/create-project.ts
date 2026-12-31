@@ -93,13 +93,18 @@ const openExistingProject = async (
 };
 
 const openExistingForTeam = async (
+  deps: ProjectsRouteDeps,
   context: Parameters<AppRouteHandler<typeof createProjectRoute>>[0],
   existing: NonNullable<Awaited<ReturnType<typeof openExistingProject>>>,
+  teamAccountId?: string,
   team?: Awaited<ReturnType<ProjectsRouteDeps["accountService"]["prepareTeamProject"]>>,
 ) => {
-  if (team && !(await team.matches(existing.id)))
-    return context.json({ error: "Choose a new folder for the team project" }, 400);
-  await team?.sync(existing.id);
+  if (await team?.matches(existing.id)) await team?.sync(existing.id);
+  else if (await team?.inAnotherTeam(existing.id))
+    throw new AccountRequestError(
+      "This folder's project already belongs to another team. Choose a different folder, or move the project instead.",
+    );
+  else if (team) await deps.accountService.moveProject(existing.id, teamAccountId);
   return context.json({ ...existing, created: false }, 200);
 };
 
@@ -183,7 +188,7 @@ const openOrCreateProject = async (
   const team = input.teamAccountId ? await deps.accountService.prepareTeamProject(input.teamAccountId) : undefined;
   return await withFolderCreation(initial.path, async () => {
     const existing = await openExistingProject(deps, initial);
-    if (existing) return openExistingForTeam(context, existing, team);
+    if (existing) return openExistingForTeam(deps, context, existing, input.teamAccountId, team);
     return createProjectInFolder(deps, context, input, initial, team, onSetupAvailable);
   });
 };

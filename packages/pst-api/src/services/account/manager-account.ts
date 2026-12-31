@@ -6,7 +6,12 @@ import { matchesDeviceAccount } from "./native-device-read";
 import { type DeviceLogin, type ScopedDeviceLogin, scopedAccountId, signedInIdentity } from "./native-store";
 
 export const managerWorkbenchesSchema = z.array(
-  z.object({ workbenchId: identitySchema, grantId: identitySchema.optional() }),
+  z.object({
+    workbenchId: identitySchema,
+    grantId: identitySchema.optional(),
+    /** The accounts it synced in before. */
+    movedFrom: z.array(identitySchema).optional(),
+  }),
 );
 const accountSchema = z.object({
   features: z.object({ relay: z.boolean() }),
@@ -56,6 +61,11 @@ export const readManagerAccount = async (login: ScopedDeviceLogin, signal?: Abor
     deviceId: login.deviceId,
     credential: login.token,
     ids: projects.map((row) => row.workbenchId),
+    ...(projects.some(({ movedFrom }) => movedFrom) && {
+      movedFrom: Object.fromEntries(
+        projects.flatMap(({ workbenchId, movedFrom }) => (movedFrom ? [[workbenchId, movedFrom]] : [])),
+      ),
+    }),
     ...(login.userId && {
       grantIds: Object.fromEntries(
         projects.flatMap(({ workbenchId, grantId }) => (grantId ? [[workbenchId, grantId]] : [])),

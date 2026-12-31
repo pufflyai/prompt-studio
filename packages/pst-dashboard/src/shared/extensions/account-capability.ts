@@ -30,7 +30,7 @@ export const createAccountAdapter = (
         await client.account.projectPrivacy.delete(owner);
       },
     },
-    createTeam: (name, expected) => client.account.createTeam(name, expected),
+    createTeam: (name, expected, options) => client.account.createTeam(name, expected, options),
     readTeamMembership: (request, expected) => client.account.readTeamMembership(request, expected),
     writeTeamMembership: (request, expected) => client.account.writeTeamMembership(request, expected),
     status: () => client.account.status(),
@@ -54,6 +54,7 @@ export const createAccountAdapter = (
     syncProject: async (id = projectId) => {
       await client.account.syncProject(requiredProject(id));
     },
+    moveProject: (to, id = projectId) => client.account.moveProject(requiredProject(id), to),
     stopProjectSync: async (id = projectId) => {
       await client.account.stopProjectSync(requiredProject(id));
     },
