@@ -5,7 +5,7 @@ import { createWorkbench, floatingSidePanelPreferences } from "../../model";
 import { createLocalStoragePreferencePersistence } from "../../persistence/local-storage-preference-persistence";
 import { useFloatingSidePanel } from "./use-floating-side-panel";
 
-test("free mode keeps the bottom offset in its height limit until a positioned frame exists", async () => {
+test("free mode reserves the bottom offset and narrow-screen clearance before positioning", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,7 +21,9 @@ test("free mode keeps the bottom offset in its height limit until a positioned f
     await act(async () => {
       renderer = createRenderer(<Capture />);
     });
-    expect(renderer!.toJSON()).toMatchObject({ children: ["calc(100dvh - 40px - 12px)"] });
+    expect(renderer!.toJSON()).toMatchObject({
+      children: ["calc(100dvh - 40px - 12px - var(--floating-reserve, 0px))"],
+    });
   } finally {
     await act(async () => renderer?.unmount());
     await workbench.dispose();

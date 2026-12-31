@@ -1,9 +1,12 @@
-import { Box, IconButton, Text } from "@chakra-ui/react";
+import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import { Header, ScopedPopover as Popover, Portal, ResizableSplitLayout, Tooltip } from "@pstdio/ui";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { getWorkbenchRenderers, type WorkbenchPanelRenderInput, type WorkbenchRendererRegistration } from "../model";
+import { ControlSlot } from "../shell/header/control-slot";
 import { WorkbenchIcon } from "../shell/shared/icon";
 import { useWorkbenchTranslation } from "../use-workbench-translation";
+import { FileTreeSwitch } from "./panel-switches";
+import { DismissResourceMenu } from "./resource-list/dismiss-resource-menu";
 import { SharedPanel } from "./shared-panel";
 import { useViewPanelStorage, type ViewPanelChild, viewPanelSize } from "./use-view-panels";
 
@@ -21,6 +24,7 @@ interface ViewPanelsProps {
   input: WorkbenchPanelRenderInput;
   viewId: string;
   panels: ResolvedViewPanel[];
+  fileTree?: ResolvedViewPanel;
   open: ViewPanelChild[];
   narrow: boolean;
   /** The panels do not fit beside the body, so they open over it. */
@@ -104,6 +108,60 @@ const ViewPanel = (
   );
 };
 
+/** A transient panel belongs to its trigger, never to the saved split layout. */
+export const PanelPopover = (
+  props: Pick<ViewPanelsProps, "input" | "nested" | "renderChild"> & {
+    panel: ResolvedViewPanel;
+  },
+) => {
+  const { panel } = props;
+  const { child, label, icon } = panel;
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const right = child.side === "right";
+  return (
+    <Popover.Root
+      lazyMount
+      unmountOnExit
+      open={open}
+      // Restoring the workspace session can focus its composer while the menu opens.
+      onFocusOutside={(event) => {
+        const target = event.detail.originalEvent.target;
+        if (target instanceof Element && target.closest('[data-workbench-panel="side"]')) event.preventDefault();
+      }}
+      onOpenChange={({ open }) => setOpen(open)}
+      positioning={{ placement: right ? "bottom-end" : "bottom-start" }}
+    >
+      <Tooltip content={label}>
+        <Popover.Trigger asChild>
+          <IconButton size="xs" variant={open ? "subtle" : "ghost"} aria-label={label} ms={right ? "auto" : undefined}>
+            <WorkbenchIcon name={icon ?? (right ? "PanelRight" : "PanelLeft")} />
+          </IconButton>
+        </Popover.Trigger>
+      </Tooltip>
+      <Portal>
+        <Popover.Positioner>
+          <Popover.Content
+            aria-label={label}
+            display="flex"
+            flexDirection="column"
+            w={`${viewPanelSize(child).defaultPx}px`}
+            maxW="var(--available-width)"
+            // The virtualized list fills its viewport and has no intrinsic height.
+            h="min(14rem, var(--available-height))"
+            overflow="hidden"
+            p="0"
+          >
+            <DismissResourceMenu value={close}>
+              <ViewPanel {...props} overlaid={false} onClose={close} />
+            </DismissResourceMenu>
+          </Popover.Content>
+        </Popover.Positioner>
+      </Portal>
+    </Popover.Root>
+  );
+};
+
 /** Each panel keeps the width the user gave it, wherever its view opens. */
 const usePanelWidth = (viewId: string, panel: ViewPanelChild) => {
   const storage = useViewPanelStorage();
@@ -117,6 +175,18 @@ const usePanelWidth = (viewId: string, panel: ViewPanelChild) => {
   return [width, setWidth] as const;
 };
 
+// Keep both halves of the file header in the split so the path follows the editor when the tree resizes.
+const FilePane = ({ controls, children }: { controls: ReactNode; children: ReactNode }) => (
+  <Flex direction="column" flex="1" h="full" minH="0" minW="0">
+    <Header variant="narrow" flexShrink={0} gap="2xs" bg="bg" borderBottomWidth="1px" borderColor="border.subtle">
+      {controls}
+    </Header>
+    <Flex flex="1" minH="0" minW="0">
+      {children}
+    </Flex>
+  </Flex>
+);
+
 const ViewPanelSplit = (props: ViewPanelsProps & { side: "left" | "right"; reservedPx: number }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { side, reservedPx, viewId, open, narrow, onClose, children, input, nested, renderChild } = props;
@@ -126,6 +196,20 @@ const ViewPanelSplit = (props: ViewPanelsProps & { side: "left" | "right"; reser
   const [width, setWidth] = usePanelWidth(viewId, panel.child);
   const { minPx, maxPx } = viewPanelSize(panel.child);
   const singlePane = active ? "panel" : "content";
+  const fileTree = side === "left" ? props.fileTree : undefined;
+  const toggle = fileTree && <FileTreeSwitch panel={fileTree} open={active === fileTree} onToggle={onClose} />;
+  const instanceId = input.instance.instanceId;
+  const panelBody = active && (
+    <ViewPanel
+      key={active.child.id}
+      panel={active}
+      input={input}
+      nested={nested}
+      overlaid={false}
+      onClose={onClose}
+      renderChild={renderChild}
+    />
+  );
   return (
     <ResizableSplitLayout
       minH="0"
@@ -134,19 +218,37 @@ const ViewPanelSplit = (props: ViewPanelsProps & { side: "left" | "right"; reser
       resizable={!narrow}
       resizableSide={side}
       resizablePanel={
-        active && (
-          <ViewPanel
-            key={active.child.id}
-            panel={active}
-            input={input}
-            nested={nested}
-            overlaid={false}
-            onClose={onClose}
-            renderChild={renderChild}
-          />
+        fileTree && active === fileTree ? (
+          <FilePane
+            controls={
+              <>
+                {toggle}
+                <ControlSlot name={`file-search:${instanceId}:${fileTree.child.id}`} />
+              </>
+            }
+          >
+            {panelBody}
+          </FilePane>
+        ) : (
+          panelBody
         )
       }
-      contentPanel={children}
+      contentPanel={
+        fileTree ? (
+          <FilePane
+            controls={
+              <>
+                {active !== fileTree && toggle}
+                <ControlSlot name={`file-path:${instanceId}`} flex="1" overflow="hidden" />
+              </>
+            }
+          >
+            {children}
+          </FilePane>
+        ) : (
+          children
+        )
+      }
       collapsed={!active}
       defaultSizePx={width}
       minSizePx={minPx}

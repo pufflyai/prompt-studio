@@ -47,7 +47,7 @@ test("project files and workspaces keep the project navigation, and a workspace 
     await page.goto(`/projects/${projectId}`);
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     await (await showSidenavEntry(page, "Files")).click();
-    await expect(page).toHaveURL(/\/extensions\/pstdio\.workspaces\/files\?/);
+    await expect(page).toHaveURL(/\/extensions\/pstdio\.files\/files\?/);
     await expect(sidenav.locator('[data-tree-list-node-id="workspace-sessions"]')).toHaveCount(0);
     await (await showSidenavEntry(page, "Workspaces")).click();
     await page
@@ -57,12 +57,15 @@ test("project files and workspaces keep the project navigation, and a workspace 
       .first()
       .click();
     await expect(page).toHaveURL(/\/extensions\/pstdio\.workspaces\/workspace\?/);
-    const main = page.getByRole("region", { name: "Main", exact: true });
-    await page.getByRole("tab", { name: "Related resources", exact: true }).click();
-    const session = main.getByRole("option", { name: "Workspace session" });
-    await expect(session).toBeVisible();
-    await expect(main.getByRole("option", { name: "Folder session" })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Related resources" })).toHaveCount(0);
+    const links = page.getByRole("dialog", { name: "Related resources" });
+    await page.getByRole("button", { name: "Related resources", exact: true }).click();
+    await expect(links).toBeVisible();
+    const session = links.getByRole("option", { name: "Workspace session" });
+    await expect(session).toBeInViewport();
+    await expect(links.getByRole("option", { name: "Folder session" })).toHaveCount(0);
     await session.click();
+    await expect(links).toBeHidden();
     await expect(page.getByTestId("content-editable").filter({ visible: true }).last()).toBeEditable();
     await expect(await showSidenavEntry(page, "Workspaces")).toBeVisible();
     await expect(sidenav.locator('[data-tree-list-node-id="workspace-sessions"]')).toHaveCount(0);

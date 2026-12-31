@@ -1,6 +1,6 @@
 import { Avatar, Box, Button, HStack, Text } from "@chakra-ui/react";
 import { type ResourceContextAction, ResourceContextMenu, Tooltip } from "@pstdio/ui";
-import { AppWindow } from "lucide-react";
+import { AppWindow, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import {
@@ -50,7 +50,6 @@ export const useDashboardProjectName = (workbench: WorkbenchCore) => {
 interface ProjectCrumbProps {
   workbench: WorkbenchCore;
   onOpenWindow?: () => Promise<void>;
-  onCloseProject?: () => void;
 }
 
 export const openProjectSettings = (workbench: WorkbenchCore) => {
@@ -60,7 +59,7 @@ export const openProjectSettings = (workbench: WorkbenchCore) => {
 
 // The project breadcrumb leaves an app mode and returns the Sidenav to the project's navigation root.
 export const ProjectCrumb = (props: ProjectCrumbProps) => {
-  const { workbench, onOpenWindow, onCloseProject } = props;
+  const { workbench, onOpenWindow } = props;
   const { t: translate } = useTranslation("workbench");
   const projectName = useDashboardProjectName(workbench);
 
@@ -72,28 +71,21 @@ export const ProjectCrumb = (props: ProjectCrumbProps) => {
       icon: <AppWindow aria-hidden="true" />,
       onClick: () => runUserAction(workbench, translate("openInNewWindow"), onOpenWindow),
     });
-  if (onOpenWindow || onCloseProject)
-    actions.push({
-      key: "project-settings",
-      label: translate("projectSettings"),
-      onClick: () => runUserAction(workbench, translate("openProjectSettings"), () => openProjectSettings(workbench)),
-    });
-  if (onCloseProject)
-    actions.push({
-      key: "close-project",
-      label: translate("closeNamed", { name: projectName }),
-      onClick: onCloseProject,
-    });
-
+  actions.push({
+    key: "project-settings",
+    icon: <Settings aria-hidden="true" />,
+    label: translate("projectSettings"),
+    onClick: () => runUserAction(workbench, translate("openProjectSettings"), () => openProjectSettings(workbench)),
+  });
   return (
     <ResourceContextMenu actions={actions}>
       <Box display="flex" minW="0">
         <Tooltip content="Go to project navigation">
           <Button
             aria-label={projectName}
-            px="xs"
+            px="2xs"
             variant="ghost"
-            size="xs"
+            size="2xs"
             maxW="2xs"
             minW="0"
             justifyContent="flex-start"

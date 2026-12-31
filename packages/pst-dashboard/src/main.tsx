@@ -100,7 +100,7 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, session: Dash
   }
   const desktopUpgrade = createDesktopUpgrade(window.promptStudioDesktop);
   const stopDesktopUpdateNotices = connectDesktopUpdateNotices(
-    launch ? undefined : window.promptStudioDesktop,
+    window.promptStudioDesktop,
     workbenches.getActive,
     projectTabs?.controller.subscribeState,
     desktopUpgrade?.update,
@@ -125,6 +125,8 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, session: Dash
       return (
         <DesktopTabWindow
           workbench={desktopWorkbenches?.getActive()}
+          lifecycle={desktopLifecycle}
+          upgrade={desktopUpgrade}
           tab={desktopWorkbenches?.tab}
           platform={projectTabs.platform}
           storage={storage}
@@ -149,7 +151,6 @@ const mountWorkbench = async (root: ReturnType<typeof createRoot>, session: Dash
               : undefined
           }
           onOpenTabWindow={windows?.openTab}
-          additionalWindow={Boolean(launch)}
         />
       );
     return (

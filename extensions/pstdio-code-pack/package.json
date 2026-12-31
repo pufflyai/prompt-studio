@@ -2,13 +2,14 @@
   "name": "code",
   "version": "0.2.3",
   "displayName": "Code",
-  "description": "Workspaces, Terminal and tools for building software.",
+  "description": "Files, Workspaces, Terminal and tools for building software.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
     "pstdio": "^0.6.6 || ^0.7.0"
   },
   "extensionPack": [
+    "pstdio.files",
     "pstdio.workspaces",
     "pstdio.pstdio-terminal",
     "pstdio.planner",

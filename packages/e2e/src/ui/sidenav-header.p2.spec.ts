@@ -7,7 +7,7 @@ import { openSidenavPanelMenu, showSidenavEntry } from "./helpers/sidenav-naviga
 const test = sessionTest;
 
 // Host rows lead each slot; Home is an ordinary extension row after them.
-const allSectionRowNames = ["Search", "Home", "Sessions", "Tickets", "Files", "Workspaces"] as const;
+const allSectionRowNames = ["Search", "Home", "Files", "Sessions", "Workspaces", "Tickets"] as const;
 const withoutWorkspaces = allSectionRowNames.filter((name) => name !== "Workspaces");
 
 const createProject = async (request: import("@playwright/test").APIRequestContext, folderPath?: string) => {
@@ -89,6 +89,9 @@ const expectSidenavSections = async (
       ),
     );
   }
+  // Files and Workspaces are individual rows without duplicate section labels.
+  await expect(sidenav.getByText("Files", { exact: true })).toHaveCount(1);
+  await expect(sidenav.getByText("Project Workspaces", { exact: true })).toHaveCount(0);
   expect(topEdges).toEqual([...topEdges].sort((left, right) => left - right));
   await sidenav.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
     for (const element of elements) element.scrollTop = 0;
@@ -170,11 +173,8 @@ test("customizes the Sidenav and persists section visibility", async ({ page, re
   const underlyingRow = (name: string) => sidenav.locator('[role="option"]').filter({ hasText: name });
   await expect(page.getByRole("textbox", { name: "Search navigation items" })).toBeFocused();
   await expect(hide("Search")).toBeVisible();
-  await expect(
-    visibilityDialog
-      .getByRole("list", { name: "Project Workspaces", exact: true })
-      .getByRole("button", { name: "Hide Workspaces", exact: true }),
-  ).toBeVisible();
+  await expect(hide("Workspaces")).toBeVisible();
+  await expect(hide("Files")).toBeVisible();
   // The host no longer contributes any rows to the Navigation section.
   await expect(hide("Navigation")).toHaveCount(0);
   for (const name of ["Header", "Footer"]) {

@@ -28,6 +28,7 @@ test("Notes creates dedicated pages and reclaims Side views as pages", async () 
   try {
     const started = await startPackagedServe(root, {
       PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions(
+        "pstdio-files",
         "pstdio-workspaces",
         "pstdio-notes",
         "pstdio-planner",

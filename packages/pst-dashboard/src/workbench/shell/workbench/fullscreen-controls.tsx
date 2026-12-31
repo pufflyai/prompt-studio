@@ -1,9 +1,9 @@
 import { IconButton } from "@chakra-ui/react";
-import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
+import { PANEL_HEADER_CONTROL_SIZE } from "@pstdio/ui";
 import { useLayoutEffect, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
-import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
+import { WorkbenchShortcutTooltip } from "../keybindings/shortcut-hint";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { useWorkbenchRegionContent } from "./use-workbench-region-content";
@@ -26,15 +26,10 @@ export const FullscreenControls = (props: { workbench: WorkbenchCore }) => {
   if (!active && (!allowed || !hasMain || !hasPanels)) return null;
   const label = active ? translate("exitMainFullscreen") : translate("enterMainFullscreen");
   return (
-    <Tooltip
-      content={
-        <WorkbenchShortcutHint
-          workbench={workbench}
-          action={{ kind: "command", commandId: "workbench.toggleMainFullscreen" }}
-        >
-          {label}
-        </WorkbenchShortcutHint>
-      }
+    <WorkbenchShortcutTooltip
+      workbench={workbench}
+      label={label}
+      action={{ kind: "command", commandId: "workbench.toggleMainFullscreen" }}
     >
       <IconButton
         ref={exitRef}
@@ -46,7 +41,7 @@ export const FullscreenControls = (props: { workbench: WorkbenchCore }) => {
       >
         <WorkbenchIcon name={active ? "Minimize" : "Maximize"} size={14} />
       </IconButton>
-    </Tooltip>
+    </WorkbenchShortcutTooltip>
   );
 };
 

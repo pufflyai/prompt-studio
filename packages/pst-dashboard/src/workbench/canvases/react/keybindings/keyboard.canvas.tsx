@@ -5,6 +5,8 @@ export default { title: "Product/Workbench/Navigation/Keyboard navigation" };
 
 export const CrowdedTabs = {
   name: "Keyboard shortcuts",
+  description:
+    "Hold Command and Option on Mac or Control and Alt elsewhere to preview shortcuts in tooltips without widening tabs.",
   fullscreen: true,
   ...variants(KeyboardExamples.default, {
     "Crowded tabs": KeyboardExamples.CrowdedTabs,

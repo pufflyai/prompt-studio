@@ -36,25 +36,37 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
       }),
     ).toEqual({ width: 58, dot: 6, clearOfLabel: true, separated: true, fits: true });
   }
+  await page.keyboard.down("ControlOrMeta");
   await page.keyboard.down("Alt");
-  await expect(tabs.first().locator("[data-keyboard-tab-shortcut]")).toBeVisible();
-  for (const tab of await tabs.all()) {
-    expect(
-      await tab.evaluate((element) => {
-        const shortcut = element.querySelector("[data-keyboard-tab-shortcut]")!.getBoundingClientRect();
-        const bounds = element.getBoundingClientRect();
-        const close = element.querySelector("[data-tab-close]")!.getBoundingClientRect();
-        const dot = element.querySelector("[data-tab-unsaved]")!.getBoundingClientRect();
+  const previews = preview.locator("[data-keyboard-tab-shortcut]");
+  await expect(previews.first()).toBeVisible();
+  await expect
+    .poll(() =>
+      previews.evaluateAll((items) => {
+        const boxes = items.map((item) => item.closest('[role="tooltip"]')!.getBoundingClientRect());
         return (
-          shortcut.left >= bounds.left &&
-          shortcut.right <= dot.left &&
-          dot.right <= close.left &&
-          close.right <= bounds.right
+          boxes.length > 1 &&
+          boxes.every((box, index) =>
+            boxes
+              .slice(index + 1)
+              .every(
+                (other) =>
+                  box.right <= other.left ||
+                  other.right <= box.left ||
+                  box.bottom <= other.top ||
+                  other.bottom <= box.top,
+              ),
+          )
         );
       }),
-    ).toBe(true);
+    )
+    .toBe(true);
+  for (const tab of await tabs.all()) {
+    expect(await tab.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(58);
   }
   await page.keyboard.up("Alt");
+  await expect(preview.locator("[data-keyboard-tab-shortcut]")).toHaveCount(0);
+  await page.keyboard.up("ControlOrMeta");
   await expect(preview.locator('[aria-label="Favorite"]')).toBeVisible();
   const editor = guest("Diff");
   const previous = await editor.owner().elementHandle();

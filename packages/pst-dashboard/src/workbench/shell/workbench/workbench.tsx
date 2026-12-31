@@ -34,7 +34,7 @@ import { WorkbenchArrangementFrame } from "./workbench-arrangement";
 import { WorkbenchBody } from "./workbench-body";
 import { WorkbenchColumns } from "./workbench-columns";
 import { resolvePanelCollapsible } from "./workbench-panel-state";
-import { WORKBENCH_STATUS_BAR_HEIGHT, WorkbenchSidenav, WorkbenchStatusBar } from "./workbench-panels";
+import { WorkbenchSidenav, WorkbenchStatusBar } from "./workbench-panels";
 import {
   useSidePanelSplit,
   WorkbenchSidePanelRegionHeader,
@@ -239,8 +239,8 @@ const WorkbenchContent = (props: ProjectPanelProps & { frameRef: RefObject<HTMLD
           <WorkbenchFloatingSidePanel
             workbench={workbench}
             available={hasSidePanel}
+            frameRef={props.frameRef}
             contentSlotRef={setFloatingSidePanelSlot}
-            bottomOffset={showStatus ? WORKBENCH_STATUS_BAR_HEIGHT : undefined}
             header={sideHeader}
           />
         </WorkbenchChrome>

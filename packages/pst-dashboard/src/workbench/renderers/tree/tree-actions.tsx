@@ -187,6 +187,7 @@ const createTreeActionMenuItems = (input: CreateTreeContextMenuItemsInput) => {
       icon: icon ? <WorkbenchIcon name={icon} /> : undefined,
       endContent: action.commandId ? (
         <WorkbenchShortcutHint
+          menu
           workbench={workbench}
           action={{ kind: "command", commandId: action.commandId, args: action.args }}
         />

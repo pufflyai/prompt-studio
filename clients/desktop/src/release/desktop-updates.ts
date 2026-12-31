@@ -10,11 +10,16 @@ import { installDesktopUpdate } from "./install-desktop-update";
 
 const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
-export const createDesktopUpdates = (logger: ReturnType<typeof createLogger>, onNotice: () => void) => {
+export const createDesktopUpdates = (
+  logger: ReturnType<typeof createLogger>,
+  onNotice: () => void,
+  recipients: () => object[],
+) => {
   const updateNotifications = createDesktopUpdateNotifications({
     currentVersion: app.getVersion(),
     receipt: new DesktopUpdateReceipt(join(app.getPath("userData"), "downloaded-update-version")),
     onNotice,
+    recipients,
     logError: (error) => {
       logger.error({ event: "desktop.update.failed", message: error.message }, "Desktop update check failed");
     },
@@ -47,7 +52,7 @@ export const createDesktopUpdates = (logger: ReturnType<typeof createLogger>, on
 
   return {
     check: () => updateManager.checkForUpdates(),
-    takeNotice: () => updateNotifications.take(updateManager.downloadedVersion),
+    takeNotice: (owner: object) => updateNotifications.take(updateManager.downloadedVersion, owner),
     canInstall: () => Boolean(updateManager.downloadedVersion),
     notifyInstalled: () => {
       if (app.isPackaged) updateNotifications.installed();

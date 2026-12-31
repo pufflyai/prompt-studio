@@ -49,7 +49,7 @@ export const ActionBarMenuButton = (props: ActionBarMenuProps) => {
       group: action.group ? { id: action.group } : undefined,
       isSelected: action.selected,
       isDisabled: !available(action),
-      endContent: <WorkbenchShortcutHint workbench={workbench} action={action.action} includeLayers />,
+      endContent: <WorkbenchShortcutHint menu workbench={workbench} action={action.action} includeLayers />,
       onSelect: () => {
         const target = action.action;
         if (

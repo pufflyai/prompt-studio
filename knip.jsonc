@@ -179,6 +179,7 @@
       "ignoreDependencies": [
         "github",
         "canvas",
+        "files",
         "workspaces",
         "harness-claude-code",
         "harness-codex",
@@ -409,6 +410,10 @@
     },
     "extensions/pstdio-onboarding": {
       "entry": ["package.json", "extension.ts", "src/**/*.test.{ts,tsx}", "src/**/*.canvas.tsx", "src/setup-entry.tsx"],
+      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+    },
+    "extensions/pstdio-files": {
+      "entry": ["package.json", "test-setup.ts", "extension.ts", "src/**/*.test.ts", "src/**/*.canvas.tsx"],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
     "extensions/pstdio-workspaces": {

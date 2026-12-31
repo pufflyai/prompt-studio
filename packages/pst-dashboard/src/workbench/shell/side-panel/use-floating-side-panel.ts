@@ -66,7 +66,7 @@ export const useFloatingSidePanel = (options: FloatingSidePanelOptions) => {
       ...snap.frameProps,
       "data-floating-panel-movement": movement,
       maxW: `calc(100dvw - ${2 * inset}px)`,
-      maxH: positioned ? `calc(100dvh - ${2 * inset}px)` : `calc(100dvh - ${bottom} - ${inset}px)`,
+      maxH: `calc(100dvh - ${positioned ? `${inset}px` : bottom} - ${inset}px - var(--floating-reserve, 0px))`,
       ...(shown ? { w: `${shown.width}px`, h: `${shown.height}px` } : {}),
       ...(positioned
         ? {
@@ -75,7 +75,7 @@ export const useFloatingSidePanel = (options: FloatingSidePanelOptions) => {
             right: "auto",
             bottom: "auto",
             margin: "0",
-            style: { translate: "0 0" },
+            style: { translate: "0 var(--floating-lift, 0px)" },
           }
         : {}),
     },

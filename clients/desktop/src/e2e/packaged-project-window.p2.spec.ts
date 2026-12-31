@@ -13,7 +13,7 @@ import {
 } from "./packaged-app-helpers";
 import { createPackagedProject, openPackagedProject, projectButton } from "./packaged-project-helpers";
 
-test("opens a project in another window and restores the original window after restart", async ({
+test("keeps the second project running after the original window closes and restores the original after restart", async ({
   browserName: _browserName,
 }) => {
   const home = createPackagedHome();
@@ -27,6 +27,8 @@ test("opens a project in another window and restores the original window after r
     const firstPageUrl = app.page.url();
     const source = projectButton(app.page, first.name);
     await source.click({ button: "right" });
+    await expect(app.page.getByRole("menuitem", { name: "Project settings" }).locator("svg")).toBeVisible();
+    await expect(app.page.getByRole("menuitem", { name: `Close ${first.name}` })).toHaveCount(0);
     await app.page.getByRole("menuitem", { name: "Open in new window", exact: true }).click();
     // Each native window has a separate lifecycle page that can arrive before its workbench.
     const { page, runtime } = app;
@@ -45,7 +47,12 @@ test("opens a project in another window and restores the original window after r
     expect(await runPackagedCli(home, ["serve"])).toMatchObject({ exitCode: 0 });
     const runtimeBeforeRelaunch = readDescriptor(home)!;
     await app.finishTrace();
-    await allowPageClose(app.page, () => app!.page.evaluate(() => void window.promptStudioDesktop.quitApp()));
+    // Closing the native window is different from explicitly quitting the app.
+    const { lifecyclePage } = app;
+    await allowPageClose(lifecyclePage, () => lifecyclePage.evaluate(() => window.close()));
+    await expect.poll(() => page.isClosed()).toBe(true);
+    await expect(projectButton(opened, second.name)).toBeVisible();
+    await allowPageClose(opened, () => opened.evaluate(() => void window.promptStudioDesktop.quitApp()));
     await waitForExit(app.child);
     await app.browser.close();
     app = await launchPackagedApp(home);

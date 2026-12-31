@@ -33,6 +33,7 @@ import { registerTranslations } from "./translations";
 import { registerUiModel } from "./ui-model";
 import { validateViewHeaders } from "./view-headers";
 import { registerWebviewValidation } from "./webview-validation";
+import { connectWorkspaceFileViews } from "./workspace-file-views";
 
 type NormalizeExtensionSourcesOptions = {
   /** Inspect one install candidate before other project extensions are available. */
@@ -136,6 +137,7 @@ export const normalizeExtensionSources = (
     registerWebviewValidation(ext, source, runtime);
   }
 
+  connectWorkspaceFileViews(runtime, index);
   normalizeTemplateParamIdentities(runtime);
   provideSide(runtime, index);
   validateParamOptions(runtime, options.isolatedSource);

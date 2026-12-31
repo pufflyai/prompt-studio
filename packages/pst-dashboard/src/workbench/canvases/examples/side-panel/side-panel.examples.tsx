@@ -78,7 +78,7 @@ export const AttachedOnly: Story = {
 export const Floating: Story = {
   id: "pstdio-workbench-reference-core-api-side-panel--floating",
   description:
-    "Open the Side Panel from the navigation bar, then float it. Dragging a docked panel moves it with the pointer and rearranges the layout at the destination edge. Floating-panel snap markers sit at the bottom left, center and right, using the same 12px inset as the panel’s bottom spacing. The floating header context menu and Appearance settings choose Snap to alignment or Move freely. Muted corner strokes appear only on close hover, keyboard focus or active resizing. Size and free position survive close and reload. Alt+Shift+Left/Right changes alignment.",
+    "Open the Side Panel from the navigation bar, then float it. Dragging a docked panel moves it with the pointer and rearranges the layout at the destination edge. Floating-panel snap markers sit at the bottom left, center and right, with matching 12px insets from the window bottom and sides, even with a status bar. The floating header context menu and Appearance settings choose Snap to alignment or Move freely. Muted corner strokes appear only on close hover, keyboard focus or active resizing. Size and free position survive close and reload. Alt+Shift+Left/Right changes alignment.",
   render: () => <SidePanelStory />,
 };
 

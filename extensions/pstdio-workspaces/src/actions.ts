@@ -9,9 +9,8 @@ import {
   workbenchCommands,
 } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
-import { selectionAfterDelete } from "./file-selection";
-import { requireWorkspace } from "./files";
-import { filePath, workspaceTarget } from "./model";
+import { workspaceTarget } from "./model";
+import { requireWorkspace } from "./require-workspace";
 
 const renameWorkspace = async (ctx: CommandContext, input: { id: string; name: string }) => {
   const current = await requireWorkspace(ctx, undefined, input.id);
@@ -104,33 +103,6 @@ export const showDelete = defineCommand({
     await remove.run(ctx, { id, confirmed: true });
   },
 });
-const entryConfirmation = {
-  confirmation: {
-    kind: "delete" as const,
-    subjectParam: "path",
-    confirmedParam: "confirmed",
-    description: l10n("confirmation.deleteEntryDescription", "The entry and its contents will be permanently removed."),
-    buttonLabel: l10n("confirmation.deleteEntryButton", "Delete"),
-  },
-};
-export const showDeleteEntry = defineCommand({
-  ...entryConfirmation,
-  id: "show-delete-entry",
-  title: "Delete entry",
-  cli: true,
-  mutating: true,
-  params: { path: params.text({ required: true, resolvedFrom: "resource" }), confirmed: params.boolean() },
-  async run(ctx, args) {
-    const workspace = await requireWorkspace(ctx, ctx.resource);
-    if (!args.confirmed) throw new Error("Confirm deleting this entry.");
-    await removeEntry.run(ctx, {
-      workspaceId: workspace.id,
-      path: args.path,
-      confirmed: true,
-      selected: filePath(ctx.resource),
-    });
-  },
-});
 export const rename = defineCommand({
   id: "rename",
   title: "Rename workspace",
@@ -155,26 +127,6 @@ export const remove = defineCommand({
     if (workspace.isDefault || !workspace.capabilities?.delete) throw new Error("This workspace cannot be deleted.");
     await ctx.workspaces.delete(workspace.id);
     await ctx.events.emit(changed, {});
-  },
-});
-export const removeEntry = defineCommand({
-  id: "delete-entry",
-  title: "Delete entry",
-  cli: true,
-  mutating: true,
-  params: {
-    workspaceId: params.text({ required: true }),
-    path: params.text({ required: true }),
-    confirmed: params.boolean({ required: true }),
-    selected: params.text(),
-  },
-  async run(ctx, args) {
-    if (!args.confirmed) throw new Error("Confirm deleting this entry.");
-    const workspace = await requireWorkspace(ctx, undefined, args.workspaceId);
-    await ctx.workspaces.deleteEntry(workspace.id, args.path);
-    await ctx.events.emit(changed, {});
-    const selected = selectionAfterDelete(args.selected ?? filePath(ctx.resource), args.path);
-    ctx.navigation.open(workspaceTarget(workspace, ctx.project.id, selected ? { workspaceFilePath: selected } : {}));
   },
 });
 export const create = defineCommand({

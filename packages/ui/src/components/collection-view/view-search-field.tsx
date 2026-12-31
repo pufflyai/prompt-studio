@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 
 export interface ViewSearchFieldProps {
+  label?: string;
   value: string;
   onValueChange: (value: string) => void;
   /** How many rows or cards match, such as "4 of 10". Shown while the field has text. */
@@ -12,7 +13,7 @@ export interface ViewSearchFieldProps {
 
 /** Starts as an icon button. Escape or the clear button empties it and folds it back. */
 export const ViewSearchField = (props: ViewSearchFieldProps) => {
-  const { value, onValueChange, resultLabel } = props;
+  const { label, value, onValueChange, resultLabel } = props;
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const close = () => {
@@ -22,9 +23,9 @@ export const ViewSearchField = (props: ViewSearchFieldProps) => {
 
   if (!open && !value) {
     return (
-      <Tooltip content="Search">
+      <Tooltip content={label ?? "Search"}>
         <IconButton
-          aria-label="Search this view"
+          aria-label={label ?? "Search this view"}
           variant="ghost"
           size="2xs"
           onClick={() => {
@@ -49,15 +50,17 @@ export const ViewSearchField = (props: ViewSearchFieldProps) => {
       borderColor="border"
       borderRadius="xs"
       bg="bg.subtle"
-      flexShrink={0}
+      maxW="full"
+      minW="0"
+      flexShrink={1}
     >
       <Icon as={Search} boxSize="0.75rem" color="fg.muted" flexShrink={0} />
       <Input
         ref={inputRef}
         autoFocus
-        aria-label="Search this view"
+        aria-label={label ?? "Search this view"}
         value={value}
-        placeholder="Search…"
+        placeholder={label ?? "Search…"}
         variant="borderless"
         size="2xs"
         height="full"

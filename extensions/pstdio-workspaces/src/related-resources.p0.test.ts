@@ -46,18 +46,21 @@ test("lists each session of the workspace once, linked or not", async () => {
   expect(rows[1].resource?.metadata).toEqual({ status: "completed" });
 });
 
-test("opening project Files opens the file view by itself", () => {
-  expect(files.main).toMatchObject({ view: { id: "file" } });
+test("the old files page can register with Workspaces alone", () => {
+  expect(files.main.view).toEqual(folder.main.view);
 });
 
 test("Related resources is reachable from the workspace views", () => {
   expect(related.refreshEvents).toContainEqual(viewDataEvents.sessionsChanged);
   for (const page of [folder, history, overview, workspacePage]) {
-    const { body } = extension.views.find((view) => view.id === page.main.view.id)!;
-    expect(body).toMatchObject({
-      kind: "tabs",
-      tabs: expect.arrayContaining([expect.objectContaining({ id: "related-resources" })]),
+    const { body, content } = extension.views.find((view) => view.id === page.main.view.id)!;
+    expect(content).toContainEqual({
+      id: "workspace.resources",
+      side: "right",
+      kind: "panel",
+      view: { kind: "view", id: "related-resources" },
     });
+    if (body.kind === "tabs") expect(body.tabs.map(({ id }) => id)).not.toContain("related-resources");
   }
 });
 

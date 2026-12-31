@@ -1,6 +1,7 @@
 import { IconButton } from "@chakra-ui/react";
-import { Tooltip } from "@pstdio/ui";
+import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
 import { WorkbenchIcon } from "../shell/shared/icon";
+import { useWorkbenchTranslation } from "../use-workbench-translation";
 import type { ResolvedViewPanel } from "./view-panel";
 
 export interface PanelSwitchesProps {
@@ -25,3 +26,29 @@ export const PanelSwitches = ({ panels, open, onToggle }: PanelSwitchesProps) =>
       </IconButton>
     </Tooltip>
   ));
+
+export const FileTreeSwitch = ({
+  panel,
+  open,
+  onToggle,
+}: {
+  panel: ResolvedViewPanel;
+  open: boolean;
+  onToggle: PanelSwitchesProps["onToggle"];
+}) => {
+  const { t: translate } = useWorkbenchTranslation();
+  const label = translate(open ? "closeNamed" : "openNamed", { name: panel.label });
+  return (
+    <Tooltip content={label}>
+      <IconButton
+        size={PANEL_HEADER_CONTROL_SIZE}
+        variant="ghost"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => onToggle(panel.child)}
+      >
+        <WorkbenchIcon name={open ? "PanelLeftClose" : "PanelLeftOpen"} size={14} />
+      </IconButton>
+    </Tooltip>
+  );
+};

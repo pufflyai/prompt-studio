@@ -38,7 +38,7 @@ test("Files opens without Home and workspace creation stays in a keyboard-access
     await page.goto(`/projects/${project.id}/extensions/pstdio.pstdio-workspaces/workspaces`);
     const files = await getSidenavEntry(page, "Files");
     await files.click();
-    await expect(page.getByRole("textbox", { name: "Search files" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search files" })).toBeVisible();
     await expect(files).toHaveAttribute("aria-selected", "true");
     await expect(await getSidenavEntry(page, "Workspaces")).toHaveAttribute("aria-selected", "false");
     await page.getByRole("option", { name: "README.md", exact: true }).click();

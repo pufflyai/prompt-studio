@@ -1,5 +1,5 @@
 import { Box, Flex } from "@chakra-ui/react";
-import { contributionRefId } from "@pstdio/sdk/extensions";
+import { contributionRefId, workspacePages } from "@pstdio/sdk/extensions";
 import { CollectionBarSlotsContext, Header, PANEL_HEADER_HEIGHT } from "@pstdio/ui";
 import { sizesToContentHeight } from "pst-extensions/bridge/contract";
 import type { ReactNode } from "react";
@@ -26,7 +26,7 @@ import { useFilledPanels } from "./use-filled-panels";
 import { useViewActions, useViewResource } from "./use-view-actions";
 import { useViewPanels } from "./use-view-panels";
 import { ViewFlow } from "./view-flow";
-import { type ResolvedViewPanel, ViewPanels } from "./view-panel";
+import { PanelPopover, type ResolvedViewPanel, ViewPanels } from "./view-panel";
 
 interface Props {
   input: WorkbenchPanelRenderInput;
@@ -198,6 +198,24 @@ const arrangeControls = (content: RegisteredWorkbenchView["content"], viewId: st
   return { strips, toggles, floating };
 };
 
+// A workspace's linked resource list is a transient menu. It must not enter the
+// split's width calculation or restore the old docked state from storage.
+const arrangePanels = (panels: ResolvedViewPanel[], extensionId?: string) => {
+  const popovers =
+    extensionId === workspacePages.workspace.extensionId
+      ? panels.filter(
+          ({ binding, child }) =>
+            binding.component === "resourceList" && child.side === "right" && !child.defaultOpen && !child.toggle,
+        )
+      : [];
+  return { popovers, declared: panels.filter((panel) => !popovers.includes(panel)) };
+};
+
+const fileTreePanel = (panels: ResolvedViewPanel[], workspaceFiles: boolean) =>
+  workspaceFiles
+    ? panels.find(({ binding, child }) => binding.component === "tree" && child.side === "left")
+    : undefined;
+
 export const RichView = (props: Props) => {
   // Renderers and context keys are read from registries that change without a new reference.
   "use no memo";
@@ -224,9 +242,9 @@ export const RichView = (props: Props) => {
     inPopover: Boolean(input.statusBar),
   });
   const bar = useCollectionBarParts(content, row);
-  const declared = resolvePanels(workbench, content, parents);
+  const { declared, popovers } = arrangePanels(resolvePanels(workbench, content, parents), content?.extensionId);
   const { panels, probes } = useFilledPanels(input, declared);
-  const { ref, narrow, overlaid, open, toggle } = useViewPanels(
+  const { ref, narrow, overlaid, open, toggle, workspaceFiles } = useViewPanels(
     input,
     viewId,
     panels.map((entry) => entry.child),
@@ -246,6 +264,7 @@ export const RichView = (props: Props) => {
     renderBarPart: bar.render,
   });
   strips[actionsRow].unshift(...bar.shared);
+  const fileTree = fileTreePanel(toggles.header, workspaceFiles);
   const endsWithToggles = toggles.header.some(({ child }) => child.side === "right");
   const companions = content && primary && <Companions input={input} trailing={!endsWithToggles} />;
   // The wrappers always render, so a view that gains controls keeps its body. Without controls they take no space.
@@ -266,8 +285,14 @@ export const RichView = (props: Props) => {
       {probes}
       <ViewHeader
         pageHeader={pageHeader}
-        actions={[...strips.actions, ...actions.values()]}
-        panels={toggles.header}
+        actions={[
+          ...strips.actions,
+          ...actions.values(),
+          ...popovers.map((panel) => (
+            <PanelPopover key={panel.child.id} panel={panel} input={input} nested={nested} renderChild={renderChild} />
+          )),
+        ]}
+        panels={toggles.header.filter((panel) => panel !== fileTree)}
         open={open}
         onToggle={toggle}
         companions={companions}
@@ -281,6 +306,7 @@ export const RichView = (props: Props) => {
           viewId={viewId}
           // An empty panel keeps its place, so the body stays mounted when the panel gets content.
           panels={declared}
+          fileTree={fileTree}
           open={open}
           narrow={narrow}
           overlaid={overlaid}

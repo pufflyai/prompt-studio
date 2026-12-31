@@ -52,7 +52,7 @@ export const PageLocation = (props: { workbench: WorkbenchCore }) => {
   const label = resource ? translate("actionsFor", { name: resourceLabel }) : translate("pageActions");
   return (
     <ResourceActionMenu actions={actions} positioning={{ placement: "bottom-start" }}>
-      <IconButton size="xs" variant="ghost" aria-label={label} data-view-location="">
+      <IconButton size="2xs" variant="ghost" aria-label={label} data-view-location="">
         <WorkbenchIcon name="ChevronDown" size={14} />
       </IconButton>
     </ResourceActionMenu>

@@ -73,23 +73,27 @@ const FileNavigation = () => {
     core.pages.registerPage({
       id: "files",
       modeId: "project",
-      ref: { kind: "page", extensionId: "example", id: "files" },
+      ref: { kind: "page", extensionId: "pstdio.files", id: "files" },
       path: "files",
       resource: { kinds: [{ kind: "resource-kind", id: "workspace" }] },
       document: { metadataKey: "filePath" },
     });
     return core;
   });
-  const page = { kind: "page", extensionId: "example", id: "files" } as const;
-  const parent = { ...page, id: "workspaces" };
+  const page = { kind: "page", extensionId: "pstdio.files", id: "files" } as const;
+  const parent = { ...page, id: "folders" };
+  const workspaces = { ...page, extensionId: "pstdio.workspaces", id: "workspaces" };
   const workspace = { type: "workspace", id: "project-folder" };
   const resource: ResourceRef = { ...workspace, metadata: path ? { filePath: path } : {} };
   const navigation: TreeViewSection[] = [
     {
-      id: "project",
+      id: "project-files",
+      nodes: [{ id: "files", label: "Files", icon: "files", target: { kind: "page", page, resource: workspace } }],
+    },
+    {
+      id: "project-workspaces",
       nodes: [
-        { id: "files", label: "Files", target: { kind: "page", page, resource: workspace } },
-        { id: "workspaces", label: "Workspaces", target: { kind: "page", page: parent } },
+        { id: "workspaces", label: "Workspaces", icon: "folder-git-2", target: { kind: "page", page: workspaces } },
       ],
     },
   ];
@@ -105,7 +109,7 @@ const FileNavigation = () => {
       <TreeList
         sections={navigation.map((section) => ({
           id: section.id,
-          nodes: section.nodes.map(({ id, label }) => ({ id, label, isNavigable: true })),
+          nodes: section.nodes.map(({ id, label, icon }) => ({ id, label, icon, isNavigable: true })),
         }))}
         activeNodeId={activeNodeId}
       />

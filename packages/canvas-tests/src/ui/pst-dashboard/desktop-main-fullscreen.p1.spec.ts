@@ -13,7 +13,10 @@ test("Main fullscreen keeps its exit button clear of the native window controls"
   const header = preview.locator("[data-window-title-bar]");
   const project = header.getByRole("button", { name: "Project", exact: true });
   await expect(header.getByRole("navigation", { name: "breadcrumb" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Switch project" }).locator("svg")).toBeVisible();
   await project.click({ button: "right" });
+  await expect(preview.getByRole("menuitem", { name: "Project settings" }).locator("svg")).toBeVisible();
+  await expect(preview.getByRole("menuitem", { name: "Close Project", exact: true })).toHaveCount(0);
   await expect(preview.getByRole("menuitem", { name: "Open in new window" })).toBeVisible();
   await preview.getByRole("menuitem", { name: "Open in new window" }).click();
   await expect(preview.getByText("Project opened in a new window")).toBeAttached();

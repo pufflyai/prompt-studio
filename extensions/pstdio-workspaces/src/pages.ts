@@ -1,5 +1,4 @@
 import { definePage, l10n, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
-import { fileView } from "./file-views";
 import { folderView, historyPageView, overviewView, workspaceView } from "./page-views";
 import { workspaceFileDocument } from "./refs";
 import { relatedResourcesTitle, relatedResourcesView } from "./related-resources";
@@ -29,7 +28,8 @@ export const files = definePage({
   parent: workspaces.ref,
   resource,
   document: workspaceFileDocument,
-  view: fileView.ref,
+  // Old links fall back to their folder until the host connects Files.
+  view: folderView.ref,
   reuseViewForResources: true,
 });
 export const folder = definePage({

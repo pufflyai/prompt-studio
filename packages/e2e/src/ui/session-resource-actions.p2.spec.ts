@@ -64,9 +64,9 @@ test("drafts omit management actions and workspace session rows explain guarded 
     `/projects/${project.id}/extensions/pstdio.workspaces/workspace?resource=${encodeURIComponent(resource)}`,
   );
   // The workspace page lists its sessions with its other related resources.
-  await page.getByRole("tab", { name: "Related resources", exact: true }).click();
+  await page.getByRole("button", { name: "Related resources", exact: true }).click();
   const workspaceSession = page
-    .locator('[data-workbench-panel="main"]')
+    .locator('[data-view-panel="workspace.resources"]')
     .getByRole("option")
     .filter({ has: page.getByText(session.title) });
   await workspaceSession.click({ button: "right" });
@@ -164,8 +164,9 @@ test("shared session actions rename another row without changing the selected se
   for (const name of ["Rename session", "Archive session", "Delete session", "Copy link"])
     await expect(viewAction(page, name)).toBeVisible();
   await page.keyboard.press("Escape");
-  await row(page, "Other conversation").focus();
-  await page.keyboard.press("Shift+F10");
+  // Escape returns focus to the page menu trigger. Wait for that handoff before targeting another row.
+  await expect(page.locator("[data-view-location]:visible")).toBeFocused();
+  await row(page, b.title).press("Shift+F10");
   await menuItem(page, "Rename session").click();
   const input = page.getByRole("textbox", { name: "Session name" });
   await expect(input).toHaveValue("Other conversation");

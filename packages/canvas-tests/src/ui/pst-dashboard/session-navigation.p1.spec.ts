@@ -53,15 +53,18 @@ test("dropping a side conversation onto Main opens its session page", async ({ p
   await expect(tab).toHaveCount(0);
 });
 
-// Critical: a menu opened before Option must show hints, and Create works away from Sessions.
+// Critical: a menu opened before the preview chord must show hints, and Create works away from Sessions.
 test("an open menu updates shortcut hints and New session works from Notes", async ({ page }) => {
   const preview = await openCanvasPreview(page, source);
   await preview.getByRole("option", { name: "Sessions", exact: true }).click({ button: "right" });
   const item = preview.getByRole("menuitem", { name: "New session" });
   await expect(item).toBeVisible();
+  await page.keyboard.down("ControlOrMeta");
   await page.keyboard.down("Alt");
-  await expect(item.locator("kbd")).not.toHaveCount(0);
+  await expect(item.locator("kbd")).toHaveCount(0);
+  await expect(preview.getByRole("tooltip").locator("kbd").getByText(/^S$/i).first()).toBeVisible();
   await page.keyboard.up("Alt");
+  await page.keyboard.up("ControlOrMeta");
   await page.keyboard.press("Escape");
   await preview.getByRole("option", { name: "Notes", exact: true }).click();
   await page.keyboard.press("Alt+Shift+Space");

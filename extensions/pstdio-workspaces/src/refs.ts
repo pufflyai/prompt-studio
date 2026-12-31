@@ -14,16 +14,11 @@ export const workspacePages = {
 };
 export const workspaceCommands = {
   open: command("open"),
-  openFiles: command("open-files"),
   create: command("show-create"),
   rename: command("show-rename"),
   delete: command("show-delete"),
   session: command("open-session"),
   device: command("device"),
-  createFile: command("create-file"),
-  createDirectory: command("create-directory"),
-  renameEntry: command("rename-entry"),
-  deleteEntry: command("show-delete-entry"),
 };
 
 export const workspaceFileDocument = { metadataKey: "workspaceFilePath" };

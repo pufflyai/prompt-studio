@@ -9,11 +9,10 @@ import {
   Tooltip,
 } from "@pstdio/ui";
 import { Minimize2, Minus, SquareArrowOutUpRight } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
-
 import { PanelHeader } from "../region/panel-header";
 import { WorkbenchTabDropTarget } from "../region/tab-drag-context";
 import { usePanelPolicy } from "../shared/use-panel-policy";
@@ -22,16 +21,15 @@ import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { FloatingSidePanelResizeHandle } from "./floating-side-panel-resize-handle";
 import { SidePanelDropTargets } from "./side-panel-drop-targets";
 import { useFloatingSidePanel } from "./use-floating-side-panel";
+import { useStatusClearance } from "./use-status-clearance";
 
 interface WorkbenchSidePanelProps {
   workbench: WorkbenchCore;
   contentSlotRef: (node: HTMLDivElement | null) => void;
-  bottomOffset?: string;
   header?: ReactNode;
 }
 
-const floatingPanelBottom = (bottomOffset: string | undefined) =>
-  bottomOffset ? `calc(${bottomOffset} + ${floatingPanelGeometry.inset}px)` : `${floatingPanelGeometry.inset}px`;
+const floatingPanelBottom = `${floatingPanelGeometry.inset}px`;
 
 const WorkbenchSidePanelTitle = () => {
   const { t: translate } = useWorkbenchTranslation();
@@ -111,11 +109,12 @@ export const WorkbenchAttachedSidePanel = (props: WorkbenchSidePanelProps) => {
 
 interface WorkbenchFloatingSidePanelProps extends WorkbenchSidePanelProps {
   available?: boolean;
+  frameRef?: RefObject<HTMLDivElement | null>;
 }
 
 export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProps) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { workbench, contentSlotRef, bottomOffset, header, available = true } = props;
+  const { workbench, contentSlotRef, header, available = true } = props;
   const mode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state);
   const canFloat = useWorkbenchStore(workbench.modes.store, () => workbench.sidePanel.canFloat());
@@ -128,13 +127,19 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
       : undefined,
   );
   const panelRef = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const connectPanel = useCallback((element: HTMLDivElement | null) => {
+    panelRef.current = element;
+    setPanel(element);
+  }, []);
   const position = useFloatingSidePanel({
     workbench,
     panelRef,
     visible,
     resizable: policy.resizable,
-    bottom: floatingPanelBottom(bottomOffset),
+    bottom: floatingPanelBottom,
   });
+  useStatusClearance(visible, panel, props.frameRef);
   const previousFullscreen = useRef(fullscreen);
   useLayoutEffect(() => {
     const previous = previousFullscreen.current;
@@ -146,10 +151,10 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
 
   return (
     <>
-      <SidePanelDropTargets alignment={position.dropAlignment} bottom={floatingPanelBottom(bottomOffset)} />
+      <SidePanelDropTargets alignment={position.dropAlignment} bottom={floatingPanelBottom} />
       {/* Both presentation slots stay connected so hiding cannot release a live iframe. */}
       <BubblePanel
-        ref={panelRef}
+        ref={connectPanel}
         isOpen={visible}
         width={modeWidth ? `${modeWidth}px` : undefined}
         // Leaves the title bar and the page's header row in view.
@@ -158,7 +163,7 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
         testId="workbench-side-panel-floating"
         closeLabel={translate("closeSidePanel")}
         containerProps={{
-          bottom: floatingPanelBottom(bottomOffset),
+          bottom: floatingPanelBottom,
           ...position.frameProps,
           "data-workbench-panel": "side",
           bg: workbenchBackgrounds.main,
