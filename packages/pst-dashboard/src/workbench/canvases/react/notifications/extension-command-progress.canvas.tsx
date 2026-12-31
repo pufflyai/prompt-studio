@@ -3,7 +3,7 @@ import { AlertMessage } from "@pstdio/ui";
 import { useState } from "react";
 import { OperationProgressIndicator } from "../../../shell/notifications/operation-recovery";
 
-export default { title: "Workbench/Feedback/Extension command progress" };
+export default { title: "Product/Workbench/Feedback/Extension command progress" };
 
 export const PublicationProgress = () => {
   const [phase, setPhase] = useState<"idle" | "pending" | "unknown">("idle");

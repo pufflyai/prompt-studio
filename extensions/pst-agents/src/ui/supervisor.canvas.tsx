@@ -12,7 +12,7 @@ import { SettingsView } from "./settings-view";
 import type { Client } from "./shared";
 import { PreviewMemories, usePreviewRoutines } from "./supervisor-preview";
 
-export default { title: "Extensions/Supervisor", fullscreen: true };
+export default { title: "Extensions/Supervisor/Overview", fullscreen: true };
 
 const longReply = [
   "I checked every open pull request.",

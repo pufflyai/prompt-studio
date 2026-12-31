@@ -5,7 +5,7 @@ import { WorkbenchKeyboardShortcutsPanel } from "../../../shell/keybindings/keyb
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const meta = {
-  title: "Product/Workbench/Keyboard/Keyboard",
+  title: "Product/Workbench/Keyboard shortcuts",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

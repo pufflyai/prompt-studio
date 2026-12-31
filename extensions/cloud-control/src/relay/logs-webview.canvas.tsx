@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { LogEntries } from "./log-entries";
 import type { FailureRow } from "./model";
 
-export default { title: "Cloud Control/Logs" };
+export default { title: "Extensions/Cloud Control/Logs" };
 
 const deployment = { id: "demo", managerOrigin: "https://manager.example" };
 const timestamp = BigInt(Date.UTC(2026, 11, 14, 8)) * 1_000_000n;

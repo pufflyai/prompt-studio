@@ -104,7 +104,7 @@ const screenshot = (hash: string) => {
 
 const ExampleImage = (props: ScreenshotProps) => <ScreenshotImage {...props} src={screenshot(props.hash)} />;
 
-export default { title: "Dev tools/Reviews", fullscreen: true };
+export default { title: "Extensions/Prompt Studio Dev/Reviews", fullscreen: true };
 export const ReviewGallery = () => {
   const [opened, setOpened] = useState("");
   const [reviews, setReviews] = useState(sample);

@@ -116,7 +116,7 @@ const ActivityPanel = (props: { typing?: Variation }) => {
 };
 
 export default {
-  title: "Resource Activity/Activity panel",
+  title: "Product/Workbench/Activity/Activity panel",
   description:
     "A ticket's Activity with threaded replies. Hover a comment to reply in a popover; Enter sends and Shift+Enter starts a new line.",
 };

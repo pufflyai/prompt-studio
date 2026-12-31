@@ -46,7 +46,7 @@ const tickets: Audit[] = [
   },
 ];
 
-export default { title: "Decision Book/Ideas", fullscreen: true };
+export default { title: "Extensions/Decision Book/Ideas", fullscreen: true };
 export function Ideas() {
   const { rules } = bookFixture();
   rules[0] = { ...rules[0], ref: tabProposal.ref, title: "Navigation and tabs", statement: tabProposal.conflict };

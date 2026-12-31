@@ -6,7 +6,10 @@ import { CloudContext } from "./cloud-context";
 import type { cloudCommands } from "./project-state";
 import { SyncActivity, SyncProgress } from "./sync-activity";
 
-export default { title: "Cloud/Sync activity", description: "Synthetic project data sources and file transfers." };
+export default {
+  title: "Extensions/Prompt Studio Cloud/Sync activity",
+  description: "Synthetic project data sources and file transfers.",
+};
 
 const modes = ["Waiting", "Downloading", "Uploading", "Offline", "Synced"] as const;
 export const DownloadDetails = () => {

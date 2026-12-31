@@ -2,7 +2,7 @@ import { ChakraProvider, Stack } from "@chakra-ui/react";
 import { psTheme } from "@pstdio/ui";
 import { UsersTable } from "./deployed-users-table";
 
-export default { title: "Cloud Control/Users" };
+export default { title: "Extensions/Cloud Control/Users" };
 export function Users() {
   return (
     <ChakraProvider value={psTheme}>

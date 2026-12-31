@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { DeployedMachineRow } from "./deployed-machines-commands";
 import { DeployedMachinesTable } from "./deployed-machines-table";
 
-export default { title: "Cloud Control/Deployed machines" };
+export default { title: "Extensions/Cloud Control/Deployed machines" };
 
 const completed: DeployedMachineRow = {
   id: "test",

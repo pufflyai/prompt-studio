@@ -8,7 +8,7 @@ import { type Chapter, chapterReference } from "./model";
 import { bookFixture } from "./model.fixture";
 import { resourceSpecs } from "./resource-catalog";
 
-export default { title: "Extensions/Decision Book", fullscreen: true };
+export default { title: "Extensions/Decision Book/Decisions", fullscreen: true };
 export function Documentation() {
   const book = bookFixture();
   book.rules[0] = {

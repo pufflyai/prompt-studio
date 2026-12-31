@@ -7,7 +7,7 @@ import { createChatSession } from "../../../../extension-host/contributions/chat
 import type { NativeChatHostProps } from "../../../../renderers/chat/native-chat-host";
 import { NativeChatView } from "../../../../renderers/chat/native-chat-view";
 
-export default { title: "Renderers/Native chat", fullscreen: true };
+export default { title: "Product/Workbench/Renderers/Native chat", fullscreen: true };
 const composer = {
   emptyStateTitle: "No messages yet",
   emptyStateDescription: "Send a message to start this session.",

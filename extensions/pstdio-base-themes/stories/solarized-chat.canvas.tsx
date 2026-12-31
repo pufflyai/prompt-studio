@@ -67,7 +67,7 @@ function SolarizedChat(props: SolarizedChatProps) {
   );
 }
 const meta = {
-  title: "Design system/Foundations/Themes/Solarized chat",
+  title: "Extensions/Themes/Solarized chat",
   fullscreen: true,
   component: SolarizedChat,
 } satisfies CanvasMeta<typeof SolarizedChat>;

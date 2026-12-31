@@ -5,7 +5,7 @@ import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useState } from "react";
 import { WorktreeChanges } from "./workspaces.canvas";
 
-export default { title: "Product/Workspaces/Device menus and compact dialogs", fullscreen: true };
+export default { title: "Extensions/Workspaces/Device menus and compact dialogs", fullscreen: true };
 const Folder = getIconComponent("folder");
 const Monitor = getIconComponent("monitor");
 const Plus = getIconComponent("plus");

@@ -7,7 +7,7 @@ const File = getIconComponent("file");
 const Folder = getIconComponent("folder");
 
 export default {
-  title: "Product/Workspaces/File explorer",
+  title: "Extensions/Workspaces/File explorer",
   fullscreen: true,
   description: "Right-click empty tree space to create an entry. Deletion confirms over the open editor.",
 };

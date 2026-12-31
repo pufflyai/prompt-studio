@@ -114,7 +114,7 @@ const Preview = (props: PreviewProps) => {
   );
 };
 
-export default { title: "Extensions/Agent quotas", component: Preview } satisfies CanvasMeta<typeof Preview>;
+export default { title: "Extensions/Agent Quotas/Overview", component: Preview } satisfies CanvasMeta<typeof Preview>;
 
 export const Overview: CanvasFrame<PreviewProps> = {
   name: "All harnesses expanded",

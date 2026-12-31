@@ -44,4 +44,4 @@ export const SwitchHarness = () => {
   );
 };
 
-export default { title: "Extensions/Agent quotas/Status bar", component: SwitchHarness } satisfies CanvasMeta;
+export default { title: "Extensions/Agent Quotas/Status bar", component: SwitchHarness } satisfies CanvasMeta;

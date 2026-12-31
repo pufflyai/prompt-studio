@@ -4,7 +4,7 @@ import { FileText, LoaderCircle, MessageCircle, Ticket } from "lucide-react";
 import { useState } from "react";
 import { ResourceActivityDot as ActivityDot } from "../../../shell/resource-changes/activity-dot";
 
-export default { title: "Resources/Changed since last seen" };
+export default { title: "Product/Workbench/Activity/Changed since last seen" };
 
 const resources = [
   { id: "session", label: "Release conversation", icon: MessageCircle, tracked: true },

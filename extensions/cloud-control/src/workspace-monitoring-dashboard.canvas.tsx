@@ -7,7 +7,7 @@ import { MonitoringPeriodGuard, MonitoringPeriodPicker } from "./monitoring-peri
 import { checks, panelDefinitions, type Snapshot } from "./relay/model";
 import { WorkspaceMonitoringOverview } from "./workspace-monitoring-dashboard";
 
-export default { title: "Cloud Control/Workspace monitoring" };
+export default { title: "Extensions/Cloud Control/Workspace monitoring" };
 
 const to = Date.UTC(2026, 11, 14, 8);
 

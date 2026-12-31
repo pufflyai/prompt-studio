@@ -5,7 +5,7 @@ import { TeamSettings } from "./team-settings";
 import { createTeamSettingsFixture } from "./team-settings-fixture";
 
 export default {
-  title: "Cloud/Team settings",
+  title: "Extensions/Prompt Studio Cloud/Team settings",
   description: "Production Teams UI with a synthetic local account bridge. No host requests or real records.",
 };
 const Frame = ({ role, state }: { role: string; state: string }) => {

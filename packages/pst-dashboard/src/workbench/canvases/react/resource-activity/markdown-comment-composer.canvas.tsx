@@ -64,7 +64,7 @@ const SelectionCommentExample = () => {
   );
 };
 export default {
-  title: "Resource Activity/Markdown selection comment",
+  title: "Product/Workbench/Activity/Markdown selection comment",
   component: SelectionCommentExample,
 };
 export const Compose = { render: () => <SelectionCommentExample /> };

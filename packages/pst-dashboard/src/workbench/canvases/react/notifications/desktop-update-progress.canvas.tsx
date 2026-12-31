@@ -4,7 +4,7 @@ import { createWorkbench } from "../../../model/index";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { WorkbenchStatusBar } from "../../../shell/workbench/workbench-panels";
 
-export default { title: "Workbench/Feedback/Desktop update progress" };
+export default { title: "Product/Workbench/Feedback/Desktop update progress" };
 
 export const DesktopUpdateProgress = () => {
   const [workbench] = useState(() => createWorkbench());

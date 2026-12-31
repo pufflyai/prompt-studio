@@ -3,7 +3,7 @@ import { defaultPlans, plannedTargets } from "./data";
 import { Planetarium } from "./planetarium";
 
 export default {
-  title: "Product/Extension Lab/Observatory",
+  title: "Extensions/Extension Lab/Observatory",
   description: "The night sky above the observatory, with its sample data.",
 };
 

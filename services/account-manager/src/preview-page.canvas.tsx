@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { previewPage, reasons } from "./preview-page";
 
-export default { title: "Account Manager/Preview errors" };
+export default { title: "Product/Account/Preview errors" };
 
 export function PreviewErrors() {
   const [reason, setReason] = useState(reasons.denied);

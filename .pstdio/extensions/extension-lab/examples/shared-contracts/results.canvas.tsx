@@ -1,5 +1,5 @@
 export default {
-  title: "Extension Lab/Shared contracts",
+  title: "Extensions/Extension Lab/Shared contracts",
   controls: { mail: { type: "boolean" }, issues: { type: "boolean" } },
   args: { mail: true, issues: true },
 };

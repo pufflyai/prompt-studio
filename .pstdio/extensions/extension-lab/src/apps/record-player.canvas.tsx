@@ -4,7 +4,7 @@ import { useState } from "react";
 import { clockTime, useBoomboxAudio } from "./boombox-audio";
 
 export default {
-  title: "Product/Extension Lab/Record player",
+  title: "Extensions/Extension Lab/Record player",
   description: "Boombox's synthesized audio with play and seek. Local preview data only.",
 };
 

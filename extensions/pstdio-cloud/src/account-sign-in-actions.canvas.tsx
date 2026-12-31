@@ -16,7 +16,7 @@ const client = createWebviewClient<typeof cloudCommands>({
 });
 
 export default {
-  title: "Cloud/Account sign-in",
+  title: "Extensions/Prompt Studio Cloud/Account sign-in",
   description: "Choose among the providers enabled on this deployment.",
 };
 

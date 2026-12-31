@@ -15,7 +15,7 @@ import { MarmaladeStatus } from "./marmalade/marmalade-chrome";
 for (const store of [boomboxStore, kilnStore]) store.detach();
 
 export default {
-  title: "Product/Extension Lab/Apps",
+  title: "Extensions/Extension Lab/Apps",
   description:
     "The custom React views of the examples in their own theme and sample data. Native panels around them, such as Layers, Properties and lists, need the host and are left out. Edits stay in memory inside the frame, except Marmalade, whose document edits need the host editing session.",
   fullscreen: true,

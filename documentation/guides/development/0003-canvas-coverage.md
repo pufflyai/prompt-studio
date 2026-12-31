@@ -14,6 +14,8 @@ Use these five top-level categories in this repository. UI Canvas derives folder
 | Website | Landing pages, documentation layouts, and website brand examples. |
 | Proposals | Active alternatives under a ticket and readable feature name. |
 
+Group examples in `extensions/` and `.pstdio/extensions/` under `Extensions/<extension name>/<example>`, except for active proposals. Reuse the existing extension folder. For example, use `Extensions/Prompt Studio Cloud/Account sign-in`. The repository preview build checks categories, extension grouping, proposal paths, and duplicate or conflicting titles.
+
 Use sentence case, preserving product names and acronyms such as UI Canvas, Prompt Studio Dev, API, HTML, and JSON. Choose the home by the example's purpose: a shared Tree list is a design-system component, workbench navigation belongs to Product, and a Planner timeline belongs to Extensions. Source folders need not match display categories.
 
 Give each canvas a unique full title. For a subject with several canvases, put its main example at `Overview` and name specialized examples by behavior, such as `Design system/Components/Data display/Data table/JSON cells`. Keep a single-canvas subject direct, such as `Design system/Components/Forms/Button`. Use short frame state names where possible; retain meaningful interaction, error, and platform distinctions.
