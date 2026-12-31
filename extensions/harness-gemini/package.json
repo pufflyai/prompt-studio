@@ -10,7 +10,10 @@
     "pstdio": "^0.7.0"
   },
   "pstdio": {
-    "scope": "user"
+    "scope": "user",
+    "processEnvironment": [
+      "GEMINI_API_KEY"
+    ]
   },
   "private": true,
   "type": "module",

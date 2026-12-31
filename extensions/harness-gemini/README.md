@@ -1,6 +1,6 @@
 # Gemini CLI
 
-Install and sign in to Gemini CLI on the machine that runs Prompt Studio. The executable must be on PATH.
+Install and sign in to Gemini CLI on the machine that runs Prompt Studio. The executable must be on PATH. If you use an API key, grant the extension access to `GEMINI_API_KEY` in the project’s process environment settings.
 
 ```sh
 pst extensions add harness-gemini

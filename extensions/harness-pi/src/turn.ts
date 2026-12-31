@@ -206,6 +206,8 @@ export const startPiTurn = (input: HarnessStartInput & { agentSessionId?: string
     const state = await send({ type: "get_state" });
     const id = state.success ? (state.data as PiState).sessionId : undefined;
     if (!id) throw new Error(`Pi did not report its session. ${String(state.error ?? "")}`);
+    if (input.agentSessionId && input.agentSessionId !== id)
+      throw new Error("Pi opened a different session. Provide the full Pi session ID.");
     sessionId = id;
     resolveReady(id);
     const prompt = await send({ type: "prompt", ...(await piPromptInput(input.prompt, input.attachments)) });

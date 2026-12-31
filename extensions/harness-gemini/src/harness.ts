@@ -1,12 +1,5 @@
-import {
-  createAcpHarness,
-  type HarnessContext,
-  type HarnessMessagesInput,
-  type HarnessProvider,
-  l10n,
-  type SessionMessage,
-} from "@pstdio/sdk/extensions";
-import { listGeminiSessions } from "./sessions";
+import { createAcpHarness, type HarnessProvider, l10n, type SessionMessage } from "@pstdio/sdk/extensions";
+import { checkGeminiId, listGeminiSessions } from "./sessions";
 
 // Gemini replays its private setup text as a user chunk before the first prompt.
 export const stripWorkspaceContext = (messages: SessionMessage[]) => {
@@ -38,7 +31,13 @@ export const createGeminiHarness = () => {
     },
     ...acp,
     listSessions: (_ctx, input) => listGeminiSessions(input.cwd),
-    getMessages: async (ctx: HarnessContext, input: HarnessMessagesInput) =>
-      stripWorkspaceContext(await acp.getMessages(ctx, input)),
+    resume: async (ctx, input) => {
+      checkGeminiId(input.agentSessionId);
+      return acp.resume(ctx, input);
+    },
+    getMessages: async (ctx, input) => {
+      checkGeminiId(input.agentSessionId);
+      return stripWorkspaceContext(await acp.getMessages(ctx, input));
+    },
   } satisfies Omit<HarnessProvider, "ref">;
 };

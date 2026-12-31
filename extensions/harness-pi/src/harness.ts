@@ -100,20 +100,20 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
       }),
     listSessions: async (_ctx: HarnessContext, { cwd }: { cwd?: string }) => {
       if (!cwd) return { sessions: [] };
-      const { SessionManager } = await import("@earendil-works/pi-coding-agent");
+      const { SessionManager, SettingsManager } = await import("@earendil-works/pi-coding-agent");
       const { resolve, join } = await import("node:path");
       const agentDir = options.env?.PI_CODING_AGENT_DIR;
-      const directory = agentDir
-        ? join(
-            agentDir,
-            "sessions",
-            "--" +
-              resolve(cwd)
-                .replace(/^[/\\]/, "")
-                .replace(/[/\\:]/g, "-") +
-              "--",
-          )
-        : undefined;
+      const { homedir } = await import("node:os");
+      const override = options.env?.PI_CODING_AGENT_SESSION_DIR ?? process.env.PI_CODING_AGENT_SESSION_DIR;
+      const configured = override || SettingsManager.create(cwd, agentDir).getSessionDir();
+      let directory: string | undefined;
+      if (configured) directory = resolve(cwd, configured.replace(/^~(?=[/\\]|$)/, homedir()));
+      else if (agentDir) {
+        const name = resolve(cwd)
+          .replace(/^[/\\]/, "")
+          .replace(/[/\\:]/g, "-");
+        directory = join(agentDir, "sessions", `--${name}--`);
+      }
       const entries = await SessionManager.list(cwd, directory);
       return {
         sessions: entries

@@ -15,6 +15,35 @@ afterEach(async () => {
   await fixture?.close();
 });
 
+test("Pi lists the configured session directory and filters by workspace", async () => {
+  fixture = await piFixture();
+  const directory = `${fixture.root}/shared`;
+  for (const cwd of [fixture.root, `${fixture.root}/unrelated`]) {
+    const session = SessionManager.create(cwd, directory);
+    session.appendMessage({ role: "user", content: "Saved question", timestamp: Date.now() });
+    session.appendMessage({
+      role: "assistant",
+      content: [{ type: "text", text: "Answer" }],
+      api: "openai-completions",
+      provider: "fixture",
+      model: "test",
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: "stop",
+      timestamp: Date.now(),
+    });
+  }
+  const harness = createPiHarness({ env: { PI_CODING_AGENT_SESSION_DIR: "shared" } });
+  const page = await harness.listSessions(fixture.context, { cwd: fixture.root });
+  expect(page.sessions.map((item) => item.title)).toEqual(["Saved question"]);
+});
+
 test(
   "fork copies native context without a model request and resumes independently",
   async () => {
