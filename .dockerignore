@@ -40,7 +40,6 @@ clients/landing-page/public
 infra/relay/.env*
 services/relay/.env*
 services/account-manager/.env*
-services/cloud-payments/.env*
 services/psx/.env*
 infra/psx/.env*
 infra/terraform

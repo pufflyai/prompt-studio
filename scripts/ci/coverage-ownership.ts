@@ -92,7 +92,7 @@ export const integrationCoverage = (file: string) => {
   if (/(?:^|-)(?:planner|board)(?:-|$)/.test(name)) owners.push("pstdio-planner");
   if (/notes|document|text/.test(name)) owners.push("pstdio-notes", "pst-storage");
   if (/cloud|sync|account|login|device|remote/.test(name))
-    owners.push("pstdio-cloud", "pst-relay", "pst-account-manager", "pst-cloud-payments");
+    owners.push("pstdio-cloud", "pst-relay", "pst-account-manager");
   if (/session|chat|harness|codex|claude/.test(name))
     owners.push("pstdio-session-browser", "harness-codex", "harness-claude-code");
   if (/canvas|artifact/.test(name)) owners.push("ui-canvas", "pstdio-artifacts");

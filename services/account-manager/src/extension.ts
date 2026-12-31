@@ -1,4 +1,4 @@
-/** What a private service needs to run the manager with its own additions. */
+/** What a deployment needs to run the manager with its own rules and requests. */
 
 export { relayGranted } from "./account-features";
 export { printAccountInspection } from "./account-inspection-command";

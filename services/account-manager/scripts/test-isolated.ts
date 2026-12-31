@@ -1,18 +1,14 @@
 import { statSync } from "node:fs";
 import { appendFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "../../..");
 const manifest = process.env.PSTDIO_LOCAL_REVIEW_COMPOSE_MANIFEST;
 const project = `manager-authority-${crypto.randomUUID()}`;
-// The payments service runs its tests here too, against the same kind of database.
-const service = relative(root, process.cwd());
-const isManager = service === "services/account-manager";
 const requested = process.argv.slice(2);
 const priorities = (process.env.TEST_PRIORITIES ?? "P0,P1,P2").split(",");
-const folders = isManager ? ["src", "scripts"] : ["src"];
-const entries = (requested.length ? requested : folders)
+const entries = (requested.length ? requested : ["src", "scripts"])
   .flatMap((path) => {
     if (statSync(path).isFile()) return [path];
     return Array.from(new Bun.Glob("**/*.{test,integration}.ts").scanSync({ cwd: path })).map((file) =>
@@ -78,7 +74,7 @@ const config = {
     },
     tester: {
       image: "oven/bun:1.4.4",
-      working_dir: `/repo/${service}`,
+      working_dir: "/repo/services/account-manager",
       volumes: [`${root}:/repo:ro`],
       environment: {
         MANAGER_TEST_ADMIN_URL: "postgres://fixture_admin:fixture-admin-only@database:5432/authority_admin",
@@ -118,11 +114,9 @@ try {
   if (manifest) await appendFile(manifest, `${JSON.stringify({ project, file })}\n`);
   await compose("up", "-d", "database", ...(withObjects ? ["objects"] : []));
   await compose("run", "--rm", "tester");
-  if (isManager) {
-    await compose("build", "smoke");
-    await compose("run", "--rm", "smoke");
-    await compose("run", "--rm", "smoke", "bun", "test", "telemetry.test.js");
-  }
+  await compose("build", "smoke");
+  await compose("run", "--rm", "smoke");
+  await compose("run", "--rm", "smoke", "bun", "test", "telemetry.test.js");
 } finally {
   try {
     await compose("down", "--volumes", "--remove-orphans");
