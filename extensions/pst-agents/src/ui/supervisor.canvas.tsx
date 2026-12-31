@@ -351,9 +351,11 @@ export function Instructions() {
   );
 }
 
-export function Memories() {
-  return <SettingsView t={t} section="memory" memory={<PreviewMemories t={t} />} />;
-}
+export const Memories = {
+  description:
+    "Compare date subgroups within each category. Use Display settings to group by date instead, then edit a memory in the dialog.",
+  render: () => <SettingsView t={t} section="memory" memory={<PreviewMemories t={t} />} />,
+};
 
 export function Routines() {
   const routines = usePreviewRoutines(t, true);

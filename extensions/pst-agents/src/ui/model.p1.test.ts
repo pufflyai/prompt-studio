@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
 import { plannerTicketsChanged } from "../events";
+import { defaultCategories } from "../memory-categories";
+import { categoryLabels } from "./category-labels";
+import { entryOperation } from "./memory-draft";
 import {
   acknowledgeDraft,
   createLoader,
@@ -488,4 +491,33 @@ test("failed Activity reads keep an error visible even without a message", async
   expect(loader.get().error).toBeTruthy();
   expect(loader.get().error).not.toContain("CommandOutcomeError");
   stop();
+});
+
+test("a translated default never hides a custom memory category of the same name", () => {
+  const french = (key: string, fallback?: string) => (key === "agents.memoryGeneral" ? "Général" : (fallback ?? ""));
+  expect(categoryLabels(french, defaultCategories).get("general")).toBe("Général");
+  const labels = categoryLabels(french, [
+    ...defaultCategories,
+    { id: "custom", name: "Général", color: "blue", icon: null },
+  ]);
+  expect(labels.get("general")).toBe("General");
+  expect(labels.get("custom")).toBe("Général");
+});
+
+test("reviewing a concurrent category move keeps it unless the user selects a different category", () => {
+  const latest = { content: "Original", category: "workflow" };
+  const edit = { entryId: "one", isNew: false, revision: "before", content: "Original" };
+  expect(entryOperation(edit, latest)).toBeUndefined();
+  const replacement = entryOperation({ ...edit, content: "Revised" }, latest);
+  expect(replacement).toMatchObject({ kind: "replace", content: "Revised" });
+  expect(replacement).not.toHaveProperty("category");
+  expect(entryOperation({ ...edit, category: "project" }, latest)).toEqual({
+    kind: "categorize",
+    entryId: "one",
+    category: "project",
+  });
+  expect(entryOperation({ ...edit, category: "project", content: "Revised" }, latest)).toMatchObject({
+    kind: "replace",
+    category: "project",
+  });
 });

@@ -41,6 +41,14 @@ Supervisor uses the default project folder. Saving Supervisor configuration move
 
 ## Project memory
 
+**Supervisor → Memories** groups entries by category and then by the local day they were added. Open **Display settings** to switch the two levels, turn off either grouping level, or show the oldest entries first. Choose **None** under **Group by** for a flat list. **Reset** restores the original view. Your display choices stay on this device for this project and leave the order in MEMORY.md unchanged.
+
+Choose **Add memory** or the pencil on a memory to open a dialog. Select the category and edit the text, then choose **Save entry**. **Cancel** discards your draft.
+
+Choose **Edit categories** to add or rename a group, choose its color and icon, or drag it to change the order. Save the categories, then edit a memory to move it. Empty categories stay available in the editor. Move all memories out before deleting a category. General is the fallback for older entries and can be renamed.
+
+Each card shows when the memory was added and when its text or category was last edited, in your local time. Older entries show only the times recorded since this feature was introduced. Restoring a revision restores its saved timestamps. These dates stay out of MEMORY.md.
+
 Keep project facts in MEMORY.md and manage its individual entry cards in **Supervisor → Memories**. It holds up to 128 entries of NFC-normalized Markdown, with no limit on the total length. A stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
 
 ```sh
@@ -50,6 +58,8 @@ pst pstdio.agents memory apply --agent-id <agent-id> --expected-revision <revisi
 pst pstdio.agents memory history --agent-id <agent-id>
 pst pstdio.agents memory rollback --agent-id <agent-id> --expected-revision <revision> --from-revision <older-revision>
 ```
+
+To edit categories as an agent, use `memory read` and keep its revision and ordered `categories` array. Send one `{"kind":"set-categories","categories":[...]}` operation with the complete updated array. For example, append `{"id":"delivery","name":"Delivery","color":"teal","icon":"rocket"}`. Keep existing IDs when renaming. Use up to 64 distinct names of at most 64 characters. The same batch can include `{"kind":"categorize","entryId":"tests","category":"delivery"}`. Keep the `general` ID and all IDs still in use. Changing category definitions preserves entry timestamps and the order of the session Markdown. Restoring memory also restores its category definitions.
 
 Use a stable entry ID to replace or remove an entry. Restoring memory creates a new revision and preserves the earlier source references. Run `history cleanup` periodically to remove identity and project-memory revision records outside the newest 50 revisions or older than 90 days. Cleanup always preserves current approved content and every version pinned by a retained run, including uncertain runs. The result reports the older pinned versions. Run receipts stay indefinitely because removing a wake key could execute an earlier request again. Cleanup uses bounded indexed pages and guarded batches; repeat it if another editor or wake changed the agent while it ran.
 
