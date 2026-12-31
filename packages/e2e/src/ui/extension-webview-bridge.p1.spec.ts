@@ -86,6 +86,40 @@ test("host messages to a webview leave no listeners on the host window", async (
   }
 });
 
+test("status widgets keep receiving events when navigation leaves the workbench open", async ({ page, request }) => {
+  await deleteAllProjects(request);
+  const response = await request.post(`${uiOrigin}/v1/projects`, {
+    data: folderProjectInput({ name: "Retained status widget" }),
+  });
+  expect(response.ok()).toBe(true);
+  const project = (await response.json()) as { id: string };
+  try {
+    await installProjectFixture(request, "commandObserver", project.id, uiOrigin);
+    const path = `/projects/${project.id}/extensions/test.webview-host/host`;
+    await page.goto(path);
+    const observer = page.frameLocator('iframe[title="Counter observer"]').getByLabel("Counter updates");
+    const increment = page.frameLocator('iframe[title="Host page"]').getByRole("button", { name: "Increment" });
+    await expect(observer).toHaveText("Waiting");
+    await expect(observer).toBeVisible();
+    await expect(increment).toBeVisible();
+    const original = await observer.elementHandle();
+
+    // Chromium runs beforeunload for the frames, but a 204 leaves the original document in place.
+    await page.route("**/no-content", (route) => route.fulfill({ status: 204 }));
+    await Promise.all([
+      page.waitForResponse("**/no-content"),
+      page.evaluate(() => window.location.assign("/no-content")),
+    ]);
+    await expect(page).toHaveURL(path);
+    await expect(observer).toBeVisible();
+    await increment.click();
+    await expect(observer).toHaveText("Changed");
+    expect(await observer.evaluate((node, initial) => node === initial, original)).toBe(true);
+  } finally {
+    await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
+  }
+});
+
 test("deleting a project releases the bridge while a webview is still loading", async ({ page, request }) => {
   await deleteAllProjects(request);
   await page.goto("/");
