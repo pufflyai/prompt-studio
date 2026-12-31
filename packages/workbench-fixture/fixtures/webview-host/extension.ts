@@ -1,10 +1,12 @@
 import {
   defineCommand,
   defineExtension,
+  defineStatusBarItem,
   defineView,
   type PageContribution,
   packageAsset,
   workbenchModes,
+  workbenchSlots,
 } from "@pstdio/sdk/extensions";
 
 const read = defineCommand({
@@ -39,4 +41,14 @@ const page = {
   slots: [],
   panels: {},
 } satisfies PageContribution;
-export default defineExtension({ commands: [read, bump], views: [view], pages: [page] });
+const observer = defineView({
+  id: "observer",
+  title: "Counter observer",
+  body: { kind: "webview", entry: packageAsset("./observer.ts", import.meta.url), capabilities: [] },
+});
+export default defineExtension({
+  commands: [read, bump],
+  views: [view, observer],
+  pages: [page],
+  statusBarItems: [defineStatusBarItem({ id: "observer", view: observer.ref, slot: workbenchSlots.statusBarLeading })],
+});

@@ -57,19 +57,23 @@ test("host messages to a webview leave no listeners on the host window", async (
     }, project.id);
     await page.goto(`/projects/${project.id}/extensions/test.webview-host/host`);
     const lab = page.frameLocator('iframe[title="Host page"]');
+    const observer = page.frameLocator('iframe[title="Counter observer"]').getByLabel("Counter updates");
+    await expect(observer).toHaveText("Waiting");
     const increment = lab.getByRole("button", { name: "Increment" });
     await expect(lab.getByText("0", { exact: true })).toBeVisible();
 
     await increment.click();
     await expect(lab.getByText("1", { exact: true })).toBeVisible();
+    await expect(observer).toHaveText("Changed");
     const baseline = await hostMessageListeners(cdp);
 
-    // Each command sends the webview a props update and command events over the bridge.
+    // The observer subscribes to refresh events but never executes commands.
     for (let counter = 2; counter <= 6; counter += 1) {
       await increment.click();
       await expect(lab.getByText(String(counter), { exact: true })).toBeVisible();
     }
 
+    await expect(observer).not.toHaveAttribute("data-received-command");
     await expect.poll(() => hostMessageListeners(cdp)).toBeLessThanOrEqual(baseline);
     expect((await request.delete(`${uiOrigin}/v1/projects/${project.id}`)).ok()).toBe(true);
     await expect(page.locator("iframe")).toHaveCount(0);
