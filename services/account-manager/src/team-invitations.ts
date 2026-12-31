@@ -21,6 +21,7 @@ import {
 } from "./schema";
 import { rotateProjectSharedKeys } from "./space-keys";
 import { cancelTeamInviteCodes } from "./team-invite-codes";
+import { deadInviteLink, isTeamMember, takeInviteLinkPlace } from "./team-invite-links";
 import { cancelOwnershipOnRemoval } from "./team-ownership";
 import { grantTeamProjectsToMember, teamUserProjectIds } from "./team-project-access";
 import { TeamMembershipDenied } from "./teams";
@@ -185,14 +186,19 @@ export const cancelTeamInvitation = async (transaction: ManagerTransaction, acco
     .where(and(pendingFor(accountId), eq(teamInvitations.id, id)));
 };
 
-export const removeTeamMember = async (transaction: ManagerTransaction, accountId: string, userId: string) => {
+export const removeTeamMember = async (
+  transaction: ManagerTransaction,
+  accountId: string,
+  userId: string,
+  left = false,
+) => {
   const projects = await teamUserProjectIds(transaction, accountId, userId);
   const [removed] = await transaction
     .delete(teamMembers)
     .where(and(eq(teamMembers.accountId, accountId), eq(teamMembers.userId, userId), eq(teamMembers.role, "member")))
     .returning({ userId: teamMembers.userId });
   if (!removed) return;
-  await cancelTeamInviteCodes(transaction, accountId);
+  await cancelTeamInviteCodes(transaction, accountId, left);
   await cancelOwnershipOnRemoval(transaction, accountId, userId);
   if (projects.length) await rotateProjectSharedKeys(transaction, accountId, projects);
 
@@ -217,7 +223,7 @@ export const removeTeamMember = async (transaction: ManagerTransaction, accountI
     );
 };
 
-const readInvitation = async (transaction: Pick<ManagerDatabase, "select">, digest: string) =>
+export const readInvitation = async (transaction: Pick<ManagerDatabase, "select">, digest: string) =>
   (
     await transaction
       .select({ invitation: teamInvitations, teamName: teams.name })
@@ -227,27 +233,22 @@ const readInvitation = async (transaction: Pick<ManagerDatabase, "select">, dige
       .where(and(eq(teamInvitations.digest, digest), eq(accounts.state, "active")))
   )[0];
 
-export const teamInvitationProvider = async (db: ManagerDatabase, secret: string) => {
-  const row = await readInvitation(db, digestCredential(secret));
-  return row?.invitation.microsoftObjectId == null ? undefined : "microsoft";
-};
-
 const describeInvitation = async (
   transaction: ManagerTransaction,
   invitation: Invitation,
   userId: string,
   signedInEmail: string | undefined,
 ): Promise<TeamInvitationView["state"]> => {
+  const { accountId, usesLeft } = invitation;
+  // Someone who already joined, by any way, does not use a place on a link.
+  if (usesLeft !== null && (await isTeamMember(transaction, accountId, userId))) return "joined";
   if (invitation.state === "canceled") return "canceled";
   if (invitation.state === "accepted") {
     if (invitation.acceptedBy !== userId) return "consumed";
-    const [member] = await transaction
-      .select({ userId: teamMembers.userId })
-      .from(teamMembers)
-      .where(and(eq(teamMembers.accountId, invitation.accountId), eq(teamMembers.userId, userId)));
-    return member ? "joined" : "consumed";
+    return (await isTeamMember(transaction, accountId, userId)) ? "joined" : "consumed";
   }
   if (invitation.expiresAt.getTime() <= Date.now()) return "expired";
+  if (usesLeft === 0) return "consumed";
   if (invitation.microsoftObjectId !== null) {
     const directory = await verifiedMicrosoftRecipient(transaction, userId);
     if (directory?.tenantId !== invitation.microsoftTenantId || directory?.objectId !== invitation.microsoftObjectId)
@@ -296,7 +297,8 @@ export const acceptTeamInvitation = async (
   const beforeLock = await readInvitation(transaction, digest);
   if (!beforeLock) throw new TeamMembershipDenied("Invitation unavailable");
 
-  const { accountId } = beforeLock.invitation;
+  const { accountId, usesLeft } = beforeLock.invitation;
+  const isLink = usesLeft !== null;
   await lockAccount(transaction, accountId);
   const row = await readInvitation(transaction, digest);
   if (!row) throw new TeamMembershipDenied("Invitation unavailable");
@@ -304,13 +306,15 @@ export const acceptTeamInvitation = async (
   const signedInEmail = await verifiedGoogleEmail(transaction, userId);
   const state = await describeInvitation(transaction, row.invitation, userId, signedInEmail);
   if (state === "joined") return { state, accountId };
-  if (state !== "pending") throw new TeamMembershipDenied("Invitation cannot be accepted");
+  if (state !== "pending") throw new TeamMembershipDenied(isLink ? deadInviteLink : "Invitation cannot be accepted");
 
   await transaction.insert(teamMembers).values({ accountId, userId, role: "member" }).onConflictDoNothing();
   await grantTeamProjectsToMember(transaction, accountId, userId);
-  await transaction
-    .update(teamInvitations)
-    .set({ state: "accepted", acceptedBy: userId })
-    .where(eq(teamInvitations.id, row.invitation.id));
+  if (isLink) await takeInviteLinkPlace(transaction, row.invitation.id);
+  else
+    await transaction
+      .update(teamInvitations)
+      .set({ state: "accepted", acceptedBy: userId })
+      .where(eq(teamInvitations.id, row.invitation.id));
   return { state: "joined", accountId };
 };

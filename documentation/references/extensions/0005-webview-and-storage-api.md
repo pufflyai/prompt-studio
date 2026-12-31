@@ -207,7 +207,7 @@ open. Page large collections before registering them and keep labels within
 
 ### Cloud account and sync status
 
-The `account.read` and `account.manage` capabilities give a webview the device's Cloud account. `client.account` has the same methods as [`ctx.account`](0034-context-services.md#cloud-account-and-sync-status). Declare `account.read` for `client.account.status`, `loginStatus`, `devices`, and `projectSyncStatus`. Declare `account.manage` for `client.account.login`, `cancelLogin`, `logout`, `renameDevice`, `removeDevice`, `syncProject`, `stopProjectSync`, and `resolveReturnedChanges`. Without a project ID, a call uses the webview's project.
+The `account.read` and `account.manage` capabilities give a webview the device's Cloud account. `client.account` has the same methods as [`ctx.account`](0034-context-services.md#cloud-account-and-sync-status). Declare `account.read` for `client.account.status`, `loginStatus`, `devices`, and `projectSyncStatus`. Declare `account.manage` for `client.account.login`, `cancelLogin`, `logout`, `renameDevice`, `removeDevice`, `syncProject`, `moveProject`, `stopProjectSync`, and `resolveReturnedChanges`. Without a project ID, a call uses the webview's project.
 
 ```ts
 const client = createWebviewClient<typeof commands>(host);
@@ -340,7 +340,7 @@ unmount. Set `enabled: false` to disable both the query and its refresh subscrip
 `locale`, `resource`, `pageLocation`, `pageParams`, and `translations`. Context without a
 project, resource or page keeps that field undefined. `pageParams` defaults to `{}` and
 translations have empty bundles when the host supplies none. Custom props remain supported.
-`lastCommand` is deprecated; use `client.events` or `refreshOn` for refreshes.
+Command results go to the caller. To refresh another view, subscribe to the relevant change event with `client.events.subscribe` or use `refreshOn`.
 
 Capability failures are Errors with `code`, `message`, and optional `data`. Narrow them with
 `isWebviewCapabilityError(error)` from `@pstdio/sdk/extensions`. This works across bundles.
@@ -547,7 +547,7 @@ same rule to keep parent replacements readable when concurrent child patches arr
 Subscribe to the extension's saved-change event and call
 `session.refresh(() => client.commands["document.read"]({ documentId }))` for backend or agent
 edits. Refresh waits for pending saves and repeats the backend read if shared state changed while reading.
-Events remain invalidation signals. Do not publish document data through `lastCommand`.
+Use events to signal a change. Read the updated document through its command.
 
 A structural commit or refresh cancels drafts whose paths no longer apply.
 On disposal, unsubscribe and call `session.close()`. Closing a view cancels its preview and

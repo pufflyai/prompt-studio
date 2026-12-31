@@ -1,15 +1,19 @@
 import type { AccountStatus } from "pst-api-contracts";
-import { accountScopedPath, identitySchema } from "pst-sync-contracts";
+import { accountScopedPath, identitySchema, type TeamAccount } from "pst-sync-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "./account-errors";
 import { cloudMembershipUnverified } from "./account-status";
 import { createLocalProjectStore } from "./local-project-store";
+import { ManagerRequestDenied } from "./manager-client";
 import type { createNativeManagerCall } from "./native-manager-call";
 import { type DeviceLogin, type ScopedDeviceLogin, scopedAccountId, signedInIdentity } from "./native-store";
 import { serializeNativeWrite } from "./private-file";
 import type { createProjectCloudCatalog } from "./project-cloud-catalog";
 import type { createProjectCopyStore } from "./project-copy-store";
+import { createProjectMover } from "./project-place";
+import type { createProjectPrivateData } from "./project-private-data";
+import { createTeamClaimStore } from "./team-claim-store";
 
 export const writeProjectMembership = (
   call: ReturnType<typeof createNativeManagerCall>,
@@ -25,7 +29,10 @@ export const writeProjectMembership = (
     undefined,
     signedInIdentity(login),
     Boolean(login.userId),
-  );
+  ).catch((error) => {
+    if (!remove || !(error instanceof ManagerRequestDenied) || error.status !== 409) throw error;
+    throw new AccountRequestError("This project is still moving to another place. Try again when it is there");
+  });
 };
 
 export const createProjectMembership = (input: {
@@ -36,7 +43,11 @@ export const createProjectMembership = (input: {
   catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "catalogProjects" | "changeMembership">;
   current: () => Promise<DeviceLogin>;
   status: () => Promise<AccountStatus>;
-  sealPrivateData: (projectId: string) => Promise<void>;
+  privateData: Pick<ReturnType<typeof createProjectPrivateData>, "seal" | "unseal">;
+  call: ReturnType<typeof createNativeManagerCall>;
+  teams: (login: DeviceLogin) => Promise<TeamAccount[]>;
+  signal: AbortSignal;
+  refresh: () => Promise<void>;
 }) => {
   const store = createLocalProjectStore(input.file);
   const environmentId = async () => (await input.environment.get()).environmentId;
@@ -58,6 +69,25 @@ export const createProjectMembership = (input: {
     }
   };
   const forgetLocalProject = async (id: string) => store.remove(await environmentId(), new Set([id]));
+  const prepareForCloud = async (id: string) => {
+    const wasLocal = (await store.list(await environmentId())).includes(id);
+    const sealed = await input.privateData.seal(id);
+    // Cloud may take the project even when its response never reaches this device.
+    await forgetLocalProject(id);
+    return async () => {
+      if (sealed) await input.privateData.unseal(id);
+      if (wasLocal) await registerLocalProject(id);
+    };
+  };
+  const claims = createTeamClaimStore(input.file);
+  // This choice replaces an earlier one for a team, also when that team's answer never arrived.
+  const changeMembership = (id: string, remove?: boolean) =>
+    input.catalog.changeMembership(id, remove, () => claims.withdraw(id));
+  const move = createProjectMover({
+    ...input,
+    claims,
+    prepare: prepareForCloud,
+  });
   const withProjectMembership = <T>(id: string, task: () => Promise<T>) =>
     serializeNativeWrite(`${input.file}:membership:${id}`, task);
   return {
@@ -81,11 +111,17 @@ export const createProjectMembership = (input: {
       withProjectMembership(id, async () => {
         if (!(await input.projects.get(id))) throw new AccountRequestError("Unknown project");
         await input.current();
-        await input.sealPrivateData(id);
-        // An enrollment may succeed even when the response never reaches this device.
-        await forgetLocalProject(id);
-        return input.catalog.changeMembership(id);
+        await prepareForCloud(id);
+        return changeMembership(id);
       }),
-    stopProjectSync: (id: string) => withProjectMembership(id, () => input.catalog.changeMembership(id, true)),
+    /** Without an account it syncs to the person's own devices. */
+    moveProject: (id: string, accountId?: string) =>
+      withProjectMembership(id, async () => {
+        if (!(await input.projects.get(id))) throw new AccountRequestError("Unknown project");
+        const result = await move(id, accountId);
+        await input.refresh();
+        return result;
+      }),
+    stopProjectSync: (id: string) => withProjectMembership(id, () => changeMembership(id, true)),
   };
 };

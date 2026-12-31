@@ -34,15 +34,26 @@ export const listTeamInviteCodes = async (transaction: ManagerTransaction, accou
         eq(teamInvitations.state, "pending"),
         gt(teamInvitations.expiresAt, new Date()),
         codeRecipient(),
+        isNull(teamInvitations.usesLeft),
       ),
     )
     .orderBy(asc(teamInvitations.expiresAt), asc(teamInvitations.id));
   return rows.map(({ id, expiresAt }) => ({ id, expiresAt: expiresAt.toISOString() }));
 };
 
-// A departed member must not reuse an outstanding bearer code through a fresh identity.
-export const cancelTeamInviteCodes = (transaction: ManagerTransaction, accountId: string) =>
+/**
+ * A removed member must not reuse an outstanding code or link through a fresh identity. Someone who leaves by
+ * themselves does not stop a link that others still need. The owner can reset it.
+ */
+export const cancelTeamInviteCodes = (transaction: ManagerTransaction, accountId: string, left = false) =>
   transaction
     .update(teamInvitations)
     .set({ state: "canceled" })
-    .where(and(eq(teamInvitations.accountId, accountId), eq(teamInvitations.state, "pending"), codeRecipient()));
+    .where(
+      and(
+        eq(teamInvitations.accountId, accountId),
+        eq(teamInvitations.state, "pending"),
+        codeRecipient(),
+        left ? isNull(teamInvitations.usesLeft) : undefined,
+      ),
+    );

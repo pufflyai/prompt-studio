@@ -1,6 +1,7 @@
 import type {
   AccountSignInProvider,
   CloudDeploymentSelection,
+  CreateTeamOptions,
   ExtensionAccountApi,
   ProjectPrivacyStatus,
   ProjectReturnAction,
@@ -32,7 +33,12 @@ export type WebviewAccountManageParams =
   | { op: "cancelLogin"; id: string }
   | { op: "logout" }
   | { op: "selectDeployment"; selection: CloudDeploymentSelection }
-  | { op: "createTeam"; name: string; expected?: Parameters<ExtensionAccountApi["createTeam"]>[1] }
+  | {
+      op: "createTeam";
+      name: string;
+      expected?: Parameters<ExtensionAccountApi["createTeam"]>[1];
+      options?: CreateTeamOptions;
+    }
   | {
       op: "writeTeamMembership";
       request: TeamMembershipWrite;
@@ -41,6 +47,7 @@ export type WebviewAccountManageParams =
   | { op: "renameDevice"; id: string; name: string }
   | { op: "removeDevice"; id: string }
   | { op: "syncProject"; projectId?: string }
+  | { op: "moveProject"; teamAccountId?: string; projectId?: string }
   | { op: "retryProjectSyncSource"; sourceId: string; projectId?: string }
   | { op: "stopProjectSync"; projectId?: string }
   | { op: "resolveReturnedChanges"; action: ProjectReturnAction; projectId?: string };

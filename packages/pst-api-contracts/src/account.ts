@@ -39,6 +39,11 @@ export interface CloudDeploymentSelection {
   confirmed?: boolean;
 }
 
+export interface CreateTeamOptions {
+  /** Every member can open every project in the team. Without it, each person needs access to each project. */
+  membersOpenAllProjects?: boolean;
+}
+
 /** This device's cloud login. The device credential stays in the native host. */
 export interface DeviceLogin {
   managerOrigin: string;
@@ -56,6 +61,16 @@ export interface AccountStatus {
   teamProjects?: Record<string, string>;
   /** Ownership of local team copies persists when sync is paused or the manager is offline. */
   teamProjectOwners?: Record<string, string>;
+  /**
+   * False if this device has team projects, but not every team said yet which projects it has now.
+   * `teamProjects` can then miss some. Otherwise this field is missing.
+   */
+  teamProjectsLoaded?: boolean;
+  /**
+   * Projects that Cloud still moves because this person asked for it, with the account ID each one moves to. Until the
+   * move ends, a project syncs in its current place.
+   */
+  movingProjects?: Record<string, string>;
   /** Latest device-native sign-in. Starting another closes the previous pending callback. No credential or URL is exposed. */
   loginAttempt?: { id: string } & AccountLoginProgress;
   /** True after the manager rejects this device credential. Cleared by a new sign-in or explicit sign-out. */

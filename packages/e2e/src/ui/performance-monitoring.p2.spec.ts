@@ -43,6 +43,8 @@ test("measures while the Performance Monitoring extension is loaded and shows it
   await page.goto(`/projects/${project.id}/`);
 
   await expect(meter(page).getByTestId("performance-status-fps")).toBeVisible();
+  // Critical: line spacing around a full-height status control must not draw a scrollbar inside the widget.
+  expect(await meter(page).evaluate(() => getComputedStyle(document.body).overflowY)).toBe("hidden");
   const details = page.frameLocator('iframe[title="Performance details"]').getByTestId("performance-popover");
   const preparedFrame = page.locator('iframe[title="Performance details"]');
   const highlighting = details.getByRole("checkbox", { name: "Highlight React renders", includeHidden: true });

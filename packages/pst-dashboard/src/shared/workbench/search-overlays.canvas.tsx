@@ -100,5 +100,5 @@ export const FilterProjects: Story = {
 export const TeamProjects: Story = {
   id: "dashboard-search-overlays--team-projects",
   args: { overlay: "Projects", projectCount: 4, withTeam: true },
-  description: "Switch from Personal to Studio Team in the footer to find Project 1.",
+  description: "The projects of Studio Team come first, under the name of the team.",
 };

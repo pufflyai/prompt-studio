@@ -46,7 +46,7 @@ Open **Settings → Cloud → Cloud settings → Your devices**. Choose **Rename
 
 ## Make a project local
 
-In **Settings → Cloud → Cloud settings**, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy.
+In **Settings → Cloud → Cloud settings**, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy. With the Teams flag on, you can choose **Only this device** in [the status bar](#share-a-project-from-the-status-bar) instead. For a team project, only the owner of the team can do that.
 
 Choose **Sync with Cloud** to enable syncing again. The copies merge. Where both copies changed the same thing, one change is kept.
 
@@ -58,11 +58,29 @@ In a Cloud project's Danger zone, **Delete local version** removes this device's
 
 **Make local** stops syncing and preserves the option to merge with Cloud later. A permanently retired project identity cannot reconnect to Cloud.
 
+## Share a project from the status bar
+
+The [Teams flag](../features/0017-settings.md#feature-flags) adds these controls. It starts off.
+
+Open **Prompt Studio Cloud** in the status bar. After you sign in, choose where the open project syncs:
+
+| Place | Who has the project |
+| --- | --- |
+| Only this device | Nobody else. The project does not sync. |
+| All your devices | You, on every computer where you sign in. |
+| A team you own | Every member of the team who can open it. |
+
+Choose **New team…** to create a team and share the project with it in one step. If the project is already in a team, Prompt Studio asks before it moves. Members of a team created here can open all its projects. The project keeps its history, files and sessions when it changes place, and your other devices follow. Your own sessions stay private to you.
+
+If you take a project out of a team, its members stop getting changes. Everyone keeps the copy they have. Before a project leaves a team or stops syncing on all your devices, Prompt Studio asks you to confirm. The status bar item offers this only to the team owner. Members find **Make local** in **Settings → Cloud → Cloud settings**.
+
+The project picker groups projects by place. **Create project** asks where the new project belongs, then for its folder.
+
 ## Create a team project
 
-The [Teams flag](../features/0017-settings.md#feature-flags) controls the team account picker and the Cloud extension’s Teams panel. It starts off. CLI commands and existing team projects remain available.
+The Teams flag also controls the Cloud extension’s Teams panel. CLI commands and existing team projects remain available without the flag.
 
-After signing in, open **Settings → Cloud → Teams** and choose **… → Create team…**, or use `pst teams create "Studio Team"`. When Cloud early access is enabled for the team, select it in the project picker and create a project in a new folder. Your second signed-in device can select the team and open the same Cloud project. Personal projects remain available under Personal.
+After signing in, open **Settings → Cloud → Teams** and choose **… → Create team…**, or use `pst teams create "Studio Team"`. When Cloud early access is enabled for the team, choose it under **Create project** in the project picker and select a folder. If the folder already holds a project of yours, that project joins the team. A folder whose project belongs to another team is refused. Your other signed-in devices list the same project under the team.
 
 ## Team invitations
 

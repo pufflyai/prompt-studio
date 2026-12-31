@@ -24,7 +24,7 @@ export const createAccountApi = (
     projectPrivacy: {
       status: (id = projectId) => read(() => safe(() => account.privateData.status(id, owner && id === projectId))),
     },
-    createTeam: (name, expected) => safe(() => account.createTeam(name, expected)),
+    createTeam: (name, expected, options) => safe(() => account.createTeam(name, expected, options)),
     readTeamMembership: (request, expected) =>
       read(() => safe(() => account.readTeamMembership(request, expected, signal))),
     writeTeamMembership: (request, expected) => safe(() => account.writeTeamMembership(request, expected)),
@@ -51,6 +51,7 @@ export const createAccountApi = (
     syncProject: async (id = projectId) => {
       await safe(() => account.syncProject(id));
     },
+    moveProject: ({ teamAccountId }, id = projectId) => safe(() => account.moveProject(id, teamAccountId)),
     stopProjectSync: async (id = projectId) => {
       await safe(() => account.stopProjectSync(id));
     },

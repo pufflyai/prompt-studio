@@ -13,13 +13,14 @@ export const sameProjectCopyDevice = (current?: ProjectCopyDevice | null, expect
       current.deviceId === expected.deviceId,
   );
 
-export const cloudCopySourceCommand = (teamAccountId?: string) => ({
-  id: dashboardCommandIds.openProjects,
-  ...(teamAccountId && { args: { teamAccountId } }),
-});
+export const cloudCopySourceCommand = { id: dashboardCommandIds.openProjects };
+
+/** The ID can come from a link, so it must not find an inherited property. */
+const ownValue = (values: Record<string, string> | undefined, id: string) =>
+  values && Object.hasOwn(values, id) ? values[id] : undefined;
 
 export const projectTeamAccountId = (status: AccountStatus | undefined, id: string) =>
-  status?.teamProjectOwners?.[id] ?? status?.teamProjects?.[id];
+  ownValue(status?.teamProjectOwners, id) ?? ownValue(status?.teamProjects, id);
 
 export const projectCopyScopeKey = (
   owner: RuntimeCollections,

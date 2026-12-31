@@ -25,7 +25,11 @@ import { readProviderIdentity } from "./provider-identity";
 import { socialProviders } from "./provider-registry";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
 import { accounts, devices, microsoftIdentityClaims } from "./schema";
-import { acceptTeamInvitation, inspectTeamInvitation, teamInvitationProvider } from "./team-invitations";
+import {
+  acceptInvitationForPage,
+  describeInvitationBeforeSignIn,
+  inspectInvitationForPage,
+} from "./team-invitation-page-data";
 import { createTeamManagedExtensions } from "./team-managed-extensions";
 import { canPublishForTeam, prepareTeamPublicationGrant, sameDeviceAccess } from "./team-publication-access";
 import { lockAccount, withAccountTransaction } from "./transactions";
@@ -73,7 +77,8 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
   const readSession = (headers: Headers) => auth.api.getSession({ headers, query: { disableCookieCache: true } });
   const withPersonalAccount = createPersonalAccountAccess(connection.db, readSession);
   const deviceLogin = createDeviceLogin(withPersonalAccount);
-  const devicesAccess = createDeviceAccess(connection.db, createAccountProfileReader(config.microsoft?.clientId));
+  const readProfile = createAccountProfileReader(config.microsoft?.clientId);
+  const devicesAccess = createDeviceAccess(connection.db, readProfile);
   const managedExtensions = createTeamManagedExtensions(connection.db, devicesAccess.withTeam, objects);
   const relayDigest = config.projectDeletionRelayToken
     ? Buffer.from(digestCredential(config.projectDeletionRelayToken), "hex")
@@ -118,11 +123,13 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       : undefined,
     managedExtensions,
     teamInvitation: {
-      provider: (secret: string) => teamInvitationProvider(connection.db, secret),
+      beforeSignIn: (secret: string) => describeInvitationBeforeSignIn(connection.db, secret),
       inspect: (headers: Headers, secret: string) =>
-        withPersonalAccount(headers, (transaction, userId) => inspectTeamInvitation(transaction, userId, secret)),
+        withPersonalAccount(headers, (transaction, userId) =>
+          inspectInvitationForPage(transaction, userId, secret, readProfile),
+        ),
       accept: (headers: Headers, secret: string) =>
-        withPersonalAccount(headers, (transaction, userId) => acceptTeamInvitation(transaction, userId, secret)),
+        withPersonalAccount(headers, (transaction, userId) => acceptInvitationForPage(transaction, userId, secret)),
     },
     supportsSignIn: (provider: AccountSignInProvider) => !!providers[provider],
     nativeLogin: (provider: AccountSignInProvider, callbackURL: string, errorCallbackURL: string) =>

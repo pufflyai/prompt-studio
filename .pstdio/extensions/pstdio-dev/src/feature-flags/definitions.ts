@@ -14,7 +14,10 @@ export const flagDefinitions: readonly {
   {
     key: "teams_enabled",
     name: ["flags.teams", "Teams"],
-    description: ["flags.teamsHint", "Show team accounts in Projects and team settings in the Cloud extension."],
+    description: [
+      "flags.teamsHint",
+      "Sign in and share projects from the Cloud item in the status bar. Group Projects by team.",
+    ],
   },
   {
     key: "managed_extensions_enabled",

@@ -1,5 +1,59 @@
 [
   {
+    "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pst-dashboard/retained-workbenches.p1.spec.ts",
+    "name": "switching projects preserves an open popover's unfinished input",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1755",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52659365641/job/162973815580",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52696320936/job/163092915723"
+    ],
+    "removalCriteria": "Remove this visibility signature when the PS-1756 post-merge dry run confirms #3482 on the first attempt in Apple Silicon Chromium with both project switches, draft assertions, original deadlines and cleanup.",
+    "failureMessageIncludes": [
+      "toBeVisible() failed",
+      "getByRole('textbox', { name: 'A popover draft', exact: true })",
+      "Expected: visible",
+      "5000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports sections outside the checkout",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1757",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52679770363/job/163036843141",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52696320936/job/163092916726"
+    ],
+    "removalCriteria": "Restore when the PS-1756 post-merge dry run confirms #3481 on Apple Silicon on the first attempt with one visited and one unexercised child, the original deadline and clean shutdown.",
+    "failureMessageIncludes": ["Visited section count", "Expected length: 1", "Received length: 0"]
+  },
+  {
+    "runner": "packaged-desktop",
+    "file": "clients/desktop/src/e2e/upgrade/packaged-upgrade-budget.p1.spec.ts",
+    "name": "completes the upgrade, opens the project and persists an edit within the upgrade budget",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "PS-1757",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52679770363/job/163036646655",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52696320936/job/163092704330"
+    ],
+    "removalCriteria": "Repair the main module fetch during startup. Restore after a first-attempt signed Windows x64 history upgrade opens the project and persists the edit within 40 seconds, then closes and verifies the fixture with the original allowances.",
+    "failureMessageIncludes": [
+      "Desktop startup failed: Prompt Studio needs attention",
+      "The workbench could not open. Retry to reopen it.",
+      "Workbench main module fetch failed.",
+      "\"type\":\"runtime_ready\"",
+      "\"phase\":\"database_engine_loaded\""
+    ]
+  },
+  {
     "runner": "bun",
     "file": "extensions/cloud-control/src/instance-recovery.p0.test.ts",
     "name": "a fresh instance starts and stops with the released CLI's no-state status output",

@@ -35,9 +35,14 @@ export const teamsCommand = {
       .command(
         "create <name>",
         "Create a Cloud team",
-        (command) => command.positional("name", { type: "string", demandOption: true }),
-        async ({ name }) => {
-          print(await apiClient().account.createTeam(name));
+        (command) =>
+          command.positional("name", { type: "string", demandOption: true }).option("open-to-members", {
+            type: "boolean",
+            default: false,
+            describe: "Everyone in the team can open all of its projects",
+          }),
+        async ({ name, openToMembers }) => {
+          print(await apiClient().account.createTeam(name, undefined, { membersOpenAllProjects: openToMembers }));
         },
       )
       .command("members <accountId>", "List a team's members", team, async ({ accountId }) => {
@@ -57,6 +62,25 @@ export const teamsCommand = {
       .command("invite-code <accountId>", "Create a desktop invitation without email", team, async ({ accountId }) => {
         print(await apiClient().account.writeTeamMembership({ op: "inviteCode", accountId }));
       })
+      .command(
+        "invite-link <accountId>",
+        "Create a link that several people can use to join a team",
+        (command) =>
+          team(command).option("reset", {
+            type: "boolean",
+            default: false,
+            describe: "Stop every earlier link of this team",
+          }),
+        async ({ accountId, reset }) => {
+          print(
+            await apiClient().account.writeTeamMembership({
+              op: "inviteLink",
+              accountId,
+              ...(reset && { reset }),
+            }),
+          );
+        },
+      )
       .command(
         "invite <accountId> <email>",
         "Create an invitation to share privately",

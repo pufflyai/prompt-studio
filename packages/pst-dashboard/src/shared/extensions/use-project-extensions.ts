@@ -231,7 +231,7 @@ export const useExecuteExtensionCommand = (
     ) => api.extensions.execute(commandId, { ...body, projectId }, { signal }),
     accept: (response, { body, canPresent }, _cache, { projectId, owner }) => {
       const present = canPresent ? canPresent() : body.requireReadOnly !== true;
-      publishExtensionCommandEvent(response, { projectId }, owner, present ? undefined : { publishOutcome: false });
+      publishExtensionCommandEvent(response, { projectId }, owner);
       if (present) surfaceWebviewCommandOutcome(response, showNotice, requireReload);
     },
   });
