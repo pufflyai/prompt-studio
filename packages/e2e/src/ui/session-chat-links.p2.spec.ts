@@ -80,7 +80,7 @@ test("opens chat workspace files and restores selected documents through history
     const sideTree = side.locator('[data-view-panel="file-tree"]').filter({ visible: true });
     // The preview's Files panel reveals and selects the previewed document.
     const expectSideTreeSelection = async (name: string) => {
-      await side.getByRole("button", { name: "Files", exact: true }).click();
+      await side.getByRole("button", { name: "Open Files", exact: true }).click();
       await expect(sideTree.getByRole("option", { name, exact: true })).toHaveAttribute("aria-selected", "true");
     };
     await source.focus();

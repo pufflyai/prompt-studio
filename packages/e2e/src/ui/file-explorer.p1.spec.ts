@@ -158,8 +158,7 @@ test("Files shows the tree beside the editor or one pane at a time on narrow scr
     await tree.locator('[data-tree-list-node-id="first.txt"]').click();
     await expect(editor).toBeVisible();
     await expect(tree).toBeHidden();
-    // The switch in the view's row of controls leads back to the tree.
-    const back = page.getByRole("button", { name: "Files", exact: true });
+    const back = page.getByRole("button", { name: "Open Files", exact: true });
     await expect(back).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 390, height: 780 });
     await expect(back).toBeInViewport({ ratio: 1 });
