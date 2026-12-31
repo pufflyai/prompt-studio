@@ -1,3 +1,4 @@
+import { Ideas as IdeasPreview } from "./decisions.examples";
 import "@pstdio/ui/style.css";
 import { Icon, Stack } from "@chakra-ui/react";
 import { ChakraProvider, psTheme, ResourceBadge, resolveIconComponent } from "@pstdio/ui";
@@ -8,7 +9,7 @@ import { type Chapter, chapterReference } from "./model";
 import { bookFixture } from "./model.fixture";
 import { resourceSpecs } from "./resource-catalog";
 
-export default { title: "Extensions/Decision Book/Decisions", fullscreen: true };
+export default { title: "Extensions/Decision Book/Overview", fullscreen: true };
 export function Documentation() {
   const book = bookFixture();
   book.rules[0] = {
@@ -63,3 +64,5 @@ export function Resources() {
     </ChakraProvider>
   );
 }
+
+export const Ideas = { name: "Ideas", fullscreen: true, render: () => <IdeasPreview /> };

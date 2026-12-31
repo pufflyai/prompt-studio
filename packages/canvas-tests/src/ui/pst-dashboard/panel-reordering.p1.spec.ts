@@ -7,7 +7,7 @@ const bounds = async (locator: Locator) => (await locator.boundingBox())!;
 test("panels are carried into any horizontal order with their live content", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/region/whole-panel-placement.canvas.tsx#EmbeddedNavigation",
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#EmbeddedNavigation",
   );
   const side = preview.locator('[data-workbench-panel="side"]:visible');
   const main = preview.locator('[data-workbench-panel="main"]');
@@ -78,7 +78,7 @@ test("panels are carried into any horizontal order with their live content", asy
 test("Navigation moves by its top and passes Main after a short drag", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/region/whole-panel-placement.canvas.tsx#Interactive",
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#Interactive",
   );
   const navigation = preview.locator('[data-workbench-panel-drag="sidenav"]');
   const main = preview.locator('[data-workbench-panel="main"]');

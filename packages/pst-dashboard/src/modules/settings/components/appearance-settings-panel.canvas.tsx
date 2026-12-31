@@ -1,43 +1,41 @@
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { defaultThemePreferences, ThemePreferenceProvider } from "@pstdio/ui";
-import { useState } from "react";
-import { createWorkbench } from "@/workbench/public/index";
-import { AppearanceSettingsPanel } from "./appearance-settings-panel";
+import { frame, variants } from "../../../workbench/public/canvas";
+import * as KeyboardShortcutsWidgetExamples from "../../keyboard-shortcuts/components/keyboard-shortcuts-widget.examples";
+import * as AppearanceSettingsPanelExamples from "./appearance-settings-panel.examples";
+import * as AutomationSettingsPanelExamples from "./automation-settings-panel.examples";
+import * as KeyboardShortcutsSettingsPanelExamples from "./keyboard-shortcuts-settings-panel.examples";
+import * as ProjectDefaultsCardExamples from "./project-defaults-card.examples";
 
-const themePreferences = [
-  ...defaultThemePreferences,
-  { id: "lab.paper", title: "Paper", mode: "light" as const },
-  { id: "lab.ember", title: "Ember", mode: "dark" as const },
-];
-const AppearanceExample = () => {
-  const [workbench] = useState(() => {
-    const instance = createWorkbench();
-    instance.layout.registerPanel({
-      id: "appearance.inspector",
-      title: "Inspector",
-      region: "side",
-      rendererId: "appearance.inspector",
-      eligibleLocations: {},
-    });
-    return instance;
-  });
-  return <AppearanceSettingsPanel workbench={workbench} />;
+export default { title: "Product/Settings/Preferences" };
+
+export const Default = {
+  name: "Appearance",
+  ...frame(AppearanceSettingsPanelExamples.default, AppearanceSettingsPanelExamples.Default),
 };
-const meta = {
-  title: "Product/Settings/Appearance",
-  component: AppearanceExample,
-  decorators: [
-    (Story) => (
-      <ThemePreferenceProvider initialPreference="pstdio-dark" themePreferences={themePreferences}>
-        <Story />
-      </ThemePreferenceProvider>
-    ),
-  ],
-} satisfies CanvasMeta<typeof AppearanceExample>;
-export default meta;
-type Story = CanvasFrame<typeof meta>;
-export const Default: Story = {
-  id: "settings-appearance--default",
-  description:
-    "Choose the default Side Panel, show or hide its bubble, and choose Snap to alignment or Move freely for the floating panel alongside the theme preferences.",
+
+export const ByExtension = {
+  name: "Automations",
+  ...variants(AutomationSettingsPanelExamples.default, {
+    "By extension": AutomationSettingsPanelExamples.ByExtension,
+    "Updating extension": AutomationSettingsPanelExamples.UpdatingExtension,
+    Empty: AutomationSettingsPanelExamples.Empty,
+  }),
+};
+
+export const EditShortcut = {
+  name: "Edit a shortcut",
+  fullscreen: true,
+  ...frame(KeyboardShortcutsSettingsPanelExamples.default, KeyboardShortcutsSettingsPanelExamples.EditShortcut),
+};
+
+export const ProjectDefaults = {
+  name: "Project defaults",
+  ...frame(ProjectDefaultsCardExamples.default, ProjectDefaultsCardExamples.Default),
+};
+
+export const AssignedShortcuts = {
+  name: "Find shortcuts",
+  ...variants(KeyboardShortcutsWidgetExamples.default, {
+    "Assigned shortcuts": KeyboardShortcutsWidgetExamples.AssignedShortcuts,
+    "Filtered resource": KeyboardShortcutsWidgetExamples.FilteredResource,
+  }),
 };

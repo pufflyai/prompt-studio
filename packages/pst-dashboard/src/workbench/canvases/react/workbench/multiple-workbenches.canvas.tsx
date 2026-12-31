@@ -18,6 +18,8 @@ import { createLocalStorageWorkbenchPersistence } from "../../../public/storage"
 import { useWorkbenchStore } from "../../../shell/shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
+import { frame, variants } from "../../example-frame";
+import * as ExtensionSurfacesExamples from "./extension-surfaces.examples";
 
 const Editor = (props: {
   name: string;
@@ -220,15 +222,14 @@ const MultipleWorkbenches = (props: { richText?: boolean; height?: "full" | "100
 };
 
 const meta = {
-  title: "Product/Workbench/Multiple workbenches",
   component: MultipleWorkbenches,
   fullscreen: true,
   description: "Switch projects while a popover is open; its unfinished input stays intact when the project returns.",
 } satisfies CanvasMeta<typeof MultipleWorkbenches>;
-export default meta;
+
 type Story = CanvasFrame<typeof meta>;
 
-export const RetainedProjects: Story = {
+const RetainedProjectsState: Story = {
   id: "pstdio-workbench-reference-core-api-multiple-workbenches--retained-projects",
 };
 
@@ -244,12 +245,12 @@ const StandaloneExample = () => {
   return workbench ? <Workbench workbench={workbench} /> : null;
 };
 
-export const Standalone: Story = {
+const StandaloneState: Story = {
   id: "pstdio-workbench-reference-core-api-multiple-workbenches--standalone",
   render: () => <StandaloneExample />,
 };
 
-export const RichTextEditors: Story = {
+const RichTextEditorsState: Story = {
   id: "pstdio-workbench-reference-core-api-multiple-workbenches--rich-text-editors",
   args: { richText: true },
 };
@@ -277,7 +278,26 @@ const InheritedThemeExample = () => {
   );
 };
 
-export const InheritedTheme: Story = {
+const InheritedThemeState: Story = {
   id: "pstdio-workbench-reference-core-api-multiple-workbenches--inherited-theme",
   render: () => <InheritedThemeExample />,
+};
+
+export default { title: "Product/Workbench/Projects and extensions" };
+
+export const RetainedProjects = { name: "Retained projects", fullscreen: true, ...frame(meta, RetainedProjectsState) };
+
+export const Standalone = { name: "Standalone", fullscreen: true, ...frame(meta, StandaloneState) };
+
+export const RichTextEditors = { name: "Rich text editors", fullscreen: true, ...frame(meta, RichTextEditorsState) };
+
+export const InheritedTheme = { name: "Inherited theme", fullscreen: true, ...frame(meta, InheritedThemeState) };
+
+export const Performance = {
+  name: "Extension surfaces",
+  fullscreen: true,
+  ...variants(ExtensionSurfacesExamples.default, {
+    Performance: ExtensionSurfacesExamples.Performance,
+    "Shape art": ExtensionSurfacesExamples.ShapeArt,
+  }),
 };

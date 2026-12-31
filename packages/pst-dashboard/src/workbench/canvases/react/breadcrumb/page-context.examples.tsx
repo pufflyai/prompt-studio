@@ -1,0 +1,181 @@
+import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench } from "../../../model/index";
+import { WorkbenchStory } from "../../examples/workbench-story";
+
+const createPageContextWorkbench = (routed = false, contextView = false) => {
+  const page = { kind: "page" as const, extensionId: "preview", id: "documents" };
+  const workbench = createWorkbench({ defaultPage: page, initialSidePanelMode: "attached" });
+  workbench.modes.registerMode({ id: "project", activate: () => undefined });
+  workbench.resources.registerKind({ kind: "note", label: "Note", icon: "file-text" });
+  workbench.views.registerView({
+    id: "editor",
+    title: "Editor",
+    body: { kind: "react", render: () => null },
+  });
+  const tab = (id: string) => ({
+    getSnapshot: () => ({
+      ...(contextView ? { label: `${id} files` } : {}),
+      menu: [{ id: "note", rows: [{ id, label: `${id} document action` }] }],
+    }),
+  });
+  const note = (id: string) => ({ type: "note", id, label: `${id} document` });
+  const kinds = [{ kind: "resource-kind" as const, id: "note" }];
+  const view = { kind: "view" as const, id: "editor" };
+  const panel = { kind: "placement" as const, extensionId: "preview", id: "side" };
+  workbench.pages.registerPage({
+    id: page.id,
+    ref: page,
+    title: "Documents",
+    path: "documents",
+    modeId: "project",
+    ...(routed ? { resource: { kinds: [{ kind: "resource-kind" as const, id: "workspace" }] } } : {}),
+    view,
+    ...(contextView ? { tab: tab("main") } : {}),
+  });
+  workbench.pages.registerPage({
+    id: "document",
+    ref: { ...page, id: "document" },
+    path: "document",
+    modeId: "project",
+    parentId: page.id,
+    resource: { kinds },
+    view,
+    tab: tab("main"),
+  });
+  workbench.modePlacements.registerPlacement({
+    id: panel.id,
+    ref: panel,
+    modeId: "project",
+    region: "side",
+    item: contextView ? { kind: "view", view, presence: "open" } : { kind: "binding", binding: { kinds, view } },
+    tab: tab("side"),
+  });
+  workbench.pageLocations.setProject("preview-context");
+  workbench.pageLocations.navigate(
+    routed
+      ? { kind: "page", page, resource: { type: "workspace", id: "workspace", label: "My workspace" } }
+      : { kind: "page", page: { ...page, id: "document" }, resource: note("main") },
+  );
+  if (!contextView) workbench.modePlacements.openPlacement({ panel, resource: note("side") });
+  return workbench;
+};
+const meta = {
+  component: WorkbenchStory,
+  fullscreen: true,
+} satisfies CanvasMeta<typeof WorkbenchStory>;
+export default meta;
+type Story = CanvasFrame<typeof meta>;
+export const CollectionDocument: Story = {
+  id: "pstdio-workbench-guides-page-context--collection-document",
+  args: { workbench: createPageContextWorkbench() },
+};
+export const RoutedResource: Story = {
+  id: "pstdio-workbench-guides-page-context--routed-resource",
+  args: { workbench: createPageContextWorkbench(true) },
+};
+export const RoutedContextView: Story = {
+  id: "pstdio-workbench-guides-page-context--routed-context-view",
+  args: { workbench: createPageContextWorkbench(true, true) },
+};
+const createComposerWorkbench = () => {
+  const workbench = createWorkbench();
+  const page = { kind: "page" as const, extensionId: "preview", id: "compose" };
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.views.registerView({ id: "compose", title: "Compose", body: { kind: "react", render: () => null } });
+  workbench.pages.registerPage({
+    id: "compose",
+    ref: page,
+    title: "Messages",
+    path: "messages",
+    modeId: "project",
+    view: { kind: "view", id: "compose" },
+    tab: {
+      getSnapshot: () => ({
+        label: "New message",
+        menu: [
+          {
+            id: "compose",
+            rows: [
+              {
+                id: "open",
+                label: "Open message",
+                action: {
+                  kind: "navigation",
+                  target: {
+                    kind: "viewer",
+                    operation: "switch",
+                    page: { ...page, id: "message" },
+                    resource: { type: "message", id: "one", label: "Message one" },
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    },
+  });
+  workbench.pages.registerPage({
+    id: "message",
+    ref: { ...page, id: "message" },
+    title: "Message",
+    path: "messages/:resourceId",
+    modeId: "project",
+    parentId: "compose",
+    resource: { kinds: [{ kind: "resource-kind", id: "message" }] },
+    view: { kind: "view", id: "compose" },
+  });
+  workbench.pageLocations.setProject("preview-composer");
+  workbench.pageLocations.navigate({ kind: "page", page });
+  return workbench;
+};
+export const PageComposer: Story = {
+  id: "pstdio-workbench-guides-page-context--page-composer",
+  args: { workbench: createComposerWorkbench() },
+};
+
+const createSessionWorkbench = () => {
+  const page = { kind: "page" as const, extensionId: "preview", id: "conversation" };
+  const workbench = createWorkbench({ defaultPage: page });
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.views.registerView({ id: page.id, title: "Conversation", body: { kind: "react", render: () => null } });
+  workbench.pages.registerPage({
+    id: "sessions",
+    ref: { ...page, id: "sessions" },
+    title: "Sessions",
+    path: "sessions",
+    modeId: "project",
+    defaultPage: page,
+  });
+  workbench.pages.registerPage({
+    id: page.id,
+    ref: page,
+    title: "Conversation",
+    path: "conversation",
+    modeId: "project",
+    parentId: "sessions",
+    resource: { kinds: [{ kind: "resource-kind", id: "session" }] },
+    view: { kind: "view", id: page.id },
+  });
+  workbench.pageLocations.setProject("preview-session");
+  workbench.pageLocations.navigate({
+    kind: "page",
+    page,
+    resource: {
+      type: "session",
+      id: "logs",
+      label: "Investigate logs",
+      icon: "loader-circle",
+      iconColor: "fg.info",
+      iconLabel: "Session status: in progress",
+    },
+  });
+  return workbench;
+};
+
+export const SessionStatus: Story = {
+  id: "pstdio-workbench-guides-page-context--session-status",
+  args: { workbench: createSessionWorkbench() },
+  description:
+    "The resource owner supplies the current icon, semantic color, and accessible state label to every appearance of this conversation.",
+};

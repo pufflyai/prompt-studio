@@ -1,11 +1,10 @@
+import olderBanner from "../../../../../design/art/blog-malleable-software.png?url";
+import olderLightBanner from "../../../../../design/art/blog-malleable-software-light.png?url";
+import toolBanner from "../../../../../design/art/blog-shape-art.png?url";
+import toolLightBanner from "../../../../../design/art/blog-shape-art-light.png?url";
+import banner from "../../../../../design/art/blog-welcome-to-prompt-studio.png?url";
+import lightBanner from "../../../../../design/art/blog-welcome-to-prompt-studio-light.png?url";
 import type { LandingDocument, LandingPage } from "../../content/landing-pages";
-
-const banner = new URL("../../../../../design/art/blog-welcome-to-prompt-studio.png", import.meta.url).href;
-const lightBanner = new URL("../../../../../design/art/blog-welcome-to-prompt-studio-light.png", import.meta.url).href;
-const olderBanner = new URL("../../../../../design/art/blog-malleable-software.png", import.meta.url).href;
-const olderLightBanner = new URL("../../../../../design/art/blog-malleable-software-light.png", import.meta.url).href;
-const toolBanner = new URL("../../../../../design/art/blog-shape-art.png", import.meta.url).href;
-const toolLightBanner = new URL("../../../../../design/art/blog-shape-art-light.png", import.meta.url).href;
 
 // Sample pages and markup only. Real docs come from the repo's markdown.
 const doc = (path: string, label: string): LandingPage => ({

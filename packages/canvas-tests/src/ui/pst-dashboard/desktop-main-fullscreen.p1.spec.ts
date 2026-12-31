@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const frame =
-  "packages/pst-dashboard/src/modules/projects/components/desktop-app-header.canvas.tsx#WindowControlsOverlay";
+  "packages/pst-dashboard/src/modules/projects/components/project-folder-choice.canvas.tsx#WindowControlsOverlay";
 
 test("Main fullscreen keeps its exit button clear of the native window controls", async ({ page }) => {
   await page.goto(`/?frame=${encodeURIComponent(frame)}`);

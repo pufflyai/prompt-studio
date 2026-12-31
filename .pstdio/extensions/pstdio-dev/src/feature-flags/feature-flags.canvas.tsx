@@ -1,12 +1,14 @@
 import { Box, Stack } from "@chakra-ui/react";
 import { Wrench } from "lucide-react";
 import { useState } from "react";
+import { ReviewGallery as ReviewGalleryPreview } from "../reviews/gallery.examples";
 import type { TourChoice } from "../tour/model";
+import { Setup as SetupPreview } from "../tour/tour.examples";
 import { StatusWidget } from "../webview/status-widget";
 import { hasFeatureFlags } from "./definitions";
 import { FeatureFlags } from "./feature-flags";
 
-export default { title: "Extensions/Prompt Studio Dev/Dev tools", component: FeatureFlags };
+export default { title: "Extensions/Prompt Studio Dev/Tools", component: FeatureFlags };
 
 const DevTools = ({ tours }: { tours: TourChoice[] }) => {
   const [flags, setFlags] = useState({
@@ -52,3 +54,11 @@ export const SeveralTours = () => (
     ]}
   />
 );
+
+export const Setup = {
+  name: "Preview tour",
+  description: "Finish the tour, try another control, then choose Restart tour to replay it.",
+  render: () => <SetupPreview />,
+};
+
+export const ReviewGallery = { name: "Reviews", fullscreen: true, render: () => <ReviewGalleryPreview /> };

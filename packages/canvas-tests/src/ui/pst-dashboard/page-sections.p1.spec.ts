@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const canvas = "packages/pstdio-workbench/src/react/header/page-sections.canvas.tsx";
+const canvas = "packages/pstdio-workbench/src/react/header/content-header.canvas.tsx";
 
 // Critical: the row of sections must leave the rest of the page to the open section.
 test("fills the page with the open section", async ({ page }) => {

@@ -3,7 +3,7 @@ import config from "./default.json";
 
 export default {
   ...shaderCanvas("dashed-outline", config),
-  title: "Design system/Components/Effects/Dashed outline",
+  title: "Design system/Shaders/Dashed outline",
   save: { file: "default.json", key: "values" },
 };
 export const Preview = {};

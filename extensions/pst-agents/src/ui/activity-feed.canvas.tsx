@@ -1,8 +1,14 @@
 import { Button } from "@chakra-ui/react";
 import { useState } from "react";
+import {
+  FollowAndReturn as FollowAndReturnPreview,
+  FollowFromAllActivity as FollowFromAllActivityPreview,
+} from "./activity-links.examples";
+import { NewTurnWhileExpanded as NewTurnWhileExpandedPreview } from "./activity-refresh.examples";
+import { SlowDelivery as SlowDeliveryPreview } from "./activity-send.examples";
 import { type ActivityTurn, ActivityView } from "./activity-view";
 
-export default { title: "Extensions/Supervisor/Reply position", fullscreen: true };
+export default { title: "Extensions/Supervisor/Activity", fullscreen: true };
 
 const t = (_: string, fallback?: string, args?: Record<string, unknown>) =>
   (fallback ?? "").replace(/\{\{(\w+)\}\}/g, (_match, key: string) => String(args?.[key] ?? ""));
@@ -107,3 +113,19 @@ function Feed({ initial = changes, next = changes, isSending }: FeedProps) {
     </>
   );
 }
+
+export const FollowAndReturn = { name: "Follow and return", fullscreen: true, ...FollowAndReturnPreview };
+
+export const FollowFromAllActivity = {
+  name: "Follow from all activity",
+  fullscreen: true,
+  ...FollowFromAllActivityPreview,
+};
+
+export const NewTurnWhileExpanded = {
+  name: "New turn while expanded",
+  fullscreen: true,
+  render: () => <NewTurnWhileExpandedPreview />,
+};
+
+export const SlowDelivery = { name: "Slow delivery", fullscreen: true, render: () => <SlowDeliveryPreview /> };

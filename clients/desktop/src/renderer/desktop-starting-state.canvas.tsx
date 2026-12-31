@@ -1,8 +1,9 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { RecoveryActionFeedback } from "./desktop-recovery-feedback.examples";
 import { DesktopStartupProgress } from "./desktop-starting-state";
 
 const meta = {
-  title: "Product/Desktop/Startup progress",
+  title: "Product/Desktop/Startup and recovery",
   component: DesktopStartupProgress,
   args: { phase: "database", copyDiagnostics: async () => {} },
 } satisfies CanvasMeta<typeof DesktopStartupProgress>;
@@ -37,3 +38,5 @@ export const TakingLonger: Story = {
 export const WaitingWithoutProgress: Story = {
   args: { phase: "database", takingLonger: true, waitingWithoutProgress: true },
 };
+
+export const DesktopRecoveryActions = { name: "Desktop recovery actions", render: () => <RecoveryActionFeedback /> };

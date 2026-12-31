@@ -1,4 +1,5 @@
 import type { CanvasMeta } from "@pstdio/canvas";
+import { NightSky as NightSkyPreview } from "../observatory/observatory.examples";
 import { Playlist } from "./boombox";
 import { SongDetails } from "./boombox-details";
 import { BoomboxNav, BoomboxRail } from "./boombox-navigation";
@@ -10,6 +11,7 @@ import { KilnTimeline } from "./kiln-timeline";
 import { KilnViewport } from "./kiln-viewport";
 import { MarmaladeCanvas } from "./marmalade/marmalade-canvas";
 import { MarmaladeStatus } from "./marmalade/marmalade-chrome";
+import { RecordPlayer as RecordPlayerPreview } from "./record-player.examples";
 
 // Frames have no host session; keep their edits in memory so likes, queues and controls respond.
 for (const store of [boomboxStore, kilnStore]) store.detach();
@@ -79,3 +81,15 @@ export const Marmalade = () => (
     )}
   </ExampleAppFrame>
 );
+
+export const RecordPlayer = {
+  name: "Record player",
+  description: "Boombox's synthesized audio with play and seek. Local preview data only.",
+  render: () => <RecordPlayerPreview />,
+};
+
+export const NightSky = {
+  name: "Observatory",
+  description: "The night sky above the observatory, with its sample data.",
+  render: () => <NightSkyPreview />,
+};

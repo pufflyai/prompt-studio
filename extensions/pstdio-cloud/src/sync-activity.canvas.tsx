@@ -1,13 +1,21 @@
 import { HStack, Stack } from "@chakra-ui/react";
 import { createWebviewClient, type ProjectSyncStatus } from "@pstdio/sdk/extensions";
 import { useState } from "react";
+import { AccountSignIn as AccountSignInPreview } from "./account-sign-in-actions.examples";
 import { Button } from "./button";
 import { CloudContext } from "./cloud-context";
+import {
+  Downloading as DownloadingPreview,
+  SetupFailed as SetupFailedPreview,
+  Synced as SyncedPreview,
+  SyncStopped as SyncStoppedPreview,
+} from "./cloud-details.examples";
 import type { cloudCommands } from "./project-state";
 import { SyncActivity, SyncProgress } from "./sync-activity";
+import { TeamManagement as TeamManagementPreview } from "./team-settings.examples";
 
 export default {
-  title: "Extensions/Prompt Studio Cloud/Sync activity",
+  title: "Extensions/Prompt Studio Cloud/Account and sync",
   description: "Synthetic project data sources and file transfers.",
 };
 
@@ -95,4 +103,40 @@ export const DownloadDetails = () => {
       </Stack>
     </CloudContext>
   );
+};
+
+export const AccountSignIn = {
+  name: "Account sign in",
+  description: "Choose among the providers enabled on this deployment.",
+  render: () => <AccountSignInPreview />,
+};
+
+export const Downloading = {
+  name: "Downloading",
+  description: "The status bar popover with synthetic Cloud data.",
+  render: () => <DownloadingPreview />,
+};
+
+export const Synced = {
+  name: "Synced",
+  description: "The status bar popover with synthetic Cloud data.",
+  render: () => <SyncedPreview />,
+};
+
+export const SetupFailed = {
+  name: "Setup failed",
+  description: "The status bar popover with synthetic Cloud data.",
+  render: () => <SetupFailedPreview />,
+};
+
+export const SyncStopped = {
+  name: "Sync stopped",
+  description: "The status bar popover with synthetic Cloud data.",
+  render: () => <SyncStoppedPreview />,
+};
+
+export const TeamManagement = {
+  name: "Team settings",
+  description: "Production Teams UI with a synthetic local account bridge. No host requests or real records.",
+  ...TeamManagementPreview,
 };

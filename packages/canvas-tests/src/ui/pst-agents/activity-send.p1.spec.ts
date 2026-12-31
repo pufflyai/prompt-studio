@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const canvas = "extensions/pst-agents/src/ui/activity-send.canvas.tsx#SlowDelivery";
+const canvas = "extensions/pst-agents/src/ui/activity-feed.canvas.tsx#SlowDelivery";
 
 test("sent messages show at once, in order and only once, while the field stays usable", async ({ page }) => {
   const preview = await openCanvasPreview(page, canvas);

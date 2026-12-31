@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const example = "packages/pstdio-workbench/src/react/renderers/file/ticket-page-links.canvas.tsx#InternalLinks";
+const example =
+  "packages/pstdio-workbench/src/react/renderers/file/native-markdown-file-editor.canvas.tsx#InternalLinks";
 const modifier = process.platform === "darwin" ? "Meta" : "Control";
 
 const openTicket = async (page: Page) => {

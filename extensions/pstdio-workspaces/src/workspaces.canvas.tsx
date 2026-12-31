@@ -3,6 +3,15 @@ import { Breadcrumb, ScopedDialog as Dialog, getIconComponent, Portal, TreeList 
 import { CodeEditor, DiffViewer } from "@pstdio/ui/diff";
 import { ResourceListRenderer } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
+import {
+  ChangesWithoutOptions as ChangesWithoutOptionsPreview,
+  CreateWorkspaceModal as CreateFromDevicePreview,
+  DeviceContextMenu as DeviceContextMenuPreview,
+} from "./device-menus.examples";
+import {
+  FileOperations as FileOperationsPreview,
+  GitIgnoredEntries as GitIgnoredEntriesPreview,
+} from "./file-explorer.examples";
 
 export default {
   title: "Extensions/Workspaces/Overview",
@@ -266,3 +275,39 @@ export const WorkspaceFilesAndChanges = () => (
     </Tabs.Content>
   </Tabs.Root>
 );
+
+export const DeviceContextMenu = {
+  name: "Device context menu",
+  fullscreen: true,
+  render: () => <DeviceContextMenuPreview />,
+};
+
+export const CreateFromDevice = {
+  name: "Create from device menu",
+  fullscreen: true,
+  render: () => <CreateFromDevicePreview />,
+};
+
+export const ChangesWithoutOptions = {
+  name: "Changes without options",
+  fullscreen: true,
+  render: () => (
+    <ChangesWithoutOptionsPreview>
+      <WorktreeChanges />
+    </ChangesWithoutOptionsPreview>
+  ),
+};
+
+export const FileOperations = {
+  name: "File operations",
+  fullscreen: true,
+  description: "Right-click empty tree space to create an entry. Deletion confirms over the open editor.",
+  render: () => <FileOperationsPreview />,
+};
+
+export const GitIgnoredEntries = {
+  name: "Git ignored entries",
+  fullscreen: true,
+  description: "Right-click empty tree space to create an entry. Deletion confirms over the open editor.",
+  render: () => <GitIgnoredEntriesPreview />,
+};

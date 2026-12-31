@@ -1,7 +1,9 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import type { CanvasFrame } from "@pstdio/canvas";
 import { Switch } from "@pstdio/ui";
 import { useState } from "react";
+import { PerformanceActionFeedback } from "./performance-action-feedback.examples";
+import { PerformanceMeter } from "./performance-meter";
 import { PerformancePopoverContent, type PerformancePopoverContentProps } from "./performance-popover-content";
 import {
   backendSnapshot,
@@ -17,15 +19,58 @@ import {
   underLoadSnapshot,
 } from "./performance-snapshot.fixtures";
 
-const meta = {
-  title: "Extensions/Performance/Popover",
-  component: PerformancePopoverContent,
-  args: {
-    onCopy: () => undefined,
-    onDismissActionError: () => undefined,
-    onPause: () => undefined,
-    onResume: () => undefined,
+export default { title: "Extensions/Performance/Overview" };
+
+const actions = {
+  onCopy: () => undefined,
+  onDismissActionError: () => undefined,
+  onPause: () => undefined,
+  onResume: () => undefined,
+};
+const backend = {
+  Backend: backendSnapshot,
+  "Catalog wait": catalogWaitSnapshot,
+  Reconnecting: reconnectingSnapshot,
+};
+const readings = {
+  ...backend,
+  "Frame rate only": smoothSnapshot,
+  "Sustained CPU": underLoadSnapshot,
+  "Browser tab": browserSnapshot,
+};
+const snapshots = {
+  Smooth: smoothSnapshot,
+  "Under load": { ...underLoadSnapshot, frameRate: loadFrameRate },
+  "Extension paused": { ...smoothSnapshot, pausedExtensionIds: ["installed-motion"] },
+  "Many extensions": manyExtensionsSnapshot,
+  Collecting: collectingSnapshot,
+  "Browser tab": browserSnapshot,
+  "GPU busy": {
+    ...smoothSnapshot,
+    processes: smoothSnapshot.processes.map((process) =>
+      process.role === "gpu" ? { ...process, cpuPercent: 92, averageCpuPercent: 92, sustainedHighCpu: true } : process,
+    ),
   },
+  ...backend,
+  "Backend restarted": restartedSnapshot,
+  "Shared process": sharedProcessSnapshot,
+};
+const reading = (values: object) =>
+  ({
+    type: "select",
+    label: "Reading",
+    options: Object.keys(values).map((value) => ({ value, label: value })),
+  }) as const;
+export const StatusMeter = {
+  args: { reading: "Backend" },
+  controls: { reading: reading(readings) },
+  render: ({ reading }: { reading: keyof typeof readings }) => (
+    <Box layerStyle="statusBarItem" h="6" bg="bg.subtle" display="inline-flex">
+      <PerformanceMeter snapshot={readings[reading]} />
+    </Box>
+  ),
+};
+const popover = {
   decorators: [
     (Story) => (
       <Box width="performance-popover" borderWidth="1px" borderColor="border" bg="bg">
@@ -33,9 +78,56 @@ const meta = {
       </Box>
     ),
   ],
-} satisfies CanvasMeta<typeof PerformancePopoverContent>;
-export default meta;
-type Story = CanvasFrame<typeof meta>;
+} satisfies CanvasFrame;
+export const Smooth = {
+  ...popover,
+  name: "Popover",
+  args: { reading: "Smooth" },
+  controls: { reading: reading(snapshots) },
+  render: ({ reading }: { reading: keyof typeof snapshots }) => (
+    <PerformancePopoverContent {...actions} snapshot={snapshots[reading]} />
+  ),
+};
+export const CpuUnavailable = {
+  ...popover,
+  name: "CPU unavailable",
+  render: () => (
+    <PerformancePopoverContent
+      {...actions}
+      snapshot={undefined}
+      error="Rejected desktop IPC from an untrusted sender"
+    />
+  ),
+};
+export const Copied = {
+  ...popover,
+  render: () => <PerformancePopoverContent {...actions} snapshot={backendSnapshot} copied />,
+};
+export const ShortViewport = {
+  ...popover,
+  name: "Short viewport",
+  description: "Long readings scroll at the window edge while the header and footer stay in view.",
+  args: { failed: false },
+  controls: { failed: { type: "boolean", label: "Action failed" } },
+  render: ({ failed }: { failed: boolean }) => (
+    <Box height="xs" display="flex" flexDirection="column" minH="0">
+      <PerformancePopoverContent
+        {...actions}
+        snapshot={manyExtensionsSnapshot}
+        renderOverlay={{
+          state: { supported: true, enabled: false, scope: "workbench" },
+          onEnabledChange: () => undefined,
+        }}
+        actionError={
+          failed
+            ? { message: "Performance controls require a local user interaction", source: "render-overlay" }
+            : undefined
+        }
+      />
+    </Box>
+  ),
+};
+export const PerformanceActionsPending = { name: "Pending actions", render: () => <PerformanceActionFeedback /> };
 const RenderHighlightingDesign = () => {
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(true);
@@ -70,21 +162,10 @@ const RenderHighlightingDesign = () => {
     </Stack>
   );
 };
-export const ReactRenderHighlighting: Story = {
+export const ReactRenderHighlighting = {
+  ...popover,
   id: "extensions-performance-popover--react-render-highlighting",
   render: () => <RenderHighlightingDesign />,
-};
-export const Smooth: Story = {
-  id: "settings-developer-tools-performance-popover--smooth",
-  args: { snapshot: smoothSnapshot },
-};
-export const UnderLoad: Story = {
-  id: "settings-developer-tools-performance-popover--under-load",
-  args: { snapshot: { ...underLoadSnapshot, frameRate: loadFrameRate } },
-};
-export const ExtensionPaused: Story = {
-  id: "settings-developer-tools-performance-popover--extension-paused",
-  args: { snapshot: { ...smoothSnapshot, pausedExtensionIds: ["installed-motion"] } },
 };
 const ResumingExtension = (props: PerformancePopoverContentProps) => {
   const [resumed, setResumed] = useState(false);
@@ -96,91 +177,8 @@ const ResumingExtension = (props: PerformancePopoverContentProps) => {
     />
   );
 };
-export const ExtensionResuming: Story = {
+export const ExtensionResuming = {
+  ...popover,
   id: "settings-developer-tools-performance-popover--extension-resuming",
-  render: (args) => <ResumingExtension {...args} />,
-};
-export const ManyExtensions: Story = {
-  id: "settings-developer-tools-performance-popover--many-extensions",
-  args: { snapshot: manyExtensionsSnapshot },
-};
-export const ShortViewport: Story = {
-  id: "extensions-performance-popover--short-viewport",
-  description: "Long readings scroll at the window edge while the header and footer stay in view.",
-  args: {
-    snapshot: manyExtensionsSnapshot,
-    renderOverlay: {
-      state: { supported: true, enabled: false, scope: "workbench" },
-      onEnabledChange: () => undefined,
-    },
-  },
-  decorators: [
-    (Story) => (
-      <Box height="xs" display="flex" flexDirection="column" minH="0">
-        <Story />
-      </Box>
-    ),
-  ],
-};
-export const AllExtensions: Story = {
-  id: "settings-developer-tools-performance-popover--all-extensions",
-  args: { snapshot: manyExtensionsSnapshot },
-};
-export const Collecting: Story = {
-  id: "settings-developer-tools-performance-popover--collecting",
-  args: { snapshot: collectingSnapshot },
-};
-export const CpuUnavailable: Story = {
-  id: "settings-developer-tools-performance-popover--cpu-unavailable",
-  args: { snapshot: undefined, error: "Rejected desktop IPC from an untrusted sender" },
-};
-export const BrowserTab: Story = {
-  id: "settings-developer-tools-performance-popover--browser-tab",
-  args: { snapshot: browserSnapshot },
-};
-// A helper process, such as the GPU, can raise the warning too.
-export const GpuBusy: Story = {
-  id: "settings-developer-tools-performance-popover--gpu-busy",
-  args: {
-    snapshot: {
-      ...smoothSnapshot,
-      processes: smoothSnapshot.processes.map((process) =>
-        process.role === "gpu"
-          ? { ...process, cpuPercent: 92, averageCpuPercent: 92, sustainedHighCpu: true }
-          : process,
-      ),
-    },
-  },
-};
-export const Backend: Story = {
-  id: "extensions-performance-popover--backend",
-  args: { snapshot: backendSnapshot },
-};
-export const CatalogWait: Story = {
-  id: "extensions-performance-popover--catalog-wait",
-  args: { snapshot: catalogWaitSnapshot },
-};
-export const BackendReconnecting: Story = {
-  id: "extensions-performance-popover--backend-reconnecting",
-  args: { snapshot: reconnectingSnapshot },
-};
-export const BackendRestarted: Story = {
-  id: "extensions-performance-popover--backend-restarted",
-  args: { snapshot: restartedSnapshot },
-};
-export const Copied: Story = {
-  id: "extensions-performance-popover--copied",
-  args: { snapshot: backendSnapshot, copied: true },
-};
-export const SharedProcess: Story = {
-  id: "extensions-performance-popover--shared-process",
-  args: { snapshot: sharedProcessSnapshot },
-};
-export const ActionFailed: Story = {
-  id: "extensions-performance-popover--action-failed",
-  args: {
-    ...ShortViewport.args,
-    actionError: { message: "Performance controls require a local user interaction", source: "render-overlay" },
-  },
-  decorators: ShortViewport.decorators,
+  render: () => <ResumingExtension {...actions} snapshot={smoothSnapshot} />,
 };

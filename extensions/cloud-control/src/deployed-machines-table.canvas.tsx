@@ -3,8 +3,10 @@ import { psTheme } from "@pstdio/ui";
 import { useState } from "react";
 import type { DeployedMachineRow } from "./deployed-machines-commands";
 import { DeployedMachinesTable } from "./deployed-machines-table";
+import { Users as UsersPreview } from "./deployed-users.examples";
+import { ServiceLogs as ServiceLogsPreview } from "./relay/logs-webview.examples";
 
-export default { title: "Extensions/Cloud Control/Deployed machines" };
+export default { title: "Extensions/Cloud Control/Deployment" };
 
 const completed: DeployedMachineRow = {
   id: "test",
@@ -74,3 +76,7 @@ export function Machines() {
     </ChakraProvider>
   );
 }
+
+export const Users = { name: "Users", render: () => <UsersPreview /> };
+
+export const ServiceLogs = { name: "Service logs", render: () => <ServiceLogsPreview /> };

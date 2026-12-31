@@ -1,54 +1,40 @@
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createFullscreenWorkbench } from "../../../shell/workbench/fullscreen.fixture";
-import { WorkbenchStory } from "../../examples/workbench-story";
+import { frame, variants } from "../../example-frame";
+import * as FullscreenExamples from "./fullscreen.examples";
+import * as FullscreenIframeExamples from "./fullscreen-iframe.examples";
+import * as FullscreenPageContentExamples from "./fullscreen-page-content.examples";
+import * as FullscreenPlaceholderExamples from "./fullscreen-placeholder.examples";
 
-const meta = {
-  title: "Product/Workbench/Main fullscreen",
-  component: WorkbenchStory,
+export default { title: "Product/Workbench/Fullscreen" };
+
+export const ModePolicy = {
+  name: "Main fullscreen",
   fullscreen: true,
-} satisfies CanvasMeta<typeof WorkbenchStory>;
-export default meta;
-type Story = CanvasFrame<typeof meta>;
-const modePolicy = createFullscreenWorkbench();
-modePolicy.w.modes.registerMode({ id: "restricted", canFullscreen: false, activate() {} });
-export const ModePolicy: Story = {
-  id: "pstdio-workbench-reference-core-api-main-fullscreen--mode-policy",
-  args: { workbench: modePolicy.w },
+  ...variants(FullscreenExamples.default, {
+    "Mode policy": FullscreenExamples.ModePolicy,
+    "Attached side": FullscreenExamples.AttachedSide,
+    "Floating side": FullscreenExamples.FloatingSide,
+    "Closed side": FullscreenExamples.ClosedSide,
+    "Fixed side": FullscreenExamples.FixedSide,
+    "Hidden navigation": FullscreenExamples.HiddenNavigation,
+    "Rearranged panels": FullscreenExamples.RearrangedPanels,
+    "Page and mode continuity": FullscreenExamples.PageAndModeContinuity,
+  }),
 };
-const fullscreenStory = (side: "attached" | "floating" | "closed", floatable = true, hiddenNav = false): Story => {
-  const { w } = createFullscreenWorkbench(side, floatable, { hiddenNav });
-  return {
-    args: { workbench: w },
-  };
+
+export const GuestKeyboard = {
+  name: "Webview keyboard",
+  fullscreen: true,
+  ...frame(FullscreenIframeExamples.default, FullscreenIframeExamples.GuestKeyboard),
 };
-export const AttachedSide = {
-  id: "pstdio-workbench-reference-core-api-main-fullscreen--attached-side",
-  ...fullscreenStory("attached"),
+
+export const PageContent = {
+  name: "Page content",
+  fullscreen: true,
+  ...frame(FullscreenPageContentExamples.default, FullscreenPageContentExamples.EnterAndExit),
 };
-export const FloatingSide = {
-  id: "pstdio-workbench-reference-core-api-main-fullscreen--floating-side",
-  ...fullscreenStory("floating"),
-};
-export const ClosedSide = {
-  id: "pstdio-workbench-reference-core-api-main-fullscreen--closed-side",
-  ...fullscreenStory("closed"),
-};
-export const FixedSide = {
-  id: "pstdio-workbench-reference-core-api-main-fullscreen--fixed-side",
-  ...fullscreenStory("attached", false),
-};
-export const HiddenNavigation = {
-  id: "pstdio-workbench-reference-core-api-main-fullscreen--hidden-navigation",
-  ...fullscreenStory("attached", true, true),
-};
-export const RearrangedPanels = {
-  id: "pstdio-workbench-reference-core-api-main-fullscreen--rearranged-panels",
-  ...fullscreenStory("attached"),
-};
-RearrangedPanels.args!.workbench!.shell.repositionPanel("side", "left");
-RearrangedPanels.args!.workbench!.shell.repositionPanel("secondary", "top");
-const navigation = createFullscreenWorkbench();
-export const PageAndModeContinuity: Story = {
-  id: "pstdio-workbench-reference-core-api-main-fullscreen--page-and-mode-continuity",
-  args: { workbench: navigation.w },
+
+export const Placeholder = {
+  name: "Placeholder",
+  fullscreen: true,
+  ...frame(FullscreenPlaceholderExamples.default, FullscreenPlaceholderExamples.EnterAndExit),
 };

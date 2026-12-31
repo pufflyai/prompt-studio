@@ -6,6 +6,12 @@ import { createWorkbench, getWorkbenchRenderers } from "../../../../model/index"
 import { useTreeSelection } from "../../../../renderers/tree/use-tree-selection";
 import { useWorkbenchStore } from "../../../../shell/shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-provider";
+import { frame, variants } from "../../../example-frame";
+import * as TreeMovementExamples from "./tree-movement.examples";
+import * as TreeMultiSelectionExamples from "./tree-multi-selection.examples";
+import * as TreeParamsDialogExamples from "./tree-params-dialog.examples";
+import * as TreeResourceActionsExamples from "./tree-resource-actions.examples";
+import * as TreeResourceNavigationExamples from "./tree-resource-navigation.examples";
 
 const RevealNewNote = () => {
   const [workbench] = useState(() => {
@@ -132,7 +138,6 @@ const RefreshSelectedNote = (props: { resourceFree?: boolean; aliases?: boolean 
   );
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Tree selection reveal",
   component: RevealNewNote,
   decorators: [
     (Story) => (
@@ -142,19 +147,65 @@ const meta = {
     ),
   ],
 } satisfies CanvasMeta<typeof RevealNewNote>;
-export default meta;
-export const NewNoteInCollapsedFolder: CanvasFrame<typeof meta> = {
+
+const NewNoteInCollapsedFolderState: CanvasFrame<typeof meta> = {
   id: "pstdio-workbench-guides-tree-selection-reveal--new-note-in-collapsed-folder",
 };
-export const RefreshKeepsUserCollapse: CanvasFrame<typeof meta> = {
+const RefreshKeepsUserCollapse: CanvasFrame<typeof meta> = {
   id: "pstdio-workbench-guides-tree-selection-reveal--refresh-keeps-user-collapse",
   render: () => <RefreshSelectedNote />,
 };
-export const RefreshResourceFreePage: CanvasFrame<typeof meta> = {
+const RefreshResourceFreePage: CanvasFrame<typeof meta> = {
   id: "pstdio-workbench-guides-tree-selection-reveal--refresh-resource-free-page",
   render: () => <RefreshSelectedNote resourceFree />,
 };
-export const RevisitResourceAlias: CanvasFrame<typeof meta> = {
+const RevisitResourceAlias: CanvasFrame<typeof meta> = {
   id: "pstdio-workbench-guides-tree-selection-reveal--revisit-resource-alias",
   render: () => <RefreshSelectedNote aliases />,
+};
+
+export default { title: "Product/Workbench/Navigation/Tree/Selection and actions" };
+
+export const NewNoteInCollapsedFolder = {
+  name: "Reveal selection",
+  ...variants(meta, {
+    "New note in collapsed folder": NewNoteInCollapsedFolderState,
+    "Refresh keeps user collapse": RefreshKeepsUserCollapse,
+    "Refresh resource free page": RefreshResourceFreePage,
+    "Revisit resource alias": RevisitResourceAlias,
+  }),
+};
+
+export const DeferredPersistence = {
+  name: "Move a file",
+  ...frame(TreeMovementExamples.default, TreeMovementExamples.DeferredPersistence),
+};
+
+export const RangeAndToggle = {
+  name: "Select multiple files",
+  ...frame(TreeMultiSelectionExamples.default, TreeMultiSelectionExamples.RangeAndToggle),
+};
+
+export const PendingSave = {
+  name: "Rename a file",
+  ...frame(TreeParamsDialogExamples.default, TreeParamsDialogExamples.PendingSave),
+};
+
+export const Sidenav = {
+  name: "File actions",
+  fullscreen: true,
+  ...variants(TreeResourceActionsExamples.default, {
+    Sidenav: TreeResourceActionsExamples.Sidenav,
+    Standalone: TreeResourceActionsExamples.Standalone,
+  }),
+};
+
+export const SharedNavigation = {
+  name: "Open a resource",
+  fullscreen: true,
+  ...variants(TreeResourceNavigationExamples.default, {
+    "Shared navigation": TreeResourceNavigationExamples.SharedNavigation,
+    "Page resource actions": TreeResourceNavigationExamples.PageResourceActions,
+    "Resource dependent mode": TreeResourceNavigationExamples.ResourceDependentMode,
+  }),
 };

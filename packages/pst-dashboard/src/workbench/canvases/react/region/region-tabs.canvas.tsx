@@ -2,7 +2,11 @@ import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { PageRef } from "@pstdio/sdk/extensions";
 import { createWorkbench, workbenchPanelRegions, workbenchRegionTabLeadingMenuPath } from "../../../model/index";
+import { frame, variants } from "../../example-frame";
 import { WorkbenchStory } from "../../examples/workbench-story";
+import * as RegionTabActionsExamples from "./region-tab-actions.examples";
+import * as RegionTabsCrowdedExamples from "./region-tabs-crowded.examples";
+import * as StaticTabActionsExamples from "./static-tab-actions.examples";
 
 const registerPanels = (
   workbench: ReturnType<typeof createWorkbench>,
@@ -136,56 +140,115 @@ const createUnavailableMenuWorkbench = () => {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Panels/Panel tabs",
   component: WorkbenchStory,
   description:
     "Pages have no tab. Side and Bottom keep their last tab and Close button. alwaysShowTabs overrides the single-tab default. Header actions remain available without tabs.",
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;
-export default meta;
+
 type Story = CanvasFrame<typeof meta>;
-export const SingleItems: Story = {
+const SingleItemsState: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--single-items",
   args: { workbench: createPanelWorkbench() },
 };
-export const MenuOnlyPanels: Story = {
+const MenuOnlyPanels: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--menu-only-panels",
   args: { workbench: createPanelWorkbench({ menusOnly: true }) },
 };
-export const UnavailableMenuPanel: Story = {
+const UnavailableMenuPanel: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--unavailable-menu-panel",
   args: { workbench: createUnavailableMenuWorkbench() },
 };
-export const AlwaysShowTabs: Story = {
+const AlwaysShowTabs: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--always-show-tabs",
   args: { workbench: createPanelWorkbench({ alwaysShowTabs: true }) },
 };
-export const SingleResourcePage: Story = {
+const SingleResourcePage: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--single-resource-page",
   args: { workbench: createPanelWorkbench({ resource: true }) },
 };
-export const SingleResourceWithMenu: Story = {
+const SingleResourceWithMenu: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--single-resource-with-menu",
   args: { workbench: createPanelWorkbench({ resource: true, menu: true }) },
 };
-export const SingleClosablePanel: Story = {
+const SingleClosablePanelState: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--single-closable-panel",
   args: { workbench: createPanelWorkbench({ closable: true }) },
 };
-export const HiddenSingleTabs: Story = {
+const HiddenSingleTabs: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--hidden-single-tabs",
   args: { workbench: createPanelWorkbench({ closable: true, alwaysShowTabs: false }) },
 };
-export const AlwaysShowClosablePanel: Story = {
+const AlwaysShowClosablePanel: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--always-show-closable-panel",
   args: { workbench: createPanelWorkbench({ closable: true, alwaysShowTabs: true }) },
 };
-export const MultipleItems: Story = {
+const MultipleItemsState: Story = {
   description: "Close a Side tab, then open the remaining tab’s context menu to reopen it.",
   id: "pstdio-workbench-reference-core-api-panel-tabs--multiple-items",
   args: { workbench: createPanelWorkbench({ multiple: true, closable: true }) },
 };
-export const ActionsWithoutTabs: Story = {
+const ActionsWithoutTabs: Story = {
   id: "pstdio-workbench-reference-core-api-panel-tabs--actions-without-tabs",
   args: { workbench: createPanelWorkbench({ actions: true }) },
+};
+
+export default { title: "Product/Workbench/Panels/Tabs" };
+
+export const SingleItems = {
+  name: "Tab visibility",
+  fullscreen: true,
+  ...variants(meta, {
+    "Single items": SingleItemsState,
+    "Menu only panels": MenuOnlyPanels,
+    "Unavailable menu panel": UnavailableMenuPanel,
+    "Always show tabs": AlwaysShowTabs,
+    "Single resource page": SingleResourcePage,
+    "Single resource with menu": SingleResourceWithMenu,
+  }),
+};
+
+export const SingleClosablePanel = {
+  name: "Closing tabs",
+  fullscreen: true,
+  ...variants(meta, {
+    "Single closable panel": SingleClosablePanelState,
+    "Hidden single tabs": HiddenSingleTabs,
+    "Always show closable panel": AlwaysShowClosablePanel,
+    "Actions without tabs": ActionsWithoutTabs,
+  }),
+};
+
+export const MultipleItems = { name: "Multiple items", fullscreen: true, ...frame(meta, MultipleItemsState) };
+
+export const EditableTitleAndBoundResource = {
+  name: "Edit tab title",
+  ...frame(RegionTabActionsExamples.default, RegionTabActionsExamples.EditableTitleAndBoundResource),
+};
+
+export const SharedWidth = {
+  name: "Crowded tabs",
+  fullscreen: true,
+  ...variants(RegionTabsCrowdedExamples.default, {
+    "Shared width": RegionTabsCrowdedExamples.SharedWidth,
+    "Minimum width": RegionTabsCrowdedExamples.MinimumWidth,
+    "Scrolling stays in panel": RegionTabsCrowdedExamples.ScrollingStaysInPanel,
+    "Full title": RegionTabsCrowdedExamples.FullTitle,
+  }),
+};
+
+export const UnsavedEditors = {
+  name: "Unsaved editors",
+  fullscreen: true,
+  ...frame(RegionTabsCrowdedExamples.default, RegionTabsCrowdedExamples.UnsavedEditors),
+};
+
+export const PinAndUnpin = {
+  name: "Static tab actions",
+  ...variants(StaticTabActionsExamples.default, {
+    "Pin and unpin": StaticTabActionsExamples.PinAndUnpin,
+    "Add after pin": StaticTabActionsExamples.AddAfterPin,
+    "Desktop tab window action": StaticTabActionsExamples.Desktop,
+    "Desktop standalone tab window": StaticTabActionsExamples.Standalone,
+  }),
 };

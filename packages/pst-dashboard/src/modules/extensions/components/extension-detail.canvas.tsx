@@ -1,6 +1,10 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
+import * as PageContentLayoutExamples from "../../../shared/components/page-content-layout.examples";
+import { variants } from "../../../workbench/public/canvas";
+import * as AvailableExtensionDetailExamples from "./available-extension-detail.examples";
 import { ExtensionDetail } from "./extension-detail";
+import * as ExtensionIconExamples from "./extension-icon.examples";
 import { DetailContext } from "./extensions-dialog-header";
 
 const extension: ProjectExtensionInstance = {
@@ -69,7 +73,6 @@ const metadata = {
   diagnostics: [],
 } as never;
 const meta: CanvasMeta<typeof ExtensionDetail> = {
-  title: "Product/Settings/Extensions/Installed extension",
   component: ExtensionDetail,
   fullscreen: true,
   decorators: [
@@ -94,9 +97,9 @@ const meta: CanvasMeta<typeof ExtensionDetail> = {
     onUninstall: noop,
   },
 };
-export default meta;
+
 type Story = CanvasFrame<typeof ExtensionDetail>;
-export const HarnessUnavailable: Story = {
+const HarnessUnavailable: Story = {
   id: "projectsettings-extensiondetail--harness-unavailable",
   args: {
     extension: { ...extension, displayName: "Remote helper", extensionId: "example.remote" },
@@ -111,7 +114,7 @@ export const HarnessUnavailable: Story = {
     ],
   },
 };
-export const LongHarnessReason: Story = {
+const LongHarnessReason: Story = {
   id: "projectsettings-extensiondetail--long-harness-reason",
   args: {
     ...HarnessUnavailable.args,
@@ -121,14 +124,14 @@ export const LongHarnessReason: Story = {
     })),
   },
 };
-export const Loaded: Story = {
+const LoadedState: Story = {
   id: "projectsettings-extensiondetail--loaded",
 };
-export const NoSettingsRegistered: Story = {
+const NoSettingsRegistered: Story = {
   args: { onConfigure: undefined },
 };
 // A local source is fixed where it lives, so the alert offers only Copy error.
-export const FailedToLoad: Story = {
+const FailedToLoad: Story = {
   id: "projectsettings-extensiondetail--failed-to-load",
   args: {
     extension: {
@@ -141,7 +144,7 @@ export const FailedToLoad: Story = {
     },
   },
 };
-export const Disabled: Story = {
+const Disabled: Story = {
   id: "projectsettings-extensiondetail--disabled",
   args: {
     onConfigure: undefined,
@@ -150,7 +153,7 @@ export const Disabled: Story = {
 };
 // A second copy of an extension a project already runs stays off until someone picks it, so the
 // source folder is the only thing that tells the two apart.
-export const ConflictingSourceFolder: Story = {
+const ConflictingSourceFolder: Story = {
   id: "projectsettings-extensiondetail--conflicting-source-folder",
   args: {
     extension: {
@@ -162,13 +165,13 @@ export const ConflictingSourceFolder: Story = {
   },
 };
 // A local source folder changed. Reloading adopts it; nothing is fetched from a release.
-export const LocalChangesWaiting: Story = {
+const LocalChangesWaiting: Story = {
   id: "projectsettings-extensiondetail--local-changes-waiting",
   args: {
     extension: { ...extension, updateAvailable: true },
   },
 };
-export const UpgradeAvailable: Story = {
+const UpgradeAvailableState: Story = {
   id: "projectsettings-extensiondetail--upgrade-available",
   args: {
     extension: {
@@ -180,7 +183,7 @@ export const UpgradeAvailable: Story = {
   },
 };
 // A catalog extension can take a newer release, so the alert also offers Upgrade.
-export const FailedCatalogExtension: Story = {
+const FailedCatalogExtension: Story = {
   id: "projectsettings-extensiondetail--failed-catalog-extension",
   args: {
     extension: {
@@ -196,7 +199,7 @@ export const FailedCatalogExtension: Story = {
     },
   },
 };
-export const IncompatibleApi: Story = {
+const IncompatibleApi: Story = {
   id: "projectsettings-extensiondetail--incompatible-api",
   args: {
     extension: {
@@ -214,7 +217,7 @@ export const IncompatibleApi: Story = {
   },
 };
 // A local source is fixed where it lives, so the alert offers Copy error but no Upgrade.
-export const IncompatibleLocalSource: Story = {
+const IncompatibleLocalSource: Story = {
   id: "projectsettings-extensiondetail--incompatible-local-source",
   args: {
     extension: {
@@ -234,8 +237,8 @@ export const IncompatibleLocalSource: Story = {
   },
 };
 
-// A registry release shows when its version was published. Folder sources, as in Loaded, show no date.
-export const ManageInstallation: Story = {
+// A registry release shows when its version was published. Folder sources, as in LoadedState, show no date.
+const ManageInstallation: Story = {
   description:
     "Scope describes installation. Enabled for shows the current project alongside Author and Released. Open the overflow menu to configure or copy the link.",
   args: {
@@ -249,4 +252,61 @@ export const ManageInstallation: Story = {
     },
     registry: { url: "https://base.prompt.studio/psx", extensionId: extension.extensionId },
   },
+};
+
+export default { title: "Product/Settings/Extensions/Details" };
+
+export const Loaded = {
+  name: "Extension status",
+  fullscreen: true,
+  ...variants(meta, {
+    Loaded: LoadedState,
+    "Harness unavailable": HarnessUnavailable,
+    "Long harness reason": LongHarnessReason,
+    "No settings registered": NoSettingsRegistered,
+    "Failed to load": FailedToLoad,
+    Disabled: Disabled,
+  }),
+};
+
+export const UpgradeAvailable = {
+  name: "Sources and upgrades",
+  fullscreen: true,
+  ...variants(meta, {
+    "Upgrade available": UpgradeAvailableState,
+    "Conflicting source folder": ConflictingSourceFolder,
+    "Local changes waiting": LocalChangesWaiting,
+    "Failed catalog extension": FailedCatalogExtension,
+    "Incompatible api": IncompatibleApi,
+    "Incompatible local source": IncompatibleLocalSource,
+    "Manage installation": ManageInstallation,
+  }),
+};
+
+export const Contributions = {
+  name: "Available extension",
+  fullscreen: true,
+  ...variants(AvailableExtensionDetailExamples.default, {
+    Contributions: AvailableExtensionDetailExamples.Contributions,
+    "Repository source": AvailableExtensionDetailExamples.RepositorySource,
+    Installing: AvailableExtensionDetailExamples.Installing,
+    "Long identity": AvailableExtensionDetailExamples.LongIdentity,
+  }),
+};
+
+export const Icon = {
+  name: "Icon",
+  ...variants(ExtensionIconExamples.default, {
+    Default: ExtensionIconExamples.Default,
+    "UI canvas": ExtensionIconExamples.UICanvas,
+    "Custom svg": ExtensionIconExamples.CustomSvg,
+  }),
+};
+
+export const FixedHeader = {
+  name: "Page layout",
+  ...variants(PageContentLayoutExamples.default, {
+    "Fixed header": PageContentLayoutExamples.FixedHeader,
+    "Nested extension": PageContentLayoutExamples.NestedExtension,
+  }),
 };

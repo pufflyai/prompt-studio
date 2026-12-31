@@ -63,6 +63,7 @@ const meta: CanvasMeta<typeof StartPagePreview> = {
 export default meta;
 type Story = CanvasFrame<typeof StartPagePreview>;
 export const Default: Story = {
+  name: "Open a project",
   id: "start-startpage--default",
 };
 /** First run without Git or network: the default extensions, including every agent harness, did not install. */

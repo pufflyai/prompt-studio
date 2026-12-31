@@ -5,6 +5,9 @@ import { useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import type { ResourceActivityBinding } from "../../../model/registries/resources/resource-activity";
 import { WorkbenchResourceActivity } from "../../../shell/resource-activity/resource-activity";
+import { frame, variants } from "../../example-frame";
+import * as ResourceActivityExamples from "../resource-changes/resource-activity.examples";
+import * as MarkdownCommentComposerExamples from "./markdown-comment-composer.examples";
 
 const resource: ResourceRef = { projectId: "canvas", extensionId: "canvas.tickets", type: "ticket", id: "PS-1" };
 const localUser = { type: "user" as const, id: "device:canvas-mac", name: "Sam Rivera" };
@@ -115,14 +118,13 @@ const ActivityPanel = (props: { typing?: Variation }) => {
   );
 };
 
-export default {
-  title: "Product/Workbench/Activity/Activity panel",
+const meta = {
   description:
     "A ticket's Activity with threaded replies. Hover a comment to reply in a popover; Enter sends and Shift+Enter starts a new line.",
 };
-export const Thread = { render: () => <ActivityPanel /> };
-export const ThreadTyping = { name: "Typing under a thread", render: () => <ActivityPanel typing="thread" /> };
-export const MainTyping = { name: "Typing above a new comment", render: () => <ActivityPanel typing="main" /> };
+const ThreadState = { render: () => <ActivityPanel /> };
+const ThreadTyping = { name: "Typing under a thread", render: () => <ActivityPanel typing="thread" /> };
+const MainTyping = { name: "Typing above a new comment", render: () => <ActivityPanel typing="main" /> };
 
 const TwoParticipants = () => {
   const [{ sam, jordan }] = useState(() => createActivity(undefined));
@@ -138,9 +140,34 @@ const TwoParticipants = () => {
   );
 };
 
-export const LiveTyping = {
+const LiveTyping = {
   name: "Two participants",
   description:
     "Type in either panel to see the other participant’s view. Pause for four seconds, send, or leave the editor to clear the indicator.",
   render: () => <TwoParticipants />,
+};
+
+export default { title: "Product/Workbench/Resources/Activity" };
+
+export const Thread = {
+  name: "Activity panel",
+  ...variants(meta, {
+    Thread: ThreadState,
+    "Typing under a thread": ThreadTyping,
+    "Typing above a new comment": MainTyping,
+    "Two participants": LiveTyping,
+  }),
+};
+
+export const Compose = {
+  name: "Comment on a selection",
+  ...frame(MarkdownCommentComposerExamples.default, MarkdownCommentComposerExamples.Compose),
+};
+
+export const SharedActivity = {
+  name: "Unread changes",
+  ...variants(ResourceActivityExamples.default, {
+    "Shared activity": ResourceActivityExamples.SharedActivity,
+    "Sessions navigation": ResourceActivityExamples.SessionsNavigation,
+  }),
 };

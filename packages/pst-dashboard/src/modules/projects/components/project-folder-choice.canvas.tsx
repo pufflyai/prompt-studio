@@ -1,52 +1,44 @@
-import { Dialog } from "@chakra-ui/react";
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { ProjectFolderChoice } from "./project-folder-choice";
+import { frame, variants } from "../../../workbench/public/canvas";
+import * as BrowserAppHeaderExamples from "./browser-app-header.examples";
+import * as CloudProjectFolderFieldExamples from "./cloud-project-folder-field.examples";
+import * as DesktopAppHeaderExamples from "./desktop-app-header.examples";
+import * as ProjectFolderChoiceExamples from "./project-folder-choice.examples";
 
-const meta = {
-  title: "Product/Projects/Project folder",
-  component: ProjectFolderChoice,
-  decorators: [
-    (Story) => (
-      <Dialog.Root open size="md">
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <Story />
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
-    ),
-  ],
-  args: {
-    projectName: "Prompt Studio",
-    gitRemote: "git@github.com:pstdio/prompt-studio.git",
-    method: "clone",
-    clonePath: "~/Projects/prompt-studio",
-    pending: false,
-    onMethodChange: () => {},
-    onClonePathChange: () => {},
-    onBrowse: () => {},
-    onNotNow: () => {},
-    onContinue: () => {},
-  },
-} satisfies CanvasMeta<typeof ProjectFolderChoice>;
-export default meta;
-type Story = CanvasFrame<typeof meta>;
-/** A recorded git remote makes cloning the default. */
-export const CloneRemote: Story = {
-  id: "projects-project-folder--clone-remote",
+export default { title: "Product/Projects/Opening a project" };
+
+export const CloneRemote = {
+  name: "Project folder",
+  ...variants(ProjectFolderChoiceExamples.default, {
+    "Clone remote": ProjectFolderChoiceExamples.CloneRemote,
+    "Use existing folder": ProjectFolderChoiceExamples.UseExistingFolder,
+    "No git remote": ProjectFolderChoiceExamples.NoGitRemote,
+    "Clone failed": ProjectFolderChoiceExamples.CloneFailed,
+  }),
 };
-export const UseExistingFolder: Story = {
-  id: "projects-project-folder--use-existing-folder",
-  args: { method: "existing" },
+
+export const DefaultFolder = {
+  name: "Cloud project folder",
+  ...variants(CloudProjectFolderFieldExamples.default, {
+    "Default folder": CloudProjectFolderFieldExamples.DefaultFolder,
+    "Browsed location": CloudProjectFolderFieldExamples.BrowsedLocation,
+    Disabled: CloudProjectFolderFieldExamples.Disabled,
+  }),
 };
-/** Without a recorded remote, only an existing folder can be chosen. */
-export const NoGitRemote: Story = {
-  id: "projects-project-folder--no-git-remote",
-  args: { gitRemote: null, method: "existing", clonePath: "" },
+
+export const AppAndPageHeaders = {
+  name: "App and page headers",
+  fullscreen: true,
+  ...frame(BrowserAppHeaderExamples.default, BrowserAppHeaderExamples.AppAndPageHeaders),
 };
-export const CloneFailed: Story = {
-  id: "projects-project-folder--clone-failed",
-  args: {
-    error: "Could not clone git@github.com:pstdio/prompt-studio.git: Permission denied (publickey).",
-  },
+
+export const ProjectRecovery = {
+  name: "Project recovery",
+  fullscreen: true,
+  ...frame(DesktopAppHeaderExamples.default, DesktopAppHeaderExamples.ProjectRecovery),
+};
+
+export const WindowControlsOverlay = {
+  name: "Window controls overlay",
+  fullscreen: true,
+  ...frame(DesktopAppHeaderExamples.default, DesktopAppHeaderExamples.WindowControlsOverlay),
 };

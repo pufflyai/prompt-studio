@@ -1,90 +1,30 @@
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import type { ResourceAnchorPage, ResourceRef } from "@pstdio/sdk/extensions";
-import { ScopedDialog as Dialog } from "@pstdio/ui";
-import { RelatedResources } from "../../../shell/resource-links/related-resources";
-import type { ResourceLinksService } from "../../../shell/resource-links/resource-links-types";
-import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
+import { frame, variants } from "../../example-frame";
+import * as RelatedResourcesExamples from "./related-resources.examples";
+import * as ResourceLinkPickerExamples from "./resource-link-picker.examples";
+import * as ResourceLinkProgressExamples from "./resource-link-progress.examples";
 
-const ticket: ResourceRef = {
-  type: "session",
-  id: "session",
-  extensionId: "pstdio",
-  projectId: "project",
-  label: "Review the release",
+export default { title: "Product/Workbench/Resources/Links" };
+
+export const Related = {
+  name: "Resource links",
+  ...variants(RelatedResourcesExamples.default, {
+    Related: RelatedResourcesExamples.Related,
+    Empty: RelatedResourcesExamples.Empty,
+    Failure: RelatedResourcesExamples.Failure,
+    Loading: RelatedResourcesExamples.Loading,
+  }),
 };
-const artifact: ResourceRef = {
-  type: "pull-request",
-  id: "https://github.com/pufflyai/prompt-studio/pull/1602",
-  extensionId: "pstdio.github",
-  projectId: "project",
-  label: "pufflyai/prompt-studio #1602",
-  icon: "git-pull-request",
+
+export const Search = {
+  name: "Resource link picker",
+  ...variants(ResourceLinkPickerExamples.default, {
+    Search: ResourceLinkPickerExamples.Search,
+    Empty: ResourceLinkPickerExamples.Empty,
+    Failure: ResourceLinkPickerExamples.Failure,
+  }),
 };
-const workspace: ResourceRef = {
-  type: "workspace",
-  id: "worktree",
-  extensionId: "pstdio",
-  projectId: "project",
-  label: "WS-180 · Implementation",
-  icon: "folder",
-};
-const missing: ResourceRef = { type: "note", id: "deleted-resource", extensionId: "notes", projectId: "project" };
-const service = (items: ResourceAnchorPage["items"], fail = false): ResourceLinksService => ({
-  list: async () => {
-    if (fail) throw new Error("The connection was interrupted. Try again.");
-    return { items };
-  },
-  add: async () => undefined,
-  remove: async () => undefined,
-  search: async () => [
-    { resource: artifact, description: "GitHub" },
-    { resource: workspace, description: "Workspaces" },
-  ],
-  resolve: async () => [
-    { resource: artifact, open: async () => undefined },
-    { resource: workspace, open: async () => undefined },
-  ],
-  subscribe: () => () => undefined,
-});
-const meta = {
-  title: "Product/Workbench/Resource links/Resource links",
-  component: RelatedResources,
-  args: { resource: ticket, onClose: () => undefined },
-  decorators: [
-    (Story) => (
-      <WorkbenchThemeProvider>
-        <Dialog.Root open>
-          <Dialog.Positioner>
-            <Dialog.Content maxW="md" textAlign="start">
-              <Story />
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Dialog.Root>
-      </WorkbenchThemeProvider>
-    ),
-  ],
-} satisfies CanvasMeta<typeof RelatedResources>;
-export default meta;
-type Story = CanvasFrame<typeof meta>;
-export const Related: Story = {
-  id: "workbench-resource-links--related",
-  args: {
-    service: service([
-      { source: ticket, target: { ...artifact, role: "result" } },
-      { source: workspace, target: { ...ticket, role: "primary" } },
-      { source: ticket, target: missing },
-    ]),
-  },
-};
-export const Empty: Story = {
-  id: "workbench-resource-links--empty",
-  args: { service: service([]) },
-};
-export const Failure: Story = {
-  id: "workbench-resource-links--failure",
-  args: { service: service([], true) },
-};
-export const Loading: Story = {
-  id: "workbench-resource-links--loading",
-  args: { service: { ...service([]), list: () => new Promise(() => {}) } },
+
+export const LinkChangeFeedback = {
+  name: "Link progress",
+  ...frame(ResourceLinkProgressExamples.default, ResourceLinkProgressExamples.LinkChangeFeedback),
 };

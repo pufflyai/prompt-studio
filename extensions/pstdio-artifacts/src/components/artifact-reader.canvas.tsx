@@ -64,6 +64,7 @@ const InteractiveReader = () => {
   );
 };
 export const Interactive: Story = {
+  name: "Browse revisions",
   id: "extensions-artifacts-reader--interactive",
   render: () => <InteractiveReader />,
 };
