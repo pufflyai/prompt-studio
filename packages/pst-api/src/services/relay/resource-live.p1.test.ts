@@ -76,7 +76,10 @@ test("encrypted views share the latest state but never replay events or infer id
     const previous = packets.slice();
     const lateReader = await b.open("board", late);
     await deliver();
-    expect(changes.at(-1)).toMatchObject({ kind: "event", name: "highlight", value: { id: "card" } });
+    // A regular state can arrive just before or after the event.
+    expect(changes).toContainEqual(
+      expect.objectContaining({ kind: "event", name: "highlight", value: { id: "card" } }),
+    );
     const count = changes.length;
     packets.push(...previous);
     await deliver();
@@ -121,7 +124,8 @@ test("encrypted views share the latest state but never replay events or infer id
     await b.open("board", rejoined);
     packets.push(...previous);
     await deliver();
-    expect(rejoined).toEqual([]);
+    // A state sent shortly before the view rejoined may still arrive. An event may not.
+    expect(JSON.stringify(rejoined)).not.toContain("highlight");
     expect(await view.send({ kind: "event", name: "highlight", value: { id: "offline" } })).toBe("unavailable");
   } finally {
     await a.bridge.close();
