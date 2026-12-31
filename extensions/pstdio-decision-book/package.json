@@ -1,0 +1,46 @@
+{
+  "name": "decision-book",
+  "version": "0.1.0",
+  "displayName": "Decision Book",
+  "description": "Propose ideas, review alternatives and track project decisions and their history.",
+  "publisher": "pstdio",
+  "main": "./extension.ts",
+  "engines": {
+    "pstdio": "^0.7.0"
+  },
+  "pstdio": {
+    "scope": "user"
+  },
+  "private": true,
+  "type": "module",
+  "icon": "book-open",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pstdio/sdk": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@pstdio/ui": "0.54.0-preview.sha-9c011202625f21261c76dbf67aa4e9523244dc5c",
+    "@chakra-ui/react": "^3.0.0",
+    "@emotion/react": "^11.0.0",
+    "@tanstack/react-query": "^5.90.21",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "lucide-react": "^0.557.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "6.0.2"
+  },
+  "files": [
+    "extension.ts",
+    "src",
+    "l10n",
+    "bun.lock",
+    "README.md",
+    "tsconfig.json"
+  ]
+}

@@ -1,0 +1,6 @@
+[fmt]
+printWidth = 120
+tabWidth = 2
+
+[lint]
+ignorePatterns = []

@@ -102,11 +102,11 @@ visual-change:
   # Declarative SDK views and embedded UI outside the usual naming conventions.
   - changed-files:
       - any-glob-to-any-file:
-          - .pstdio/extensions/{extension-lab,font-editor,pstdio-decision-book,pstdio-dev,shape-art,social-radar}/extension.ts
+          - .pstdio/extensions/{extension-lab,font-editor,pstdio-dev,shape-art,social-radar}/extension.ts
           - extensions/{canvas,cloud-control,github,harness-claude-code,harness-codex,harness-open-code,pst-agents,pst-channels}/extension.ts
-          - extensions/pstdio-{agent-quotas,artifacts,base-themes,cloud,home,notes,onboarding,performance,planner,session-browser,skill-browser,terminal,workspaces}/extension.ts
+          - extensions/pstdio-{agent-quotas,artifacts,base-themes,cloud,decision-book,home,notes,onboarding,performance,planner,session-browser,skill-browser,terminal,workspaces}/extension.ts
           - .pstdio/extensions/extension-lab/src/{definition,examples/*}.ts
-          - .pstdio/extensions/pstdio-decision-book/src/resources.ts
+          - extensions/pstdio-decision-book/src/resources.ts
           - extensions/canvas/src/{controller/runtime,frame-themes,frames/assets,navigation,navigation-tree}.ts
           - extensions/cloud-control/src/{deployed-directory,lab-navigation}.ts
           - extensions/pst-channels/src/settings.ts
