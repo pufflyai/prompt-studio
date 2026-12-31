@@ -1,4 +1,4 @@
-import { Box, Button, CloseButton, Flex, IconButton, Input, Stack, Tabs, Text, Textarea } from "@chakra-ui/react";
+import { Box, Button, CloseButton, Flex, Icon, IconButton, Input, Stack, Tabs, Text, Textarea } from "@chakra-ui/react";
 import { Breadcrumb, ScopedDialog as Dialog, getIconComponent, Header, Portal, TreeList } from "@pstdio/ui";
 import { ViewSearchField } from "@pstdio/ui/collection-view";
 import { ResourceListRenderer } from "@pstdio/ui/kanban-renderer";
@@ -158,7 +158,8 @@ const WorkspacesPreview = (props: { compact?: boolean; initial?: "create" }) => 
 export const GroupedByDevice = () => <WorkspacesPreview />;
 export const Compact = () => <WorkspacesPreview compact />;
 
-const Files = getIconComponent("files");
+const PanelOpen = getIconComponent("panel-left-open");
+const PanelClose = getIconComponent("panel-left-close");
 const File = getIconComponent("file");
 const Link = getIconComponent("link");
 
@@ -172,13 +173,13 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
   const [expanded, setExpanded] = useState<string[]>(["src"]);
   const toggle = (
     <IconButton
-      aria-label="Files"
+      aria-label={tree ? "Close Files" : "Open Files"}
       aria-expanded={tree}
-      size="xs"
-      variant={tree ? "subtle" : "ghost"}
+      size="2xs"
+      variant="ghost"
       onClick={() => setTree(!tree)}
     >
-      <Files />
+      {tree ? <Icon as={PanelClose} boxSize="14px" /> : <Icon as={PanelOpen} boxSize="14px" />}
     </IconButton>
   );
   return (
@@ -191,6 +192,10 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
       minH="0"
       size="sm"
     >
+      <Header aria-label="Main" flexShrink={0} justify="space-between">
+        <Text textStyle="label/M/medium">{workspace ? "Workspaces / WS-1" : "Files / Project folder"}</Text>
+        {tab === "files" && toggle}
+      </Header>
       {workspace && (
         <Header gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
           <Tabs.List>
@@ -215,7 +220,6 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
             {tree && (
               <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
                 <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
-                  {toggle}
                   <ViewSearchField value={filter} onValueChange={setFilter} />
                 </Header>
                 <TreeList
@@ -247,8 +251,7 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
             )}
             <Flex direction="column" flex="1" minH="0" minW="0">
               <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
-                {!tree && toggle}
-                <File />
+                <Icon as={File} boxSize="12px" />
                 <Text color="fg.muted" textStyle="label/S/regular" truncate>
                   {selected}
                 </Text>

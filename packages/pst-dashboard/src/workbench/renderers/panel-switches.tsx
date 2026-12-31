@@ -1,6 +1,9 @@
 import { IconButton } from "@chakra-ui/react";
-import { Tooltip } from "@pstdio/ui";
+import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
+import { createPortal } from "react-dom";
+import { useControlSlot } from "../shell/header/control-slot";
 import { WorkbenchIcon } from "../shell/shared/icon";
+import { useWorkbenchTranslation } from "../use-workbench-translation";
 import type { ResolvedViewPanel } from "./view-panel";
 
 export interface PanelSwitchesProps {
@@ -25,3 +28,34 @@ export const PanelSwitches = ({ panels, open, onToggle }: PanelSwitchesProps) =>
       </IconButton>
     </Tooltip>
   ));
+
+// Only Main owns the app header. A file view opened elsewhere keeps its own switch.
+export const FileTreeSwitch = ({
+  panel,
+  main,
+  open,
+  onToggle,
+}: {
+  panel: ResolvedViewPanel;
+  main: boolean;
+  open: boolean;
+  onToggle: PanelSwitchesProps["onToggle"];
+}) => {
+  const { t: translate } = useWorkbenchTranslation();
+  const slot = useControlSlot("file-tree-toggle");
+  const label = translate(open ? "closeNamed" : "openNamed", { name: panel.label });
+  const button = (
+    <Tooltip content={label}>
+      <IconButton
+        size={PANEL_HEADER_CONTROL_SIZE}
+        variant="ghost"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => onToggle(panel.child)}
+      >
+        <WorkbenchIcon name={open ? "PanelLeftClose" : "PanelLeftOpen"} size={14} />
+      </IconButton>
+    </Tooltip>
+  );
+  return main && slot ? createPortal(button, slot) : button;
+};

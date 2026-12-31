@@ -1,9 +1,10 @@
-import { Box, Flex, IconButton, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Box, Flex, Icon, IconButton, Stack, Text, Textarea } from "@chakra-ui/react";
 import { DeleteConfirmationModal, getIconComponent, Header, TreeList } from "@pstdio/ui";
 import { ViewSearchField } from "@pstdio/ui/collection-view";
 import { useState } from "react";
 
-const Files = getIconComponent("files");
+const PanelOpen = getIconComponent("panel-left-open");
+const PanelClose = getIconComponent("panel-left-close");
 const File = getIconComponent("file");
 const Folder = getIconComponent("folder");
 
@@ -27,22 +28,25 @@ export const FileOperations = () => {
   }));
   const toggle = (
     <IconButton
-      aria-label="Files"
+      aria-label={open ? "Close Files" : "Open Files"}
       aria-expanded={open}
-      size="xs"
-      variant={open ? "subtle" : "ghost"}
+      size="2xs"
+      variant="ghost"
       onClick={() => setOpen(!open)}
     >
-      <Files />
+      {open ? <Icon as={PanelClose} boxSize="14px" /> : <Icon as={PanelOpen} boxSize="14px" />}
     </IconButton>
   );
   return (
     <Stack h="full" minH="0" gap="0">
+      <Header aria-label="Main" flexShrink={0} justify="space-between">
+        <Text textStyle="label/M/medium">Files / Project folder</Text>
+        {toggle}
+      </Header>
       <Flex flex="1" minH="0">
         {open && (
           <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
             <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
-              {toggle}
               <ViewSearchField value={search} onValueChange={setSearch} />
             </Header>
             <TreeList
@@ -79,8 +83,7 @@ export const FileOperations = () => {
         )}
         <Flex direction="column" flex="1" minH="0" minW="0">
           <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
-            {!open && toggle}
-            <File />
+            <Icon as={File} boxSize="12px" />
             <Text color="fg.muted" textStyle="label/S/regular" truncate>
               {selected}
             </Text>

@@ -84,7 +84,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
             navigation: isSidenav ? <TreeModeReturn workbench={workbench} /> : null,
             search: (
               <TreeViewSearch
-                instanceId={props.placement?.instanceId}
                 workspace={props.resource?.type === "workspace"}
                 visible={Boolean(treeRenderer.searchable)}
                 placeholder={treeRenderer.searchPlaceholder}

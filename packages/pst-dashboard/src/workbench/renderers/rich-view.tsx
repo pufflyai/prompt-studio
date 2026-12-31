@@ -21,7 +21,7 @@ import { placesCollectionBar, sharedCollectionRow, useCollectionBarParts } from 
 import { FloatingControls } from "./floating-controls";
 import { LegacyViewActions } from "./legacy-view-actions";
 import { LiveContent } from "./live-content";
-import { PanelSwitches, type PanelSwitchesProps } from "./panel-switches";
+import { FileTreeSwitch, PanelSwitches, type PanelSwitchesProps } from "./panel-switches";
 import { useFilledPanels } from "./use-filled-panels";
 import { useViewActions, useViewResource } from "./use-view-actions";
 import { useViewPanels } from "./use-view-panels";
@@ -198,6 +198,11 @@ const arrangeControls = (content: RegisteredWorkbenchView["content"], viewId: st
   return { strips, toggles, floating };
 };
 
+const fileTreePanel = (panels: ResolvedViewPanel[], workspaceFiles: boolean) =>
+  workspaceFiles
+    ? panels.find(({ binding, child }) => binding.component === "tree" && child.side === "left")
+    : undefined;
+
 export const RichView = (props: Props) => {
   // Renderers and context keys are read from registries that change without a new reference.
   "use no memo";
@@ -246,10 +251,7 @@ export const RichView = (props: Props) => {
     renderBarPart: bar.render,
   });
   strips[actionsRow].unshift(...bar.shared);
-  // File controls belong to the two panes, even when the workspace has its own tabs.
-  const fileTree = workspaceFiles
-    ? toggles.header.find(({ binding, child }) => binding.component === "tree" && child.side === "left")
-    : undefined;
+  const fileTree = fileTreePanel(toggles.header, workspaceFiles);
   const endsWithToggles = toggles.header.some(({ child }) => child.side === "right");
   const companions = content && primary && <Companions input={input} trailing={!endsWithToggles} />;
   // The wrappers always render, so a view that gains controls keeps its body. Without controls they take no space.
@@ -276,6 +278,14 @@ export const RichView = (props: Props) => {
         onToggle={toggle}
         companions={companions}
       >
+        {fileTree && input.visible !== false && (
+          <FileTreeSwitch
+            panel={fileTree}
+            main={input.panel.region === "main"}
+            open={open.includes(fileTree.child)}
+            onToggle={toggle}
+          />
+        )}
         {popoverHeader ? createPortal(strips.header, popoverHeader) : strips.header}
         {ownMenu && <LegacyViewActions input={input} />}
       </ViewHeader>
@@ -285,7 +295,6 @@ export const RichView = (props: Props) => {
           viewId={viewId}
           // An empty panel keeps its place, so the body stays mounted when the panel gets content.
           panels={declared}
-          fileTree={fileTree}
           open={open}
           narrow={narrow}
           overlaid={overlaid}

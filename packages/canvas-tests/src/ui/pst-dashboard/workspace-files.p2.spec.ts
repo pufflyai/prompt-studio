@@ -7,10 +7,13 @@ test("the project file row keeps its path when the explorer closes", async ({ pa
   await expect(preview.getByRole("button", { name: /^(Back|Forward)$/ })).toHaveCount(0);
   await preview.getByRole("option", { name: "notes.md" }).click();
   await expect(header.getByText("notes.md")).toBeVisible();
-  const toggle = preview.getByRole("button", { name: "Files", exact: true });
-  await expect(header.getByRole("button", { name: "Files", exact: true })).toHaveCount(0);
+  const toggle = preview.locator('header[aria-label="Main"]').getByRole("button", { name: /^(Open|Close) Files$/ });
+  await expect(toggle).toHaveAccessibleName("Close Files");
+  expect((await header.locator("svg").boundingBox())!.width).toBe(12);
+  await expect(header.getByRole("button")).toHaveCount(0);
   await toggle.click();
   await expect(preview.getByRole("option", { name: "notes.md" })).toBeHidden();
+  await expect(toggle).toHaveAccessibleName("Open Files");
   await expect(header.getByText("notes.md")).toBeVisible();
   await toggle.click();
   await expect(preview.getByRole("option", { name: "notes.md" })).toBeVisible();
@@ -23,7 +26,9 @@ test("workspace links can open beside Files and Changes", async ({ page }) => {
   );
   const links = preview.getByRole("button", { name: "Related resources" });
   const tabRow = preview.locator("header").filter({ hasText: "Changes" });
-  await expect(tabRow.getByRole("button", { name: "Files", exact: true })).toHaveCount(0);
+  const toggle = preview.locator('header[aria-label="Main"]').getByRole("button", { name: "Close Files" });
+  await expect(toggle).toBeVisible();
+  await expect(tabRow.getByRole("button", { name: "Close Files" })).toHaveCount(0);
   await expect(tabRow.getByText("README.md")).toHaveCount(0);
   await expect(preview.getByRole("button", { name: /^(Back|Forward)$/ })).toHaveCount(0);
   await links.click();
@@ -31,6 +36,7 @@ test("workspace links can open beside Files and Changes", async ({ page }) => {
   await expect(session).toBeVisible();
   await preview.getByRole("tab", { name: "Changes", exact: true }).click();
   await expect(session).toBeVisible();
+  await expect(toggle).toBeHidden();
   await links.click();
   await expect(session).toBeHidden();
 });

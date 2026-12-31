@@ -77,15 +77,10 @@ const getEditorSectionNavigation = (
     targetId: resolveFileSectionTargetId(navigation, selectedNodeId),
   };
 };
-const FileRendererHeader = (props: { instanceId?: string; file: LoadedFile; dirty: boolean }) => {
+const FileRendererHeader = (props: { file: LoadedFile; dirty: boolean }) => {
   const { file, dirty } = props;
   return file.filePath ? (
-    <FileRendererPathHeader
-      instanceId={props.instanceId}
-      fileName={file.fileName ?? file.filePath}
-      filePath={file.filePath}
-      dirty={dirty}
-    />
+    <FileRendererPathHeader fileName={file.fileName ?? file.filePath} filePath={file.filePath} dirty={dirty} />
   ) : null;
 };
 
@@ -300,7 +295,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
         name="file"
         parts={{
           header: currentLoaded && !sharedEditor && (
-            <FileRendererHeader instanceId={instanceId} file={currentLoaded} dirty={manualSave && editState.dirty} />
+            <FileRendererHeader file={currentLoaded} dirty={manualSave && editState.dirty} />
           ),
           editor: (
             <Box flex="1" minH="0">

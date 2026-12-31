@@ -61,7 +61,12 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
     const changesTab = page.getByRole("tab", { name: "Changes", exact: true });
     await expect(filesTab).toHaveAttribute("aria-selected", "true");
     expect(commands.filter((id) => id.includes(".command.read-diff/"))).toEqual([]);
+    const treeToggle = page
+      .locator('[data-workbench-panel-header="main"]')
+      .getByRole("button", { name: /^(Open|Close) Files$/ });
+    await expect(treeToggle).toBeVisible();
     await changesTab.click();
+    await expect(treeToggle).toBeHidden();
     const changes = page.frameLocator('iframe[title="Changes"]:visible');
     const viewer = changes.getByTestId("diff-viewer");
     await expect(viewer).toBeVisible();
@@ -91,7 +96,8 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
       .locator("[data-view-tabs] > div:first-child")
       .filter({ has: page.getByRole("tab", { name: "Changes", exact: true }) });
     await expect(tabRow).toBeVisible();
-    await expect(tabRow.getByRole("button", { name: "Files", exact: true })).toHaveCount(0);
+    await expect(treeToggle).toBeVisible();
+    await expect(workspace.getByRole("button", { name: /^(Open|Close) Files$/ })).toHaveCount(0);
     await expect(tabRow.getByRole("textbox", { name: "Search files" })).toHaveCount(0);
     await expect(tabRow.getByLabel("File path README.md")).toHaveCount(0);
     await expect(workspace.getByRole("button", { name: /Navigate (back|forward)/i })).toHaveCount(0);
@@ -173,12 +179,19 @@ test("Files opens the project folder without Changes and restores its document",
     await expect(skill).toBeVisible();
     await skill.click();
     await expectWorkspaceDocument(page, "tools/launch-demo/SKILL.md");
-    const toggle = page.locator('button[aria-label="Files"][aria-expanded]');
+    const toggle = page
+      .locator('[data-workbench-panel-header="main"]')
+      .getByRole("button", { name: /^(Open|Close) Files$/ });
+    await expect(toggle).toHaveAccessibleName("Close Files");
+    expect((await toggle.boundingBox())!.width).toBeLessThanOrEqual(24);
     const path = page.getByLabel("File path tools/launch-demo/SKILL.md", { exact: true });
-    const row = page.locator("header").filter({ has: toggle });
+    const row = files.locator("header");
     await expect(row.getByRole("textbox", { name: "Search files" })).toBeVisible();
     await expect(row.getByRole("button", { name: /Navigate (back|forward)/i })).toHaveCount(0);
     const content = page.locator("header").filter({ has: path });
+    const icon = content.locator('svg, span[aria-hidden="true"]').first();
+    await expect(icon).toBeVisible();
+    expect((await icon.boundingBox())!.height).toBeLessThanOrEqual(12);
     const separator = page.getByRole("separator", { name: "Resize Files", exact: true });
     const editor = page.locator(".monaco-editor").filter({ visible: true });
     const checkAlignment = async () => {
@@ -202,6 +215,7 @@ test("Files opens the project folder without Changes and restores its document",
     await expect(checkAlignment).toPass({ timeout: 5000 });
     await toggle.click();
     await expect(files).toBeHidden();
+    await expect(toggle).toHaveAccessibleName("Open Files");
     await expect(path).toBeVisible();
     await toggle.click();
     await expect(files).toBeVisible();
