@@ -87,8 +87,8 @@ await runScenario("B4", (capture) =>
       await measure("file", () => actions.file());
       await measure("terminal", () => actions.terminal());
       await measure("panel", async () => {
-        await first.page.getByRole("button", { name: "Hide Bottom Panel", exact: true }).click();
-        await first.page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
+        await first.page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
+        await first.page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
         await expect(first.page.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
       });
       await measure("project-switch", async () => {
