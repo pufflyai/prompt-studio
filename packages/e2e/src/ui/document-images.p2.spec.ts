@@ -22,6 +22,7 @@ for (const kind of ["note", "ticket"] as const) {
     expect(created.ok()).toBe(true);
     const { id: projectId } = await created.json();
 
+    let imagesVerified = false;
     try {
       await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
       if (kind === "note") {
@@ -107,8 +108,12 @@ for (const kind of ["note", "ticket"] as const) {
         await expect(image).toBeVisible();
         await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
       }
+      imagesVerified = true;
     } finally {
-      await request.delete(`${uiOrigin}/v1/projects/${projectId}`);
+      await request.delete(`${uiOrigin}/v1/projects/${projectId}`).catch((error) => {
+        if (!imagesVerified) throw error;
+        throw new Error(`Deleting the verified image project: ${error.message}`, { cause: error });
+      });
     }
   });
 }

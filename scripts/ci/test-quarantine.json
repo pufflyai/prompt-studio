@@ -1,5 +1,40 @@
 [
   {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/document-images.p2.spec.ts",
+    "name": "picks and drops inline images in a note and shows them after reload",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1777",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52936229399/job/163900524708",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/53037907232/job/164236851451"
+    ],
+    "removalCriteria": "Repair the project deletion socket closure. Restore after a first-attempt Linux x64 Chromium run verifies image selection, keyboard recovery, drop, persistence after reload and project deletion with the original deadlines.",
+    "failureMessageIncludes": [
+      "Deleting the verified image project: apiRequestContext.delete: socket hang up",
+      "→ DELETE http://127.0.0.1:",
+      "/v1/projects/"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "file": "clients/desktop/src/e2e/packaged-active-work.p2.spec.ts",
+    "name": "protects a running terminal before forced CLI close",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "PS-1777",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/52936229399/job/163900193642",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/53037907232/job/164236680084"
+    ],
+    "removalCriteria": "Resolve the terminal validation stall during project creation. Restore after a first-attempt signed Windows x64 run verifies project creation, terminal protection, cancellation, forced CLI close and cleanup within the original 60 seconds.",
+    "failureTimeoutMs": 60000,
+    "failureMessageIncludes": [
+      "Creating the terminal project: page.evaluate: Target page, context or browser has been closed"
+    ]
+  },
+  {
     "runner": "playwright-component",
     "file": "packages/canvas-tests/src/ui/pst-dashboard/retained-workbenches.p1.spec.ts",
     "name": "switching projects preserves an open popover's unfinished input",

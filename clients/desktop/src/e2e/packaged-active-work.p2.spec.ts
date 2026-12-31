@@ -36,7 +36,9 @@ for (const shutdown of ["desktop confirmation", "forced CLI close"] as const) {
           ],
         }),
       });
-      const created = await createPackagedProject(app, "Active terminal work");
+      const created = await createPackagedProject(app, "Active terminal work").catch((error) => {
+        throw new Error(`Creating the terminal project: ${error.message}`, { cause: error });
+      });
       await openPackagedProject(app.page, created);
       await homePage(app.page).waitFor();
       const socketOpened = app.page.waitForEvent(

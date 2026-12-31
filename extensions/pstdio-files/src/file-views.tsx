@@ -1,10 +1,13 @@
 import type { WorkspaceFileEntry } from "@pstdio/sdk/api";
 import {
+  contributionRefId,
   defineView,
+  workspacePages as legacyPages,
   type RendererContext,
   type TreeNode,
   workbenchCommands,
   workbenchResourceKinds,
+  workspaceViews,
 } from "@pstdio/sdk/extensions";
 import { File, Include, Panel, Tree } from "@pstdio/sdk/extensions/components";
 import { refreshEvents } from "./events";
@@ -24,8 +27,10 @@ const fileNode = (
   const directory = entry.type === "directory";
   const fileTarget = () => {
     const target = workspaceTarget(workspace, projectId, { workspaceFilePath: entry.path });
-    if (renderer.pageParams?.["workspace-view"] === "folder" && target.page === workspacePages.files)
-      return { ...target, page: workspacePages.folder };
+    if (target.page !== workspacePages.files) return target;
+    if (renderer.pageParams?.["workspace-view"] === "folder") return { ...target, page: workspacePages.folder };
+    // Chat links use the Workspaces alias. Selection and document switching follow the owning page.
+    if (renderer.rendererId === contributionRefId(workspaceViews.tree)) return { ...target, page: legacyPages.files };
     return target;
   };
   return {

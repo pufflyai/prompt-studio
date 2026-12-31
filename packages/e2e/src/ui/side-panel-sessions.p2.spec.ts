@@ -72,8 +72,13 @@ const verifyMovableSidePanel = async (page: import("@playwright/test").Page, pro
   await expect.poll(() => centerX(side)).toBeLessThan(viewport.width / 3);
   await expect(side).toHaveCSS("transform", "none");
   const panelBounds = (await side.boundingBox())!;
-  const statusBounds = (await page.locator('[data-workbench-region="status"]').boundingBox())!;
-  const bottomGap = statusBounds.y - panelBounds.y - panelBounds.height;
+  const bottomGap = viewport.height - panelBounds.y - panelBounds.height;
+  // On wide screens the status controls move beside the floating panel.
+  const statusItems = page.locator('[data-workbench-region="status"] [data-status-bar-items]');
+  await expect(statusItems).toBeVisible();
+  await expect
+    .poll(async () => (await statusItems.boundingBox())!.x)
+    .toBeGreaterThanOrEqual(panelBounds.x + panelBounds.width);
   expect(panelBounds.x).toBeCloseTo(bottomGap, 0);
   const draft = side.getByTestId("content-editable").filter({ visible: true });
   await draft.fill("Keep this draft while moving the panel");

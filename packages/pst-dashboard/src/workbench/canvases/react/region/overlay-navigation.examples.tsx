@@ -127,7 +127,7 @@ const OverlayNavigation = () => {
   const [workbench] = useState(createOverlayWorkbench);
   return (
     <WorkbenchThemeProvider>
-      <Stack h="100dvh" gap="0">
+      <Stack h="100dvh" minW="0" gap="0">
         <HStack p="sm">
           {["one", "two", "other", "suspended"].map((id) => (
             <Button key={id} onClick={() => void workbench.navigation.openTarget({ kind: "page", page: pageRef(id) })}>
