@@ -280,6 +280,10 @@ access check must preserve that authority boundary. See the
 [account authority guide](../../guides/development/0007-account-manager.md) and
 [ADR 0124](../../adrs/0124-separate-account-authority-from-content.md).
 
+A deployment can add its own rules and requests through `pst-account-manager/extension`. The manager knows only
+the neutral `CloudRules` and `ManagerExtension`. Our hosted service uses this for payments, which live in a
+separate private repository. This repository contains no payment provider, payment table or payment setting.
+
 ## Rules
 
 - No workspace package cycles.
@@ -293,7 +297,7 @@ access check must preserve that authority boundary. See the
 - Every layer-map allowance matches a declared dependency. Remove an allowance
   when the package stops declaring it.
 - Private packages have at most two `exports` entries by default. `pst-account-manager`
-  has three for operator access, token verification, and isolated service tests. `pst-api`,
+  has four for operator access, token verification, additions of a deployment, and isolated service tests. `pst-api`,
   `pst-api-contracts`, and `pst-extensions` have frozen higher limits.
   `pst-sync` has exactly seven owned module exports, including the approved
   append-only logs API. New module contracts require an explicit architecture

@@ -1,5 +1,6 @@
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
 import type { TeamInviteLinkInput } from "pst-sync-contracts";
+import { cloudRules } from "./cloud-rules";
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerTransaction } from "./database";
 import { ProjectRefused } from "./project-deletion";
@@ -27,6 +28,11 @@ export const createTeamInviteLink = async (
       .where(and(eq(workbenches.accountId, accountId), eq(workbenches.id, workbenchId)));
     if (!project) throw new ProjectRefused("This project is not in the team", 409);
   }
+  // Stopping links that leaked works in a full team too. Whoever uses the new link still needs a place.
+  const places = reset
+    ? await cloudRules().placesToInvite(transaction, accountId)
+    : await cloudRules().requirePlaceToInvite(transaction, accountId);
+  const usesLeft = Math.min(Math.max(places, 1), inviteLinkPlaces);
   if (reset)
     await transaction
       .update(teamInvitations)
@@ -47,10 +53,10 @@ export const createTeamInviteLink = async (
     digest: digestCredential(secret),
     expiresAt,
     state: "pending",
-    usesLeft: inviteLinkPlaces,
+    usesLeft,
     workbenchId,
   });
-  return { id, secret, expiresAt: expiresAt.toISOString(), usesLeft: inviteLinkPlaces };
+  return { id, secret, expiresAt: expiresAt.toISOString(), usesLeft };
 };
 
 // The caller holds the team lock. The condition still refuses a place that is not there.

@@ -18,6 +18,7 @@ import {
   findDevice,
   heartbeatDeviceInTransaction,
   listDevices,
+  listPausedProjects,
   listWorkbenches,
   registerDeviceInTransaction,
   removeDeviceInTransaction,
@@ -111,9 +112,11 @@ const createProjectMove =
     );
 
 const readAccount = async (transaction: ManagerTransaction, accountId: string, userId: string) => {
+  const pausedProjects = await listPausedProjects(transaction, accountId, userId);
   const projectMoves = await listUnfinishedMoves(transaction, userId);
   return {
     features: await readAccountFeatures(transaction, accountId),
+    ...(pausedProjects.length > 0 && { pausedProjects }),
     ...(projectMoves.length > 0 && { projectMoves }),
   };
 };

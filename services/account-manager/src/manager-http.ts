@@ -77,6 +77,7 @@ export const createManagerHandler = (
   origin: string,
   log: RenewalLog = (event) => console.error(JSON.stringify(event)),
   report: ReportFailure = () => {},
+  added: (request: Request, path: string) => Promise<Response | null> = async () => null,
 ) => {
   const address = new URL(origin);
   const basePath = address.pathname.replace(/\/+$/, "");
@@ -89,10 +90,11 @@ export const createManagerHandler = (
       return nativeLogin(auth, managerAddress, request);
     if (path === "/v1/team-invitation" || path.startsWith("/v1/team-invitation/"))
       return teamInvitationWeb(auth, managerAddress, request, path);
-    const projectDeletionResponse = await projectDeletionServiceHttp(auth, request, path);
-    if (projectDeletionResponse) return projectDeletionResponse;
-    const deviceResponse = await deviceHttp(auth, managerAddress, request);
-    if (deviceResponse) return deviceResponse;
+    const response =
+      (await projectDeletionServiceHttp(auth, request, path)) ??
+      (await added(request, path)) ??
+      (await deviceHttp(auth, managerAddress, request));
+    if (response) return response;
     if (path === "/v1/sign-in-providers" && request.method === "GET") return json(signInProviders(auth));
     if (path === "/health") return json({ ok: true });
     if (path === "/v1/environment-access") return renewAccess(auth, request, log, report);

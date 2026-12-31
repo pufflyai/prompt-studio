@@ -25,7 +25,7 @@ Renewal prepares its signed token before opening the account transaction. Signin
 
 ## Cloud early access
 
-Signing in and managing devices work for every active account. Cloud projects, encryption keys and new relay access require the account's `relay` feature. `manager_account_features` stores one row per account and feature, with `grantedAt`. With the default setting there is no grant, including for existing accounts after migration. Plans and billing are separate future work.
+Signing in and managing devices work for every active account. Cloud projects, encryption keys and new relay access require the account's `relay` feature. `manager_account_features` stores one row per account and feature, with `grantedAt`. With the default setting there is no grant, including for existing accounts after migration. A deployment can also [add its own rules](#add-your-own-rules).
 
 To skip grants, set `CLOUD_ACCESS=everyone`. Every active account and team then has the `relay` feature. This is the usual choice for a [self-hosted service](0012-portable-cloud-deployment.md#who-gets-cloud). The default is `granted`; any other value stops the manager from starting. Helm uses `manager.cloudAccess`, and the Terraform app module uses `cloud_access`.
 
@@ -40,9 +40,27 @@ For Microsoft accounts, pass the stable ID to `--account`. Read `login.accountId
 
 The production manager image includes the same command at `bun dist/account-feature.js`. An unknown, unverified or ambiguous email fails without creating an account. The command follows the stored Google subject to the product account; email itself is not the account identity. Repeating a grant keeps its original timestamp. Repeating a revoke succeeds.
 
-Without the feature, `GET /v1/workbenches` returns an empty list, adding a cloud project returns 403, key requests return 404 and access renewal returns 401. Revoking keeps project membership and keys so a later grant resumes access. It does not remove devices. Tokens already issued remain valid until their existing expiry. The relay continues to verify only the manager's tokens and never reads feature grants.
+Without the feature, `GET /v1/workbenches` returns an empty list, adding a cloud project returns 403, key requests return 404 and access renewal returns 401. Revoking keeps project membership and keys so a later grant resumes access. `pausedProjects` in `GET /v1/account` lists these projects, so an app can show them as paused. It does not remove devices. Tokens already issued remain valid until their existing expiry. The relay continues to verify only the manager's tokens and never reads feature grants.
 
 `GET /v1/account` with a device credential returns `{ features: { relay: boolean } }`. The host refreshes this with project discovery. Its account status exposes the last loaded grants, or `null` before discovery or when signed out. The manager checks the current grant for every new Cloud request; cached host status is never authorization.
+
+## Add your own rules
+
+A deployment that needs more than grants and `CLOUD_ACCESS` can run the manager from its own entry point:
+
+```ts
+import { startManager } from "pst-account-manager/extension";
+
+startManager((auth) => ({ rules, http, start }));
+```
+
+- `rules` is a `CloudRules` object. It decides which accounts have Cloud next to the granted ones, and how many people can be in a team. The manager calls it inside its own transactions, so keep it to reads of the same database.
+- `http` answers your own requests and returns `null` for all others.
+- `start` starts background work and returns how to stop it. Report failures as `extension_failed`.
+
+A refused invitation throws a `TeamMembershipDenied` with its own message. With status 402, the invitation page shows that message, and the same link works again once there is a place.
+
+A script that reads accounts, such as the operator inspection, needs the same rules. Call `addCloudRules(rules)` before `printAccountInspection()`.
 
 ## Internal operations
 
