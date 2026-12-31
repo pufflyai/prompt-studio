@@ -3,10 +3,12 @@ import { openCanvasPreview } from "../preview";
 
 test("the project file row keeps its path when the explorer closes", async ({ page }) => {
   const preview = await openCanvasPreview(page, "extensions/pstdio-files/src/file-explorer.canvas.tsx#FileOperations");
-  const header = preview.locator("header");
+  const header = preview.locator("header").filter({ hasText: "notes.md" });
+  await expect(preview.getByRole("button", { name: /^(Back|Forward)$/ })).toHaveCount(0);
   await preview.getByRole("option", { name: "notes.md" }).click();
   await expect(header.getByText("notes.md")).toBeVisible();
-  const toggle = header.getByRole("button", { name: "Files", exact: true });
+  const toggle = preview.getByRole("button", { name: "Files", exact: true });
+  await expect(header.getByRole("button", { name: "Files", exact: true })).toHaveCount(0);
   await toggle.click();
   await expect(preview.getByRole("option", { name: "notes.md" })).toBeHidden();
   await expect(header.getByText("notes.md")).toBeVisible();
@@ -20,6 +22,10 @@ test("workspace links can open beside Files and Changes", async ({ page }) => {
     "extensions/pstdio-workspaces/src/workspaces.canvas.tsx#WorkspaceFilesAndChanges",
   );
   const links = preview.getByRole("button", { name: "Related resources" });
+  const tabRow = preview.locator("header").filter({ hasText: "Changes" });
+  await expect(tabRow.getByRole("button", { name: "Files", exact: true })).toHaveCount(0);
+  await expect(tabRow.getByText("README.md")).toHaveCount(0);
+  await expect(preview.getByRole("button", { name: /^(Back|Forward)$/ })).toHaveCount(0);
   await links.click();
   const session = preview.getByText("Review changes", { exact: true });
   await expect(session).toBeVisible();

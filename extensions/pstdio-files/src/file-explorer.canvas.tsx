@@ -4,8 +4,6 @@ import { ViewSearchField } from "@pstdio/ui/collection-view";
 import { useState } from "react";
 
 const Files = getIconComponent("files");
-const Back = getIconComponent("arrow-left");
-const Forward = getIconComponent("arrow-right");
 const File = getIconComponent("file");
 const Folder = getIconComponent("folder");
 
@@ -27,37 +25,26 @@ export const FileOperations = () => {
     label: `New ${kind}`,
     onClick: () => setCreating(kind),
   }));
+  const toggle = (
+    <IconButton
+      aria-label="Files"
+      aria-expanded={open}
+      size="xs"
+      variant={open ? "subtle" : "ghost"}
+      onClick={() => setOpen(!open)}
+    >
+      <Files />
+    </IconButton>
+  );
   return (
     <Stack h="full" minH="0" gap="0">
-      <Header gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
-        <IconButton
-          aria-label="Files"
-          aria-expanded={open}
-          size="xs"
-          variant={open ? "subtle" : "ghost"}
-          onClick={() => setOpen(!open)}
-        >
-          <Files />
-        </IconButton>
-        {open && (
-          <>
-            <IconButton aria-label="Back" size="2xs" variant="ghost" disabled>
-              <Back />
-            </IconButton>
-            <IconButton aria-label="Forward" size="2xs" variant="ghost" disabled>
-              <Forward />
-            </IconButton>
-            <ViewSearchField value={search} onValueChange={setSearch} />
-          </>
-        )}
-        <File />
-        <Text textStyle="label/S/regular" color="fg.muted" truncate>
-          {selected}
-        </Text>
-      </Header>
       <Flex flex="1" minH="0">
         {open && (
           <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
+            <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+              {toggle}
+              <ViewSearchField value={search} onValueChange={setSearch} />
+            </Header>
             <TreeList
               backgroundContextActions={actions}
               sections={[
@@ -90,12 +77,20 @@ export const FileOperations = () => {
             />
           </Box>
         )}
-        <Box flex="1" minH="0" minW="0">
+        <Flex direction="column" flex="1" minH="0" minW="0">
+          <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+            {!open && toggle}
+            <File />
+            <Text color="fg.muted" textStyle="label/S/regular" truncate>
+              {selected}
+            </Text>
+          </Header>
           {/* Canvas frames use blob URLs, so the editor cannot resolve its worker scripts. */}
           <Textarea
             key={selected}
             aria-label={selected}
-            h="full"
+            flex="1"
+            minH="0"
             fontFamily="mono"
             variant="subtle"
             resize="none"
@@ -104,7 +99,7 @@ export const FileOperations = () => {
               selected === "README.md" ? "# Project files\n\nThe editor stays open during confirmation.\n" : "# Notes\n"
             }
           />
-        </Box>
+        </Flex>
       </Flex>
       <DeleteConfirmationModal
         open={Boolean(deleting)}

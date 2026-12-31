@@ -159,9 +159,8 @@ export const GroupedByDevice = () => <WorkspacesPreview />;
 export const Compact = () => <WorkspacesPreview compact />;
 
 const Files = getIconComponent("files");
+const File = getIconComponent("file");
 const Link = getIconComponent("link");
-const Back = getIconComponent("arrow-left");
-const Forward = getIconComponent("arrow-right");
 
 const FilePreview = ({ workspace }: { workspace: boolean }) => {
   const [tree, setTree] = useState(true);
@@ -171,6 +170,17 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
   const matches = (path: string) => path.toLowerCase().includes(filter.toLowerCase());
   const [selected, setSelected] = useState("README.md");
   const [expanded, setExpanded] = useState<string[]>(["src"]);
+  const toggle = (
+    <IconButton
+      aria-label="Files"
+      aria-expanded={tree}
+      size="xs"
+      variant={tree ? "subtle" : "ghost"}
+      onClick={() => setTree(!tree)}
+    >
+      <Files />
+    </IconButton>
+  );
   return (
     <Tabs.Root
       value={tab}
@@ -181,41 +191,12 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
       minH="0"
       size="sm"
     >
-      <Header gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
-        {workspace && (
+      {workspace && (
+        <Header gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
           <Tabs.List>
             <Tabs.Trigger value="files">Files</Tabs.Trigger>
             <Tabs.Trigger value="changes">Changes</Tabs.Trigger>
           </Tabs.List>
-        )}
-        {tab === "files" && (
-          <>
-            <IconButton
-              aria-label="Files"
-              aria-expanded={tree}
-              size="xs"
-              variant={tree ? "subtle" : "ghost"}
-              onClick={() => setTree(!tree)}
-            >
-              <Files />
-            </IconButton>
-            {tree && (
-              <>
-                <IconButton aria-label="Back" size="2xs" variant="ghost" disabled>
-                  <Back />
-                </IconButton>
-                <IconButton aria-label="Forward" size="2xs" variant="ghost" disabled>
-                  <Forward />
-                </IconButton>
-                <ViewSearchField value={filter} onValueChange={setFilter} />
-              </>
-            )}
-            <Text color="fg.muted" textStyle="label/S/regular" truncate>
-              {selected}
-            </Text>
-          </>
-        )}
-        {workspace && (
           <IconButton
             aria-label="Related resources"
             aria-expanded={links}
@@ -226,13 +207,17 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
           >
             <Link />
           </IconButton>
-        )}
-      </Header>
+        </Header>
+      )}
       <Flex flex="1" minH="0">
         <Tabs.Content value="files" flex="1" minH="0" p="0">
           <Flex h="full" minH="0">
             {tree && (
-              <Box w="2xs" borderRightWidth="1px" borderColor="border.subtle">
+              <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
+                <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+                  {toggle}
+                  <ViewSearchField value={filter} onValueChange={setFilter} />
+                </Header>
                 <TreeList
                   sections={[
                     {
@@ -260,11 +245,19 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
                 />
               </Box>
             )}
-            <Box flex="1" minH="0" minW="0">
+            <Flex direction="column" flex="1" minH="0" minW="0">
+              <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+                {!tree && toggle}
+                <File />
+                <Text color="fg.muted" textStyle="label/S/regular" truncate>
+                  {selected}
+                </Text>
+              </Header>
               <Textarea
                 key={selected}
                 aria-label={selected}
-                h="full"
+                flex="1"
+                minH="0"
                 fontFamily="mono"
                 variant="subtle"
                 resize="none"
@@ -275,7 +268,7 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
                     : "# Project files\n\nOpen src/index.ts to inspect the module.\n"
                 }
               />
-            </Box>
+            </Flex>
           </Flex>
         </Tabs.Content>
         {workspace && (

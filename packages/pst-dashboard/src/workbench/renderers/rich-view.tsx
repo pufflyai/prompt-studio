@@ -110,14 +110,13 @@ const Companions = ({ input, trailing }: { input: WorkbenchPanelRenderInput; tra
 /** The view's own bar. A row that already names the page or its sections takes the actions and the switches. */
 const ViewHeader = (
   props: PanelSwitchesProps & {
-    fileControls: ReactNode;
     pageHeader: HTMLElement | undefined;
     actions: ReactNode;
     companions: ReactNode;
     children: ReactNode;
   },
 ) => {
-  const { pageHeader, actions, companions, children, fileControls, ...switches } = props;
+  const { pageHeader, actions, companions, children, ...switches } = props;
   if (pageHeader)
     return (
       <>
@@ -126,7 +125,6 @@ const ViewHeader = (
           <>
             {actions}
             <PanelSwitches {...switches} />
-            {fileControls}
             {companions}
           </>,
           pageHeader,
@@ -136,7 +134,6 @@ const ViewHeader = (
   return (
     <ControlBar edge="header">
       <SidedSwitches {...switches}>
-        {fileControls}
         {children}
         {actions}
       </SidedSwitches>
@@ -201,22 +198,6 @@ const arrangeControls = (content: RegisteredWorkbenchView["content"], viewId: st
   return { strips, toggles, floating };
 };
 
-// A shared tree contributes search only to the document that currently shows it.
-const FileControls = ({
-  instanceId,
-  panels,
-  open,
-}: Pick<PanelSwitchesProps, "panels" | "open"> & { instanceId: string }) => {
-  const tree = panels.find(({ binding }) => binding.component === "tree");
-  if (!tree) return null;
-  return (
-    <>
-      {open.includes(tree.child) && <ControlSlot name={`file-search:${instanceId}:${tree.child.id}`} maxW="60%" />}
-      <ControlSlot name={`file-path:${instanceId}`} flex="1" overflow="hidden" />
-    </>
-  );
-};
-
 export const RichView = (props: Props) => {
   // Renderers and context keys are read from registries that change without a new reference.
   "use no memo";
@@ -265,6 +246,10 @@ export const RichView = (props: Props) => {
     renderBarPart: bar.render,
   });
   strips[actionsRow].unshift(...bar.shared);
+  // File controls belong to the two panes, even when the workspace has its own tabs.
+  const fileTree = workspaceFiles
+    ? toggles.header.find(({ binding, child }) => binding.component === "tree" && child.side === "left")
+    : undefined;
   const endsWithToggles = toggles.header.some(({ child }) => child.side === "right");
   const companions = content && primary && <Companions input={input} trailing={!endsWithToggles} />;
   // The wrappers always render, so a view that gains controls keeps its body. Without controls they take no space.
@@ -285,9 +270,8 @@ export const RichView = (props: Props) => {
       {probes}
       <ViewHeader
         pageHeader={pageHeader}
-        fileControls={workspaceFiles && <FileControls instanceId={instance.instanceId} panels={declared} open={open} />}
         actions={[...strips.actions, ...actions.values()]}
-        panels={toggles.header}
+        panels={toggles.header.filter((panel) => panel !== fileTree)}
         open={open}
         onToggle={toggle}
         companions={companions}
@@ -301,6 +285,7 @@ export const RichView = (props: Props) => {
           viewId={viewId}
           // An empty panel keeps its place, so the body stays mounted when the panel gets content.
           panels={declared}
+          fileTree={fileTree}
           open={open}
           narrow={narrow}
           overlaid={overlaid}

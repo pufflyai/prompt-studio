@@ -85,7 +85,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
             search: (
               <TreeViewSearch
                 instanceId={props.placement?.instanceId}
-                workbench={props.resource?.type === "workspace" ? workbench : undefined}
+                workspace={props.resource?.type === "workspace"}
                 visible={Boolean(treeRenderer.searchable)}
                 placeholder={treeRenderer.searchPlaceholder}
                 value={presentation.filter}

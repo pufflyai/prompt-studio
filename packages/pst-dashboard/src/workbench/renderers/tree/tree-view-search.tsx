@@ -3,14 +3,12 @@ import { Header, useBarBorder } from "@pstdio/ui";
 import { ViewSearchField } from "@pstdio/ui/collection-view";
 import { createPortal } from "react-dom";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
-import type { WorkbenchCore } from "../../model";
 import { useControlSlot } from "../../shell/header/control-slot";
-import { WorkbenchNavigationControls } from "../../shell/header/navigation-controls";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
 interface TreeViewSearchProps {
   instanceId?: string;
-  workbench?: WorkbenchCore;
+  workspace?: boolean;
   visible: boolean;
   placeholder?: string;
   value: string;
@@ -24,7 +22,7 @@ export const TreeViewSearch = (props: TreeViewSearchProps) => {
   const slot = useControlSlot(`file-search:${props.instanceId}`);
   if (!visible) return null;
 
-  if (!props.workbench)
+  if (!props.workspace)
     return (
       <Header variant="narrow" flexShrink={0} {...border}>
         <InputGroup startElement={<WorkbenchIcon name="search" size={14} />} width="full">
@@ -39,12 +37,7 @@ export const TreeViewSearch = (props: TreeViewSearchProps) => {
         </InputGroup>
       </Header>
     );
-  const controls = (
-    <>
-      <WorkbenchNavigationControls workbench={props.workbench} />
-      <ViewSearchField label={placeholder} value={value} onValueChange={onChange} />
-    </>
-  );
+  const controls = <ViewSearchField label={placeholder} value={value} onValueChange={onChange} />;
   return slot ? (
     createPortal(controls, slot)
   ) : (

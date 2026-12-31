@@ -1,9 +1,11 @@
-import { Box, IconButton, Text } from "@chakra-ui/react";
+import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import { Header, ScopedPopover as Popover, Portal, ResizableSplitLayout, Tooltip } from "@pstdio/ui";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { getWorkbenchRenderers, type WorkbenchPanelRenderInput, type WorkbenchRendererRegistration } from "../model";
+import { ControlSlot } from "../shell/header/control-slot";
 import { WorkbenchIcon } from "../shell/shared/icon";
 import { useWorkbenchTranslation } from "../use-workbench-translation";
+import { PanelSwitches } from "./panel-switches";
 import { SharedPanel } from "./shared-panel";
 import { useViewPanelStorage, type ViewPanelChild, viewPanelSize } from "./use-view-panels";
 
@@ -21,6 +23,7 @@ interface ViewPanelsProps {
   input: WorkbenchPanelRenderInput;
   viewId: string;
   panels: ResolvedViewPanel[];
+  fileTree?: ResolvedViewPanel;
   open: ViewPanelChild[];
   narrow: boolean;
   /** The panels do not fit beside the body, so they open over it. */
@@ -117,6 +120,18 @@ const usePanelWidth = (viewId: string, panel: ViewPanelChild) => {
   return [width, setWidth] as const;
 };
 
+// Keep both halves of the file header in the split so the path follows the editor when the tree resizes.
+const FilePane = ({ controls, children }: { controls: ReactNode; children: ReactNode }) => (
+  <Flex direction="column" flex="1" h="full" minH="0" minW="0">
+    <Header variant="narrow" flexShrink={0} gap="2xs" bg="bg" borderBottomWidth="1px" borderColor="border.subtle">
+      {controls}
+    </Header>
+    <Flex flex="1" minH="0" minW="0">
+      {children}
+    </Flex>
+  </Flex>
+);
+
 const ViewPanelSplit = (props: ViewPanelsProps & { side: "left" | "right"; reservedPx: number }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { side, reservedPx, viewId, open, narrow, onClose, children, input, nested, renderChild } = props;
@@ -126,6 +141,20 @@ const ViewPanelSplit = (props: ViewPanelsProps & { side: "left" | "right"; reser
   const [width, setWidth] = usePanelWidth(viewId, panel.child);
   const { minPx, maxPx } = viewPanelSize(panel.child);
   const singlePane = active ? "panel" : "content";
+  const fileTree = side === "left" ? props.fileTree : undefined;
+  const toggle = fileTree && <PanelSwitches panels={[fileTree]} open={open} onToggle={onClose} />;
+  const instanceId = input.instance.instanceId;
+  const panelBody = active && (
+    <ViewPanel
+      key={active.child.id}
+      panel={active}
+      input={input}
+      nested={nested}
+      overlaid={false}
+      onClose={onClose}
+      renderChild={renderChild}
+    />
+  );
   return (
     <ResizableSplitLayout
       minH="0"
@@ -134,19 +163,37 @@ const ViewPanelSplit = (props: ViewPanelsProps & { side: "left" | "right"; reser
       resizable={!narrow}
       resizableSide={side}
       resizablePanel={
-        active && (
-          <ViewPanel
-            key={active.child.id}
-            panel={active}
-            input={input}
-            nested={nested}
-            overlaid={false}
-            onClose={onClose}
-            renderChild={renderChild}
-          />
+        fileTree && active === fileTree ? (
+          <FilePane
+            controls={
+              <>
+                {toggle}
+                <ControlSlot name={`file-search:${instanceId}:${fileTree.child.id}`} />
+              </>
+            }
+          >
+            {panelBody}
+          </FilePane>
+        ) : (
+          panelBody
         )
       }
-      contentPanel={children}
+      contentPanel={
+        fileTree ? (
+          <FilePane
+            controls={
+              <>
+                {active !== fileTree && toggle}
+                <ControlSlot name={`file-path:${instanceId}`} flex="1" overflow="hidden" />
+              </>
+            }
+          >
+            {children}
+          </FilePane>
+        ) : (
+          children
+        )
+      }
       collapsed={!active}
       defaultSizePx={width}
       minSizePx={minPx}

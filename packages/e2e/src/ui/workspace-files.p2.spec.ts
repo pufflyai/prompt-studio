@@ -87,10 +87,24 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
     const links = workspace.getByRole("button", { name: "Related resources", exact: true });
     await expect(path).toBeInViewport();
     await expect(links).toBeInViewport();
-    const [field, label, button] = await Promise.all([search.boundingBox(), path.boundingBox(), links.boundingBox()]);
-    expect(field!.x + field!.width).toBeLessThanOrEqual(label!.x);
-    expect(label!.x + label!.width).toBeLessThanOrEqual(button!.x);
-    expect(Math.abs(label!.y + label!.height / 2 - button!.y - button!.height / 2)).toBeLessThan(2);
+    const tabRow = workspace
+      .locator("[data-view-tabs] > div:first-child")
+      .filter({ has: page.getByRole("tab", { name: "Changes", exact: true }) });
+    await expect(tabRow).toBeVisible();
+    await expect(tabRow.getByRole("button", { name: "Files", exact: true })).toHaveCount(0);
+    await expect(tabRow.getByRole("textbox", { name: "Search files" })).toHaveCount(0);
+    await expect(tabRow.getByLabel("File path README.md")).toHaveCount(0);
+    await expect(workspace.getByRole("button", { name: /Navigate (back|forward)/i })).toHaveCount(0);
+    const [field, label, body, tabs] = await Promise.all([
+      search.boundingBox(),
+      path.boundingBox(),
+      editor.boundingBox(),
+      tabRow.boundingBox(),
+    ]);
+    expect(field!.x + field!.width).toBeLessThanOrEqual(body!.x);
+    expect(label!.x).toBeGreaterThanOrEqual(body!.x);
+    expect(label!.y).toBeGreaterThanOrEqual(tabs!.y + tabs!.height);
+    expect(Math.abs(label!.y + label!.height / 2 - field!.y - field!.height / 2)).toBeLessThan(2);
     await openViewActions(page);
     await viewAction(page, "Rename workspace").click();
     const rename = page.getByRole("dialog");
@@ -163,7 +177,26 @@ test("Files opens the project folder without Changes and restores its document",
     const path = page.getByLabel("File path tools/launch-demo/SKILL.md", { exact: true });
     const row = page.locator("header").filter({ has: toggle });
     await expect(row.getByRole("textbox", { name: "Search files" })).toBeVisible();
-    await expect(row.getByLabel("File path tools/launch-demo/SKILL.md", { exact: true })).toBeVisible();
+    await expect(row.getByRole("button", { name: /Navigate (back|forward)/i })).toHaveCount(0);
+    const content = page
+      .locator("header")
+      .filter({ has: page.getByLabel("File path tools/launch-demo/SKILL.md", { exact: true }) });
+    const editor = page.locator(".monaco-editor").filter({ visible: true });
+    const checkAlignment = async () => {
+      const [treeHeader, fileHeader, body] = await Promise.all([
+        row.boundingBox(),
+        content.boundingBox(),
+        editor.boundingBox(),
+      ]);
+      expect(Math.abs(treeHeader!.y - fileHeader!.y)).toBeLessThan(2);
+      expect(Math.abs(fileHeader!.x - body!.x)).toBeLessThan(2);
+      expect(Math.abs(fileHeader!.y + fileHeader!.height - body!.y)).toBeLessThan(2);
+      expect(treeHeader!.x + treeHeader!.width).toBeLessThanOrEqual(fileHeader!.x);
+    };
+    await checkAlignment();
+    const separator = page.getByRole("separator", { name: "Resize Files", exact: true });
+    await separator.press("ArrowRight");
+    await checkAlignment();
     await toggle.click();
     await expect(files).toBeHidden();
     await expect(path).toBeVisible();
@@ -177,7 +210,6 @@ test("Files opens the project folder without Changes and restores its document",
       .click();
     await expect(page.getByRole("tab", { name: "Changes", exact: true })).toHaveCount(0);
     await expectWorkspaceDocument(page, "README.md");
-    const editor = page.locator(".monaco-editor").filter({ visible: true });
     const original = readFileSync(join(root, "README.md"), "utf8");
     const text = "# Edited in the project folder\n";
     await editor.locator(".view-lines").click();
