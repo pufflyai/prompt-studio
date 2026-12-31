@@ -1,6 +1,6 @@
 import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
-import { type AccountSignInProvider, accountEvents } from "@pstdio/sdk/extensions";
+import type { AccountSignInProvider } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import {
   AlertMessage,
@@ -14,8 +14,10 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
-import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "@/lib/scoped-queries";
+import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
+import { useCloudSignIn } from "@/shared/cloud/use-cloud-sign-in";
+import { useTeamsEnabled } from "@/shared/settings/synced-settings";
 import { CloudDevices } from "./cloud-devices";
 import { CloudProjectControls } from "./cloud-project-controls";
 
@@ -89,8 +91,13 @@ const CloudManagerSettings = ({
 
 const CloudConnectedSettings = ({ account, projectId }: { account?: AccountStatus; projectId?: string }) => {
   const { t } = useTranslation("settings");
+  const teamsEnabled = useTeamsEnabled();
   const login = account?.login;
   if (!account || !login || account.signInRequired) return null;
+  const teamId = projectId && (account.teamProjectOwners?.[projectId] ?? account.teamProjects?.[projectId]);
+  const isMember = account.teamAccounts?.some((team) => team.accountId === teamId && team.role === "member");
+  // With Teams on, the Cloud item in the status bar changes where a project syncs. Only a team's owner can use it.
+  const showProject = !teamsEnabled || isMember;
   const sessionKey = JSON.stringify([login.managerOrigin, login.accountId, login.deviceId]);
   return (
     <>
@@ -99,7 +106,9 @@ const CloudConnectedSettings = ({ account, projectId }: { account?: AccountStatu
           {t("cloud.noAccess", { defaultValue: "Cloud sync is coming soon for this account." })}
         </Text>
       )}
-      {projectId && <CloudProjectControls key={`${sessionKey}:${projectId}`} projectId={projectId} account={account} />}
+      {projectId && showProject && (
+        <CloudProjectControls key={`${sessionKey}:${projectId}`} projectId={projectId} account={account} />
+      )}
       <CloudDevices key={sessionKey} login={login} />
     </>
   );
@@ -155,28 +164,14 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
   const status = useScopedQuery(statusQuery);
   const account = status.data;
   const actions = getRuntimeApiClient(runtime).account;
-  const deployment = getDashboardScopedQueries(runtime).query({
-    id: "account.deployment",
-    dependsOn: [accountEvents.changed.id],
-    read: () => actions.deployment(),
-  });
-  const preferences = useScopedQuery(deployment);
   const [actionError, setActionError] = useState<Error | null>(null);
   const feedback = { onMutate: () => setActionError(null), onError: (error: Error) => setActionError(error) };
+  const { deployment, preferences, signIn, cancel } = useCloudSignIn(feedback);
   const update = useMutation({
     ...feedback,
     mutationFn: actions.selectDeployment,
     onSuccess: () => deployment.invalidate(),
   });
-  const signIn = useMutation({
-    ...feedback,
-    mutationFn: (provider: AccountSignInProvider) => actions.login(undefined, provider),
-    onSuccess: ({ url }) => {
-      window.open(url, "_blank", "noopener,noreferrer");
-      deployment.invalidate();
-    },
-  });
-  const cancel = useMutation({ ...feedback, mutationFn: actions.cancelLogin });
   const signOut = useMutation({ ...feedback, mutationFn: actions.logout });
   const saved = preferences.data;
   if (!account || !saved) {

@@ -5,7 +5,6 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
-import { dashboardCommandIds } from "@/shared/app/commands";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
@@ -297,11 +296,7 @@ test.each([
   }
 });
 
-test.each([
-  "download",
-  "remove",
-  "delete",
-] as const)("%s recovery returns to the owning team's required picker", async (action) => {
+test.each(["download", "remove", "delete"] as const)("%s recovery returns to the required picker", async (action) => {
   const host = await setup(true);
   const workbench = createWorkbench();
   try {
@@ -320,15 +315,13 @@ test.each([
     expect(workbench.modes.getActiveModeId()).toBe("project-selection");
     expect(
       workbench.layout.listPanelInstances("overlay").find(({ viewId }) => viewId === dashboardWidgetIds.projectPicker),
-    ).toMatchObject({ closable: false, pageContext: { params: { teamAccountId: team.accountId } } });
+    ).toMatchObject({ closable: false });
 
     workbench.modes.setActiveMode(undefined);
     selectDashboardProject(workbench, { id: "local-project", name: "Local notes" });
     await workbench.commands.executeCommand(source!.id, source!.args);
     const active = () => workbench.layout.getActivePanel("overlay");
-    expect(active()).toMatchObject({ closable: true, pageContext: { params: { teamAccountId: team.accountId } } });
-    await workbench.commands.executeCommand(dashboardCommandIds.openProjects);
-    expect(active()?.pageContext?.params?.teamAccountId).toBeUndefined();
+    expect(active()).toMatchObject({ closable: true });
   } finally {
     await workbench.dispose();
     await host.dispose();

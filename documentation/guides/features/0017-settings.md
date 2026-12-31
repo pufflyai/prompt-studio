@@ -27,7 +27,7 @@ Open **Settings → Project → Automations** to see scheduled tasks grouped by 
 
 ## Feature flags
 
-With **Prompt Studio Dev** enabled, select **Flags** in the status bar. Turn on **Teams** or **Managed Extensions**. Enable both **Teams** and **Managed Extensions** to see the policy tab under **Settings → Cloud → Teams**. Hiding the tab leaves existing team requirements in force. Each flag starts off and applies to all projects on this installation. You can also read and update the flags with `GET /v1/settings` and `PATCH /v1/settings` using `teams_enabled` and `managed_extensions_enabled`.
+With **Prompt Studio Dev** enabled, select **Flags** in the status bar. Turn on **Teams** or **Managed Extensions**. **Teams** adds [sign-in, sharing and teams](../concepts/0007-cloud-sync.md#share-a-project-from-the-status-bar) to the status bar and groups the project picker by team. Enable both **Teams** and **Managed Extensions** to see the policy tab under **Settings → Cloud → Teams**. Hiding the tab leaves existing team requirements in force. Each flag starts off and applies to all projects on this installation. You can also read and update the flags with `GET /v1/settings` and `PATCH /v1/settings` using `teams_enabled` and `managed_extensions_enabled`.
 
 ## Extension settings
 

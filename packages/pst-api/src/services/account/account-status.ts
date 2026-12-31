@@ -27,6 +27,9 @@ export const readAccountStatus = async (
     cloudProjects: ids ?? [],
     cloudProjectsLoaded: Boolean(known && online),
     features: known?.features ?? null,
+    ...(known?.projectMoves && {
+      movingProjects: Object.fromEntries(known.projectMoves.map((move) => [move.workbenchId, move.toAccountId])),
+    }),
   };
 };
 

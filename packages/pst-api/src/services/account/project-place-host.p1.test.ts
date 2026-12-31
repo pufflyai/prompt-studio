@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createNativeAccount } from "./native-account";
 import { createAccountHostFixture } from "./native-host.fixture";
 import { createNativeStore } from "./native-store";
 import { createProjectCopyStore } from "./project-copy-store";
@@ -13,8 +14,9 @@ let host: Awaited<ReturnType<typeof createAccountHostFixture>>;
 let service: ReturnType<typeof Bun.serve>;
 let rosters: Record<string, Roster>;
 let unreadable: string[];
+let projectMoves: { workbenchId: string; toAccountId: string }[] | undefined;
 let move: (projectId: string) => Response;
-let enroll: (url: URL) => void;
+let enroll: (url: URL) => Response | undefined;
 let deviceId: string;
 let teams: { accountId: string; name: string; role: "owner" | "member"; features: { relay: boolean } }[];
 
@@ -23,8 +25,9 @@ beforeEach(async () => {
   rosters = { person: [], studio: [] };
   teams = [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }];
   unreadable = [];
+  projectMoves = undefined;
   move = () => Response.json({ state: "moved" });
-  enroll = () => {};
+  enroll = () => undefined;
   service = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -35,10 +38,11 @@ beforeEach(async () => {
       if (unreadable.includes(pathname) || unreadable.includes(accountId)) return new Response("", { status: 502 });
       const project = /^\/v1\/workbenches\/([^/]+)\/move$/.exec(pathname)?.[1];
       if (project) return move(project);
-      if (request.method === "POST" && pathname.startsWith("/v1/workbenches/")) enroll(url);
+      const enrolled = request.method === "POST" && pathname.startsWith("/v1/workbenches/") && enroll(url);
+      if (enrolled) return enrolled;
       const answers: Record<string, unknown> = {
         "/v1/teams": teams,
-        "/v1/account": { features: { relay: true }, projectDeletion: true },
+        "/v1/account": { features: { relay: true }, projectDeletion: true, projectMoves },
         "/v1/project-deletions": [],
         "/v1/workbenches": rosters[accountId],
       };
@@ -96,6 +100,17 @@ test("a later choice counts more than a share whose answer was lost", async () =
   expect(host.synced().map(({ workbenchId }) => workbenchId)).toEqual([id]);
 });
 
+test("a project that is still moving keeps syncing when the person wants it only here", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  await host.account.moveProject(id);
+  rosters.person = [{ workbenchId: id }];
+  await host.account.refresh();
+  enroll = ({ pathname }) => (pathname.endsWith("/remove") ? new Response("", { status: 409 }) : undefined);
+  await expect(host.account.stopProjectSync(id)).rejects.toThrow("still moving to another place");
+  await host.account.refresh();
+  expect(host.synced()).toMatchObject([{ accountId: "person", workbenchId: id }]);
+});
+
 test("a team that refuses a project leaves it with the team that took it without an answer", async () => {
   teams.push({ accountId: "design", name: "Design", role: "owner", features: { relay: true } });
   rosters.design = [];
@@ -132,6 +147,7 @@ test("a share that failed leaves the project local, also when Cloud did not say 
   let enrolled: string | null = "nothing asked";
   enroll = (url) => {
     enrolled = url.searchParams.get("accountId");
+    return undefined;
   };
   await host.account.syncProject(id);
   expect(enrolled).toBeNull();
@@ -176,4 +192,47 @@ test.each([["/v1/teams"], ["studio"]])("a moved project keeps syncing while %s c
   rosters = { person: [], studio: [] };
   await host.account.refresh();
   expect(host.synced()).toEqual([]);
+});
+
+test("a shared project is known to be a team's before that team has answered", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  await host.account.moveProject(id, "studio");
+  rosters.studio = [{ workbenchId: id, grantId: "grant" }];
+  await host.account.refresh();
+  expect((await host.account.status()).teamProjectsLoaded).toBeUndefined();
+
+  unreadable = ["studio"];
+  const restarted = createNativeAccount({
+    file: host.file,
+    environment: host.deps.environmentService,
+    projects: host.projects,
+  });
+  await restarted.refresh();
+  expect(await restarted.status()).toMatchObject({
+    cloudProjectsLoaded: true,
+    teamProjects: {},
+    teamProjectOwners: { [id]: "studio" },
+    teamProjectsLoaded: false,
+  });
+  unreadable = [];
+  await restarted.refresh();
+  const status = await restarted.status();
+  expect(status.teamProjects).toEqual({ [id]: "studio" });
+  expect(status.teamProjectsLoaded).toBeUndefined();
+  await restarted.close();
+});
+
+test("a move that Cloud finishes later is known until it ends, whichever device asked for it", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  rosters.person = [{ workbenchId: id }];
+  projectMoves = [{ workbenchId: id, toAccountId: "studio" }];
+  await host.account.refresh();
+  expect(await host.account.status()).toMatchObject({ cloudProjects: [id], movingProjects: { [id]: "studio" } });
+
+  rosters = { person: [], studio: [{ workbenchId: id, grantId: "grant", movedFrom: ["person"] }] };
+  projectMoves = undefined;
+  await host.account.refresh();
+  const status = await host.account.status();
+  expect(status.teamProjects).toEqual({ [id]: "studio" });
+  expect(status.movingProjects).toBeUndefined();
 });
