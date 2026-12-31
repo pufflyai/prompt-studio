@@ -13,6 +13,8 @@ pst sessions view --id <session-id> [--json]
 pst sessions export --id <session-id>
 pst sessions follow-up --id <session-id> [options]
 pst sessions fork --id <session-id>
+pst sessions import-native --agent <agent-id> --list [--cursor <cursor>] [--workspace-id <id>] [--project-id <id>]
+pst sessions import-native --agent <agent-id> --agent-session-id <external-id> [--workspace-id <id>] [--project-id <id>] [--title <title>]
 pst sessions import --source <backup-folder> --dry-run
 pst sessions import --source <backup-folder> --project-map <mapping.json> [--storage <folder>]
 pst sessions imports status --id <import-id>
@@ -26,6 +28,21 @@ pst sessions stop --id <session-id>
 pst sessions archive --id <session-id>
 pst sessions resolve-session-id --agent <agent-id> --agent-session-id <external-id> [--cwd <path>] [--json]
 ```
+
+## Continue a conversation started outside Prompt Studio
+
+Finish the current turn in the original tool. In Settings, choose the enabled harness under Extensions and open **Import sessions**. Choose the original workspace. Select conversations or paste a full session ID and click **Import selected**. A single import opens the conversation. A batch stops on the first error and keeps successful imports.
+
+In the CLI, use `--list` to see unlinked sessions. Pass the returned `nextCursor` as `--cursor` to continue. Harnesses without discovery accept full IDs. Run the command in your Prompt Studio project and supply the full session ID from that tool. Use `pst agents list` to find the enabled harness ID.
+
+```sh
+pst sessions import-native --agent pstdio.harness-claude-code.harness.claude-code --agent-session-id <claude-session-id>
+pst sessions import-native --agent pstdio.harness-codex.harness.codex --agent-session-id <codex-thread-id>
+```
+
+This also works with Copilot, OpenCode, Pi and other harnesses that expose native history. The harness must be able to read the conversation on the API host. The destination defaults to the current project's default workspace. Use `--workspace-id` with an ID or shorthand to select the original local working folder, especially for Claude Code. Check the destination before importing because messages will be saved in that project.
+
+Import returns the session as JSON without running a new turn. Open it in Sessions or use its `id` with `pst sessions follow-up`. Replies continue the original conversation, so avoid sending messages from both tools at once. A conversation already linked to a session, including an archived session, cannot be imported again.
 
 ## Import saved conversations
 

@@ -294,6 +294,20 @@
     "cloneAndContinue": "Clonar y continuar",
     "chooseFolder": "Elegir carpeta"
   },
+  "harnessImport": {
+    "title": "Importar sesiones",
+    "workspace": "Espacio de trabajo",
+    "sessions": "Sesiones",
+    "choose": "Elegir sesiones",
+    "search": "Busca o pega un ID de sesión",
+    "hint": "Las respuestas continúan las conversaciones originales.",
+    "submit": "Importar selección ({{total}})",
+    "more": "Cargar más",
+    "done": "Sesiones importadas ({{total}})",
+    "empty": "No se encontraron sesiones. Pega un ID de sesión para importarla.",
+    "unavailable": "Este agente no puede leer conversaciones guardadas.",
+    "noFolder": "Elige un proyecto con una carpeta local para importar sesiones."
+  },
   "harnessAccount": {
     "login": "Iniciar sesión",
     "logout": "Cerrar sesión",

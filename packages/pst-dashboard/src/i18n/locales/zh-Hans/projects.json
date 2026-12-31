@@ -289,6 +289,20 @@
     "cloneAndContinue": "克隆并继续",
     "chooseFolder": "选择文件夹"
   },
+  "harnessImport": {
+    "title": "导入会话",
+    "workspace": "工作区",
+    "sessions": "会话",
+    "choose": "选择会话",
+    "search": "搜索或粘贴会话 ID",
+    "hint": "回复会继续原来的对话。",
+    "submit": "导入所选会话 ({{total}})",
+    "more": "加载更多",
+    "done": "已导入 {{total}} 个会话",
+    "empty": "未找到会话。粘贴会话 ID 即可导入。",
+    "unavailable": "此代理无法读取已保存的对话。",
+    "noFolder": "请选择包含本地文件夹的项目以导入会话。"
+  },
   "harnessAccount": {
     "login": "登录",
     "logout": "退出登录",

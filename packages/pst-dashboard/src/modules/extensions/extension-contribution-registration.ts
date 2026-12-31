@@ -42,6 +42,7 @@ import { sessionsNavigationWhen } from "../sessions/sessions-widget-flag";
 import { DeclaredExtensionSettings } from "./components/declared-extension-settings";
 import { ExtensionConnectionSettings } from "./components/extension-connection-settings";
 import { ExtensionViewWidget } from "./components/extension-view-widget";
+import { HarnessSessionImport } from "./components/harness-session-import";
 import { connectionSettingsId } from "./data/use-extension-connections";
 import { createSharedTableViews } from "./extension-board-views";
 import {
@@ -272,6 +273,15 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
           if (panel.id === "pstdio.cloud.settings-panel.managed-extensions")
             return registerFlaggedPanel(input.ctx, panel, ["teams_enabled", "managed_extensions_enabled"], owner);
           return input.ctx.settings.registerPanel(panel);
+        },
+        harnessSettings: (extensionId) => {
+          if (!input.metadata.harnesses?.some((harness) => harness.extensionId === extensionId)) return;
+          return {
+            id: `${extensionId}.import-sessions`,
+            title: i18n.t("harnessImport.title", { ns: "projects" }),
+            render: () =>
+              createElement(HarnessSessionImport, { projectId: input.projectId, extensionId, workbench: input.ctx }),
+          };
         },
         connectionSettings: (extensionId) => {
           const definitions = input.metadata.connections?.filter((item) => item.extensionId === extensionId);

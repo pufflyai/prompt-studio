@@ -289,6 +289,20 @@
     "cloneAndContinue": "複製儲存庫並繼續",
     "chooseFolder": "選擇資料夾"
   },
+  "harnessImport": {
+    "title": "匯入工作階段",
+    "workspace": "工作區",
+    "sessions": "工作階段",
+    "choose": "選取工作階段",
+    "search": "搜尋或貼上工作階段 ID",
+    "hint": "回覆會延續原始對話。",
+    "submit": "匯入所選項目 ({{total}})",
+    "more": "載入更多",
+    "done": "已匯入 {{total}} 個工作階段",
+    "empty": "找不到工作階段。貼上工作階段 ID 即可匯入。",
+    "unavailable": "此代理無法讀取已儲存的對話。",
+    "noFolder": "請選擇包含本機資料夾的專案以匯入工作階段。"
+  },
   "harnessAccount": {
     "login": "登入",
     "logout": "登出",

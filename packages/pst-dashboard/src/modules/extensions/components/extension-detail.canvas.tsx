@@ -6,6 +6,7 @@ import * as AvailableExtensionDetailExamples from "./available-extension-detail.
 import { ExtensionDetail } from "./extension-detail";
 import * as ExtensionIconExamples from "./extension-icon.examples";
 import { DetailContext } from "./extensions-dialog-header";
+import { HarnessImportFields } from "./harness-import-fields";
 
 const extension: ProjectExtensionInstance = {
   id: "planner-instance",
@@ -309,4 +310,21 @@ export const FixedHeader = {
     "Fixed header": PageContentLayoutExamples.FixedHeader,
     "Nested extension": PageContentLayoutExamples.NestedExtension,
   }),
+};
+
+export const ImportSessions = {
+  name: "Import sessions",
+  render: () => (
+    <HarnessImportFields
+      name="Claude Code"
+      sessions={[
+        { agentSessionId: "local-session", title: "Investigate a failing build", updatedAt: "2026-09-10" },
+        { agentSessionId: "second-session", title: "Plan the release", updatedAt: "2026-09-09" },
+      ]}
+      selected={["local-session"]}
+      onChange={noop}
+      busy={false}
+      onSubmit={noop}
+    />
+  ),
 };

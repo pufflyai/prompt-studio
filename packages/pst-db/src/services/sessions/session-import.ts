@@ -17,6 +17,7 @@ export const createSessionImportOperations = (db: DbClient) => ({
   importHistorical: async (input: {
     record: Omit<typeof sessions.$inferSelect, "workspace_id">;
     workspaceId?: string;
+    nativeSessionId?: string;
   }) =>
     db.transaction(async (tx) => {
       const [existing] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, input.record.id));
@@ -24,7 +25,11 @@ export const createSessionImportOperations = (db: DbClient) => ({
       if (input.workspaceId) await validateWorkspace(tx, input.record.project_id, input.workspaceId);
       const [created] = await tx
         .insert(sessions)
-        .values({ ...input.record, agent_session_id: null, workspace_id: input.workspaceId ?? null })
+        .values({
+          ...input.record,
+          agent_session_id: input.nativeSessionId ?? null,
+          workspace_id: input.workspaceId ?? null,
+        })
         .onConflictDoNothing()
         .returning(sessionColumns);
       if (!created) {

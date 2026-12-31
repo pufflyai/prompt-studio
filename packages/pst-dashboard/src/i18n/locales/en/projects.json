@@ -291,6 +291,20 @@
     "cloneAndContinue": "Clone and continue",
     "chooseFolder": "Choose folder"
   },
+  "harnessImport": {
+    "title": "Import sessions",
+    "workspace": "Workspace",
+    "sessions": "Sessions",
+    "choose": "Choose sessions",
+    "search": "Search or paste a session ID",
+    "hint": "Follow-ups continue the original conversations.",
+    "submit": "Import selected ({{total}})",
+    "more": "Load more",
+    "done": "Imported {{total}}",
+    "empty": "No sessions found. Paste a session ID to import it.",
+    "unavailable": "This agent cannot read saved conversations.",
+    "noFolder": "Choose a project with a local folder to import sessions."
+  },
   "harnessAccount": {
     "login": "Sign in",
     "logout": "Sign out",

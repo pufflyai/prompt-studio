@@ -37,6 +37,7 @@ export const toAgentInfo = async (
     : {}),
   ...(harness.params ? { params: harness.params as AgentInfo["params"] } : {}),
   capabilities: await harness.capabilities({ projectId }),
+  ...(harness.supportsHistory ? { supportsHistory: true } : {}),
   supportsModels: harness.supportsModels,
   ...(harness.supportsTextGeneration ? { supportsTextGeneration: true } : {}),
 });

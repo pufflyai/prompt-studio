@@ -290,6 +290,20 @@
     "cloneAndContinue": "Klona och fortsätt",
     "chooseFolder": "Välj mapp"
   },
+  "harnessImport": {
+    "title": "Importera sessioner",
+    "workspace": "Arbetsyta",
+    "sessions": "Sessioner",
+    "choose": "Välj sessioner",
+    "search": "Sök eller klistra in ett sessions-ID",
+    "hint": "Uppföljningar fortsätter de ursprungliga konversationerna.",
+    "submit": "Importera valda ({{total}})",
+    "more": "Läs in fler",
+    "done": "Importerade {{total}}",
+    "empty": "Inga sessioner hittades. Klistra in ett sessions-ID för att importera den.",
+    "unavailable": "Agenten kan inte läsa sparade konversationer.",
+    "noFolder": "Välj ett projekt med en lokal mapp för att importera sessioner."
+  },
   "harnessAccount": {
     "login": "Logga in",
     "logout": "Logga ut",

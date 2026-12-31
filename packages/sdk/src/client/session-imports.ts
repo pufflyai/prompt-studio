@@ -1,4 +1,8 @@
 import type {
+  NativeSessionImport,
+  NativeSessionList,
+  NativeSessionPage,
+  SessionCreateResponse,
   SessionImportErrors,
   SessionImportJob,
   SessionImportPreview,
@@ -7,6 +11,10 @@ import type {
 import type { RequestFn } from "./request";
 
 export const createSessionImportsClient = (request: RequestFn) => ({
+  listNative: (input: NativeSessionList) =>
+    request<NativeSessionPage>("/v1/sessions/list-native", { method: "POST", body: input }),
+  native: (input: NativeSessionImport) =>
+    request<SessionCreateResponse>("/v1/sessions/import-native", { method: "POST", body: input }),
   preview: (input: SessionImportSource) =>
     request<SessionImportPreview>("/v1/session-imports/preview", { method: "POST", body: input }),
   start: (input: SessionImportSource) =>

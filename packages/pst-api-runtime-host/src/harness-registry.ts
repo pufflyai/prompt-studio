@@ -27,6 +27,8 @@ import type {
   HarnessAuthenticationInput,
   HarnessContext,
   HarnessParamsSchema,
+  HarnessSessionListInput,
+  HarnessSessionPage,
   HarnessSkillsLayout,
   Localizable,
   MaybePromise,
@@ -36,6 +38,7 @@ import { createHarnessAuthenticationLifetime } from "./harness-authentication";
 import { createHarnessCommandObservations } from "./harness-command-observation";
 import { detectHarness, type HostHarnessDetection } from "./harness-detection";
 import { HarnessDisposedError } from "./harness-disposed-error";
+import { createHarnessHistory } from "./harness-history";
 import { adaptSession, createHarnessOperationPreparation } from "./harness-prepared-operation";
 import { createHarnessCallOwnership } from "./harness-process-ownership";
 import { createHarnessSessionResources, type HarnessSessionResources } from "./harness-session-resources";
@@ -100,6 +103,7 @@ export type HarnessHandle = {
     options?: HarnessCallOptions,
   ): Promise<{ agentSessionId: string }>;
   reattach(input: HarnessReattachInput, options?: HarnessCallOptions): Promise<HarnessSession>;
+  listSessions?(input: HarnessSessionListInput, options?: HarnessCallOptions): Promise<HarnessSessionPage>;
   getMessages(input: HarnessMessagesInput, options?: HarnessCallOptions): Promise<SessionMessage[]>;
   recoverMessages(input: HarnessRecoveryInput, options?: HarnessCallOptions): Promise<HarnessRecoveryResult>;
   generateText(input: HarnessGenerateTextInput, options?: HarnessCallOptions): Promise<{ text: string }>;
@@ -283,12 +287,7 @@ const toHandle = (
         calls.once(options, (context) => provider.fork!(context, input), input),
       );
     },
-    getMessages: async (input, options) =>
-      provider.getMessages ? calls.once(options, (context) => provider.getMessages!(context, input), input) : [],
-    recoverMessages: async (input, options) =>
-      provider.recoverMessages
-        ? calls.once(options, (context) => provider.recoverMessages!(context, input), input)
-        : { kind: "recovered", messages: [...input.knownMessages] },
+    ...createHarnessHistory(provider, calls),
     supportsTextGeneration: typeof provider.generateText === "function",
     generateText: async (input, options) => {
       if (!provider.generateText) throw new Error("This harness cannot answer a prompt outside a session.");
