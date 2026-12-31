@@ -62,7 +62,7 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
     await expect(filesTab).toHaveAttribute("aria-selected", "true");
     expect(commands.filter((id) => id.includes(".command.read-diff/"))).toEqual([]);
     const treeToggle = page
-      .locator('[data-workbench-panel-header="main"]')
+      .locator('[data-workbench-panel="main"] header')
       .getByRole("button", { name: /^(Open|Close) Files$/ });
     await expect(treeToggle).toBeVisible();
     await changesTab.click();
@@ -97,7 +97,13 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
       .filter({ has: page.getByRole("tab", { name: "Changes", exact: true }) });
     await expect(tabRow).toBeVisible();
     await expect(treeToggle).toBeVisible();
-    await expect(workspace.getByRole("button", { name: /^(Open|Close) Files$/ })).toHaveCount(0);
+    await expect(
+      page.locator('[data-workbench-panel-header="main"]').getByRole("button", { name: /^(Open|Close) Files$/ }),
+    ).toHaveCount(0);
+    await expect(tabRow.getByRole("button", { name: /^(Open|Close) Files$/ })).toHaveCount(0);
+    await expect(
+      workspace.locator("header").filter({ has: search }).getByRole("button", { name: "Close Files" }),
+    ).toBeVisible();
     await expect(tabRow.getByRole("textbox", { name: "Search files" })).toHaveCount(0);
     await expect(tabRow.getByLabel("File path README.md")).toHaveCount(0);
     await expect(workspace.getByRole("button", { name: /Navigate (back|forward)/i })).toHaveCount(0);
@@ -111,6 +117,16 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
     expect(label!.x).toBeGreaterThanOrEqual(body!.x);
     expect(label!.y).toBeGreaterThanOrEqual(tabs!.y + tabs!.height);
     expect(Math.abs(label!.y + label!.height / 2 - field!.y - field!.height / 2)).toBeLessThan(2);
+    await links.click();
+    const menu = page.getByRole("dialog", { name: "Related resources" });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("option").first()).toBeInViewport();
+    await expect(page.getByRole("separator", { name: "Resize Related resources" })).toHaveCount(0);
+    await expect(search).toBeVisible();
+    await expect(editor).toBeVisible();
+    expect((await editor.boundingBox())!.width).toBe(body!.width);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
     await openViewActions(page);
     await viewAction(page, "Rename workspace").click();
     const rename = page.getByRole("dialog");
@@ -180,12 +196,13 @@ test("Files opens the project folder without Changes and restores its document",
     await skill.click();
     await expectWorkspaceDocument(page, "tools/launch-demo/SKILL.md");
     const toggle = page
-      .locator('[data-workbench-panel-header="main"]')
+      .locator('[data-workbench-panel="main"] header')
       .getByRole("button", { name: /^(Open|Close) Files$/ });
     await expect(toggle).toHaveAccessibleName("Close Files");
     expect((await toggle.boundingBox())!.width).toBeLessThanOrEqual(24);
     const path = page.getByLabel("File path tools/launch-demo/SKILL.md", { exact: true });
-    const row = files.locator("header");
+    const row = page.locator("header").filter({ has: search });
+    await expect(row.getByRole("button", { name: "Close Files" })).toBeVisible();
     await expect(row.getByRole("textbox", { name: "Search files" })).toBeVisible();
     await expect(row.getByRole("button", { name: /Navigate (back|forward)/i })).toHaveCount(0);
     const content = page.locator("header").filter({ has: path });
@@ -215,7 +232,7 @@ test("Files opens the project folder without Changes and restores its document",
     await expect(checkAlignment).toPass({ timeout: 5000 });
     await toggle.click();
     await expect(files).toBeHidden();
-    await expect(toggle).toHaveAccessibleName("Open Files");
+    await expect(content.getByRole("button", { name: "Open Files" })).toBeVisible();
     await expect(path).toBeVisible();
     await toggle.click();
     await expect(files).toBeVisible();

@@ -1,5 +1,13 @@
 import { Box, Button, CloseButton, Flex, Icon, IconButton, Input, Stack, Tabs, Text, Textarea } from "@chakra-ui/react";
-import { Breadcrumb, ScopedDialog as Dialog, getIconComponent, Header, Portal, TreeList } from "@pstdio/ui";
+import {
+  Breadcrumb,
+  ScopedDialog as Dialog,
+  getIconComponent,
+  Header,
+  ScopedPopover as Popover,
+  Portal,
+  TreeList,
+} from "@pstdio/ui";
 import { ViewSearchField } from "@pstdio/ui/collection-view";
 import { ResourceListRenderer } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
@@ -199,7 +207,6 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
     >
       <Header aria-label="Main" flexShrink={0} justify="space-between">
         <Text textStyle="label/M/medium">{workspace ? "Workspaces / WS-1" : "Files / Project folder"}</Text>
-        {tab === "files" && toggle}
       </Header>
       {workspace && (
         <Header gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
@@ -207,16 +214,41 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
             <Tabs.Trigger value="files">Files</Tabs.Trigger>
             <Tabs.Trigger value="changes">Changes</Tabs.Trigger>
           </Tabs.List>
-          <IconButton
-            aria-label="Related resources"
-            aria-expanded={links}
-            ms="auto"
-            size="xs"
-            variant={links ? "subtle" : "ghost"}
-            onClick={() => setLinks(!links)}
+          <Popover.Root
+            open={links}
+            onOpenChange={({ open }) => setLinks(open)}
+            positioning={{ placement: "bottom-end" }}
+            lazyMount
+            unmountOnExit
           >
-            <Link />
-          </IconButton>
+            <Popover.Trigger asChild>
+              <IconButton aria-label="Related resources" ms="auto" size="xs" variant={links ? "subtle" : "ghost"}>
+                <Link />
+              </IconButton>
+            </Popover.Trigger>
+            <Portal>
+              <Popover.Positioner>
+                <Popover.Content
+                  aria-label="Related resources"
+                  w="320px"
+                  maxW="var(--available-width)"
+                  h="min(14rem, var(--available-height))"
+                  p="0"
+                >
+                  <TreeList
+                    sections={[
+                      {
+                        id: "sessions",
+                        label: "Sessions",
+                        nodes: [{ id: "review", label: "Review changes", icon: "message-circle" }],
+                      },
+                    ]}
+                    expandedSectionIds={["sessions"]}
+                  />
+                </Popover.Content>
+              </Popover.Positioner>
+            </Portal>
+          </Popover.Root>
         </Header>
       )}
       <Flex flex="1" minH="0">
@@ -225,6 +257,7 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
             {tree && (
               <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
                 <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+                  {toggle}
                   <ViewSearchField value={filter} onValueChange={setFilter} />
                 </Header>
                 <TreeList
@@ -256,6 +289,7 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
             )}
             <Flex direction="column" flex="1" minH="0" minW="0">
               <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+                {!tree && toggle}
                 <Icon as={File} boxSize="12px" />
                 <Text color="fg.muted" textStyle="label/S/regular" truncate>
                   {selected}
@@ -283,20 +317,6 @@ const FilePreview = ({ workspace }: { workspace: boolean }) => {
           <Tabs.Content value="changes" flex="1" minH="0" p="0">
             <WorktreeChanges />
           </Tabs.Content>
-        )}
-        {links && (
-          <Box role="group" aria-label="Related resources" w="2xs" borderLeftWidth="1px" borderColor="border.subtle">
-            <TreeList
-              sections={[
-                {
-                  id: "sessions",
-                  label: "Sessions",
-                  nodes: [{ id: "review", label: "Review changes", icon: "message-circle" }],
-                },
-              ]}
-              expandedSectionIds={["sessions"]}
-            />
-          </Box>
         )}
       </Flex>
     </Tabs.Root>

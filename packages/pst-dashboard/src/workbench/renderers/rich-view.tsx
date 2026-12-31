@@ -1,5 +1,5 @@
 import { Box, Flex } from "@chakra-ui/react";
-import { contributionRefId } from "@pstdio/sdk/extensions";
+import { contributionRefId, workspacePages } from "@pstdio/sdk/extensions";
 import { CollectionBarSlotsContext, Header, PANEL_HEADER_HEIGHT } from "@pstdio/ui";
 import { sizesToContentHeight } from "pst-extensions/bridge/contract";
 import type { ReactNode } from "react";
@@ -21,12 +21,12 @@ import { placesCollectionBar, sharedCollectionRow, useCollectionBarParts } from 
 import { FloatingControls } from "./floating-controls";
 import { LegacyViewActions } from "./legacy-view-actions";
 import { LiveContent } from "./live-content";
-import { FileTreeSwitch, PanelSwitches, type PanelSwitchesProps } from "./panel-switches";
+import { PanelSwitches, type PanelSwitchesProps } from "./panel-switches";
 import { useFilledPanels } from "./use-filled-panels";
 import { useViewActions, useViewResource } from "./use-view-actions";
 import { useViewPanels } from "./use-view-panels";
 import { ViewFlow } from "./view-flow";
-import { type ResolvedViewPanel, ViewPanels } from "./view-panel";
+import { PanelPopover, type ResolvedViewPanel, ViewPanels } from "./view-panel";
 
 interface Props {
   input: WorkbenchPanelRenderInput;
@@ -198,6 +198,19 @@ const arrangeControls = (content: RegisteredWorkbenchView["content"], viewId: st
   return { strips, toggles, floating };
 };
 
+// A workspace's linked resource list is a transient menu. It must not enter the
+// split's width calculation or restore the old docked state from storage.
+const arrangePanels = (panels: ResolvedViewPanel[], extensionId?: string) => {
+  const popovers =
+    extensionId === workspacePages.workspace.extensionId
+      ? panels.filter(
+          ({ binding, child }) =>
+            binding.component === "resourceList" && child.side === "right" && !child.defaultOpen && !child.toggle,
+        )
+      : [];
+  return { popovers, declared: panels.filter((panel) => !popovers.includes(panel)) };
+};
+
 const fileTreePanel = (panels: ResolvedViewPanel[], workspaceFiles: boolean) =>
   workspaceFiles
     ? panels.find(({ binding, child }) => binding.component === "tree" && child.side === "left")
@@ -229,7 +242,7 @@ export const RichView = (props: Props) => {
     inPopover: Boolean(input.statusBar),
   });
   const bar = useCollectionBarParts(content, row);
-  const declared = resolvePanels(workbench, content, parents);
+  const { declared, popovers } = arrangePanels(resolvePanels(workbench, content, parents), content?.extensionId);
   const { panels, probes } = useFilledPanels(input, declared);
   const { ref, narrow, overlaid, open, toggle, workspaceFiles } = useViewPanels(
     input,
@@ -272,20 +285,18 @@ export const RichView = (props: Props) => {
       {probes}
       <ViewHeader
         pageHeader={pageHeader}
-        actions={[...strips.actions, ...actions.values()]}
+        actions={[
+          ...strips.actions,
+          ...actions.values(),
+          ...popovers.map((panel) => (
+            <PanelPopover key={panel.child.id} panel={panel} input={input} nested={nested} renderChild={renderChild} />
+          )),
+        ]}
         panels={toggles.header.filter((panel) => panel !== fileTree)}
         open={open}
         onToggle={toggle}
         companions={companions}
       >
-        {fileTree && input.visible !== false && (
-          <FileTreeSwitch
-            panel={fileTree}
-            main={input.panel.region === "main"}
-            open={open.includes(fileTree.child)}
-            onToggle={toggle}
-          />
-        )}
         {popoverHeader ? createPortal(strips.header, popoverHeader) : strips.header}
         {ownMenu && <LegacyViewActions input={input} />}
       </ViewHeader>
@@ -295,6 +306,7 @@ export const RichView = (props: Props) => {
           viewId={viewId}
           // An empty panel keeps its place, so the body stays mounted when the panel gets content.
           panels={declared}
+          fileTree={fileTree}
           open={open}
           narrow={narrow}
           overlaid={overlaid}

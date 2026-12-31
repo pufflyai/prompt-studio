@@ -6,8 +6,9 @@ import type { WorkbenchPanelRegion } from "../../model";
  * the tabs of a view, or Main's history and location inside the app header. */
 type ControlSlotName =
   | `companions:${WorkbenchPanelRegion}`
+  | `file-search:${string}`
+  | `file-path:${string}`
   | `view-actions:${string}`
-  | "file-tree-toggle"
   | "page-controls"
   | "popover-controls"
   | "app-header-history"

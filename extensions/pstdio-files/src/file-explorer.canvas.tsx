@@ -41,12 +41,12 @@ export const FileOperations = () => {
     <Stack h="full" minH="0" gap="0">
       <Header aria-label="Main" flexShrink={0} justify="space-between">
         <Text textStyle="label/M/medium">Files / Project folder</Text>
-        {toggle}
       </Header>
       <Flex flex="1" minH="0">
         {open && (
           <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
             <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+              {toggle}
               <ViewSearchField value={search} onValueChange={setSearch} />
             </Header>
             <TreeList
@@ -83,6 +83,7 @@ export const FileOperations = () => {
         )}
         <Flex direction="column" flex="1" minH="0" minW="0">
           <Header variant="narrow" flexShrink={0} gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+            {!open && toggle}
             <Icon as={File} boxSize="12px" />
             <Text color="fg.muted" textStyle="label/S/regular" truncate>
               {selected}

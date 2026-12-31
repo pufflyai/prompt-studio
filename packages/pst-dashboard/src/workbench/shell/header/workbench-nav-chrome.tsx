@@ -170,7 +170,6 @@ const AppHeaderLocation = (props: {
         {location}
         <Flex flex="1" justify="flex-end" align="center" gap="xs" h="full" minW="0">
           {children}
-          <ControlSlot name="file-tree-toggle" flexShrink="0" />
           <WorkbenchChrome>
             <WorkbenchPresence workbench={workbench} />
           </WorkbenchChrome>
@@ -283,7 +282,6 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
         <WorkbenchChrome>
           <WorkbenchPresence workbench={workbench} />
         </WorkbenchChrome>
-        <ControlSlot name="file-tree-toggle" flexShrink="0" />
         {hostControls}
       </PanelDragHeader>
     </ResourceContextMenu>
