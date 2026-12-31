@@ -21,7 +21,7 @@ import {
   remapPackageAssets,
 } from "pst-extensions";
 import { createWorkbenchExtensionMetadata } from "pst-extensions/workbench";
-import { loadAcceptedExtensionSource } from "./accepted-extension-source";
+import { loadAcceptedExtensionSource, readUnchangedPrebuiltRelease } from "./accepted-extension-source";
 import {
   toCheckArtifactMounts,
   toCheckFileIconThemes,
@@ -332,7 +332,9 @@ export const checkExtensionRoots = async (
       .filter((entry) => entry.isDirectory())
       .sort((left, right) => left.name.localeCompare(right.name));
     for (const entry of directories) {
-      const result = await checkLocalSource(join(root, entry.name), root, options, sources);
+      const path = join(root, entry.name);
+      const preparedRevision = options.preparedRevision ?? (await readUnchangedPrebuiltRelease(path));
+      const result = await checkLocalSource(path, root, { ...options, preparedRevision }, sources);
       mergeCheck(check, result.check);
     }
   }

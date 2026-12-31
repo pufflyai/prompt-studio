@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
-import { dashboardExtensionHostCapabilities } from "pst-extensions";
+import { acceptPreparedRevision, dashboardExtensionHostCapabilities, prepareExtensionRevision } from "pst-extensions";
 import { packExtensionSource } from "pst-extensions/distribution";
 import {
   checkExtensionSource,
@@ -65,6 +65,34 @@ describe("hashExtensionSource", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+test("installed checks use the prebuilt release until its source changes", async () => {
+  const root = mkdtempSync(join(tmpdir(), "installed-check-"));
+  const path = join(root, "example");
+  const dependency = join(path, "node_modules", "build-helper");
+  try {
+    mkdirSync(dependency, { recursive: true });
+    writePackage(path, "example", { dependencies: { "build-helper": "1.0.0" } });
+    writeFileSync(
+      join(dependency, "package.json"),
+      JSON.stringify({ name: "build-helper", version: "1.0.0", main: "index.js" }),
+    );
+    writeFileSync(join(dependency, "index.js"), "export default {};");
+    const entry = join(path, "extension.ts");
+    writeFileSync(entry, 'export { default } from "build-helper";');
+    const revision = await prepareExtensionRevision(path);
+    await acceptPreparedRevision(path, { ...revision, prebuiltRelease: true });
+    rmSync(join(path, "node_modules"), { recursive: true });
+
+    const check = await checkExtensionsRoot(root);
+    expect(check.errorCount).toBe(0);
+    expect(check.extensions[0]?.sourcePath).toBe(entry);
+    writeFileSync(entry, 'import "./missing"; export default {};');
+    expect((await checkExtensionsRoot(root)).errorCount).toBeGreaterThan(0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("first-party extension loading", () => {
@@ -303,6 +331,35 @@ test("installed checks resolve companion lanes and reject unavailable or ambiguo
     await Bun.write(archive, (await packExtensionSource(join(root, "tracks"))).bytes);
     await prepareRegistryPublication(archive, root, { runtime: false, preview: true });
     expect(await Bun.file(join(root, "preview.json")).exists()).toBe(true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("installed versions of one extension can provide the same theme", async () => {
+  const root = mkdtempSync(join(tmpdir(), "installed-themes-"));
+  try {
+    for (const version of ["1.0.0", "2.0.0"]) {
+      const path = join(root, version);
+      mkdirSync(path);
+      writePackage(path, "example", { version });
+      writeFileSync(
+        join(path, "theme.json"),
+        JSON.stringify({ type: "dark", colors: { "editor.background": "#111111" } }),
+      );
+      writeFileSync(
+        join(path, "extension.ts"),
+        `export default {
+        themes: [{ id: "night", ref: { kind: "theme", id: "night" }, title: "Night",
+          format: "vscode-color-theme", mode: "dark",
+          source: { kind: "package-asset", path: "./theme.json", baseUrl: import.meta.url } }]
+      };`,
+      );
+    }
+    const check = await checkExtensionsRoot(root);
+    expect(check.extensions).toHaveLength(2);
+    expect(check.themes).toHaveLength(1);
+    expect(check.errorCount).toBe(0);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

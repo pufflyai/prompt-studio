@@ -257,7 +257,7 @@ test("opens notes in the project Sidenav tree and follows the active note throug
   }
 });
 
-test("Retry reconnects a note after its text session was closed", async ({ page, request }) => {
+test("automatically reconnects a note after its text session was closed", async ({ page, request }) => {
   const repoRoot = mkdtempSync(join(tmpdir(), "pstdio-note-reconnect-"));
   const response = await request.post(`${uiOrigin}/v1/projects`, {
     data: folderProjectInput({ name: "Notes reconnect" }, repoRoot),
@@ -288,7 +288,10 @@ test("Retry reconnects a note after its text session was closed", async ({ page,
     await editor.click();
 
     let disposedToken: string | undefined;
-    const message = "This text connection was disposed";
+    const message = "This text view is no longer open";
+    const replacement = page.waitForResponse(
+      (response) => response.url().endsWith(`/v1/projects/${project.id}/text-editing/open`) && response.ok(),
+    );
     await expect.poll(() => running.size).toBe(0);
     await page.route(`**${textPath}`, (route) => {
       const { token, request } = route.request().postDataJSON();
@@ -298,13 +301,45 @@ test("Retry reconnects a note after its text session was closed", async ({ page,
     });
     await editor.press("ArrowLeft");
     await editor.press("ArrowRight");
-    await expect(page.getByText(message, { exact: true })).toBeVisible();
-    await expect(editor).toHaveAttribute("contenteditable", "false");
-    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await replacement;
+    expect(disposedToken).toBeTruthy();
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeHidden();
     await expect(page.getByText(message, { exact: true })).toBeHidden();
     await verifyNativePublicTextEditor(page, "Original text");
     await editor.fill("Text saved after reconnecting");
     await expect.poll(() => readFileSync(notePath, "utf8")).toContain("Text saved after reconnecting");
+
+    // Lose the next write, and refuse the automatic recovery once. Manual
+    // Retry must send the original update through a new authorized connection.
+    const saved = readFileSync(notePath, "utf8").trim();
+    let expired: string | undefined;
+    let refuseRecovery = true;
+    const recoveries: string[] = [];
+    await page.route(`**${textPath}`, (route) => {
+      const { token, request } = route.request().postDataJSON();
+      if (request.operation === "submit") expired ??= token;
+      if (request.operation === "open" && request.pendingUpdate) recoveries.push(token);
+      if (token !== expired && !(expired && refuseRecovery && request.operation === "current")) return route.fallback();
+      return route.fulfill({ json: { ok: false, error: { code: "session_closed", message, retryable: false } } });
+    });
+    await editor.fill("Pending edit survives Retry");
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await expect(retry).toBeVisible();
+    await expect(editor).toContainText("Pending edit survives Retry");
+    await expect(page.getByText(message, { exact: true })).toBeHidden();
+    expect(readFileSync(notePath, "utf8")).not.toContain("Pending edit survives Retry");
+    refuseRecovery = false;
+    await retry.click();
+    await expect
+      .poll(() => readFileSync(notePath, "utf8").trim())
+      .toBe(saved.replace("Text saved after reconnecting", "Pending edit survives Retry"));
+    expect(recoveries).toHaveLength(1);
+    expect(recoveries[0]).not.toBe(expired);
+    await expect(retry).toBeHidden();
+    await editor.fill("Editing continues after Retry");
+    await expect
+      .poll(() => readFileSync(notePath, "utf8").trim())
+      .toBe(saved.replace("Text saved after reconnecting", "Editing continues after Retry"));
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
     rmSync(repoRoot, { recursive: true, force: true });

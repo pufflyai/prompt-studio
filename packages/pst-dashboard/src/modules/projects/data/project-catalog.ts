@@ -1,12 +1,12 @@
 import type { CloudProjectCatalog, DeviceLogin, ProjectCopyAccount } from "@pstdio/sdk/client";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { readNativeCloudProjectCatalog } from "pst-api-contracts";
 import { useEffect } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
-import { getRuntimeCollections } from "@/lib/sync/collections";
+import { getRuntimeCollections, type RuntimeCollections } from "@/lib/sync/collections";
 import { subscribeToExtensionEventFeed } from "@/shared/extensions/extension-webview-broadcast";
 import { projectTeamAccountId } from "./project-copy-scope";
 
@@ -21,6 +21,46 @@ export const cloudCatalogKeyFor = (
 
 export const cloudProjectDeletionKey = (id: string, account?: ProjectCopyAccount, login?: DeviceLogin) =>
   ["project-cloud-deletion", login?.managerOrigin, login?.accountId, login?.deviceId, account?.accountId, id] as const;
+
+const catalogOptions = (
+  runtime: RuntimeCollections,
+  login?: DeviceLogin | null,
+  accountId?: string,
+  available = true,
+) => {
+  const scopeAccountId = accountId ?? login?.accountId;
+  return {
+    queryKey: cloudCatalogKeyFor(login?.managerOrigin, login?.accountId, login?.deviceId, scopeAccountId),
+    enabled: available,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      if (!available) throw new Error("The active Cloud account changed");
+      const catalog = await getRuntimeApiClient(runtime).account.projectsCatalog({
+        signal,
+        accountId,
+        expectedDevice: login ?? undefined,
+      });
+      if (catalog.account?.accountId !== scopeAccountId || catalog.account?.managerOrigin !== login?.managerOrigin)
+        throw new Error("The active Cloud account changed");
+      return readNativeCloudProjectCatalog(catalog);
+    },
+    retry: false,
+    refetchInterval: ({ state }: { state: { data?: CloudProjectCatalog } }) =>
+      state.data?.deletions.length ||
+      state.data?.projects.some(({ presence }) => presence === "downloading" || presence === "removing")
+        ? 1500
+        : (false as const),
+  };
+};
+
+/** The Cloud projects of several teams. `useCloudProjectCatalog` keeps them current. */
+export const useTeamProjectCatalogs = (login: DeviceLogin | undefined | null, teamIds: string[]) => {
+  const runtime = getRuntimeCollections();
+  return useQueries({
+    queries: teamIds.map((teamId) => catalogOptions(runtime, login, teamId)),
+    combine: (results) =>
+      results.flatMap(({ data }, index) => (data ? [{ teamId: teamIds[index]!, catalog: data }] : [])),
+  });
+};
 
 export const useCloudProjectCatalog = (
   selectedAccountId?: string,
@@ -54,27 +94,7 @@ export const useCloudProjectCatalog = (
     });
   }, [signedIn, localLookup, queryClient]);
 
-  const catalog = useQuery({
-    queryKey: cloudCatalogKeyFor(login?.managerOrigin, login?.accountId, login?.deviceId, scopeAccountId),
-    enabled: available,
-    queryFn: async ({ signal }) => {
-      if (!available) throw new Error("The active Cloud account changed");
-      const catalog = await getRuntimeApiClient(runtime).account.projectsCatalog({
-        signal,
-        accountId,
-        expectedDevice: login ?? undefined,
-      });
-      if (catalog.account?.accountId !== scopeAccountId || catalog.account?.managerOrigin !== login?.managerOrigin)
-        throw new Error("The active Cloud account changed");
-      return readNativeCloudProjectCatalog(catalog);
-    },
-    retry: false,
-    refetchInterval: ({ state }: { state: { data?: CloudProjectCatalog } }) =>
-      state.data?.deletions.length ||
-      state.data?.projects.some(({ presence }) => presence === "downloading" || presence === "removing")
-        ? 1500
-        : false,
-  });
+  const catalog = useQuery(catalogOptions(runtime, login, accountId, available));
   return {
     ...catalog,
     data: available ? catalog.data : undefined,

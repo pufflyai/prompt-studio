@@ -8,6 +8,7 @@ import type { PlacementViewerInvocation } from "../controllers/resource-viewers/
 import type { WorkbenchPanelInstance } from "../registries/layout/layout-model";
 import type { WorkbenchCore } from "../workbench-core-types";
 import { isWorkbenchRetiring } from "../workbench-required-work";
+import { closedTextView } from "./closed-text-view";
 import { createPlacementTextPresence } from "./placement-text-presence";
 import { retainPlacementTextOnRemoval } from "./placement-text-removal";
 
@@ -30,8 +31,6 @@ interface Ownership {
   disposal?: Promise<void>;
 }
 const ownership = new WeakMap<WorkbenchCore, Ownership>();
-const closed = () =>
-  Object.assign(new Error("This text view is no longer open"), { code: "session_closed", retryable: false });
 
 export interface PlacementTextGuestInput {
   workbench: WorkbenchCore;
@@ -89,7 +88,7 @@ const createOwner = (input: PlacementTextGuestInput, state: Ownership, invocatio
   cleanups.push(presence.dispose);
   const report = workbench.notifications.captureActionError(workbenchText("closeTextEditor"), placement.instanceId);
   const assertCurrent = () => {
-    if (!owner.current()) throw closed();
+    if (!owner.current()) throw closedTextView();
   };
   const connection = Promise.resolve()
     .then(() => {
@@ -199,7 +198,7 @@ const createOwner = (input: PlacementTextGuestInput, state: Ownership, invocatio
 
 /** One public guest belongs to one live presentation, including while its connection opens. */
 const placementTextOwner = (input: PlacementTextGuestInput, invocation: PlacementViewerInvocation) => {
-  if (isWorkbenchRetiring(input.workbench)) throw closed();
+  if (isWorkbenchRetiring(input.workbench)) throw closedTextView();
   const state = getOwnership(input.workbench);
   // Failed forced cleanup stays owned. A later request or Workbench disposal retries it.
   for (const owner of state.retiring)
@@ -215,7 +214,7 @@ const placementTextOwner = (input: PlacementTextGuestInput, invocation: Placemen
       (input.placement.resource &&
         input.workbench.resources.wasRemovedSince(input.placement.resource, invocation.removalVersion ?? 0))
     )
-      throw closed();
+      throw closedTextView();
     owner = createOwner(input, state, invocation);
   }
   return owner;
@@ -233,7 +232,7 @@ export const createPlacementTextRequester = (input: PlacementTextGuestInput, inv
         const live = getOwnership(input.workbench).live.get(input.events);
         if (live?.current(input.scope)) owner = live;
       }
-      if (!owner?.owns(input.projectId, input.scope)) throw closed();
+      if (!owner?.owns(input.projectId, input.scope)) throw closedTextView();
       const guest = await owner.guest;
       return owner.presence.request(request, () => guest.host.call("editing.text", request));
     }
@@ -245,7 +244,7 @@ export const createPlacementTextRequester = (input: PlacementTextGuestInput, inv
     admittedOwner = owner;
     return owner.presence.request(request, async () => {
       const guest = await owner.guest;
-      if (!owner.current(input.scope)) throw closed();
+      if (!owner.current(input.scope)) throw closedTextView();
       return guest.host.call("editing.text", request);
     });
   };
