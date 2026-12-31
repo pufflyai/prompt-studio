@@ -84,8 +84,6 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
     ? Buffer.from(digestCredential(config.projectDeletionRelayToken), "hex")
     : null;
   return {
-    /** The public address of the service, without a slash at the end. */
-    origin: config.origin,
     readDirectory: createDirectoryReader(connection.db, config),
     countPersonalAccounts: () =>
       connection.db.transaction(async (tx) => {

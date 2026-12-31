@@ -217,15 +217,3 @@ test("a used-up, expired or reset link gives one message, signed in or not", asy
     expect(view.title()).toBe("Team invitation");
   }
 });
-
-test("a refused join shows the reason of the service, and the same link works after that", async () => {
-  const full = "This team is full. Ask its owner to make room.";
-  const team = { link: true, teamName: "Studio Team", state: "pending" };
-  let answer = Response.json({ error: full }, { status: 402 });
-  const view = await openPage({ [inspect]: () => Response.json(team), [accept]: () => answer });
-  await view.press("Join team");
-  expect(view.message()).toBe(full);
-  answer = Response.json({ ...team, state: "joined" });
-  await view.press("Join team");
-  expect(view.title()).toBe("You are in Studio Team");
-});

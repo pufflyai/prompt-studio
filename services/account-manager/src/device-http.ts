@@ -316,7 +316,7 @@ export const deviceHttp = async (auth: Authentication, address: string, request:
   } catch (error) {
     if (error instanceof ManagedPackageError) return json({ error: error.message }, error.status);
     if (error instanceof ProjectRefused) return json({ error: error.message }, error.status);
-    if (error instanceof TeamMembershipDenied) return json({ error: error.message }, error.status);
+    if (error instanceof TeamMembershipDenied) return json({ error: error.message }, 403);
     if (error instanceof AccountFeatureDenied) return json({ error: error.message }, 403);
     if (error instanceof z.ZodError || error instanceof SyntaxError || error instanceof URIError)
       return json({ error: "Invalid request" }, 400);

@@ -36,7 +36,7 @@ export const teamInvitationWeb = async (auth: Authentication, address: string, r
       return json({ error: "Sign in first", ...invitation, providers }, 401);
     }
   } catch (error) {
-    if (error instanceof TeamMembershipDenied) return json({ error: error.message }, error.status);
+    if (error instanceof TeamMembershipDenied) return json({ error: error.message }, 403);
     if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Invalid request" }, 400);
     throw error;
   }

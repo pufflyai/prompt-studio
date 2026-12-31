@@ -61,10 +61,3 @@ test("renewed access expires after the access lifetime", async () => {
     await Promise.all([auth.close(), manager.close()]);
   }
 });
-
-test("the public address has no slash at the end, however an operator writes it", async () => {
-  const config = authenticationConfig(fixture.databaseUrl, { origin: "https://auth.fixture.test/" });
-  const auth = implementation.createManagerAuthentication(config);
-  expect(auth.origin).toBe("https://auth.fixture.test");
-  await auth.close();
-});

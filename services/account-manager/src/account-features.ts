@@ -1,7 +1,6 @@
 import { and, eq, exists, type SQLWrapper, sql } from "drizzle-orm";
 import { z } from "zod";
 import { account, user } from "./auth-schema";
-import { cloudRules } from "./cloud-rules";
 import { accountFeatureSchema } from "./contracts";
 import { cloudAccessSetting, type ManagerDatabase, type ManagerTransaction } from "./database";
 import { googleIssuer } from "./provider-identity";
@@ -10,18 +9,15 @@ import { withAccountTransaction } from "./transactions";
 
 type Reader = Pick<ManagerDatabase, "select">;
 
-/** An operator turned Cloud on for this account. */
-export const relayGranted = (db: Reader, accountId: string | SQLWrapper) =>
-  sql<boolean>`${exists(
+export const relayEnabled = (db: Reader, accountId: string | SQLWrapper) => {
+  const granted = exists(
     db
       .select()
       .from(accountFeatures)
       .where(and(eq(accountFeatures.accountId, accountId), eq(accountFeatures.feature, "relay"))),
-  )}`;
-
-export const relayEnabled = (db: Reader, accountId: string | SQLWrapper) =>
-  sql<boolean>`(coalesce(current_setting(${cloudAccessSetting}, true), '') = 'everyone' or ${relayGranted(db, accountId)}
-    or ${cloudRules().hasCloud(db, accountId)})`;
+  );
+  return sql<boolean>`(coalesce(current_setting(${cloudAccessSetting}, true), '') = 'everyone' or ${granted})`;
+};
 
 export const readAccountFeatures = async (db: Reader, accountId: string) => {
   const [account] = await db

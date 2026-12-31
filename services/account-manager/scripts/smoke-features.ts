@@ -51,7 +51,6 @@ export const smokeFeatures = async (input: {
   assert.deepEqual(await (await request("/v1/account")).json(), {
     features: { relay: false },
     projectDeletion: false,
-    pausedProjects: [input.device.workbenchId],
     profile: { email },
   });
   assert.deepEqual(await (await request("/v1/workbenches")).json(), []);
