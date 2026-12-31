@@ -287,3 +287,34 @@ export const sessionFollowUpResponseSchema = followUpResponseSchema
   .extend(sessionDetailsSchema.shape)
   .extend({ followUp: sessionFollowUpDecisionSchema });
 export type SessionFollowUpResponse = z.infer<typeof sessionFollowUpResponseSchema>;
+
+export const nativeSessionImportSchema = z
+  .object({
+    projectId: z.string().min(1),
+    workspaceId: z.string().min(1).optional(),
+    agent: z.string().trim().min(1),
+    agentSessionId: z
+      .string()
+      .trim()
+      .max(256)
+      .regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, "Provide a native session ID, without a file path."),
+    title: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict();
+export type NativeSessionImport = z.infer<typeof nativeSessionImportSchema>;
+
+export const nativeSessionListSchema = nativeSessionImportSchema
+  .omit({ agentSessionId: true, title: true })
+  .extend({ cursor: z.string().max(4096).optional() });
+export type NativeSessionList = z.infer<typeof nativeSessionListSchema>;
+export const nativeSessionPageSchema = z.object({
+  sessions: z.array(
+    z.object({
+      agentSessionId: nativeSessionImportSchema.shape.agentSessionId,
+      title: z.string().optional(),
+      updatedAt: z.string().optional(),
+    }),
+  ),
+  nextCursor: z.string().max(4096).optional(),
+});
+export type NativeSessionPage = z.infer<typeof nativeSessionPageSchema>;

@@ -1,5 +1,24 @@
 # First-party native harness commands
 
+## Session discovery and ACP
+
+A harness with `getMessages` and `recoverMessages` supports [import by ID](../cli/0006-sessions.md). Add `listSessions(ctx, { cwd, workspace, cursor })` to populate **Import sessions** in the extension's settings. Return `{ sessions: [{ agentSessionId, title?, updatedAt? }], nextCursor? }` for the working folder. Use ISO timestamps. Read history without running a turn. The host excludes conversations that already have a link, including archived ones.
+
+For [Agent Client Protocol](https://agentclientprotocol.com/protocol/v1/overview) agents, spread the SDK operations into the provider. The extension owns the executable, settings, availability checks and any custom behavior.
+
+```ts
+import { createAcpHarness, defineHarness, l10n } from "@pstdio/sdk/extensions";
+
+export const harness = defineHarness({
+  id: "example",
+  label: l10n("harness.example", "Example Agent"),
+  capabilities: () => ["Approvals"],
+  ...createAcpHarness(["example-agent", "--acp"]),
+});
+```
+
+The client opens a host-managed process for each operation. It handles streamed text, reasoning, tool updates, one-time permissions, cancellation and cleanup. Import uses `session/load` without submitting a prompt. A follow-up uses `session/resume` or `session/load` and publishes only the new turn. Override `listSessions` if the agent has its own discovery API. Agents without replay cannot import through the default reader.
+
 The harness extensions use the public command and mode contract introduced by [SDK PR #887](https://github.com/pufflyai/prompt-studio/pull/887).
 
 ## Native mappings

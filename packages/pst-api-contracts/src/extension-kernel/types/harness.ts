@@ -111,6 +111,12 @@ export interface HarnessContext {
   targetFiles: ExtensionTargetFilesApi;
 }
 
+export type HarnessSessionListInput = Omit<HarnessMessagesInput, "agentSessionId"> & { cursor?: string };
+export type HarnessSessionPage = {
+  sessions: { agentSessionId: string; title?: string; updatedAt?: string }[];
+  nextCursor?: string;
+};
+
 export interface HarnessStateApi {
   get<T = unknown>(key: string): Promise<T | undefined>;
   set<T = unknown>(key: string, value: T): Promise<void>;
@@ -202,6 +208,8 @@ export interface HarnessProvider extends ContributionDefinition<"harness"> {
   ): MaybePromise<{ agentSessionId: string }>;
   /** Re-bind after a host restart. Throw a `RetryableHarnessReattachError` only when another attempt may succeed. */
   reattach?(ctx: HarnessContext, input: HarnessReattachInput): MaybePromise<HarnessSession>;
+  /** Discover resumable history in this folder without starting a turn. Omit for import by ID only. */
+  listSessions?(ctx: HarnessContext, input: HarnessSessionListInput): MaybePromise<HarnessSessionPage>;
   getMessages?(ctx: HarnessContext, input: HarnessMessagesInput): MaybePromise<SessionMessage[]>;
   recoverMessages?(ctx: HarnessContext, input: HarnessRecoveryInput): MaybePromise<HarnessRecoveryResult>;
   /**

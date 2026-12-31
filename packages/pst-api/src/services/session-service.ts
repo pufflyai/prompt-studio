@@ -321,6 +321,8 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     list,
     listActive,
     listByStatus,
+    linkedSessionIds: raw.linkedSessionIds,
+    hasAgentSession: raw.hasAgentSession,
     listByAgentSession,
     countActive,
     create,

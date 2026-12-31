@@ -105,7 +105,7 @@ const toSessionCommandResult = (value: unknown): SessionCommandResult | undefine
   };
 };
 
-const refreshSessionTrees = (ctx: WorkbenchModuleContext) => {
+export const refreshSessionTrees = (ctx: WorkbenchModuleContext) => {
   if (ctx.views.getView(dashboardWidgetIds.dashboardSidenav))
     ctx.views.refreshView(dashboardWidgetIds.dashboardSidenav);
 };
@@ -119,7 +119,14 @@ export const openSessionCommandResult = async (
 
   const result = toSessionCommandResult(response.outcome.value);
   if (!result) return;
+  await openCreatedSession(ctx, projectId, result);
+};
 
+export const openCreatedSession = async (
+  ctx: WorkbenchModuleContext,
+  projectId: string,
+  result: Omit<SessionCommandResult, "type">,
+) => {
   refreshSessionTrees(ctx);
   if (!ctx.commands.getCommand(dashboardCommandIds.openSessionPanel)) return;
 

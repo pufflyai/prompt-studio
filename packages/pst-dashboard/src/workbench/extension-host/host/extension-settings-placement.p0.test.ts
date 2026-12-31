@@ -124,3 +124,21 @@ test("groups custom and unclaimed fields under the extension and keeps equal key
   registration.dispose();
   expect(workbench.settings.listPanels()).toHaveLength(0);
 });
+
+test("an enabled harness has its own import settings without declaring other preferences", () => {
+  const workbench = createWorkbench();
+  const metadata = metadataForSlot(workbenchSlots.extensionSettings);
+  metadata.settingsPanels = [];
+  registerWorkbenchExtensionContributions({
+    metadata,
+    workbench,
+    projectId: "project-1",
+    executeCommand: () => undefined,
+    harnessSettings: (id) => ({ id: `${id}.import`, title: "Import sessions", render: () => null }),
+  });
+  expect(workbench.settings.getPanel("pstdio.lab.import")).toMatchObject({
+    scope: "project",
+    section: "extensions",
+    extension: { id: "pstdio.lab" },
+  });
+});

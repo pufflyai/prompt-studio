@@ -85,6 +85,7 @@ export {
 } from "pst-api-contracts/extension-kernel";
 export { deriveMarkdownTitle, resolveSelectedValues } from "pst-sync-contracts";
 export { SDK_VERSION } from "../version";
+export { createAcpHarness } from "./acp/client";
 export { collectionTableQuery, collectionViewQuery } from "./collection-view";
 export { CommandOutcomeError, type CommandResponse, getCommandValue, unwrapCommandOutcome } from "./command-outcome";
 export { commandRefId, contributionRefId } from "./contribution-reference";

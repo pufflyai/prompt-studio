@@ -264,12 +264,13 @@ const registerNativeSettings = (
         ["string", "boolean", "number"].includes(setting.type),
     )
     .map((setting) => setting.key);
+  const harness = input.harnessSettings?.(extension.id);
   const connections = input.connectionSettings?.(extension.id);
   if (render && keys.length) {
     registerNativePanel(
       {
         id: `${extension.id}.declared-settings`,
-        title: editors.length || connections ? workbenchText("general") : extension.title,
+        title: editors.length || connections || harness ? workbenchText("general") : extension.title,
         render: () => render(extension.id, keys),
       },
       "settings",
@@ -277,4 +278,5 @@ const registerNativeSettings = (
     );
   }
   if (connections) registerNativePanel(connections, "plug", order + 1);
+  if (harness) registerNativePanel(harness, "import", order + 2);
 };
