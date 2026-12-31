@@ -218,7 +218,7 @@ export const getCloudCopyDownloads = createRuntimeState((owner) => {
         domain,
         subjects: [deviceProjectCopySubject(id, expected, expectedDevice)],
         intent: cloudProjectCopySubject(id, expected),
-        sourceCommand: cloudCopySourceCommand(scope.accountId),
+        sourceCommand: cloudCopySourceCommand,
         recoverySource: "cloud-project-picker",
         title: `Download ${project.name}`,
         draft: { projectId: id, name: project.name },

@@ -356,7 +356,9 @@ test("the dashboard is available only while at least one harness has a reading",
 
   readings = [providers[0]!, empty[1]!];
   await page.clock.fastForward(60_000);
-  await frame.getByRole("button", { name: "Show quota dashboard" }).click();
+  // The other status widgets can still move the popover as their first readings arrive.
+  await frame.getByRole("button", { name: "Show quota dashboard" }).press("Enter");
+  await expect(frame.getByRole("button", { name: "Show compact quotas" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(width).toBeGreaterThan(compactWidth);
   await expect(message).toHaveCount(1);
   await frame.getByText("Codex", { exact: true }).click();

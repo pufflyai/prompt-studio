@@ -35,7 +35,7 @@ export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) =
   useEffect(() => {
     if (open) void preloadMarkdownEditor().catch(() => {});
   }, [open]);
-  const error = openingError ?? state?.error?.message;
+  const error = openingError ?? (state?.error?.code === "session_closed" ? undefined : state?.error?.message);
   const participants =
     open && session && presentation.owns(session) && !state?.closing && !openingError
       ? state?.participants.map((person) => ({

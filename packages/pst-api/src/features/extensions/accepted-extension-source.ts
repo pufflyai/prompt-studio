@@ -1,6 +1,18 @@
 import { realpathSync } from "node:fs";
 import { type PreparedExtensionRevision, readAcceptedRevision } from "pst-extensions";
 import type { LoadedExtension } from "./extension-runtime";
+import { hashExtensionSource } from "./hash-extension-source";
+
+// Published releases ship a runtime without build dependencies. Recheck edits from source.
+export const readUnchangedPrebuiltRelease = async (path: string) => {
+  const revision = await readAcceptedRevision(path);
+  if (!revision?.prebuiltRelease) return;
+  try {
+    if (revision.sourceHash === hashExtensionSource(path)) return revision;
+  } catch {
+    // Let source validation diagnose missing or unreadable files.
+  }
+};
 
 const loadedByPath = new Map<string, { key: string; loaded: LoadedExtension }>();
 type PendingLoad = { promise: Promise<LoadedExtension>; acceptance: { key: string | null } };

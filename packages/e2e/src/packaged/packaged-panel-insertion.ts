@@ -11,6 +11,7 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     const header = page.getByLabel(region === "side" ? "Side panel header" : "Bottom panel header", { exact: true });
     await expect(header).toHaveAttribute("data-panel-draggable", "true");
     await header.focus();
+    await expect(header).toBeFocused();
     await header.press("Shift+F10");
     await expect(page.getByRole("menuitem", { name: /^Move panel to / })).toHaveCount(1);
     await expect(page.getByRole("menuitem", { name: `Move panel to the ${edge}`, exact: true })).toBeVisible();

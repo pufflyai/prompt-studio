@@ -249,7 +249,10 @@ const start = async () => {
   window.addEventListener("unhandledrejection", (event) => report(event.reason));
   connection.remote.ready({});
 
-  window.addEventListener("beforeunload", () => {
+  // A cancelled navigation or a 204 can fire beforeunload without replacing the document.
+  // A page in the back-forward cache also needs its view and subscriptions when restored.
+  window.addEventListener("pagehide", (event) => {
+    if (event.persisted) return;
     keyboardRelay.dispose();
     viewLifecycle.dispose();
   });

@@ -37,6 +37,8 @@ export const createNativeCloudState = () => {
   let teamAccounts: TeamAccount[] = [];
   let teams = new Map<string, CloudRoster>();
   let online = false;
+  /** False until every team answered once for this account. */
+  let teamsRead = false;
   const scopesFor = (login: DeviceLogin | null) =>
     [personal, ...teams.values()].filter(
       (snapshot): snapshot is CloudRoster => snapshot !== undefined && matchesManagerLogin(snapshot, login),
@@ -45,6 +47,7 @@ export const createNativeCloudState = () => {
     personal = undefined;
     teamAccounts = [];
     teams.clear();
+    teamsRead = false;
   };
 
   /** A project can leave the personal list for an owned team that could not be read. It stays here until it was. */
@@ -98,6 +101,7 @@ export const createNativeCloudState = () => {
       teamAccounts = listed;
     }
     const complete = reads?.every((read) => read.complete);
+    teamsRead = complete ?? false;
     if (complete) await input.teams.forgetDeparted(login);
     else keepDeparted(before);
   };
@@ -116,6 +120,7 @@ export const createNativeCloudState = () => {
     },
     projectsFor: (login: DeviceLogin | null) =>
       matchesManagerLogin(personal, login) ? scopesFor(login).flatMap(({ ids }) => ids) : undefined,
+    teamsRead: (login: DeviceLogin | null) => teamsRead && matchesManagerLogin(personal, login),
     teamStatus(login: DeviceLogin | null) {
       if (!matchesManagerLogin(personal, login) || !teamAccounts.length) return {};
       return {
