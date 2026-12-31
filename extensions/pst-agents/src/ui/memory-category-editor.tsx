@@ -26,6 +26,7 @@ export function MemoryCategoryEditor({ categories, used, revision, t, save, clos
       isDefault: category.id === "general" || used.has(category.id),
     })),
   );
+  const [editorKey, resetEditor] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -63,6 +64,13 @@ export function MemoryCategoryEditor({ categories, used, revision, t, save, clos
       title={t("agents.manageCategories", "Edit categories")}
       busy={busy}
       close={close}
+      onEscapeKeyDown={(event) => {
+        if (!(event.target instanceof HTMLInputElement) || !event.target.matches('[data-scope="editable"]')) return;
+        // The dialog handles Escape before Editable. Remount only the inline editor with the committed draft.
+        event.preventDefault();
+        setDraft((rows) => rows.map((row) => ({ ...row, isNew: false })));
+        resetEditor((key) => key + 1);
+      }}
       footer={
         <HStack flexWrap="wrap">
           <Button
@@ -96,6 +104,7 @@ export function MemoryCategoryEditor({ categories, used, revision, t, save, clos
           )}
         </Text>
         <TagEditor
+          key={editorKey}
           framed
           values={draft}
           isSaving={busy}

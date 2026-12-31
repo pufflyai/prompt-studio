@@ -5,11 +5,12 @@ interface Props {
   title: string;
   busy: boolean;
   close(): void;
+  onEscapeKeyDown?(event: KeyboardEvent): void;
   children: ReactNode;
   footer: ReactNode;
 }
 
-export function MemoryDialog({ title, busy, close, children, footer }: Props) {
+export function MemoryDialog({ title, busy, close, onEscapeKeyDown, children, footer }: Props) {
   return (
     <Dialog.Root
       open
@@ -17,6 +18,7 @@ export function MemoryDialog({ title, busy, close, children, footer }: Props) {
       scrollBehavior="inside"
       closeOnInteractOutside={false}
       closeOnEscape={!busy}
+      onEscapeKeyDown={onEscapeKeyDown}
       onOpenChange={({ open }) => {
         if (!open && !busy) close();
       }}

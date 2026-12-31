@@ -9,6 +9,7 @@ import { AddMemory, DeleteMemoryPrompt } from "./memory-card";
 import { MemoryCategoryEditor } from "./memory-category-editor";
 import { MemoryDialog } from "./memory-dialog";
 import { MemoryDisplayMenu, useMemoryDisplay } from "./memory-display-menu";
+import { entryOperation, type MemoryDraft } from "./memory-draft";
 import { MemoryGroups } from "./memory-groups";
 import { acknowledgeDraft, errorMessage } from "./model";
 import { type Client, ErrorMessage, type ScreenProps, useDraftGuard } from "./shared";
@@ -43,30 +44,44 @@ interface PanelProps extends Pick<ScreenProps, "locale" | "t"> {
   apply(expectedRevision: string, operation: MemoryOperation): Promise<string>;
 }
 
-type MemoryDraft = {
-  entryId: string;
-  isNew: boolean;
-  content: string;
-  category: string;
-  revision: string;
-  remove?: boolean;
-};
-function entryOperation(edit: MemoryDraft, latest?: string): MemoryOperation {
-  if (edit.remove) return { kind: "remove", entryId: edit.entryId };
-  const tagged = { entryId: edit.entryId, category: edit.category };
-  if (!edit.isNew && edit.content.trim() === latest?.trim()) return { ...tagged, kind: "categorize" };
-  return {
-    ...tagged,
-    kind: edit.isNew ? "add" : "replace",
-    content: edit.content,
-    provenance: [{ kind: edit.isNew ? "user-authored" : "correction" }],
-  };
-}
-
 function memoryTitle(edit: MemoryDraft, t: ScreenProps["t"]) {
   if (edit.remove) return t("agents.deleteMemory", "Delete memory");
   if (edit.isNew) return t("agents.addMemory", "Add memory");
   return t("agents.editMemory", "Edit memory");
+}
+
+function SavedMemory({
+  memory,
+  latest,
+  deleted,
+  selectedCategory,
+  t,
+}: {
+  memory: PanelMemory;
+  latest?: PanelMemory["entries"][number];
+  deleted: boolean;
+  selectedCategory: string;
+  t: ScreenProps["t"];
+}) {
+  if (deleted)
+    return <Text>{t("agents.memoryDeleted", "This entry was removed. It cannot be overwritten by this draft.")}</Text>;
+  const savedCategory = latest?.category ?? "general";
+  return (
+    <>
+      {latest && selectedCategory !== savedCategory && (
+        <Text>
+          {t("agents.savedCategory", "Saved category: {{name}}", {
+            name: categoryLabels(t, memory.categories).get(savedCategory) ?? "",
+          })}
+        </Text>
+      )}
+      <LazyRichMessage
+        key={memory.revision}
+        defaultState={latest?.content ?? memory.entries.map((entry) => entry.content).join("\n\n")}
+        fullWidth
+      />
+    </>
+  );
 }
 
 export function MemoryPanel({ memory, t, locale, refresh, apply, readLatest, preferences }: PanelProps) {
@@ -78,6 +93,7 @@ export function MemoryPanel({ memory, t, locale, refresh, apply, readLatest, pre
   const [busy, setBusy] = useState(false);
   useDraftGuard(!!edit);
   const latest = memory.entries.find((entry) => entry.entryId === edit?.entryId);
+  const selectedCategory = edit?.category ?? latest?.category ?? "general";
   const stale = !!edit && edit.revision !== memory.revision;
   const deleted = !!edit && !edit.isNew && !latest;
   const canApply = !stale || reviewed === memory.revision;
@@ -88,7 +104,7 @@ export function MemoryPanel({ memory, t, locale, refresh, apply, readLatest, pre
       entryId: entry?.entryId ?? crypto.randomUUID(),
       isNew: !entry,
       content: entry?.content ?? "",
-      category: entry?.category ?? "general",
+      category: entry ? undefined : "general",
       revision: memory.revision,
       remove,
     });
@@ -110,14 +126,19 @@ export function MemoryPanel({ memory, t, locale, refresh, apply, readLatest, pre
               busy ||
               !canApply ||
               deleted ||
-              (!edit.remove && (!edit.content.trim() || !categoryOptions.find(edit.category)))
+              (!edit.remove && (!edit.content.trim() || !categoryOptions.find(selectedCategory)))
             }
             colorPalette={edit.remove ? "red" : undefined}
             onClick={async () => {
               setBusy(true);
               setError(undefined);
               try {
-                const saved = await apply(stale ? reviewed! : edit.revision, entryOperation(edit, latest?.content));
+                const operation = entryOperation(edit, latest);
+                if (!operation) {
+                  setEdit(undefined);
+                  return;
+                }
+                const saved = await apply(stale ? reviewed! : edit.revision, operation);
                 await refresh();
                 setEdit((current) => acknowledgeDraft(current, edit, { revision: saved, isNew: false }));
                 setReviewed(undefined);
@@ -159,7 +180,7 @@ export function MemoryPanel({ memory, t, locale, refresh, apply, readLatest, pre
               positioning={{ strategy: "fixed", hideWhenDetached: true }}
               size="sm"
               collection={categoryOptions}
-              value={[edit.category]}
+              value={[selectedCategory]}
               onValueChange={({ value }) => {
                 const category = categoryOptions.find(value[0])?.value;
                 if (category) setEdit((current) => current && { ...current, category });
@@ -209,20 +230,13 @@ export function MemoryPanel({ memory, t, locale, refresh, apply, readLatest, pre
               )}
             </Text>
             {reviewed === memory.revision ? (
-              <>
-                {!deleted && (
-                  <LazyRichMessage
-                    key={memory.revision}
-                    defaultState={latest?.content ?? memory.entries.map((entry) => entry.content).join("\n\n")}
-                    fullWidth
-                  />
-                )}
-                {deleted && (
-                  <Text>
-                    {t("agents.memoryDeleted", "This entry was removed. It cannot be overwritten by this draft.")}
-                  </Text>
-                )}
-              </>
+              <SavedMemory
+                memory={memory}
+                latest={latest}
+                deleted={deleted}
+                selectedCategory={selectedCategory}
+                t={t}
+              />
             ) : (
               <Button
                 size="sm"

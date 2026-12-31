@@ -68,6 +68,7 @@
   "agents.unknownAdded": "Date d’ajout inconnue",
   "agents.editMemory": "Modifier le souvenir",
   "agents.displayFailed": "Préférences d’affichage indisponibles. Les changements ne s’appliquent qu’à cette vue.",
+  "agents.savedCategory": "Catégorie enregistrée : {{name}}",
   "agents.memoryCategory": "Catégorie",
   "agents.memoryCategories": "Catégories",
   "agents.manageCategories": "Modifier les catégories",
