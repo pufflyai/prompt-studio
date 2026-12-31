@@ -121,6 +121,7 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
       [
         "pstdio-home",
         "pstdio-session-browser",
+        "pstdio-files",
         "pstdio-workspaces",
         ...(behavior === "workspace panels and session tabs" ? ["pstdio-terminal", "pstdio-agent-quotas"] : []),
         ...(behavior === "documents, collections and preview" ? ["pstdio-artifacts", "pstdio-notes"] : []),

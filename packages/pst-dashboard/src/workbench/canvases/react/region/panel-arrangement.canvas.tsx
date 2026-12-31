@@ -93,6 +93,12 @@ export const MovedSingleView: Story = {
 };
 const floatingWorkbench = createArrangementWorkbench();
 floatingWorkbench.registerModule(createWorkbenchTerminalModule());
+floatingWorkbench.views.registerView({
+  id: "connection",
+  title: "Connection",
+  body: { kind: "react", render: () => <Button size="xs">Cloud status</Button> },
+});
+floatingWorkbench.statusBar.registerItem({ id: "connection.status-bar-item", viewId: "connection", slot: "trailing" });
 floatingWorkbench.sidePanel.setMode("floating");
 export const DetachedSide: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--detached-side",

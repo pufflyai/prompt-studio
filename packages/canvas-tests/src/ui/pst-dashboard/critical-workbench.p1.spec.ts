@@ -130,6 +130,9 @@ for (const movement of ["snap", "free"] as const) {
       await preview.getByRole("menuitem", { name: "Move freely", exact: true }).click();
     }
     await expect(panel).toHaveAttribute("data-floating-panel-movement", movement);
+    const status = preview.getByRole("button", { name: "Cloud status" });
+    await expect(status).toBeVisible();
+    await status.click({ trial: true, timeout: 5000 });
     if (movement === "snap")
       await expect
         .poll(() =>

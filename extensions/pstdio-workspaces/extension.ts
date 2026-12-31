@@ -10,7 +10,7 @@ import { changesView, historyView, summaryView, workspacesView } from "./src/vie
 import { workspaceActions } from "./src/workspace-kind";
 
 const target = { kind: "page" as const, page: workspaces.ref };
-const extension = defineExtension({
+export default defineExtension({
   defaultLocale: "en",
   translations: {
     fr: packageAsset("./l10n/fr.json", import.meta.url),
@@ -48,18 +48,3 @@ const extension = defineExtension({
     }),
   ],
 });
-
-// Include composes local definitions. The Files tab references the other extension by identity.
-const filesTab = {
-  id: "files",
-  title: "Files",
-  icon: "files",
-  view: { kind: "view", extensionId: "pstdio.files", id: "file" },
-} as const;
-export default {
-  ...extension,
-  views: extension.views.map((view) => {
-    if (view.body.kind !== "tabs" || (view.id !== "workspace" && view.id !== "folder")) return view;
-    return { ...view, body: { ...view.body, tabs: [filesTab, ...view.body.tabs] } };
-  }),
-};

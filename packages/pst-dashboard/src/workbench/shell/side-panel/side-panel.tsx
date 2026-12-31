@@ -9,11 +9,10 @@ import {
   Tooltip,
 } from "@pstdio/ui";
 import { Minimize2, Minus, SquareArrowOutUpRight } from "lucide-react";
-import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
-
 import { PanelHeader } from "../region/panel-header";
 import { WorkbenchTabDropTarget } from "../region/tab-drag-context";
 import { usePanelPolicy } from "../shared/use-panel-policy";
@@ -22,6 +21,7 @@ import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { FloatingSidePanelResizeHandle } from "./floating-side-panel-resize-handle";
 import { SidePanelDropTargets } from "./side-panel-drop-targets";
 import { useFloatingSidePanel } from "./use-floating-side-panel";
+import { useStatusClearance } from "./use-status-clearance";
 
 interface WorkbenchSidePanelProps {
   workbench: WorkbenchCore;
@@ -127,6 +127,11 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
       : undefined,
   );
   const panelRef = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const connectPanel = useCallback((element: HTMLDivElement | null) => {
+    panelRef.current = element;
+    setPanel(element);
+  }, []);
   const position = useFloatingSidePanel({
     workbench,
     panelRef,
@@ -134,35 +139,7 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
     resizable: policy.resizable,
     bottom: floatingPanelBottom,
   });
-  // Keep the status controls beside the panel while it occupies the bottom edge.
-  useLayoutEffect(() => {
-    const panel = panelRef.current;
-    const frame = props.frameRef?.current;
-    if (!visible || !panel || !frame) return;
-    const measure = () => {
-      const box = panel.getBoundingClientRect();
-      const bounds = frame.getBoundingClientRect();
-      const left = box.left - bounds.left;
-      const right = bounds.right - box.right;
-      const overlap = bounds.bottom - box.bottom <= floatingPanelGeometry.inset + 1;
-      frame.style.setProperty("--floating-left", overlap && left < right ? `${box.width + left}px` : "0px");
-      frame.style.setProperty("--floating-right", overlap && left >= right ? `${box.width + right}px` : "0px");
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(panel);
-    observer.observe(frame);
-    const positionObserver = new MutationObserver(measure);
-    positionObserver.observe(panel, { attributes: true, attributeFilter: ["style", "class"] });
-    panel.addEventListener("transitionend", measure);
-    measure();
-    return () => {
-      observer.disconnect();
-      positionObserver.disconnect();
-      panel.removeEventListener("transitionend", measure);
-      frame.style.removeProperty("--floating-left");
-      frame.style.removeProperty("--floating-right");
-    };
-  }, [visible, props.frameRef]);
+  useStatusClearance(visible, panel, props.frameRef);
   const previousFullscreen = useRef(fullscreen);
   useLayoutEffect(() => {
     const previous = previousFullscreen.current;
@@ -177,7 +154,7 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
       <SidePanelDropTargets alignment={position.dropAlignment} bottom={floatingPanelBottom} />
       {/* Both presentation slots stay connected so hiding cannot release a live iframe. */}
       <BubblePanel
-        ref={panelRef}
+        ref={connectPanel}
         isOpen={visible}
         width={modeWidth ? `${modeWidth}px` : undefined}
         // Leaves the title bar and the page's header row in view.

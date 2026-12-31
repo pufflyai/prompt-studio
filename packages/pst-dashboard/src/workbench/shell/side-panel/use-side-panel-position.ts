@@ -60,7 +60,7 @@ export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floati
       left: inset,
       right: inset,
       ...margins[shownAlignment],
-      style: { translate: `${preview?.offset ?? 0}px 0` },
+      style: { translate: `${preview?.offset ?? 0}px var(--floating-lift, 0px)` },
     },
     actions: sidePanelAlignments.map((value) => ({
       key: value,

@@ -25,7 +25,6 @@ export type RegistryIndex = {
   fileIconThemeIds: Map<string, RuntimeFileIconThemeRecord>;
   translationIds: Map<string, RuntimeTranslationRecord>;
   keybindingDedupe: Map<string, RuntimeKeybindingRecord>;
-  extensionIds: Set<string>;
   viewIds: Map<string, RuntimeViewRecord>;
   /** Modes with a placement that moved from Main to Side. */
   sideModeIds: Set<string>;
@@ -79,7 +78,6 @@ export const createRegistryIndex = (): RegistryIndex => ({
   fileIconThemeIds: new Map(),
   translationIds: new Map(),
   keybindingDedupe: new Map(),
-  extensionIds: new Set(),
   viewIds: new Map(),
   sideModeIds: new Set(),
 });

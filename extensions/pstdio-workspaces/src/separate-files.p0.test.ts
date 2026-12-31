@@ -1,12 +1,10 @@
 import { expect, test } from "bun:test";
 import extension from "../extension";
 
-test("Workspaces embeds the separate Files view without registering a second file browser", () => {
+test("Workspaces installs without depending on external tab views", () => {
   expect(extension.views.some(({ id }) => id === "file-tree" || id === "file")).toBe(false);
-  for (const id of ["folder", "workspace"]) {
-    const body = extension.views.find((view) => view.id === id)?.body;
-    if (body?.kind !== "tabs") throw new Error("Missing workspace tabs");
-    expect(body.tabs[0].view).toEqual({ kind: "view", extensionId: "pstdio.files", id: "file" });
+  for (const { body } of extension.views) {
+    if (body.kind === "tabs") expect(body.tabs.some(({ view }) => view.extensionId === "pstdio.files")).toBe(false);
   }
 });
 

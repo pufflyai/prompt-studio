@@ -44,27 +44,8 @@ export const normalizeViewBody = (input: {
 }) => {
   const body = input.body as ViewBody & Record<string, unknown>;
   if (body.kind === "webview") return body;
-  if (body.kind === "tabs") {
-    // Keep a standalone view usable when an external tab provider is absent.
-    // If there is no local fallback, preserve the original diagnostic.
-    const hasLocalTab = body.tabs.some(({ view }) => !view.extensionId || view.extensionId === input.ext.id);
-    const tabs = body.tabs.flatMap((tab) => {
-      const view = normalizeContributionRef(input.ext, tab.view);
-      if (
-        hasLocalTab &&
-        view.extensionId &&
-        view.extensionId !== input.ext.id &&
-        !input.index.extensionIds.has(view.extensionId)
-      )
-        return [];
-      return [{ ...tab, view }];
-    });
-    const selected =
-      body.tabs.some((tab) => tab.id === body.default) && !tabs.some((tab) => tab.id === body.default)
-        ? undefined
-        : body.default;
-    return { kind: "tabs" as const, tabs, default: selected };
-  }
+  if (body.kind === "tabs")
+    return { ...body, tabs: body.tabs.map((tab) => ({ ...tab, view: normalizeContributionRef(input.ext, tab.view) })) };
   if (body.kind === "actionBar") {
     return {
       ...body,

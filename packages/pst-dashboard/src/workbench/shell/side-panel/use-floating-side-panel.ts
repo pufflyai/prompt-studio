@@ -75,7 +75,7 @@ export const useFloatingSidePanel = (options: FloatingSidePanelOptions) => {
             right: "auto",
             bottom: "auto",
             margin: "0",
-            style: { translate: "0 0" },
+            style: { translate: "0 var(--floating-lift, 0px)" },
           }
         : {}),
     },
