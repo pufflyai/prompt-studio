@@ -43,6 +43,12 @@ const invitationSecret = (link: string, managerOrigin: string) => {
   return secret.data;
 };
 
+const noFreeSeat = (path: string) => {
+  if (path.endsWith("/accept")) return "This team has no free seat. Ask its owner to add one.";
+  if (path.includes("/ownership/")) return "You need a seat for each person in this team before you can own it.";
+  return "Every seat is used. Add a seat to invite more people.";
+};
+
 const ok = z.strictObject({ ok: z.literal(true) });
 
 export const createNativeTeamMembership = (input: {
@@ -71,6 +77,8 @@ export const createNativeTeamMembership = (input: {
       input.call(path, body, login.token, signal, login, true).catch((error) => {
         if (error instanceof ManagerRequestDenied && error.status === 403)
           throw new AccountRequestError("This team action is unavailable to the signed-in account");
+        if (error instanceof ManagerRequestDenied && error.status === 402)
+          throw new AccountRequestError(noFreeSeat(path), 402);
         throw error;
       });
     const result = await run(login, call);

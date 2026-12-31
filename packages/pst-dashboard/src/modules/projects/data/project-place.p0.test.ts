@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { AccountStatus } from "@pstdio/sdk/client";
-import { canChangePlace, ownedTeams, projectMovingTo, projectPlace } from "./project-place";
+import { canChangePlace, isPlacePaused, ownedTeams, projectMovingTo, projectPlace } from "./project-place";
 
 const team = (accountId: string, role: "owner" | "member", relay = true) => ({
   accountId,
@@ -34,6 +34,18 @@ test("a project that Cloud still moves stays in its place, on every device of th
   expect(ids.map((id) => projectMovingTo(moving, id))).toEqual(["you", "studio", undefined]);
   expect(ids.map((id) => projectPlace(moving, id))).toEqual(["studio", "you", "device"]);
   expect(projectMovingTo(undefined, "journal")).toBeUndefined();
+});
+
+test("a project without Cloud access is paused in its place and does not look local", () => {
+  const paused = {
+    ...account,
+    cloudProjects: [],
+    teamProjects: {},
+    pausedProjects: { journal: "person", website: "studio", brief: "client" },
+  } as unknown as AccountStatus;
+  const ids = ["journal", "website", "brief", "scratchpad"];
+  expect(ids.map((id) => projectPlace(paused, id))).toEqual(["you", "studio", "client", "device"]);
+  expect(ids.map((id) => isPlacePaused(paused, id))).toEqual([true, true, true, false]);
 });
 
 test("only the owner of a project's team can change its place", () => {

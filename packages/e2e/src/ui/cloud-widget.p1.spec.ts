@@ -79,6 +79,7 @@ test("a project moves to all devices, to a new team and back", async ({ page, re
   await choose("New team…");
   const dialog = page.getByRole("dialog", { name: "New team", exact: true });
   await expect(dialog.getByRole("button", { name: "Create team", exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("textbox", { name: "Team name" })).toBeFocused();
   await dialog.getByRole("textbox", { name: "Team name" }).fill("Studio");
   await dialog.getByRole("textbox", { name: "Team name" }).press("Enter");
   await expect(dialog).toHaveCount(0);
@@ -202,10 +203,13 @@ test("a move that Cloud finishes later can be cancelled and does not come back",
   await expect(cloudItem(page)).toHaveText("Syncing");
   await page.reload();
   await expect(cloudItem(page)).toHaveText("Syncing");
+  // The open page can close the popover while it loads.
+  await expect(page.frameLocator('iframe[title="Home"]').getByText("Welcome to Prompt Studio")).toBeVisible();
   await openCloudWidget(page);
   await expect(moving).toBeVisible();
   await choose("All your devices");
   await expect(moving).toHaveCount(0);
+  await expect(place).toBeVisible();
   await expect(cloudItem(page)).toHaveText("Synced");
 
   await choose("Studio");

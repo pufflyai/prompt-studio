@@ -65,6 +65,7 @@ const catalogProjectsForCopies = async (
   memberIds: string[] | undefined,
   remembered: ProjectCopy[],
   projectById: CatalogInput["projects"]["get"],
+  paused: string[] = [],
 ) => {
   const members = new Set(memberIds);
   const ids = new Set(members);
@@ -72,6 +73,8 @@ const catalogProjectsForCopies = async (
     if (
       memberIds === undefined ||
       copy.phase === "removing" ||
+      // Without Cloud access the project is not a member, but the person still finds it here.
+      paused.includes(copy.projectId) ||
       (copy.userId === undefined && copy.phase === "downloading" && (await projectById(copy.projectId)))
     )
       ids.add(copy.projectId);
@@ -116,7 +119,12 @@ const createCatalogReader =
     const online = Boolean(cached && isOnline());
     const remembered = await copies.forAccount(login);
     const choices = new Map(remembered.map((copy) => [copy.projectId, copy]));
-    const { ids, members } = await catalogProjectsForCopies(cached?.ids, remembered, projectById);
+    const { ids, members } = await catalogProjectsForCopies(
+      cached?.ids,
+      remembered,
+      projectById,
+      cloud(login)?.pausedProjects,
+    );
     const projects = [];
     for (const id of ids) {
       const project = await entry(id, choices.get(id), online, members.has(id), Boolean(cached?.projectDeletion), () =>

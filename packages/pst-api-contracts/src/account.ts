@@ -4,6 +4,9 @@ export {
   type AccountSignInError,
   type AccountSignInProvider,
   accountSignInProviderSchema,
+  type BillingSeatsQuote,
+  type BillingSeatsResult,
+  type BillingStatus,
   type CreatedTeamInvitation,
   type CreatedTeamInviteCode,
   type JoinedTeam,
@@ -71,6 +74,11 @@ export interface AccountStatus {
    * move ends, a project syncs in its current place.
    */
   movingProjects?: Record<string, string>;
+  /**
+   * Projects that stopped syncing because their account has no Cloud access now, with that account's ID. They sync
+   * again when it has access.
+   */
+  pausedProjects?: Record<string, string>;
   /** Latest device-native sign-in. Starting another closes the previous pending callback. No credential or URL is exposed. */
   loginAttempt?: { id: string } & AccountLoginProgress;
   /** True after the manager rejects this device credential. Cleared by a new sign-in or explicit sign-out. */

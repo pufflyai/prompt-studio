@@ -5,8 +5,9 @@ import { Cloud, CloudAlert, CloudOff, KeyRound, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
+import { useBilling } from "@/shared/cloud/use-billing";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
-import { isTeamPlace, useProjectPlace } from "../data/project-place";
+import { isPlacePaused, isTeamPlace, useProjectPlace } from "../data/project-place";
 import { CloudPopover } from "./cloud-popover";
 import { CloudProjectPlace } from "./cloud-project-place";
 import {
@@ -19,17 +20,31 @@ import {
 import { CloudSignIn, isSignedIn } from "./cloud-sign-in";
 import { usePlaceName } from "./place-names";
 
+const labelStaleMs = 60 * 60 * 1000;
+
 const useWidgetStatus = (projectId: string): CloudStatusPresentation => {
   const { t } = useTranslation("projects");
   const { account, place, pending, movingTo, unconfirmed, error } = useProjectPlace(projectId);
   const placeName = usePlaceName(account);
   const sync = useCloudProjectStatus(projectId);
   const presentation = useCloudStatusPresentation(sync);
+  // Opening the item reads this again. Here it only tells a payer that a payment failed.
+  const { data: plan } = useBilling(isSignedIn(account) ? (account?.login ?? undefined) : undefined, {
+    staleTime: labelStaleMs,
+  });
   if (!account) return { label: t("cloudWidget.cloud", { defaultValue: "Cloud" }), icon: Cloud, color: "fg.muted" };
   if (account.loginAttempt?.status === "pending")
     return { label: t("cloudWidget.signingIn", { defaultValue: "Signing in…" }), icon: Cloud, color: "fg.muted" };
   if (!isSignedIn(account))
     return { label: t("cloudWidget.signIn", { defaultValue: "Sign in" }), icon: KeyRound, color: "fg.muted" };
+  if (plan?.state === "late")
+    return {
+      label: t("plan.paymentFailed", { defaultValue: "Payment failed" }),
+      icon: CloudAlert,
+      color: "fg.warning",
+    };
+  if (isPlacePaused(account, projectId))
+    return { label: t("cloudWidget.paused", { defaultValue: "Paused" }), icon: CloudAlert, color: "fg.warning" };
   if (error)
     return {
       label: t("cloudStatus.attention", { defaultValue: "Sync needs attention" }),
@@ -92,7 +107,13 @@ export const CloudWidget = ({ ctx, projectId }: { ctx: WorkbenchModuleContext; p
       )}
       {login && (
         <Stack gap="sm" align="start">
-          <CloudProjectPlace login={login} projectId={projectId} projectName={String(project?.name ?? "")} />
+          {/* A payment or question that is open belongs to this person and project only. */}
+          <CloudProjectPlace
+            key={JSON.stringify([login.managerOrigin, login.accountId, login.deviceId, projectId])}
+            login={login}
+            projectId={projectId}
+            projectName={String(project?.name ?? "")}
+          />
           {status.sync && <CloudProjectSync ctx={ctx} projectId={projectId} status={status} />}
         </Stack>
       )}
