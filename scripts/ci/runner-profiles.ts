@@ -19,9 +19,7 @@ const bunFlags = (owner: string) => {
 export const runnerCommand = (runner: string, files: string[], owner: TestPackage, componentOwner?: string) => {
   const paths = files.map((file) => relative(owner.dir, file).replaceAll("\\", "/"));
   if (runner === "integration") {
-    if (
-      ["pst-account-manager", "pst-cloud-payments", "pst-relay", "pst-relay-monitoring", "pst-psx"].includes(owner.name)
-    )
+    if (["pst-account-manager", "pst-relay", "pst-relay-monitoring", "pst-psx"].includes(owner.name))
       return [
         "bun",
         relative(owner.dir, "scripts/ci/run-service-integrations.ts").replaceAll("\\", "/"),

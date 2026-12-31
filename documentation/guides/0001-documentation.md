@@ -25,7 +25,6 @@ The [design rules](../guidance/0002-design.md) guide interactions. The [nonfunct
 - [Understand CI stages: PRs, merge queue, main, nightly and stable releases](development/0015-ci-stages.md)
 - [Build and smoke-test the relay](development/0006-relay.md)
 - [Develop private account authority](development/0007-account-manager.md)
-- [Sell Cloud seats on a hosted service](development/0026-cloud-payments.md)
 - [Device login development](development/0011-device-login.md)
 - [Test the relay with two dashboards](development/0008-two-dashboard-relay.md)
 - [Publish SDK and UI previews](development/0014-sdk-ui-previews.md)
@@ -249,7 +248,6 @@ Follow the [write-blog-post skill](../../.pstdio/extensions/pstdio-dev/skills/wr
 - [0024 — Two Cloud Workspaces team harness](development/0024-cloud-team-harness.md)
 - [0024 — Docker test workspaces](development/0024-cloud-test-workspaces.md)
 - [0025 — Give a preview a welcome tour](development/0025-preview-tours.md)
-- [0026 — Payments for Cloud](development/0026-cloud-payments.md)
 
 ### Build extensions
 

@@ -57,19 +57,6 @@
       "project": ["src/**/*.ts", "scripts/**/*.ts", "drizzle.config.ts"],
       "ignore": ["dist/**"]
     },
-    "services/cloud-payments": {
-      "entry": [
-        "src/index.ts",
-        "src/server.ts",
-        "src/**/*.test.ts",
-        "src/**/*.integration.ts",
-        "src/**/*.fixture.ts",
-        "scripts/*.ts",
-        "drizzle.config.ts"
-      ],
-      "project": ["src/**/*.ts", "scripts/**/*.ts", "drizzle.config.ts"],
-      "ignore": ["dist/**"]
-    },
     "services/psx": {
       "entry": ["src/index.ts", "src/server.ts", "src/**/*.integration.ts", "drizzle.config.ts"],
       "project": ["src/**/*.ts", "drizzle.config.ts"],

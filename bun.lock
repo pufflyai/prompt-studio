@@ -1290,21 +1290,6 @@
         "typescript": "6.0.2",
       },
     },
-    "services/cloud-payments": {
-      "name": "pst-cloud-payments",
-      "dependencies": {
-        "drizzle-orm": "^0.45.2",
-        "pst-account-manager": "workspace:*",
-        "pst-sync-contracts": "workspace:*",
-        "stripe": "23.4.0",
-        "zod": "^4.3.6",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "drizzle-kit": "^0.31.9",
-        "typescript": "6.0.2",
-      },
-    },
     "services/psx": {
       "name": "pst-psx",
       "dependencies": {
@@ -4612,8 +4597,6 @@
 
     "pst-benchmarks": ["pst-benchmarks@workspace:packages/benchmarks"],
 
-    "pst-cloud-payments": ["pst-cloud-payments@workspace:services/cloud-payments"],
-
     "pst-dashboard": ["pst-dashboard@workspace:packages/pst-dashboard"],
 
     "pst-db": ["pst-db@workspace:packages/pst-db"],
@@ -4939,8 +4922,6 @@
     "strip-json-comments": ["strip-json-comments@5.0.3", "", {}, "sha512-1tB5mhVo7U+ETBKNf92xT4hrQa3pm0MZ0PQvuDnWgAAGHDsfp4lPSpiS6psrSiet87wyGPh9ft6wmhOMQ0hDiw=="],
 
     "strip-outer": ["strip-outer@1.0.1", "", { "dependencies": { "escape-string-regexp": "^1.0.2" } }, "sha512-k55yxKHwaXnpYGsOzg4Vl8+tDrWylxDEpknGjhTiZB8dFRU5rTo9CAzeycivxV3s+zlTKwrs6WxMxR95n26kwg=="],
-
-    "stripe": ["stripe@23.4.0", "", { "peerDependencies": { "@types/node": ">=20" }, "optionalPeers": ["@types/node"] }, "sha512-9TCSxe0M1pQheiq1CwF0at7AOLZn3FWQma5KOk3k239jNZRMbknTsMeNPQO2xCxXEzDAoYn9LNznScfroZq91A=="],
 
     "style-to-js": ["style-to-js@1.1.21", "", { "dependencies": { "style-to-object": "1.0.14" } }, "sha512-RjQetxJrrUJLQPHbLku6U/ocGtzyjbJMP9lCNK7Ag0CNh690nSH8woqWH9u16nMjYBAok+i7JO1NP2pOy8IsPQ=="],
 
@@ -6041,8 +6022,6 @@
     "pst-api/diff": ["diff@8.0.4", "", {}, "sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw=="],
 
     "pst-benchmarks/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
-
-    "pst-cloud-payments/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "pst-dashboard/@types/node": ["@types/node@24.12.0", "", { "dependencies": { "undici-types": "~7.16.0" } }, "sha512-GYDxsZi3ChgmckRT9HPU0WEhKLP08ev/Yfcq2AstjrDASOYCSXeyjDsHg4v5t4jOj7cyDX3vmprafKlWIG9MXQ=="],
 

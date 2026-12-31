@@ -60,7 +60,7 @@ const readConfig = (): ManagerAuthConfig => ({
 
 export type ManagerAuthentication = ReturnType<typeof createManagerAuthentication>;
 
-/** Something that a deployment runs together with the manager, such as payments. */
+/** Something that a deployment runs together with the manager. */
 export interface ManagerExtension {
   rules: CloudRules;
   /** Answers its own requests, and returns null for all others. */
