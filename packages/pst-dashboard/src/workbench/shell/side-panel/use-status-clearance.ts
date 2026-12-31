@@ -1,4 +1,11 @@
+import { floatingPanelGeometry } from "@pstdio/ui";
 import { type RefObject, useEffect } from "react";
+
+// The position observer also sees our CSS variables. Skip unchanged writes.
+const setLength = (element: HTMLElement, property: string, value: number) => {
+  const size = `${value}px`;
+  if (element.style.getPropertyValue(property) !== size) element.style.setProperty(property, size);
+};
 
 type PanelRef = RefObject<HTMLDivElement | null>;
 export const useStatusClearance = (visible: boolean, panel: HTMLDivElement | null, frameRef?: PanelRef) => {
@@ -17,12 +24,14 @@ export const useStatusClearance = (visible: boolean, panel: HTMLDivElement | nul
       const footer = status.getBoundingClientRect();
       const depth = footer.height ? box.bottom + lift - footer.top : 0;
       // When neither side can fit the controls, clear just the overlapping strip.
-      lift = Math.max(left, right) < 240 ? Math.max(depth, 0) : 0;
-      if (panel.style.getPropertyValue("--floating-lift") !== `${-lift}px`)
-        panel.style.setProperty("--floating-lift", `${-lift}px`);
+      const narrow = Math.max(left, right) < 240;
+      const reserve = narrow ? Math.max(0, footer.height - floatingPanelGeometry.inset) : 0;
+      setLength(panel, "--floating-reserve", reserve);
+      lift = narrow ? Math.max(depth, 0) : 0;
+      setLength(panel, "--floating-lift", -lift);
       const overlap = depth > 0 && !lift;
-      frame.style.setProperty("--floating-left", overlap && left < right ? `${box.width + left}px` : "0px");
-      frame.style.setProperty("--floating-right", overlap && left >= right ? `${box.width + right}px` : "0px");
+      setLength(frame, "--floating-left", overlap && left < right ? box.width + left : 0);
+      setLength(frame, "--floating-right", overlap && left >= right ? box.width + right : 0);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(panel);
@@ -37,6 +46,7 @@ export const useStatusClearance = (visible: boolean, panel: HTMLDivElement | nul
       positionObserver.disconnect();
       panel.removeEventListener("transitionend", measure);
       panel.style.removeProperty("--floating-lift");
+      panel.style.removeProperty("--floating-reserve");
       frame.style.removeProperty("--floating-left");
       frame.style.removeProperty("--floating-right");
     };

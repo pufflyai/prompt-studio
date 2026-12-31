@@ -248,3 +248,29 @@ test("keyboard tab navigation restores focus and draft state", async ({ page }) 
   await preview.getByRole("tab", { name: "PS-1", exact: true }).click();
   await expect(draft).toHaveValue("Retained keyboard draft");
 });
+
+test("a tall floating panel leaves its resize handle and status actions reachable on a small screen", async ({
+  page,
+}) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#DetachedSide",
+  );
+  await preview.owner().evaluate((element) => {
+    element.style.width = "640px";
+    element.style.height = "600px";
+  });
+  const panel = preview.getByTestId("workbench-side-panel-floating");
+  await expect
+    .poll(
+      () =>
+        panel.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          const status = document.querySelector("footer")!.getBoundingClientRect();
+          return innerHeight === 600 && rect.top >= 12 && rect.bottom <= status.top;
+        }),
+      { timeout: 3000 },
+    )
+    .toBe(true);
+  await preview.getByRole("button", { name: "Cloud status" }).click({ trial: true, timeout: 5000 });
+});
