@@ -34,6 +34,8 @@ export const connectWorkspaceFileViews = (runtime: Accumulator, index: RegistryI
     const body = view.contribution.body;
     if (body.kind !== "tabs" || body.tabs.some((tab) => tab.id === "files")) continue;
     const files = { id: "files", title: file.contribution.title, icon: "files", view: fileRef };
-    view.contribution = { ...view.contribution, body: { ...body, tabs: [files, ...body.tabs] } };
+    // Folder details are a standalone fallback. Keep other tabs contributed by older Workspaces releases.
+    const tabs = view.localId === "folder" ? body.tabs.filter((tab) => tab.id !== "overview") : body.tabs;
+    view.contribution = { ...view.contribution, body: { ...body, tabs: [files, ...tabs] } };
   }
 };

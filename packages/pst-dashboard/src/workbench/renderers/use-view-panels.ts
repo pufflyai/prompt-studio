@@ -161,5 +161,5 @@ export const useViewPanels = (
     remember(Object.fromEntries(peers.map((peer) => [peer.id, peer === next])));
   };
   // A workspace's file tree chooses the document, so it takes the whole view. Other panels float over the body.
-  return { ref, narrow, overlaid: narrow && !fileMode, open, toggle };
+  return { ref, narrow, workspaceFiles, overlaid: narrow && !fileMode, open, toggle };
 };

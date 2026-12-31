@@ -81,6 +81,16 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
     const editor = page.locator(".monaco-editor").filter({ visible: true });
     await expect(editor).toBeVisible();
     await expect(page).toHaveURL(/document=README.md/);
+    // The session beside this workspace leaves a narrow strip for tabs, file controls and links.
+    const workspace = page.locator('[data-workbench-panel="main"]');
+    const path = workspace.getByLabel("File path README.md", { exact: true });
+    const links = workspace.getByRole("button", { name: "Related resources", exact: true });
+    await expect(path).toBeInViewport();
+    await expect(links).toBeInViewport();
+    const [field, label, button] = await Promise.all([search.boundingBox(), path.boundingBox(), links.boundingBox()]);
+    expect(field!.x + field!.width).toBeLessThanOrEqual(label!.x);
+    expect(label!.x + label!.width).toBeLessThanOrEqual(button!.x);
+    expect(Math.abs(label!.y + label!.height / 2 - button!.y - button!.height / 2)).toBeLessThan(2);
     await openViewActions(page);
     await viewAction(page, "Rename workspace").click();
     const rename = page.getByRole("dialog");
@@ -149,6 +159,17 @@ test("Files opens the project folder without Changes and restores its document",
     await expect(skill).toBeVisible();
     await skill.click();
     await expectWorkspaceDocument(page, "tools/launch-demo/SKILL.md");
+    const toggle = page.locator('button[aria-label="Files"][aria-expanded]');
+    const path = page.getByLabel("File path tools/launch-demo/SKILL.md", { exact: true });
+    const row = page.locator("header").filter({ has: toggle });
+    await expect(row.getByRole("textbox", { name: "Search files" })).toBeVisible();
+    await expect(row.getByLabel("File path tools/launch-demo/SKILL.md", { exact: true })).toBeVisible();
+    await toggle.click();
+    await expect(files).toBeHidden();
+    await expect(path).toBeVisible();
+    await toggle.click();
+    await expect(files).toBeVisible();
+    if (!(await search.isVisible())) await row.getByRole("button", { name: "Search files" }).click();
     await search.fill("README");
     await page
       .getByRole("region", { name: "Files", exact: true })

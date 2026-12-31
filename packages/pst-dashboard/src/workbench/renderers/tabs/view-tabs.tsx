@@ -63,6 +63,9 @@ const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
   const active = tabs.find(({ id }) => id === selected) ?? initial;
   if (!active) return null;
   if (!opened.includes(active.id)) setOpened([...opened, active.id]);
+  const file =
+    instance.resource?.type === "workspace" &&
+    Boolean(getWorkbenchRenderers(workbench).getFileRenderer(active.viewId)?.documentKey);
   const contentSized = sizesToContentHeight(input.sizing);
   return (
     <Tabs.Root
@@ -88,7 +91,8 @@ const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
       >
         <ScrollArea
           height="full"
-          flex="1"
+          flex={file ? "0 0 max-content" : "1"}
+          maxW={file ? "40%" : undefined}
           minW="0"
           size="xs"
           showVerticalScrollbar={false}
@@ -108,7 +112,7 @@ const ViewTabSections = ({ input, viewId, renderChild }: Props) => {
           <ControlSlot
             key={id}
             name={`view-actions:${sectionInstanceId(instance, id)}`}
-            flexShrink="0"
+            flex={file && id === active.id ? "1" : "0 0 auto"}
             hidden={id !== active.id}
           />
         ))}

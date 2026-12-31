@@ -1,9 +1,9 @@
-import { Box, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box, Flex, IconButton, Stack, Text, Textarea } from "@chakra-ui/react";
 import { DeleteConfirmationModal, getIconComponent, Header, TreeList } from "@pstdio/ui";
 import { ViewSearchField } from "@pstdio/ui/collection-view";
-import { CodeEditor } from "@pstdio/ui/diff";
 import { useState } from "react";
 
+const Files = getIconComponent("files");
 const Back = getIconComponent("arrow-left");
 const Forward = getIconComponent("arrow-right");
 const File = getIconComponent("file");
@@ -16,6 +16,7 @@ export default {
 };
 
 export const FileOperations = () => {
+  const [open, setOpen] = useState(true);
   const [search, setSearch] = useState("");
   const [files, setFiles] = useState(["README.md", "notes.md"]);
   const [selected, setSelected] = useState("README.md");
@@ -27,61 +28,84 @@ export const FileOperations = () => {
     onClick: () => setCreating(kind),
   }));
   return (
-    <Flex h="full" minH="0">
-      <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
-        <Header variant="narrow">
-          <IconButton aria-label="Back" size="2xs" variant="ghost" disabled>
-            <Back />
-          </IconButton>
-          <IconButton aria-label="Forward" size="2xs" variant="ghost" disabled>
-            <Forward />
-          </IconButton>
-          <ViewSearchField value={search} onValueChange={setSearch} />
-        </Header>
-        <TreeList
-          backgroundContextActions={actions}
-          sections={[
-            {
-              id: "files",
-              label: "Files",
-              collapsible: false,
-              inlineInput: creating
-                ? {
-                    ariaLabel: creating === "file" ? "File name" : "Folder name",
-                    onCommit: (name) => {
-                      setFiles((files) => [...files, name]);
-                      setCreating(undefined);
-                    },
-                    onCancel: () => setCreating(undefined),
-                  }
-                : undefined,
-              nodes: files
-                .filter((name) => name.includes(search))
-                .map((name) => ({
-                  id: name,
-                  label: name,
-                  isNavigable: true,
-                  contextMenuItems: [{ id: "delete", label: "Delete file", onAction: () => setDeleting(name) }],
-                })),
-            },
-          ]}
-          activeNodeId={selected}
-          onNavigate={({ nodeId }) => setSelected(nodeId)}
-        />
-      </Box>
-      <Stack flex="1" minW="0" gap="0">
-        <Text px="md" py="sm">
+    <Stack h="full" minH="0" gap="0">
+      <Header gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+        <IconButton
+          aria-label="Files"
+          aria-expanded={open}
+          size="xs"
+          variant={open ? "subtle" : "ghost"}
+          onClick={() => setOpen(!open)}
+        >
+          <Files />
+        </IconButton>
+        {open && (
+          <>
+            <IconButton aria-label="Back" size="2xs" variant="ghost" disabled>
+              <Back />
+            </IconButton>
+            <IconButton aria-label="Forward" size="2xs" variant="ghost" disabled>
+              <Forward />
+            </IconButton>
+            <ViewSearchField value={search} onValueChange={setSearch} />
+          </>
+        )}
+        <File />
+        <Text textStyle="label/S/regular" color="fg.muted" truncate>
           {selected}
         </Text>
-        <Box flex="1" minH="0">
-          <CodeEditor
-            language="markdown"
-            fileName={selected}
-            defaultCode="# Project files\n\nThe editor stays open during confirmation.\n"
-            isEditable
+      </Header>
+      <Flex flex="1" minH="0">
+        {open && (
+          <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
+            <TreeList
+              backgroundContextActions={actions}
+              sections={[
+                {
+                  id: "files",
+                  label: "Files",
+                  collapsible: false,
+                  inlineInput: creating
+                    ? {
+                        ariaLabel: creating === "file" ? "File name" : "Folder name",
+                        onCommit: (name) => {
+                          setFiles((files) => [...files, name]);
+                          setCreating(undefined);
+                        },
+                        onCancel: () => setCreating(undefined),
+                      }
+                    : undefined,
+                  nodes: files
+                    .filter((name) => name.includes(search))
+                    .map((name) => ({
+                      id: name,
+                      label: name,
+                      isNavigable: true,
+                      contextMenuItems: [{ id: "delete", label: "Delete file", onAction: () => setDeleting(name) }],
+                    })),
+                },
+              ]}
+              activeNodeId={selected}
+              onNavigate={({ nodeId }) => setSelected(nodeId)}
+            />
+          </Box>
+        )}
+        <Box flex="1" minH="0" minW="0">
+          {/* Canvas frames use blob URLs, so the editor cannot resolve its worker scripts. */}
+          <Textarea
+            key={selected}
+            aria-label={selected}
+            h="full"
+            fontFamily="mono"
+            variant="subtle"
+            resize="none"
+            bg="bg"
+            defaultValue={
+              selected === "README.md" ? "# Project files\n\nThe editor stays open during confirmation.\n" : "# Notes\n"
+            }
           />
         </Box>
-      </Stack>
+      </Flex>
       <DeleteConfirmationModal
         open={Boolean(deleting)}
         headline={`Delete entry: ${deleting}?`}
@@ -90,7 +114,7 @@ export const FileOperations = () => {
         onClose={() => setDeleting(undefined)}
         onDelete={() => setFiles((files) => files.filter((file) => file !== deleting))}
       />
-    </Flex>
+    </Stack>
   );
 };
 

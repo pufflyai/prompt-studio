@@ -1,6 +1,6 @@
-import { Box, Button, CloseButton, Flex, Input, Stack, Tabs, Text } from "@chakra-ui/react";
-import { Breadcrumb, ScopedDialog as Dialog, getIconComponent, Portal, TreeList } from "@pstdio/ui";
-import { CodeEditor, DiffViewer } from "@pstdio/ui/diff";
+import { Box, Button, CloseButton, Flex, IconButton, Input, Stack, Tabs, Text, Textarea } from "@chakra-ui/react";
+import { Breadcrumb, ScopedDialog as Dialog, getIconComponent, Header, Portal, TreeList } from "@pstdio/ui";
+import { ViewSearchField } from "@pstdio/ui/collection-view";
 import { ResourceListRenderer } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
 
@@ -8,7 +8,7 @@ export default {
   title: "Product/Workspaces/Workspaces extension",
   fullscreen: true,
   description:
-    "The ordinary Workspaces extension owns presentation; native editors, trees and diff rendering stay shared.",
+    "The ordinary Workspaces extension owns presentation. Native editors, trees and diff rendering stay shared.",
 };
 
 const Plus = getIconComponent("plus");
@@ -158,79 +158,163 @@ const WorkspacesPreview = (props: { compact?: boolean; initial?: "create" }) => 
 export const GroupedByDevice = () => <WorkspacesPreview />;
 export const Compact = () => <WorkspacesPreview compact />;
 
-export const ProjectFiles = () => {
+const Files = getIconComponent("files");
+const Link = getIconComponent("link");
+const Back = getIconComponent("arrow-left");
+const Forward = getIconComponent("arrow-right");
+
+const FilePreview = ({ workspace }: { workspace: boolean }) => {
+  const [tree, setTree] = useState(true);
+  const [links, setLinks] = useState(false);
+  const [tab, setTab] = useState("files");
+  const [filter, setFilter] = useState("");
+  const matches = (path: string) => path.toLowerCase().includes(filter.toLowerCase());
   const [selected, setSelected] = useState("README.md");
   const [expanded, setExpanded] = useState<string[]>(["src"]);
   return (
-    <Flex h="full" minH="0">
-      <Box w="2xs" borderRightWidth="1px" borderColor="border.subtle">
-        <TreeList
-          sections={[
-            {
-              id: "files",
-              label: "Files",
-              nodes: [
+    <Tabs.Root
+      value={tab}
+      onValueChange={({ value }) => setTab(value)}
+      h="full"
+      display="flex"
+      flexDirection="column"
+      minH="0"
+      size="sm"
+    >
+      <Header gap="2xs" borderBottomWidth="1px" borderColor="border.subtle">
+        {workspace && (
+          <Tabs.List>
+            <Tabs.Trigger value="files">Files</Tabs.Trigger>
+            <Tabs.Trigger value="changes">Changes</Tabs.Trigger>
+          </Tabs.List>
+        )}
+        {tab === "files" && (
+          <>
+            <IconButton
+              aria-label="Files"
+              aria-expanded={tree}
+              size="xs"
+              variant={tree ? "subtle" : "ghost"}
+              onClick={() => setTree(!tree)}
+            >
+              <Files />
+            </IconButton>
+            {tree && (
+              <>
+                <IconButton aria-label="Back" size="2xs" variant="ghost" disabled>
+                  <Back />
+                </IconButton>
+                <IconButton aria-label="Forward" size="2xs" variant="ghost" disabled>
+                  <Forward />
+                </IconButton>
+                <ViewSearchField value={filter} onValueChange={setFilter} />
+              </>
+            )}
+            <Text color="fg.muted" textStyle="label/S/regular" truncate>
+              {selected}
+            </Text>
+          </>
+        )}
+        {workspace && (
+          <IconButton
+            aria-label="Related resources"
+            aria-expanded={links}
+            ms="auto"
+            size="xs"
+            variant={links ? "subtle" : "ghost"}
+            onClick={() => setLinks(!links)}
+          >
+            <Link />
+          </IconButton>
+        )}
+      </Header>
+      <Flex flex="1" minH="0">
+        <Tabs.Content value="files" flex="1" minH="0" p="0">
+          <Flex h="full" minH="0">
+            {tree && (
+              <Box w="2xs" borderRightWidth="1px" borderColor="border.subtle">
+                <TreeList
+                  sections={[
+                    {
+                      id: "files",
+                      label: "Files",
+                      nodes: [
+                        {
+                          id: "src",
+                          label: "src",
+                          icon: "folder",
+                          isContainer: true,
+                          children: [{ id: "src/index.ts", label: "index.ts", href: "#index" }],
+                        },
+                        { id: "README.md", label: "README.md", href: "#readme" },
+                      ].filter((node) => matches(node.id === "src" ? "src/index.ts" : node.id)),
+                    },
+                  ]}
+                  expandedSectionIds={["files"]}
+                  expandedNodeIds={expanded}
+                  activeNodeId={selected}
+                  onToggleNode={(id) =>
+                    setExpanded((ids) => (ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]))
+                  }
+                  onNavigate={({ nodeId }) => setSelected(nodeId)}
+                />
+              </Box>
+            )}
+            <Box flex="1" minH="0" minW="0">
+              <Textarea
+                key={selected}
+                aria-label={selected}
+                h="full"
+                fontFamily="mono"
+                variant="subtle"
+                resize="none"
+                bg="bg"
+                defaultValue={
+                  selected.endsWith(".ts")
+                    ? "export const ready = true;\n"
+                    : "# Project files\n\nOpen src/index.ts to inspect the module.\n"
+                }
+              />
+            </Box>
+          </Flex>
+        </Tabs.Content>
+        {workspace && (
+          <Tabs.Content value="changes" flex="1" minH="0" p="0">
+            <WorktreeChanges />
+          </Tabs.Content>
+        )}
+        {links && (
+          <Box role="group" aria-label="Related resources" w="2xs" borderLeftWidth="1px" borderColor="border.subtle">
+            <TreeList
+              sections={[
                 {
-                  id: "src",
-                  label: "src",
-                  icon: "folder",
-                  isContainer: true,
-                  children: [{ id: "src/index.ts", label: "index.ts", href: "#index" }],
+                  id: "sessions",
+                  label: "Sessions",
+                  nodes: [{ id: "review", label: "Review changes", icon: "message-circle" }],
                 },
-                { id: "README.md", label: "README.md", href: "#readme" },
-              ],
-            },
-          ]}
-          expandedSectionIds={["files"]}
-          expandedNodeIds={expanded}
-          activeNodeId={selected}
-          onToggleNode={(id) =>
-            setExpanded((ids) => (ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]))
-          }
-          onNavigate={({ nodeId }) => setSelected(nodeId)}
-        />
-      </Box>
-      <Stack flex="1" minW="0" gap="0">
-        <Text px="md" py="sm" color="fg.muted">
-          {selected}
-        </Text>
-        <Box flex="1" minH="0">
-          <CodeEditor
-            key={selected}
-            language={selected.endsWith(".ts") ? "typescript" : "markdown"}
-            fileName={selected}
-            defaultCode={
-              selected.endsWith(".ts")
-                ? "export const ready = true;\n"
-                : "# Project files\n\nThe project folder has no Changes tab.\n"
-            }
-            isEditable
-            showLineNumbers
-          />
-        </Box>
-      </Stack>
-    </Flex>
+              ]}
+              expandedSectionIds={["sessions"]}
+            />
+          </Box>
+        )}
+      </Flex>
+    </Tabs.Root>
   );
 };
 
+export const ProjectFiles = () => <FilePreview workspace={false} />;
+export const WorkspaceFilesAndChanges = () => <FilePreview workspace />;
+
 export const WorktreeChanges = () => (
-  <Box h="full" minH="0">
-    <DiffViewer
-      diffs={[
-        {
-          change: "modified",
-          oldPath: "src/index.ts",
-          newPath: "src/index.ts",
-          oldContent: "export const ready = false;\n",
-          newContent: "export const ready = true;\n",
-          additions: 1,
-          deletions: 1,
-        },
-      ]}
-      changedFilePaths={["src/index.ts"]}
-      defaultSelectedPath="src/index.ts"
-    />
-  </Box>
+  <Stack gap="0">
+    <Header>src/index.ts</Header>
+    <Text as="pre" bg="bg.error" fontFamily="mono" px="sm">
+      - export const ready = false;
+    </Text>
+    <Text as="pre" bg="bg.success" fontFamily="mono" px="sm">
+      + export const ready = true;
+    </Text>
+  </Stack>
 );
 
 const CreateWorkspaceForm = (props: { onCreate: (name: string) => void }) => {
@@ -251,18 +335,3 @@ const CreateWorkspaceForm = (props: { onCreate: (name: string) => void }) => {
   );
 };
 export const CreateWorkspaceModal = () => <WorkspacesPreview initial="create" />;
-
-export const WorkspaceFilesAndChanges = () => (
-  <Tabs.Root defaultValue="files" h="full" display="flex" flexDirection="column" minH="0" size="sm">
-    <Tabs.List>
-      <Tabs.Trigger value="files">Files</Tabs.Trigger>
-      <Tabs.Trigger value="changes">Changes</Tabs.Trigger>
-    </Tabs.List>
-    <Tabs.Content value="files" flex="1" minH="0" p="0">
-      <ProjectFiles />
-    </Tabs.Content>
-    <Tabs.Content value="changes" flex="1" minH="0" p="0">
-      <WorktreeChanges />
-    </Tabs.Content>
-  </Tabs.Root>
-);

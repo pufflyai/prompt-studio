@@ -12,12 +12,10 @@ export const sidebarView = defineView({
     render: () => (
       <Tree
         refreshEvents={refreshEvents}
-        defaultExpandedSectionIds={["project-workspaces"]}
         body={async () => {
           return [
             {
               id: "project-workspaces",
-              label: l10n("sidebar.title", "Project Workspaces"),
               nodes: [
                 {
                   id: "workspaces",

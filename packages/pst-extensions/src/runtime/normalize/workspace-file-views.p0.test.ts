@@ -33,7 +33,12 @@ const workspace = source("workspaces", {
   ],
   views: [
     changes,
-    defineView({ id: "folder", title: "Folder", body: { kind: "tree", body: async () => [] } }),
+    defineView({ id: "summary", title: "Summary", body: { kind: "tree", body: async () => [] } }),
+    defineView({
+      id: "folder",
+      title: "Folder",
+      body: { kind: "tabs", tabs: [{ id: "overview", title: "Workspace", view: { kind: "view", id: "summary" } }] },
+    }),
     defineView({
       id: "workspace",
       title: "Workspace",
@@ -78,5 +83,16 @@ test("the public file views follow Files regardless of installation order", () =
         expect(records[1].contribution.ref).toEqual(ref);
       } else expect(records.some((view) => view.extensionId === ref.extensionId)).toBe(false);
     }
+  }
+});
+
+test("folder details give way to Files when both packages are installed", () => {
+  for (const pair of [[workspace], [workspace, files], [files, workspace]]) {
+    const runtime = normalizeExtensionSources(pair);
+    const folder = runtime.views.find((view) => view.localId === "folder")?.contribution.body;
+    expect(folder).toMatchObject({
+      kind: "tabs",
+      tabs: [{ id: pair.includes(files) ? "files" : "overview" }],
+    });
   }
 });

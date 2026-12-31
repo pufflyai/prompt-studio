@@ -64,9 +64,9 @@ test("drafts omit management actions and workspace session rows explain guarded 
     `/projects/${project.id}/extensions/pstdio.workspaces/workspace?resource=${encodeURIComponent(resource)}`,
   );
   // The workspace page lists its sessions with its other related resources.
-  await page.getByRole("tab", { name: "Related resources", exact: true }).click();
+  await page.getByRole("button", { name: "Related resources", exact: true }).click();
   const workspaceSession = page
-    .locator('[data-workbench-panel="main"]')
+    .locator('[data-view-panel="workspace.resources"]')
     .getByRole("option")
     .filter({ has: page.getByText(session.title) });
   await workspaceSession.click({ button: "right" });

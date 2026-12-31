@@ -110,13 +110,14 @@ const Companions = ({ input, trailing }: { input: WorkbenchPanelRenderInput; tra
 /** The view's own bar. A row that already names the page or its sections takes the actions and the switches. */
 const ViewHeader = (
   props: PanelSwitchesProps & {
+    fileControls: ReactNode;
     pageHeader: HTMLElement | undefined;
     actions: ReactNode;
     companions: ReactNode;
     children: ReactNode;
   },
 ) => {
-  const { pageHeader, actions, companions, children, ...switches } = props;
+  const { pageHeader, actions, companions, children, fileControls, ...switches } = props;
   if (pageHeader)
     return (
       <>
@@ -125,6 +126,7 @@ const ViewHeader = (
           <>
             {actions}
             <PanelSwitches {...switches} />
+            {fileControls}
             {companions}
           </>,
           pageHeader,
@@ -134,6 +136,7 @@ const ViewHeader = (
   return (
     <ControlBar edge="header">
       <SidedSwitches {...switches}>
+        {fileControls}
         {children}
         {actions}
       </SidedSwitches>
@@ -198,6 +201,22 @@ const arrangeControls = (content: RegisteredWorkbenchView["content"], viewId: st
   return { strips, toggles, floating };
 };
 
+// A shared tree contributes search only to the document that currently shows it.
+const FileControls = ({
+  instanceId,
+  panels,
+  open,
+}: Pick<PanelSwitchesProps, "panels" | "open"> & { instanceId: string }) => {
+  const tree = panels.find(({ binding }) => binding.component === "tree");
+  if (!tree) return null;
+  return (
+    <>
+      {open.includes(tree.child) && <ControlSlot name={`file-search:${instanceId}:${tree.child.id}`} maxW="60%" />}
+      <ControlSlot name={`file-path:${instanceId}`} flex="1" overflow="hidden" />
+    </>
+  );
+};
+
 export const RichView = (props: Props) => {
   // Renderers and context keys are read from registries that change without a new reference.
   "use no memo";
@@ -226,7 +245,7 @@ export const RichView = (props: Props) => {
   const bar = useCollectionBarParts(content, row);
   const declared = resolvePanels(workbench, content, parents);
   const { panels, probes } = useFilledPanels(input, declared);
-  const { ref, narrow, overlaid, open, toggle } = useViewPanels(
+  const { ref, narrow, overlaid, open, toggle, workspaceFiles } = useViewPanels(
     input,
     viewId,
     panels.map((entry) => entry.child),
@@ -266,6 +285,7 @@ export const RichView = (props: Props) => {
       {probes}
       <ViewHeader
         pageHeader={pageHeader}
+        fileControls={workspaceFiles && <FileControls instanceId={instance.instanceId} panels={declared} open={open} />}
         actions={[...strips.actions, ...actions.values()]}
         panels={toggles.header}
         open={open}

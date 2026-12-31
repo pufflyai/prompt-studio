@@ -19,7 +19,6 @@ export const sidebarView = defineView({
     render: () => (
       <Tree
         refreshEvents={refreshEvents}
-        defaultExpandedSectionIds={["project-files"]}
         body={async (ctx) => {
           const workspace = await ctx.workspaces.getDefault();
           const resource = workspace ? workspaceResource(workspace, ctx.project.id) : undefined;
@@ -30,7 +29,6 @@ export const sidebarView = defineView({
           return [
             {
               id: "project-files",
-              label: l10n("sidebar.files", "Files"),
               nodes: [
                 ...(filesTarget
                   ? [
