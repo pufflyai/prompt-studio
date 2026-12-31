@@ -164,8 +164,9 @@ test("shared session actions rename another row without changing the selected se
   for (const name of ["Rename session", "Archive session", "Delete session", "Copy link"])
     await expect(viewAction(page, name)).toBeVisible();
   await page.keyboard.press("Escape");
-  await row(page, "Other conversation").focus();
-  await page.keyboard.press("Shift+F10");
+  // Escape returns focus to the page menu trigger. Wait for that handoff before targeting another row.
+  await expect(page.locator("[data-view-location]:visible")).toBeFocused();
+  await row(page, b.title).press("Shift+F10");
   await menuItem(page, "Rename session").click();
   const input = page.getByRole("textbox", { name: "Session name" });
   await expect(input).toHaveValue("Other conversation");
