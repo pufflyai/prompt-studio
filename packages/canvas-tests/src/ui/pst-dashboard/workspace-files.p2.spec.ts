@@ -9,7 +9,8 @@ test("the project file row keeps its path when the explorer closes", async ({ pa
   await expect(header.getByText("notes.md")).toBeVisible();
   const toggle = preview.locator('header[aria-label="Main"]').getByRole("button", { name: /^(Open|Close) Files$/ });
   await expect(toggle).toHaveAccessibleName("Close Files");
-  expect((await header.locator("svg").boundingBox())!.width).toBe(12);
+  // Canvas scales the whole frame to fit the preview. Check the icon before that transform.
+  await expect(header.locator("svg")).toHaveCSS("width", "12px");
   await expect(header.getByRole("button")).toHaveCount(0);
   await toggle.click();
   await expect(preview.getByRole("option", { name: "notes.md" })).toBeHidden();
