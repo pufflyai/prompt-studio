@@ -98,8 +98,6 @@ const projectEntry = {
   resourceType: "project",
 } satisfies CommandParamEntry;
 const DashboardParamFieldsPreview = (props: { untypedResource?: boolean }) => {
-  // The sandboxed preview has no persistent browser session.
-  if (window.origin === "null") Object.defineProperty(window, "localStorage", { value: undefined });
   const [project, setProject] = useState<CommandParamValue>("");
   const [template, setTemplate] = useState<CommandParamValue>("");
   const [workspace, setWorkspace] = useState<CommandParamValue>("");

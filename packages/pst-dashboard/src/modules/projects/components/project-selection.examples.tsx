@@ -16,8 +16,6 @@ import { AppHeader } from "./app-header";
 const ProjectSelectionStory = (props: { platform?: string }) => {
   const { platform } = props;
   const [workbench] = useState(() => {
-    // The preview has no browser session or persistent storage.
-    if (window.origin === "null") Object.defineProperty(window, "localStorage", { value: undefined });
     getWriter("projects")?.truncateAndWrite([
       { id: "design", name: "Design" },
       { id: "studio", name: "Studio" },

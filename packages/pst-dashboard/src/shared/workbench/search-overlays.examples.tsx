@@ -61,8 +61,6 @@ const meta = {
   component: SearchOverlayStory,
   decorators: [
     (Story) => {
-      // The sandboxed preview has no persistent storage.
-      if (window.origin === "null") Object.defineProperty(window, "localStorage", { value: undefined });
       return (
         <ProjectStoryFixture>
           <Story />

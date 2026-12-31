@@ -13,8 +13,6 @@ import { ProjectRecoveryMessage } from "./desktop-project-recovery";
 
 const WindowControlsOverlayStory = () => {
   const [workbench] = useState(() => {
-    // Canvas frames have an opaque origin and no browser session.
-    if (window.origin === "null") Object.defineProperty(window, "localStorage", { value: undefined });
     getWriter("projects")?.truncateAndWrite([{ id: "project", name: "Project" }]);
     const page = { kind: "page", extensionId: "preview", id: "project" } as const;
     const workbench = createWorkbench({ defaultPage: page });
