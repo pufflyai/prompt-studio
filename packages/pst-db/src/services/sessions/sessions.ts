@@ -7,7 +7,7 @@ import { createLegacyAnchorMutations, sessionColumns, writeLegacyResourceLinks }
 import { recordQueuedSubmission, type SubmissionAdmission } from "../session-queue-entries/submissions";
 import { createSessionImportOperations } from "./session-import";
 import { createSessionQuery } from "./session-query";
-import { createSessionRead } from "./session-read";
+import { createAgentSessionLookup, createSessionRead } from "./session-read";
 import { removeSession } from "./session-removal";
 import { type SessionStatusGuards, updateSessionStatus } from "./session-status";
 import {
@@ -374,6 +374,7 @@ export const createSessionsDBService = (db: DbClient) => {
     listByStatus: async (status: SessionStatus) =>
       db.select(sessionColumns).from(sessions).where(eq(sessions.status, status)),
     listActive,
+    hasAgentSession: createAgentSessionLookup(db),
     listByAgentSession,
     countActive,
     ...createLegacyAnchorMutations(db, "session", async (tx, id) => {

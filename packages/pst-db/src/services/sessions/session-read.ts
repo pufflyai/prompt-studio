@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { sessions } from "../../db/schemas.pg";
 import { historyAnchorProjection, sessionColumns } from "../legacy-resource-links";
@@ -15,3 +15,13 @@ export const createSessionRead =
       .where(eq(sessions.id, id));
     return row ?? null;
   };
+
+// Archived sessions still own their native thread and may have a turn in progress.
+export const createAgentSessionLookup = (db: DbClient) => async (agent: string, agentSessionId: string) => {
+  const [match] = await db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(and(eq(sessions.agent, agent), eq(sessions.agent_session_id, agentSessionId)))
+    .limit(1);
+  return Boolean(match);
+};

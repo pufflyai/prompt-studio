@@ -7,6 +7,7 @@ import * as exportCommand from "./export";
 import * as followUpCommand from "./follow-up";
 import * as forkCommand from "./fork";
 import * as importCommand from "./import";
+import * as importNativeCommand from "./import-native";
 import * as importsCommand from "./imports";
 import * as listCommand from "./list";
 import * as queuedCommand from "./queued-follow-ups";
@@ -27,6 +28,7 @@ export const { command, describe, subcommands, builder, handler } = defineComman
   forkCommand,
   exportCommand,
   importCommand,
+  importNativeCommand,
   importsCommand,
   listCommand,
   queuedCommand,

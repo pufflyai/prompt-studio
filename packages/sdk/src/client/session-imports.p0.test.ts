@@ -19,6 +19,8 @@ test("the session import client exposes preview, start, progress, pause, resume 
   try {
     const client = createClient({ baseUrl: `http://127.0.0.1:${server.port}` }).sessions.imports;
     const input = { sourcePath: "/backup", storagePath: "/storage", projectMap: { old: "current" } };
+    const native = { projectId: "current", agent: "harness", agentSessionId: "external" };
+    await client.native(native);
     await client.preview(input);
     await client.start(input);
     await client.get("import");
@@ -26,6 +28,7 @@ test("the session import client exposes preview, start, progress, pause, resume 
     await client.resume("import");
     await client.errors("import", { offset: 100, limit: 25 });
     expect(requests).toEqual([
+      { path: "/v1/sessions/import-native", method: "POST", body: native },
       { path: "/v1/session-imports/preview", method: "POST", body: input },
       { path: "/v1/session-imports", method: "POST", body: input },
       { path: "/v1/session-imports/import", method: "GET", body: undefined },
