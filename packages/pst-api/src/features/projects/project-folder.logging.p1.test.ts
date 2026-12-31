@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { drainLogWrites } from "pst-logging";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
 import { initializeProjectWorkspace } from "./project-folder";
@@ -48,6 +49,7 @@ test("project logs retain the failed setup step when the workspace records its e
       throw new Error("fixture setup failed");
     },
   );
+  await drainLogWrites();
   expect(setupEntries(project.id)).toContainEqual(
     expect.objectContaining({ phase: "project.extensions", state: "failed" }),
   );
