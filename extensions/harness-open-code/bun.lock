@@ -6,7 +6,7 @@
       "name": "harness-open-code",
       "dependencies": {
         "@opencode/cli": "2.6.6",
-        "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
+        "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99",
       },
       "devDependencies": {
         "@opencode/client": "2.6.6",
@@ -16,6 +16,8 @@
     },
   },
   "packages": {
+    "@agentclientprotocol/sdk": ["@agentclientprotocol/sdk@2.16.1", "", { "peerDependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/server"] }, "sha512-3+rJtBJ5DIKW6pqMV1Ny1rLi3SNlnOrvOZleS5TzFHpj/kvzqhrqIjW6duuroxxy0Wluiykw6uOM487Qda78QA=="],
+
     "@noble/hashes": ["@noble/hashes@2.4.0", "", {}, "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="],
 
     "@opencode/cli": ["@opencode/cli@2.6.6", "", { "optionalDependencies": { "@opencode/cli-darwin-arm64": "2.6.6", "@opencode/cli-darwin-x64": "2.6.6", "@opencode/cli-darwin-x64-baseline": "2.6.6", "@opencode/cli-linux-arm64": "2.6.6", "@opencode/cli-linux-arm64-musl": "2.6.6", "@opencode/cli-linux-x64": "2.6.6", "@opencode/cli-linux-x64-baseline": "2.6.6", "@opencode/cli-linux-x64-baseline-musl": "2.6.6", "@opencode/cli-linux-x64-musl": "2.6.6", "@opencode/cli-windows-arm64": "2.6.6", "@opencode/cli-windows-x64": "2.6.6", "@opencode/cli-windows-x64-baseline": "2.6.6" }, "os": [ "linux", "win32", "darwin", ], "cpu": [ "x64", "arm64", ], "hasInstallScript": true, "bin": { "opencode": "bin/opencode.exe", "opencode2": "bin/opencode.exe" } }, "sha512-G+Wo5gYbI4NDi8pYgwHONLvk9mAjy15QH4rOjP55wNcjMEJrOx+oqC6hJN5Zvui9ZVZ9tVxE3QqIa9/4SQ3AtQ=="],
@@ -50,9 +52,11 @@
 
     "@opencode/schema": ["@opencode/schema@2.6.6", "", { "dependencies": { "@standard-schema/spec": "1.1.0", "effect": "4.1.0" } }, "sha512-WafLKvbQoS/3aaVeWvpr1OiJ4bExPzv8BNov4eb3UwLthEr6VYbV6CKi9DiY1YwKLmNCOdC2G0xET9dC7adUaQ=="],
 
-    "@pstdio/sdk": ["@pstdio/sdk@0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f", "", { "dependencies": { "@noble/hashes": "^2.4.0", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "^19.0.0" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-pC9upOF69Zp2jYDprPkwoJErTSBOx7u95P+z0Pk38qHeLU9VHlS3mNhwnjdvAGmrYay6gMmRv8fi5HCEStafIA=="],
+    "@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99", "", { "dependencies": { "@agentclientprotocol/sdk": "2.16.1", "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-2FA35vzD3MN7KRKc04d8/X79dpzdMCvQXQp27l9HiHDgeLWcpJ00sG1UA08WfnaWgvX0OH2nbFDA+iX4fdVN1A=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
+
+    "@tanstack/query-core": ["@tanstack/query-core@5.90.20", "", {}, "sha512-OMD2HLpNouXEfZJWcKeVKUgQ5n+n3A2JFmBaScpNDUqSrQSjiveC7dKMe53uJUg1nDG16ttFPz2xfilz6i2uVg=="],
 
     "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
 

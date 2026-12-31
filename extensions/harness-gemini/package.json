@@ -25,7 +25,7 @@
     "format": "biome check --write ."
   },
   "dependencies": {
-    "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f"
+    "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
