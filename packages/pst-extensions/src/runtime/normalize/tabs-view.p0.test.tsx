@@ -111,3 +111,24 @@ test("a tab of an unknown view is reported", () => {
     }),
   ]);
 });
+
+test("an absent optional tab provider leaves the owning view usable", () => {
+  const body: TabsViewBody = {
+    kind: "tabs",
+    tabs: [
+      {
+        id: "files",
+        title: "Files",
+        view: { kind: "view", extensionId: "other.files", id: "browser" },
+        optionalView: true,
+      },
+      tab,
+    ],
+  };
+  const runtime = normalize({ views: [logs as never, defineHostView({ id: "cloud", title: "Cloud", body })] });
+  expect(runtime.diagnostics).toEqual([]);
+  expect(collectConventionDiagnostics(runtime)).toEqual([]);
+  expect(runtime.views.find((view) => view.localId === "cloud")?.contribution.body).toMatchObject({
+    tabs: [{ id: "logs" }],
+  });
+});

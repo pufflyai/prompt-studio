@@ -1,9 +1,9 @@
 import { HStack, IconButton } from "@chakra-ui/react";
-import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
+import { PANEL_HEADER_CONTROL_SIZE } from "@pstdio/ui";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchShellOpenRegion } from "../../model";
 import { resolveArrangement } from "../../model/registries/layout/panel-positions";
-import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
+import { WorkbenchShortcutTooltip } from "../keybindings/shortcut-hint";
 import { WorkbenchIcon } from "../shared/icon";
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { usePanelSelection, useWorkbenchStore } from "../shared/use-workbench-store";
@@ -83,13 +83,11 @@ export const WorkbenchPanelToggles = (props: {
         const action = translate(policy.open ? closeLabel : openLabel);
         const commandId = region === "sidenav" ? "workbench.toggleSideBar" : `workbench.keyboard.toggle.${region}`;
         return (
-          <Tooltip
+          <WorkbenchShortcutTooltip
             key={region}
-            content={
-              <WorkbenchShortcutHint workbench={workbench} action={{ kind: "command", commandId }}>
-                {action}
-              </WorkbenchShortcutHint>
-            }
+            workbench={workbench}
+            label={action}
+            action={{ kind: "command", commandId }}
           >
             <IconButton
               size={PANEL_HEADER_CONTROL_SIZE}
@@ -104,7 +102,7 @@ export const WorkbenchPanelToggles = (props: {
                 layerStyle={region === "sidenav" && position === "right" ? "mirroredIcon" : undefined}
               />
             </IconButton>
-          </Tooltip>
+          </WorkbenchShortcutTooltip>
         );
       })}
     </HStack>

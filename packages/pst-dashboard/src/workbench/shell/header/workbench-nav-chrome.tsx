@@ -1,5 +1,5 @@
-import { Box, Flex, HStack, IconButton } from "@chakra-ui/react";
-import { Header, ResourceContextMenu, Tooltip } from "@pstdio/ui";
+import { Box, Flex, HStack } from "@chakra-ui/react";
+import { Header, ResourceContextMenu } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
@@ -10,7 +10,6 @@ import { useFloatingMenu } from "../panel-menu/floating-menu-context";
 import { PanelDragHeader, usePanelPositionActions } from "../region/panel-position-controls";
 import { WorkbenchRegion } from "../region/region";
 import { useModeChrome } from "../region/use-mode-chrome";
-import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { FullscreenControls } from "../workbench/fullscreen-controls";
@@ -19,6 +18,7 @@ import { WorkbenchPanelToggles } from "../workbench/workbench-panel-toggles";
 import { WorkbenchContentHeader } from "./content-header";
 import { ControlSlot, useControlSlot } from "./control-slot";
 import { WorkbenchHeaderActions } from "./header-actions";
+import { WorkbenchNavigationControls } from "./navigation-controls";
 import { PageLocation } from "./page-location";
 import { useShowsPageLocation } from "./use-page-location";
 import { useSingleHeader } from "./use-single-header";
@@ -31,39 +31,6 @@ interface WorkbenchNavChromeProps {
   panelControls?: boolean;
   fullscreenControlsInTitleBar?: boolean;
 }
-
-const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore }) => {
-  const { t: translate } = useWorkbenchTranslation();
-  const { workbench } = props;
-  const history = useWorkbenchStore(workbench.pageLocations.historyStore, (state) => state);
-
-  return (
-    <HStack gap="2xs" flexShrink={0}>
-      <Tooltip content={translate("navigateBack")}>
-        <IconButton
-          size="xs"
-          variant="ghost"
-          aria-label={translate("navigateBack")}
-          disabled={!history.canGoBack}
-          onClick={() => workbench.pageLocations.goBack()}
-        >
-          <WorkbenchIcon name="ArrowLeft" size={14} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip content={translate("navigateForward")}>
-        <IconButton
-          size="xs"
-          variant="ghost"
-          aria-label={translate("navigateForward")}
-          disabled={!history.canGoForward}
-          onClick={() => workbench.pageLocations.goForward()}
-        >
-          <WorkbenchIcon name="ArrowRight" size={14} />
-        </IconButton>
-      </Tooltip>
-    </HStack>
-  );
-};
 
 export const CatalogNavigation = ({ workbench }: { workbench: WorkbenchCore }) => {
   const { t: translate } = useWorkbenchTranslation();
@@ -85,7 +52,7 @@ const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; 
           <WorkbenchBreadcrumbView workbench={workbench} />
         </Box>
       ) : null}
-      <HStack data-workbench-breadcrumb-action-slot="" flexShrink={0} gap="2xs" h="6" justifyContent="center" minW="6">
+      <HStack data-workbench-breadcrumb-action-slot="" flexShrink={0} gap="2xs" justifyContent="center">
         <PageLocation workbench={workbench} />
       </HStack>
       <Box flex={hasMainHeader ? "1" : "0"} h="full" minW="0" overflow="hidden">

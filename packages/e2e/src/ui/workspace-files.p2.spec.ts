@@ -75,6 +75,7 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
     await assets.click();
     await tree.getByRole("option", { name: "logo.png", exact: true }).click();
     await expect(page.getByRole("img", { name: "logo.png", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Search files" }).click();
     await search.fill("README");
     await tree.getByRole("option", { name: "README.md", exact: true }).click();
     const editor = page.locator(".monaco-editor").filter({ visible: true });
@@ -137,6 +138,7 @@ test("Files opens the project folder without Changes and restores its document",
     const search = page.getByRole("textbox", { name: "Search files" });
     // A duplicated child row can overlap other results and block clicks after expansion.
     const files = page.getByRole("region", { name: "Files", exact: true });
+    await page.getByRole("button", { name: "Search files" }).click();
     await search.fill("Demo");
     const demo = files.locator('[data-tree-list-node-id="tools/launch-demo"]');
     const skill = files.locator('[data-tree-list-node-id="tools/launch-demo/SKILL.md"]');
@@ -167,7 +169,7 @@ test("Files opens the project folder without Changes and restores its document",
     await expect(editor.locator(".view-lines")).toContainText("Edited in the project folder");
     await expect(page).toHaveURL(/document=README.md/);
 
-    await search.fill("");
+    if (await search.isVisible()) await search.press("Escape");
     await files.getByText("Files", { exact: true }).hover();
     await files.getByRole("button", { name: "New folder", exact: true }).click();
     const folder = files.getByRole("textbox", { name: "Folder name", exact: true });

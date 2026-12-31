@@ -1,6 +1,8 @@
 import { Center, Spinner, Text } from "@chakra-ui/react";
 import { EmptyState, WindowTitleBar } from "@pstdio/ui";
+import type { DesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import type { DesktopWindowTab } from "@/lib/desktop-windows-bridge";
+import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
 import { DashboardHostPreferences } from "@/shared/workbench/dashboard-host-preferences";
 import type { WorkbenchCore } from "@/workbench/public/index";
@@ -10,6 +12,7 @@ import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 interface DesktopTabWindowProps {
   workbench?: WorkbenchCore;
   tab?: DesktopWindowTab;
+  lifecycle?: DesktopLifecycleBridge;
   platform: string;
   storage?: WorkbenchStorageLike;
 }
@@ -18,6 +21,7 @@ export const DesktopTabWindow = (props: DesktopTabWindowProps) => {
   if (props.workbench && props.tab) return <OpenedTabWindow {...props} workbench={props.workbench} tab={props.tab} />;
   return (
     <WorkbenchThemeProvider>
+      {props.lifecycle && <DesktopQuitConfirmation bridge={props.lifecycle} />}
       <WindowTitleBar platform={props.platform} />
       <Center flex="1">
         <EmptyState title="Could not open tab" description="The project is unavailable." />
@@ -38,6 +42,7 @@ const OpenedTabWindow = (props: DesktopTabWindowProps & { workbench: WorkbenchCo
       renderParamField={createDashboardParamFieldRenderer(workbench)}
       titleBar={
         <>
+          {props.lifecycle && <DesktopQuitConfirmation bridge={props.lifecycle} />}
           <DashboardHostPreferences workbench={workbench} />
           <WindowTitleBar platform={platform}>{title ? <Text truncate>{title}</Text> : null}</WindowTitleBar>
         </>

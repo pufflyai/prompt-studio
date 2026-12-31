@@ -10,6 +10,7 @@ export const uiFixtureExtensions = [
   "pstdio-skill-browser",
   "pstdio-performance",
   "pstdio-planner",
+  "pstdio-files",
   "pstdio-workspaces",
   "pstdio-terminal",
 ];

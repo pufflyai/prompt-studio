@@ -13,11 +13,10 @@ interface AppHeaderProps {
   workbench: WorkbenchCore;
   platform?: string;
   onOpenWindow?: (projectId: string) => Promise<void>;
-  onCloseProject?: (projectId: string) => void;
 }
 
 export const AppHeader = (props: AppHeaderProps) => {
-  const { workbench, platform, onOpenWindow, onCloseProject } = props;
+  const { workbench, platform, onOpenWindow } = props;
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const selected = useWorkbenchStore(
     workbench.context.store,
@@ -25,11 +24,7 @@ export const AppHeader = (props: AppHeaderProps) => {
   );
   const project =
     typeof selected === "string" ? (
-      <ProjectHeader
-        workbench={workbench}
-        onOpenWindow={onOpenWindow && (() => onOpenWindow(selected))}
-        onCloseProject={onCloseProject && (() => onCloseProject(selected))}
-      />
+      <ProjectHeader workbench={workbench} onOpenWindow={onOpenWindow && (() => onOpenWindow(selected))} />
     ) : undefined;
   const location = <WorkbenchAppHeaderSlot workbench={workbench} root={project} />;
   const actions = project && (

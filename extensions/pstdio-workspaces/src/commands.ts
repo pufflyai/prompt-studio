@@ -1,17 +1,6 @@
-import {
-  create,
-  createForm,
-  remove,
-  removeEntry,
-  rename,
-  showCreate,
-  showDelete,
-  showDeleteEntry,
-  showRename,
-} from "./actions";
+import { create, createForm, remove, rename, showCreate, showDelete, showRename } from "./actions";
 import { readChanges, readDiff } from "./diffs";
-import { createDirectory, createFile, renameEntry } from "./files";
-import { device, open, openFiles, openHistory, openSession, openTerminal, resolveOpening } from "./navigation";
+import { device, open, openHistory, openSession, openTerminal, resolveOpening } from "./navigation";
 import { relatedOpenings } from "./related-openings";
 import { sessionPresentation } from "./session-presentation";
 export const commands = {
@@ -19,22 +8,16 @@ export const commands = {
   create: create,
   "create-form": createForm,
   delete: remove,
-  "delete-entry": removeEntry,
   rename: rename,
   "show-create": showCreate,
   "show-delete": showDelete,
-  "show-delete-entry": showDeleteEntry,
   "show-rename": showRename,
   "read-changes": readChanges,
   "read-diff": readDiff,
-  "create-directory": createDirectory,
-  "create-file": createFile,
-  "rename-entry": renameEntry,
   device: device,
   "resolve-opening": resolveOpening,
   "related-openings": relatedOpenings,
   open: open,
-  "open-files": openFiles,
   "open-session": openSession,
   "open-history": openHistory,
   "open-terminal": openTerminal,

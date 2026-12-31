@@ -26,7 +26,7 @@ type DesktopIpcOptions = {
   cancelQuit: () => Promise<void>;
   checkForUpdates: () => Promise<void>;
   restartToInstallUpdate: () => Promise<void>;
-  takeUpdateNotice: () => DesktopUpdateNotice | undefined;
+  takeUpdateNotice: (controller: DesktopWindowController) => DesktopUpdateNotice | undefined;
   updateChannel: {
     choice: () => UpdateChannel | null;
     set: (channel: UpdateChannel) => void;
@@ -133,7 +133,7 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
   handle(DESKTOP_CHANNELS.copyDiagnostics, options.copyDiagnostics);
   handle(DESKTOP_CHANNELS.checkForUpdates, options.checkForUpdates);
   handle(DESKTOP_CHANNELS.restartToInstallUpdate, options.restartToInstallUpdate);
-  handle(DESKTOP_CHANNELS.takeUpdateNotice, options.takeUpdateNotice);
+  handleWindow(DESKTOP_CHANNELS.takeUpdateNotice, options.takeUpdateNotice);
   handle(DESKTOP_CHANNELS.getUpdateChannel, options.updateChannel.choice);
   handle(DESKTOP_CHANNELS.setUpdateChannel, (channel) => {
     if (!isUpdateChannel(channel)) throw new Error("Invalid update channel");

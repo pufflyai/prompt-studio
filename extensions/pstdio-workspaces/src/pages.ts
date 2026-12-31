@@ -1,5 +1,4 @@
 import { definePage, l10n, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
-import { fileView } from "./file-views";
 import { folderView, historyPageView, overviewView, workspaceView } from "./page-views";
 import { workspaceFileDocument } from "./refs";
 import { relatedResourcesTitle, relatedResourcesView } from "./related-resources";
@@ -29,7 +28,8 @@ export const files = definePage({
   parent: workspaces.ref,
   resource,
   document: workspaceFileDocument,
-  view: fileView.ref,
+  // Keep old links to the project file browser working.
+  view: { kind: "view", extensionId: "pstdio.files", id: "file" },
   reuseViewForResources: true,
 });
 export const folder = definePage({

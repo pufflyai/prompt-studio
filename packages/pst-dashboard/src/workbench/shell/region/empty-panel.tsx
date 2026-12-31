@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { numberedTargetShortcut } from "../keybindings/numbered-target-shortcut";
+import { ShortcutPreview } from "../keybindings/shortcut-preview";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchCompositionRegionPanels } from "../shared/use-workbench-composition-panels";
 import { useWorkbenchLocationResource } from "../shared/use-workbench-location-resource";
@@ -87,7 +88,12 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
                           {panel.contribution.title}
                         </Text>
                       </HStack>
-                      {shortcut ? <PaletteShortcut binding={shortcut} /> : null}
+                      {shortcut &&
+                        (keyboard.active ? (
+                          <PaletteShortcut binding={shortcut} />
+                        ) : (
+                          <ShortcutPreview binding={shortcut} />
+                        ))}
                     </HStack>
                   </SimpleCardBody>
                 </button>

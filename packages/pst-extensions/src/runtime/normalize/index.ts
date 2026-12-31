@@ -112,7 +112,9 @@ export const normalizeExtensionSources = (
           manifest: { ...source.manifest, id, name: canonicalInstallName(source.manifest.id) },
         };
   });
-  for (const source of resolveSources(canonicalSources, runtime, options)) {
+  const selected = resolveSources(canonicalSources, runtime, options);
+  for (const source of selected) index.extensionIds.add(source.manifest.id);
+  for (const source of selected) {
     const ext = registerExtension(source, runtime, extensionsById);
     if (!validateExtensionDefinition(ext, source, runtime)) continue;
 

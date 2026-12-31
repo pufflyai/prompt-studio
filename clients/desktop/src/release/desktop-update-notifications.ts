@@ -18,6 +18,7 @@ export const createDesktopUpdateNotifications = (options: DesktopUpdateNotificat
   let pendingInstallation: DesktopUpdateOutcome | undefined;
   // Keep the current phase available after a reload. Null delivers the clear once.
   let progressTitle: string | null | undefined;
+  let cleared = new WeakSet<object>();
   const show = (title: string, message: string, level: DesktopUpdateOutcome["level"] = "info") => {
     pending = { level, title, message };
     options.onNotice();
@@ -28,15 +29,15 @@ export const createDesktopUpdateNotifications = (options: DesktopUpdateNotificat
   };
 
   return {
-    take(downloadedVersion?: string | null): DesktopUpdateNotice | undefined {
+    take(downloadedVersion?: string | null, owner: object = options): DesktopUpdateNotice | undefined {
       const outcome = pending;
       const installed = pendingInstallation;
       pending = undefined;
       pendingInstallation = undefined;
-      const title = progressTitle;
+      const title = progressTitle === null && cleared.has(owner) ? undefined : progressTitle;
       const upgrade = downloadedVersion == null ? downloadedVersion : { version: downloadedVersion };
       if (title === undefined && !installed && upgrade === undefined) return outcome;
-      if (title === null) progressTitle = undefined;
+      if (title === null) cleared.add(owner);
       return {
         kind: "progress",
         title,
@@ -47,6 +48,7 @@ export const createDesktopUpdateNotifications = (options: DesktopUpdateNotificat
     },
     progress(phase: DesktopUpdatePhase | undefined) {
       if (!phase && !progressTitle) return;
+      if (phase) cleared = new WeakSet();
       progressTitle = phase ? progressTitles[phase] : null;
       options.onNotice();
     },

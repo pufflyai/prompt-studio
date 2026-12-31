@@ -48,10 +48,13 @@ export const subscribeWorkspaceFileTree = (
 };
 
 export const workspaceTreeSources = (owner: RuntimeCollections) =>
-  new Map([
-    [
-      "pstdio.workspaces.view.file-tree",
-      (resource: ResourceRef | undefined, invalidate: () => void) =>
-        subscribeWorkspaceFileTree(owner, resource, invalidate),
-    ],
-  ]);
+  new Map(
+    ["pstdio.files.view.file-tree", "pstdio.workspaces.view.file-tree"].map(
+      (id) =>
+        [
+          id,
+          (resource: ResourceRef | undefined, invalidate: () => void) =>
+            subscribeWorkspaceFileTree(owner, resource, invalidate),
+        ] as const,
+    ),
+  );

@@ -8,7 +8,8 @@ pst extensions add pstdio.code
 
 | Extension | What it adds |
 | --- | --- |
-| Workspaces | Project files, Git worktrees and change review |
+| Files | Project files, search and editing |
+| Workspaces | Git worktrees and change review |
 | Terminal | A terminal in the workbench |
 | Planner | Tickets, plans and reviews |
 | Themes | Color themes and file icons |

@@ -71,6 +71,7 @@
     "home": "workspace:*",
     "yjs": "^13.6.29",
     "session-browser": "workspace:*",
+    "files": "workspace:*",
     "workspaces": "workspace:*",
     "react-test-renderer": "19.2.4",
     "@types/react-test-renderer": "^19.1.0",

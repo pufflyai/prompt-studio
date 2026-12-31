@@ -47,7 +47,7 @@ export const createDesktopUpdates = (logger: ReturnType<typeof createLogger>, on
 
   return {
     check: () => updateManager.checkForUpdates(),
-    takeNotice: () => updateNotifications.take(updateManager.downloadedVersion),
+    takeNotice: (owner: object) => updateNotifications.take(updateManager.downloadedVersion, owner),
     canInstall: () => Boolean(updateManager.downloadedVersion),
     notifyInstalled: () => {
       if (app.isPackaged) updateNotifications.installed();

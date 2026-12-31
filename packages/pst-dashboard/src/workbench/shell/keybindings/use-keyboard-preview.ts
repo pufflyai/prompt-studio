@@ -2,15 +2,16 @@ import { useEffect } from "react";
 import type { WorkbenchCore } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 
-/** Holding Option/Alt previews shortcut hints. Ctrl and Cmd chords are not shortcut previews. */
+/** Match Mod on this platform regardless of which modifier went down first. */
 export const useKeyboardPreview = (workbench: WorkbenchCore) => {
   const active = useWorkbenchStore(workbench.activation.store, (state) => state.active);
   useEffect(() => {
     if (!active) return;
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform);
     const sync = (event: KeyboardEvent) => {
       if (!workbench.activation.isActive()) return;
       workbench.keyboard.setPreview(
-        event.key === "Alt" ? event.type === "keydown" : event.altKey && !event.ctrlKey && !event.metaKey,
+        event.altKey && (mac ? event.metaKey : event.ctrlKey) && !event.getModifierState("AltGraph"),
       );
     };
     // Focus can leave for a webview or another window before Alt is released.

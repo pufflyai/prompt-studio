@@ -32,7 +32,10 @@ export const RegionTabList = (props: RegionTabListProps) => {
           placement={placement}
           shift={drop && from >= 0 ? reorderShift(index, from, slot) : 0}
           dropEdge={from < 0 && index === target ? insertion?.edge : undefined}
-          shortcut={numberedTargetShortcut(keyboard, numbers.get(placement.widgetId))}
+          previewShortcut={
+            keyboard.active ? undefined : numberedTargetShortcut(keyboard, numbers.get(placement.widgetId))
+          }
+          shortcut={keyboard.active ? numberedTargetShortcut(keyboard, numbers.get(placement.widgetId)) : undefined}
           keyboardSelected={keyboard.active && keyboard.selectedId === placement.widgetId}
           activeWidgetId={activeWidgetId}
           disabled={disabled}

@@ -101,7 +101,10 @@ export class DesktopWindowController {
     return controller;
   }
 
-  createAdditional(appearance: DesktopStartupAppearance | undefined, onWorkbenchFailure: () => void) {
+  createAdditional(
+    appearance: DesktopStartupAppearance | undefined,
+    onWorkbenchFailure: (failure: WorkbenchLoadFailure) => void,
+  ) {
     return new DesktopWindowController(this.preloadPath, appearance, onWorkbenchFailure);
   }
 

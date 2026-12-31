@@ -20,7 +20,6 @@ interface DesktopProjectWorkbenchesProps {
   upgrade: DesktopUpgradeController | undefined;
   platform: string;
   storage: WorkbenchStorageLike | undefined;
-  additionalWindow: boolean;
   onOpenProjectWindow?: (projectId: string) => Promise<void>;
   confirmProjectWindow?: ProjectWindowConfirmation;
   onOpenTabWindow?: (target: WorkbenchTabTarget) => Promise<void>;
@@ -56,7 +55,6 @@ export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps)
     platform,
     storage,
     upgrade,
-    additionalWindow,
     onOpenProjectWindow,
     onOpenTabWindow,
     confirmProjectWindow,
@@ -70,9 +68,7 @@ export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps)
 
   return workbenches.map((entry) => {
     const visible = entry === active;
-    const quitConfirmation = visible && !additionalWindow && lifecycle && (
-      <DesktopQuitConfirmation bridge={lifecycle} />
-    );
+    const quitConfirmation = visible && lifecycle && <DesktopQuitConfirmation bridge={lifecycle} />;
     const recovery = (
       <DesktopProjectRecovery {...{ controller, entry, platform, storage, visible }}>
         {quitConfirmation}
@@ -96,12 +92,7 @@ export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps)
               storage={storage}
               titleBar={
                 <>
-                  <AppHeader
-                    workbench={entry.workbench}
-                    onCloseProject={(id) => controller.close(id)}
-                    platform={platform}
-                    onOpenWindow={onOpenProjectWindow}
-                  />
+                  <AppHeader workbench={entry.workbench} platform={platform} onOpenWindow={onOpenProjectWindow} />
                   {visible && confirmProjectWindow && entry.projectId === confirmProjectWindow.projectId && (
                     <ConfirmProjectWindow workbench={entry.workbench} confirmation={confirmProjectWindow} />
                   )}

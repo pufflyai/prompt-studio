@@ -20,7 +20,11 @@ const html = (await Bun.file(`${dist}/index.html`).text()).replace(
 const dashboard = tour ? addTour(html) : html;
 // Source previews use this checkout's starter tools, including unreleased host API changes.
 process.env.PSTDIO_DEFAULT_EXTENSIONS ??= JSON.stringify(
-  workspaceStarters(root).map(({ dir, name }) => ({ source: `${root}/${dir}`, installName: name, skipInstall: true })),
+  [
+    ...workspaceStarters(root),
+    { name: "files", dir: "extensions/pstdio-files" },
+    { name: "workspaces", dir: "extensions/pstdio-workspaces" },
+  ].map(({ dir, name }) => ({ source: `${root}/${dir}`, installName: name, skipInstall: true })),
 );
 const { app, close } = await createApp({
   config: resolveAppConfig({ env: { ...process.env, PSTDIO_TERMINAL_ORIGINS: local } }),

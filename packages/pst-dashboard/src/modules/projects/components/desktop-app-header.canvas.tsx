@@ -71,7 +71,8 @@ export default meta;
 type Story = CanvasFrame<typeof meta>;
 export const WindowControlsOverlay: Story = {
   name: "Window controls overlay",
-  description: "Right-click the project name to open another window.",
+  description:
+    "Use the compact breadcrumb controls. Right-click the project for Open in new window or Project settings.",
   render: () => <WindowControlsOverlayStory />,
 };
 

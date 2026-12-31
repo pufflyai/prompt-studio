@@ -3,7 +3,7 @@ import type { PageRef, ViewRef } from "./types/contribution-identity";
 
 const extensionId = "pstdio.workspaces";
 const page = (id: string): PageRef => ({ kind: "page", extensionId, id });
-const view = (id: string): ViewRef => ({ kind: "view", extensionId, id });
+const view = (id: string, owner = extensionId): ViewRef => ({ kind: "view", extensionId: owner, id });
 const command = (id: string): CommandRef => ({ kind: "command", extensionId, id });
 /** Public destinations owned by the bundled Workspaces provider. */
 export const workspacePages = {
@@ -20,8 +20,8 @@ export const workspacePages = {
 };
 export const workspaceViews = {
   list: view("workspaces"),
-  file: view("file"),
-  tree: view("file-tree"),
+  file: view("file", "pstdio.files"),
+  tree: view("file-tree", "pstdio.files"),
   changes: view("changes"),
   summary: view("summary"),
   history: view("history"),

@@ -29,6 +29,7 @@ const tabs = z
             title: localizableStringSchema,
             icon: z.string().optional(),
             view: localRefSchema("view"),
+            optionalView: z.boolean().optional(),
           })
           .strict(),
       )

@@ -1,5 +1,5 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
-import { requireWorkspace } from "./files";
+import { requireWorkspace } from "./require-workspace";
 
 const diffParams = { workspaceId: params.text({ required: true }), mode: params.text({ required: true }) };
 const mode = (value: string) => {

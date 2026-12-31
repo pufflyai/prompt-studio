@@ -91,13 +91,3 @@ export const sessionTarget = (
     ...(session.device ? { device: session.device } : {}),
   },
 });
-export const filePath = (resource?: ResourceRef) =>
-  typeof resource?.metadata?.workspaceFilePath === "string" ? resource.metadata.workspaceFilePath : undefined;
-export const entryName = (name: string) => {
-  const value = name.trim();
-  if (!value || value === "." || value === ".." || /[/\\\0]/.test(value))
-    throw new Error("Enter a name without folders.");
-  return value;
-};
-export const parentPath = (path: string) => path.split("/").slice(0, -1).join("/");
-export const joinPath = (parent: string, name: string) => (parent ? `${parent}/${entryName(name)}` : entryName(name));

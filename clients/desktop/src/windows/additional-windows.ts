@@ -1,7 +1,7 @@
 import type { RuntimeDescriptor } from "pstdio/runtime";
 import type { DesktopProjectTabsState, DesktopStartupAppearance, DesktopWindowLaunch } from "../desktop-api";
 import { isProjectTabsState } from "./desktop-project-tabs-store";
-import type { DesktopWindowController } from "./window-controller";
+import type { DesktopWindowController, WorkbenchLoadFailure } from "./window-controller";
 
 const parseWindowLaunch = (value: unknown): DesktopWindowLaunch => {
   if (!value || typeof value !== "object" || !("projectId" in value)) throw new Error("A project is required");
@@ -33,11 +33,42 @@ interface AdditionalWindowState {
   ready?: ReturnType<typeof Promise.withResolvers<void>>;
 }
 
+interface WindowLifecycle {
+  allowQuit: () => boolean;
+  requestQuit: () => void;
+  recover: (failure: WorkbenchLoadFailure) => void;
+}
+
 export class DesktopAdditionalWindows {
+  #original?: DesktopWindowController;
+  #lifecycle?: WindowLifecycle;
+
+  attach(controller: DesktopWindowController, lifecycle: WindowLifecycle) {
+    this.#original = controller;
+    this.#lifecycle = lifecycle;
+    this.#watch(controller);
+  }
+
+  #watch(controller: DesktopWindowController) {
+    controller.window.on("close", (event) => {
+      if (this.#lifecycle?.allowQuit() || this.list().length > 1) return;
+      event.preventDefault();
+      this.#lifecycle?.requestQuit();
+    });
+    controller.window.once("closed", () => {
+      if (controller === this.#original) this.#original = undefined;
+      this.#windows.delete(controller);
+    });
+  }
+
+  // Keep the surviving window's own launch and tabs, even when it takes over app-wide dialogs.
+  primary = () =>
+    this.#original ?? this.list().find((item) => !this.#windows.get(item)?.launch.tab) ?? this.list()[0] ?? null;
+
   readonly #windows = new Map<DesktopWindowController, AdditionalWindowState>();
 
   list() {
-    return [...this.#windows.keys()];
+    return this.#original ? [this.#original, ...this.#windows.keys()] : [...this.#windows.keys()];
   }
 
   forProject = (projectId: string) => {
@@ -77,26 +108,37 @@ export class DesktopAdditionalWindows {
     value: unknown,
   ) {
     const launch = parseWindowLaunch(value);
-    const controller = source.createAdditional(appearance, () => controller.window.close());
+    const controller = source.createAdditional(appearance, (failure) => {
+      if (controller === this.primary()) this.#lifecycle?.recover(failure);
+      else controller.window.close();
+    });
     const { window } = controller;
     const ready = launch.projectState ? Promise.withResolvers<void>() : undefined;
     this.#windows.set(controller, { launch, tabs: { projectIds: [launch.projectId] }, ready });
+    this.#watch(controller);
     const timer = ready && setTimeout(() => ready.reject(new Error("The project window could not open")), 30_000);
     window.once("closed", () => {
-      this.#windows.delete(controller);
       ready?.reject(new Error("The project window closed"));
     });
     try {
       await Promise.all([controller.showLifecycle(), controller.showWorkbench(descriptor), ready?.promise]);
     } catch (error) {
-      if (!window.isDestroyed()) window.destroy();
+      if (!window.isDestroyed()) {
+        if (controller === this.primary()) this.#lifecycle?.recover({ reason: "navigation_failed" });
+        else window.destroy();
+      }
       throw error;
     } finally {
       clearTimeout(timer);
     }
   }
 
-  closeAll() {
-    for (const { window } of this.list()) window.close();
+  notifyUpdate() {
+    for (const controller of this.list()) controller.notifyUpdate();
+  }
+
+  closeAllExceptPrimary() {
+    const owner = this.primary();
+    for (const controller of this.list()) if (controller !== owner) controller.window.close();
   }
 }

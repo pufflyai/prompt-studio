@@ -22,6 +22,8 @@ export const CrowdedTabs: Story = {
 const shortcutPreview = createKeyboardWorkbench();
 shortcutPreview.keyboard.setPreview(true);
 export const ShortcutPreview: Story = {
+  description:
+    "Hold Command and Option on Mac or Control and Alt elsewhere to preview shortcuts in tooltips without widening tabs.",
   id: "pstdio-workbench-reference-keyboard--shortcut-preview",
   args: { workbench: shortcutPreview },
 };

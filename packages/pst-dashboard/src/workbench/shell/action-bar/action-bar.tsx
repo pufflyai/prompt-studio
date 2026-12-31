@@ -1,7 +1,7 @@
 import { IconButton, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { type RendererContext, resourceKey } from "@pstdio/sdk/extensions";
-import { ReorderSettle, ReorderTarget, reorderPreview, ScrollArea, Tooltip, ViewLayout } from "@pstdio/ui";
+import { ReorderSettle, ReorderTarget, reorderPreview, ScrollArea, ViewLayout } from "@pstdio/ui";
 import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { NativeActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
@@ -12,7 +12,7 @@ import { RendererReadNotice } from "../../renderers/renderer-read-notice";
 import { usePageParams } from "../../renderers/use-page-params";
 import { useRendererRead } from "../../renderers/use-renderer-read";
 import { useBreadcrumbPlacement } from "../breadcrumb/use-breadcrumb-placement";
-import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
+import { WorkbenchShortcutTooltip } from "../keybindings/shortcut-hint";
 import { createResourceActionSource } from "../menus/resource-action-source";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -235,13 +235,12 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
                       resourceActions={resourceActions}
                     />
                   ) : (
-                    <Tooltip
-                      positioning={{ placement: horizontal ? "bottom" : "right" }}
-                      content={
-                        <WorkbenchShortcutHint workbench={workbench} action={item.action} includeLayers>
-                          {item.label}
-                        </WorkbenchShortcutHint>
-                      }
+                    <WorkbenchShortcutTooltip
+                      workbench={workbench}
+                      label={item.label}
+                      action={item.action}
+                      includeLayers
+                      placement={horizontal ? "bottom" : "right"}
                     >
                       <IconButton
                         aria-label={item.label}
@@ -256,7 +255,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
                       >
                         <WorkbenchIcon name={item.icon ?? "Circle"} />
                       </IconButton>
-                    </Tooltip>
+                    </WorkbenchShortcutTooltip>
                   )}
                 </SortableActionBarItem>
               )),

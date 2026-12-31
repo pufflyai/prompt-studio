@@ -53,13 +53,13 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let state: DesktopState = initialDesktopState;
-let windowController: DesktopWindowController | null = null;
 const additionalWindows = new DesktopAdditionalWindows();
-const workbenchWindows = () => (windowController ? [windowController, ...additionalWindows.list()] : []);
+const workbenchWindows = () => additionalWindows.list();
+const primary = additionalWindows.primary;
 const performanceMonitor = createDesktopPerformanceMonitor({
   windows: () => ({
     ownedFrames: () => workbenchWindows().flatMap((controller) => controller.ownedFrames()),
-    runtimeOrigin: () => windowController?.runtimeOrigin() ?? null,
+    runtimeOrigin: () => primary()?.runtimeOrigin() ?? null,
   }),
   backend: () => {
     const descriptor = runtimeManager.runtime?.descriptor;
@@ -77,11 +77,11 @@ const performanceMonitor = createDesktopPerformanceMonitor({
     logger.warn({ event: "desktop.performance.endpoint.failed", err: error }, "Performance endpoint failed");
   },
 });
-const desktopUpdates = createDesktopUpdates(logger, () => windowController?.notifyUpdate());
+const desktopUpdates = createDesktopUpdates(logger, () => additionalWindows.notifyUpdate());
 
 const setState = (next: DesktopState) => {
   state = next;
-  windowController?.updateState(next);
+  primary()?.updateState(next);
   setApplicationCommandsEnabled(Menu.getApplicationMenu(), next.kind === "workbench");
   logger.info({ event: "desktop.state.changed", state: next.kind }, "Desktop lifecycle state changed");
 };
@@ -97,14 +97,16 @@ const runtimeManager = new DesktopRuntimeManager({
     // Once desktop has requested shutdown, its quit flow owns when the window closes.
     if (quitFlow.isQuitting()) return;
     setState({ kind: "closing" });
-    void windowController?.showLifecycle().catch((error) => {
-      logger.warn({ event: "desktop.closing.unavailable", err: error }, "Closing interface unavailable");
-    });
+    void primary()
+      ?.showLifecycle()
+      .catch((error) => {
+        logger.warn({ event: "desktop.closing.unavailable", err: error }, "Closing interface unavailable");
+      });
     void runtimeManager.waitForExit().then(() => quitFlow.finishQuit());
   },
   onUnexpectedExit: (detail) => {
     if (quitFlow.isQuitting() || state.kind === "closing" || state.kind === "detached") return;
-    additionalWindows.closeAll();
+    additionalWindows.closeAllExceptPrimary();
     void runtimeRecovery.recover(new Error(detail));
   },
 });
@@ -113,10 +115,10 @@ const quitFlow = createQuitFlow({
   runtimeManager,
   getState: () => state,
   setState,
-  showLifecycle: async () => windowController?.showLifecycle(),
+  showLifecycle: async () => primary()?.showLifecycle(),
   showQuitConfirmation: async (descriptor) => {
-    focusPrimaryWindow(windowController?.window ?? null);
-    await windowController?.showQuitConfirmation(descriptor);
+    focusPrimaryWindow(primary()?.window ?? null);
+    await primary()?.showQuitConfirmation(descriptor);
   },
   askToCancelActiveWork,
   flushBeforeQuit: async () => {
@@ -137,7 +139,7 @@ const quitFlow = createQuitFlow({
 });
 
 const presentRecovery = createRecoveryPresentation({
-  showLifecycle: () => windowController!.showLifecycle(),
+  showLifecycle: () => primary()!.showLifecycle(),
   showNative: showNativeRecovery,
   openLogs: () => shell.showItemInFolder(resolveDefaultLogPath()),
   retry: () => {
@@ -151,10 +153,10 @@ const runtimeRecovery = createRuntimeRecovery({
   canRestart: () => !externalRuntime && !quitFlow.isQuitting() && state.kind === "workbench",
   start: async () => {
     setState(initialDesktopState);
-    const controller = windowController!;
+    const controller = primary()!;
     const previousOrigin = controller.runtimeOrigin();
     const runtime = await startWorkbench(controller, runtimeManager);
-    if (previousOrigin && previousOrigin !== runtime.descriptor.origin) additionalWindows.closeAll();
+    if (previousOrigin && previousOrigin !== runtime.descriptor.origin) additionalWindows.closeAllExceptPrimary();
     setState(
       transitionDesktopState(state, {
         type: "runtime_ready",
@@ -203,7 +205,7 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
         (commandId) => {
           if (state.kind !== "workbench") return;
           const focused = BrowserWindow.getFocusedWindow();
-          const controller = workbenchWindows().find(({ window }) => window === focused) ?? windowController;
+          const controller = workbenchWindows().find(({ window }) => window === focused) ?? primary();
           controller?.executeCommand(commandId);
         },
         cliSetup?.install,
@@ -212,15 +214,15 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
     ),
   );
   const preloadPath = join(import.meta.dirname, "preload.cjs");
-  windowController = await DesktopWindowController.create(
+  const windowController = await DesktopWindowController.create(
     preloadPath,
     () => workbenchState.getStartupAppearance(),
     showWorkbenchRecovery,
   );
-  windowController.window.on("close", (event) => {
-    if (quitFlow.isQuitAllowed()) return;
-    event.preventDefault();
-    void quitFlow.requestQuit();
+  additionalWindows.attach(windowController, {
+    allowQuit: quitFlow.isQuitAllowed,
+    requestQuit: quitFlow.requestQuit,
+    recover: showWorkbenchRecovery,
   });
   registerDesktopIpc({
     notificationOptions: nativeNotificationOptions(() => runtimeManager.runtime?.descriptor),
@@ -297,9 +299,7 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
     setWorkbenchItem: (key, value, changedProperty) => {
       const current = workbenchState.setItem(key, value, changedProperty);
       if (changedProperty !== undefined || key === "pstdio.locale") {
-        for (const window of [windowController, ...additionalWindows.list()]) {
-          window?.notifyWorkbenchItemChanged(key, current);
-        }
+        for (const window of workbenchWindows()) window.notifyWorkbenchItemChanged(key, current);
       }
     },
     reportWorkbenchError: (controller, report) => {
@@ -311,7 +311,7 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
       if (!details) return;
       logger.error(details, "Workbench render failed");
       if (!details.projectId) {
-        if (controller !== windowController) {
+        if (controller !== primary()) {
           controller.window.close();
           return;
         }
@@ -347,7 +347,7 @@ if (installerEvent) {
   app.quit();
 } else {
   if (process.platform === "win32") app.setAppUserModelId("com.squirrel.PromptStudio.PromptStudio");
-  const links = connectResourceLinks(app, process.argv, () => windowController, additionalWindows.forProject);
+  const links = connectResourceLinks(app, process.argv, primary, additionalWindows.forProject);
   // Closing the window flushes the renderer's last layout writes after finishQuit.
   app.on("will-quit", () => workbenchState.flush());
   app.on("before-quit", (event) => {
@@ -355,7 +355,7 @@ if (installerEvent) {
     event.preventDefault();
     void quitFlow.requestQuit();
   });
-  app.on("activate", () => focusPrimaryWindow(windowController?.window ?? null));
+  app.on("activate", () => focusPrimaryWindow(primary()?.window ?? null));
   if (!externalRuntime && !existsSync(descriptorPath)) void verification.prepare();
   void app
     .whenReady()

@@ -1,16 +1,10 @@
 import { defineView, l10n } from "@pstdio/sdk/extensions";
 import { Include, Tab, Tabs } from "@pstdio/sdk/extensions/components";
-import { fileView } from "./file-views";
 import { relatedResourcesTitle, relatedResourcesView } from "./related-resources";
 import { changesView, historyView, summaryView } from "./views";
 
 const workspaceTitle = l10n("page.workspace", "Workspace");
 const sessionHistoryTitle = l10n("page.sessionHistory", "Session history");
-const filesTab = (
-  <Tab id="files" title="Files" icon="files">
-    <Include view={fileView} />
-  </Tab>
-);
 const relatedResourcesTab = (
   <Tab id="related-resources" title={relatedResourcesTitle} icon="link">
     <Include view={relatedResourcesView} />
@@ -24,7 +18,6 @@ export const workspaceView = defineView({
     kind: "composed",
     render: () => (
       <Tabs>
-        {filesTab}
         <Tab id="changes" title="Changes" icon="file-diff">
           <Include view={changesView} />
         </Tab>
@@ -38,12 +31,7 @@ export const folderView = defineView({
   title: workspaceTitle,
   body: {
     kind: "composed",
-    render: () => (
-      <Tabs>
-        {filesTab}
-        {relatedResourcesTab}
-      </Tabs>
-    ),
+    render: () => <Tabs>{relatedResourcesTab}</Tabs>,
   },
 });
 export const historyPageView = defineView({

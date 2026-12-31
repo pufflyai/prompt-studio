@@ -38,7 +38,8 @@ export const watchOpenWorkspaceResource = (ctx: WorkbenchModuleContext) => {
     // folder on this device, has new files to show.
     if (fileAvailability(primary.metadata) !== fileAvailability(resource.metadata)) {
       for (const view of ctx.views.listViews()) {
-        if (view.id.startsWith(`${location.page.extensionId}.view.`)) ctx.views.refreshView(view.id);
+        if (view.id === "pstdio.files.view.file-tree" || view.id.startsWith(`${location.page.extensionId}.view.`))
+          ctx.views.refreshView(view.id);
       }
     }
   };

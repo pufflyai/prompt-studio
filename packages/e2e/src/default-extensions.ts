@@ -25,6 +25,7 @@ export const e2eExtension = (name: string) => {
       : {
           skipInstall:
             name !== "pstdio-terminal" &&
+            name !== "pstdio-files" &&
             name !== "pstdio-workspaces" &&
             name !== "workbench-fixture" &&
             !name.includes("/fixtures/") &&
@@ -39,6 +40,7 @@ const e2eDefaultExtensions = [
   e2eExtension("pstdio-home"),
   e2eExtension("pstdio-session-browser"),
   e2eExtension("pstdio-agent-quotas"),
+  e2eExtension("pstdio-files"),
   e2eExtension("pstdio-workspaces"),
   e2eExtension("pstdio-terminal"),
   e2eExtension("pstdio-base-themes"),

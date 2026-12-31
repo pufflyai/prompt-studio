@@ -104,3 +104,19 @@ test("download completion replaces a check result that has not reached the rende
     upgrade: { version: "2.0.0" },
   });
 });
+
+test("every connected project can clear its own progress when an update finishes", () => {
+  const notifications = createDesktopUpdateNotifications({
+    currentVersion: "1.0.0",
+    receipt: { recordDownload: () => {}, consumeInstalled: () => false },
+    onNotice: () => {},
+    logError: () => {},
+  });
+  const first = {},
+    second = {};
+  notifications.progress("downloading");
+  for (const owner of [first, second]) expect(notifications.take(undefined, owner)?.title).toBeTruthy();
+  notifications.downloaded("2.0.0");
+  for (const owner of [first, second])
+    expect(notifications.take("2.0.0", owner)).toMatchObject({ title: null, upgrade: { version: "2.0.0" } });
+});

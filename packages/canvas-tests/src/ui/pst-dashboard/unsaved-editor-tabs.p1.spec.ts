@@ -36,25 +36,15 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
       }),
     ).toEqual({ width: 58, dot: 6, clearOfLabel: true, separated: true, fits: true });
   }
+  await page.keyboard.down("ControlOrMeta");
   await page.keyboard.down("Alt");
-  await expect(tabs.first().locator("[data-keyboard-tab-shortcut]")).toBeVisible();
+  await expect(preview.locator("[data-keyboard-tab-shortcut]").first()).toBeVisible();
   for (const tab of await tabs.all()) {
-    expect(
-      await tab.evaluate((element) => {
-        const shortcut = element.querySelector("[data-keyboard-tab-shortcut]")!.getBoundingClientRect();
-        const bounds = element.getBoundingClientRect();
-        const close = element.querySelector("[data-tab-close]")!.getBoundingClientRect();
-        const dot = element.querySelector("[data-tab-unsaved]")!.getBoundingClientRect();
-        return (
-          shortcut.left >= bounds.left &&
-          shortcut.right <= dot.left &&
-          dot.right <= close.left &&
-          close.right <= bounds.right
-        );
-      }),
-    ).toBe(true);
+    expect(await tab.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(58);
   }
   await page.keyboard.up("Alt");
+  await expect(preview.locator("[data-keyboard-tab-shortcut]")).toHaveCount(0);
+  await page.keyboard.up("ControlOrMeta");
   await expect(preview.locator('[aria-label="Favorite"]')).toBeVisible();
   const editor = guest("Diff");
   const previous = await editor.owner().elementHandle();

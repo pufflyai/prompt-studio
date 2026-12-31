@@ -66,7 +66,7 @@ const toMenuItem = (
   icon: createMenuIcon(entry),
   ...(entry.actionLayout && { actionLayout: entry.actionLayout }),
   endContent: (
-    <WorkbenchShortcutHint workbench={workbench} action={entry.action}>
+    <WorkbenchShortcutHint menu workbench={workbench} action={entry.action}>
       {createMenuEndContent({
         external: entry.external,
         disabledReason: entry.disabledReason,

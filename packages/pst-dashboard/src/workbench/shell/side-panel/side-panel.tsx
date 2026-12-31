@@ -26,12 +26,10 @@ import { useFloatingSidePanel } from "./use-floating-side-panel";
 interface WorkbenchSidePanelProps {
   workbench: WorkbenchCore;
   contentSlotRef: (node: HTMLDivElement | null) => void;
-  bottomOffset?: string;
   header?: ReactNode;
 }
 
-const floatingPanelBottom = (bottomOffset: string | undefined) =>
-  bottomOffset ? `calc(${bottomOffset} + ${floatingPanelGeometry.inset}px)` : `${floatingPanelGeometry.inset}px`;
+const floatingPanelBottom = `${floatingPanelGeometry.inset}px`;
 
 const WorkbenchSidePanelTitle = () => {
   const { t: translate } = useWorkbenchTranslation();
@@ -115,7 +113,7 @@ interface WorkbenchFloatingSidePanelProps extends WorkbenchSidePanelProps {
 
 export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProps) => {
   const { t: translate } = useWorkbenchTranslation();
-  const { workbench, contentSlotRef, bottomOffset, header, available = true } = props;
+  const { workbench, contentSlotRef, header, available = true } = props;
   const mode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state);
   const canFloat = useWorkbenchStore(workbench.modes.store, () => workbench.sidePanel.canFloat());
@@ -133,7 +131,7 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
     panelRef,
     visible,
     resizable: policy.resizable,
-    bottom: floatingPanelBottom(bottomOffset),
+    bottom: floatingPanelBottom,
   });
   const previousFullscreen = useRef(fullscreen);
   useLayoutEffect(() => {
@@ -146,7 +144,7 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
 
   return (
     <>
-      <SidePanelDropTargets alignment={position.dropAlignment} bottom={floatingPanelBottom(bottomOffset)} />
+      <SidePanelDropTargets alignment={position.dropAlignment} bottom={floatingPanelBottom} />
       {/* Both presentation slots stay connected so hiding cannot release a live iframe. */}
       <BubblePanel
         ref={panelRef}
@@ -158,7 +156,7 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
         testId="workbench-side-panel-floating"
         closeLabel={translate("closeSidePanel")}
         containerProps={{
-          bottom: floatingPanelBottom(bottomOffset),
+          bottom: floatingPanelBottom,
           ...position.frameProps,
           "data-workbench-panel": "side",
           bg: workbenchBackgrounds.main,

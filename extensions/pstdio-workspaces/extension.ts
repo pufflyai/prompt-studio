@@ -1,17 +1,16 @@
 import { defineExtension, defineKeybinding, packageAsset } from "@pstdio/sdk/extensions";
 import { commands } from "./src/commands";
-import { filesTree, fileView } from "./src/file-views";
 import { gitWorkspace } from "./src/git/provider";
+import { legacyFileCommands } from "./src/legacy-file-commands";
 import { folderView, historyPageView, overviewView, workspaceView } from "./src/page-views";
 import { devicePage, files, folder, history, overview, relatedResources, workspace, workspaces } from "./src/pages";
 import { relatedResourcesView } from "./src/related-resources";
-import { fileSearch } from "./src/search";
 import { sidebar, sidebarView } from "./src/sidebar";
 import { changesView, historyView, summaryView, workspacesView } from "./src/views";
 import { workspaceActions } from "./src/workspace-kind";
 
 const target = { kind: "page" as const, page: workspaces.ref };
-export default defineExtension({
+const extension = defineExtension({
   defaultLocale: "en",
   translations: {
     fr: packageAsset("./l10n/fr.json", import.meta.url),
@@ -23,16 +22,13 @@ export default defineExtension({
     "zh-Hant": packageAsset("./l10n/zh-Hant.json", import.meta.url),
   },
   workspaceTypes: [gitWorkspace],
-  commands: Object.values(commands),
-  commandPaletteResources: [fileSearch],
+  commands: [...Object.values(commands), ...legacyFileCommands],
   resourceKinds: [workspaceActions],
   views: [
     workspaceView,
     folderView,
     historyPageView,
     overviewView,
-    fileView,
-    filesTree,
     workspacesView,
     historyView,
     summaryView,
@@ -52,3 +48,19 @@ export default defineExtension({
     }),
   ],
 });
+
+// Include composes local definitions. The Files tab references the other extension by identity.
+const filesTab = {
+  id: "files",
+  title: "Files",
+  icon: "files",
+  optionalView: true,
+  view: { kind: "view", extensionId: "pstdio.files", id: "file" },
+} as const;
+export default {
+  ...extension,
+  views: extension.views.map((view) => {
+    if (view.body.kind !== "tabs" || (view.id !== "workspace" && view.id !== "folder")) return view;
+    return { ...view, body: { ...view.body, tabs: [filesTab, ...view.body.tabs] } };
+  }),
+};

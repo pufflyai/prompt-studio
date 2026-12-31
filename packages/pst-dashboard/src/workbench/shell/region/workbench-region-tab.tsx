@@ -45,6 +45,7 @@ const UnsavedChangesDot = (props: { id: string; label: string }) => (
 const RegionTabTooltip = (props: {
   label: string;
   detail?: string;
+  shortcut?: string;
   labelRef: RefObject<HTMLSpanElement | null>;
   children: ReactElement;
 }) => {
@@ -59,8 +60,18 @@ const RegionTabTooltip = (props: {
   );
   return (
     <Tooltip
-      content={content}
-      overflowRef={detail ? undefined : labelRef}
+      open={props.shortcut ? true : undefined}
+      content={
+        props.shortcut ? (
+          <span data-keyboard-tab-shortcut={label}>
+            <PaletteShortcut binding={props.shortcut} />
+          </span>
+        ) : (
+          content
+        )
+      }
+      contentProps={{ pointerEvents: "none" }}
+      overflowRef={detail || props.shortcut ? undefined : labelRef}
       closeDelay={150}
       positioning={{ placement: "bottom" }}
     >
@@ -137,7 +148,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
         className="group"
       >
         <TabDropPreview edge={props.dropEdge} />
-        <RegionTabTooltip label={label} detail={snapshot.tooltip} labelRef={labelRef}>
+        <RegionTabTooltip shortcut={props.previewShortcut} label={label} detail={snapshot.tooltip} labelRef={labelRef}>
           <Tabs.Trigger
             id={triggerId}
             value={placement.widgetId}

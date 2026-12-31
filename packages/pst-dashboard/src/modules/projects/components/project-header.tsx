@@ -9,19 +9,18 @@ import { ProjectCrumb, projectButtonInteraction } from "./project-crumb";
 interface ProjectHeaderProps {
   workbench: WorkbenchCore;
   onOpenWindow?: () => Promise<void>;
-  onCloseProject?: () => void;
 }
 
 export const ProjectHeader = (props: ProjectHeaderProps) => {
   const { workbench } = props;
   const { t: translate } = useTranslation("workbench");
   return (
-    <HStack gap="2xs" flexShrink={0} minW="0">
+    <HStack gap="0" flexShrink={0} minW="0">
       <ProjectCrumb {...props} />
       <Tooltip content={translate("switchProject")}>
         <IconButton
           variant="ghost"
-          size="xs"
+          size="2xs"
           flexShrink={0}
           aria-label={translate("switchProject")}
           onClick={() => {

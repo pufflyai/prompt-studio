@@ -130,6 +130,15 @@ for (const movement of ["snap", "free"] as const) {
       await preview.getByRole("menuitem", { name: "Move freely", exact: true }).click();
     }
     await expect(panel).toHaveAttribute("data-floating-panel-movement", movement);
+    if (movement === "snap")
+      await expect
+        .poll(() =>
+          panel.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return Math.round(innerHeight - rect.bottom) === Math.round(innerWidth - rect.right);
+          }),
+        )
+        .toBe(true);
     const original = panel.getByRole("tab", { name: "Session with a longer name 1", exact: true });
     await original.click();
     await panel.getByRole("textbox", { name: "Retained draft" }).fill("Keep the original draft");
@@ -217,12 +226,15 @@ test("keyboard tab navigation restores focus and draft state", async ({ page }) 
   await expect(draft).toHaveValue("Retained keyboard draft");
   const shortcuts = preview.locator("[data-keyboard-tab-shortcut]");
   await page.keyboard.down("Alt");
+  await expect(shortcuts).toHaveCount(0);
+  await page.keyboard.down("ControlOrMeta");
   await expect(shortcuts).toHaveCount(4);
-  const targetLabelId = await shortcuts
-    .filter({ hasText: /2$/ })
-    .locator('xpath=ancestor::*[@role="tab"]')
-    .getAttribute("aria-labelledby");
-  const targetLabel = await preview.locator(`[id="${targetLabelId}"]`).textContent();
+  await expect(
+    preview.getByRole("tooltip").filter({ has: preview.locator("[data-keyboard-tab-shortcut]") }),
+  ).toHaveCount(4);
+  const targetLabel = await shortcuts.filter({ hasText: /2$/ }).getAttribute("data-keyboard-tab-shortcut");
+  await page.keyboard.up("ControlOrMeta");
+  await expect(shortcuts).toHaveCount(0);
   await page.keyboard.up("Alt");
   await expect(shortcuts).toHaveCount(0);
   await page.keyboard.press("Alt+Shift+2");

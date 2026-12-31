@@ -1,18 +1,22 @@
-import { Box, Flex, Stack, Text } from "@chakra-ui/react";
-import { DeleteConfirmationModal, getIconComponent, TreeList } from "@pstdio/ui";
+import { Box, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
+import { DeleteConfirmationModal, getIconComponent, Header, TreeList } from "@pstdio/ui";
+import { ViewSearchField } from "@pstdio/ui/collection-view";
 import { CodeEditor } from "@pstdio/ui/diff";
 import { useState } from "react";
 
+const Back = getIconComponent("arrow-left");
+const Forward = getIconComponent("arrow-right");
 const File = getIconComponent("file");
 const Folder = getIconComponent("folder");
 
 export default {
-  title: "Product/Workspaces/File explorer",
+  title: "Product/Files/File explorer",
   fullscreen: true,
   description: "Right-click empty tree space to create an entry. Deletion confirms over the open editor.",
 };
 
 export const FileOperations = () => {
+  const [search, setSearch] = useState("");
   const [files, setFiles] = useState(["README.md", "notes.md"]);
   const [selected, setSelected] = useState("README.md");
   const [creating, setCreating] = useState<"file" | "folder">();
@@ -25,6 +29,15 @@ export const FileOperations = () => {
   return (
     <Flex h="full" minH="0">
       <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
+        <Header variant="narrow">
+          <IconButton aria-label="Back" size="2xs" variant="ghost" disabled>
+            <Back />
+          </IconButton>
+          <IconButton aria-label="Forward" size="2xs" variant="ghost" disabled>
+            <Forward />
+          </IconButton>
+          <ViewSearchField value={search} onValueChange={setSearch} />
+        </Header>
         <TreeList
           backgroundContextActions={actions}
           sections={[
@@ -42,12 +55,14 @@ export const FileOperations = () => {
                     onCancel: () => setCreating(undefined),
                   }
                 : undefined,
-              nodes: files.map((name) => ({
-                id: name,
-                label: name,
-                isNavigable: true,
-                contextMenuItems: [{ id: "delete", label: "Delete file", onAction: () => setDeleting(name) }],
-              })),
+              nodes: files
+                .filter((name) => name.includes(search))
+                .map((name) => ({
+                  id: name,
+                  label: name,
+                  isNavigable: true,
+                  contextMenuItems: [{ id: "delete", label: "Delete file", onAction: () => setDeleting(name) }],
+                })),
             },
           ]}
           activeNodeId={selected}
