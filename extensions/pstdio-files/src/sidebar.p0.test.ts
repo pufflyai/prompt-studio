@@ -19,6 +19,12 @@ const nodes = async (current?: ExtensionWorkspace) => {
   return sections[0]!.nodes;
 };
 
+test("the Files parent page uses the same localized title as its navigation item", async () => {
+  const label = (await nodes(workspace)).find((node) => node.id === "files")?.label;
+  expect(label).toBeObject();
+  expect(extension.pages.find((page) => page.id === "folders")?.title).toEqual(label);
+});
+
 test("Files opens the local project tree and retains folder selection before setup", async () => {
   expect((await nodes(workspace)).find((node) => node.id === "files")?.target).toMatchObject({
     kind: "page",

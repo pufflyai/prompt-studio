@@ -1,4 +1,4 @@
-import { definePage, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
+import { definePage, l10n, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
 import { fileView } from "./file-views";
 import { workspaceFileDocument } from "./refs";
 import { sidebarView } from "./sidebar";
@@ -7,7 +7,7 @@ const mode = workbenchModes.project;
 const resource = { kinds: [workbenchResourceKinds.workspace] };
 export const folders = definePage({
   id: "folders",
-  title: "Files",
+  title: l10n("sidebar.files", "Files"),
   icon: "folder",
   path: "folders",
   mode,
