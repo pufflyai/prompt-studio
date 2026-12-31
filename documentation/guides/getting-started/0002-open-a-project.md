@@ -57,6 +57,8 @@ The workbench is the shared window where you use your tools and talk to agents. 
 - **New conversation** opens an agent conversation beside your current tool.
 - **Open a tool** opens the command palette, where you can choose a tool or command. Enabled extensions can also add tools to the sidebar.
 - **Browse extensions** opens the extension settings so you can add tools.
+- **What’s new** on Home introduces features in the current Prompt Studio release.
+- **Help** opens a changelog with a core release note and highlights from installed extensions. Extensions update independently, so each shows its own version. An extension appears when its changelog has a note for the version this project uses.
 - **Settings** at the bottom of the sidebar holds runtime options, project options, and extension settings.
 
 If none of the project's enabled harness extensions is available, Start shows **No agent available**. You can still use Prompt Studio from your own harness, but sessions within Prompt Studio are unavailable until a harness is available. Choose **Browse extensions** to inspect the project's extensions and their failure reasons.

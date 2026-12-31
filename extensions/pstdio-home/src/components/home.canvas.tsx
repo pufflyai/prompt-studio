@@ -5,6 +5,7 @@ import { ProjectSetupStatus } from "./project-setup-status";
 import { StartAboutPanel } from "./start-about-panel";
 import { type StartAction, StartActionList } from "./start-action-list";
 import { StartRecentList } from "./start-recent-list";
+import { WhatsNew } from "./whats-new";
 
 interface PreviewResource {
   id: string;
@@ -62,6 +63,15 @@ const StartPagePreview = (props: StartPagePreviewProps) => {
           />
         </Box>
       </Stack>
+      <WhatsNew
+        release={{
+          version: "0.46.0",
+          features: [
+            { title: "Navigate with the keyboard", description: "Press G to open the navigation menu." },
+            { title: "Sign in from a session", description: "Connect your agent without leaving the conversation." },
+          ],
+        }}
+      />
     </Stack>
   );
 };

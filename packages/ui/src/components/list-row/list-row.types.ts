@@ -97,6 +97,8 @@ export interface ListRowItem {
   onActivate?: () => void;
   /** Left-click menu opened from the row surface. */
   menuItems?: ListRowActionMenuItem[];
+  /** Informational content mounted while the row menu is open. */
+  menuFooter?: ReactNode;
   menuPlacement?: ListRowMenuPlacement;
   contextMenuItems?: ListRowActionMenuItem[];
   actions?: ListRowAction[];

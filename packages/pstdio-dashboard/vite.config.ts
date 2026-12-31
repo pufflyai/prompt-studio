@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -20,9 +21,19 @@ const apiProxy = apiToken
       "/healthz": apiProxyTarget,
     };
 
+const changelog = readFileSync(path.resolve(import.meta.dirname, "../pstdio/CHANGELOG.md"), "utf8");
+const [version, ...lines] = changelog.split(/^## +/m, 2)[1].split(/\r?\n/);
+const notes = lines
+  .filter((line) => line.startsWith("- ") && !line.startsWith("- Updated dependencies"))
+  .map((line) => line.replace(/^- (?:[a-f0-9]{7,40}: )?/, "").replaceAll("`", ""))
+  .slice(0, 3);
+
 // https://vite.dev/config/
 export default defineConfig({
+  define: { __PSTDIO_RELEASE__: JSON.stringify({ version, notes }) },
   build: {
+    // Keep visual guides inside the lazy release module for sandboxed Home webviews.
+    assetsInlineLimit: (file) => (path.basename(file).startsWith("prompt-studio-0-46-") ? true : undefined),
     rolldownOptions: {
       preserveEntrySignatures: "allow-extension",
       output: {

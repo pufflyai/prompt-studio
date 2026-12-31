@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BadgeCheck, LayoutGrid, PanelsTopLeft, Sparkles } from "lucide-react";
+import { BadgeCheck, LayoutGrid, Map as MapIcon, PanelsTopLeft, Sparkles } from "lucide-react";
 import { siteMetadata } from "../config/site-metadata";
 
 export const SITE_LINKS = {
@@ -17,6 +17,7 @@ export type LandingView =
   | "start"
   | "what-is-prompt-studio"
   | "examples"
+  | "roadmap"
   | "features"
   | "legal"
   | "docs"
@@ -25,7 +26,7 @@ export type LandingView =
   | "post";
 
 /** Views the Prompt Studio sidebar lists, in order. */
-export type SidebarView = "start" | "what-is-prompt-studio" | "examples" | "features";
+export type SidebarView = "start" | "what-is-prompt-studio" | "examples" | "features" | "roadmap";
 
 export interface ViewMeta {
   label: string;
@@ -36,7 +37,8 @@ export const VIEW_META: Record<SidebarView, ViewMeta> = {
   start: { label: "Home", icon: Sparkles },
   "what-is-prompt-studio": { label: "What is Prompt Studio", icon: BadgeCheck },
   examples: { label: "Examples", icon: PanelsTopLeft },
+  roadmap: { label: "Product roadmap", icon: MapIcon },
   features: { label: "Features", icon: LayoutGrid },
 };
 
-export const SIDEBAR_VIEWS: SidebarView[] = ["start", "what-is-prompt-studio", "examples", "features"];
+export const SIDEBAR_VIEWS: SidebarView[] = ["start", "what-is-prompt-studio", "examples", "features", "roadmap"];

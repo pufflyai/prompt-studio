@@ -41,6 +41,7 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
         items={item.menuItems}
         open={menuOpen}
         placement={item.menuPlacement}
+        footer={item.menuFooter}
         onOpenChange={onMenuOpenChange}
         onSelect={onMenuSelect}
       >

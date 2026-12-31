@@ -33,6 +33,16 @@ test("Home resumes opened resources and public actions without prematurely creat
   await expect(homePage(page)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/extensions/pstdio.pstdio-home/home$`));
   await expect(homeFrame(page).getByText("Nothing opened yet", { exact: true })).toBeVisible();
+  // Opening the changelog must leave Home and the current project in place.
+  const overview = homeFrame(page).getByRole("region", { name: "What’s new" });
+  await expect(overview).toBeVisible();
+  const help = page.getByRole("button", { name: "Help", exact: true });
+  await help.click();
+  const menu = page.getByRole("menu").filter({ hasText: "Changelog" });
+  await expect(menu.getByLabel("Installed extension changes")).toBeVisible();
+  await help.click();
+  await expect(menu).toBeHidden();
+  await expect(overview).toBeVisible();
   await expect(page.getByRole("option").first()).toHaveText("Home");
   const session = sessions[6];
   await page.goto(

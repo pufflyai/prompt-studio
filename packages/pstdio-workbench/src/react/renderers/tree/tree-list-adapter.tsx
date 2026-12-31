@@ -215,6 +215,7 @@ const toTreeListNode = (
       const items = resolveMenuItems();
       return items.length > 0 ? items : undefined;
     },
+    menuFooter: node.menuFooter as ReactNode,
     ...(node.menuPlacement ? { menuPlacement: node.menuPlacement } : {}),
     isContainer: node.collapsible,
     isNavigable: Boolean(navigationIntent),

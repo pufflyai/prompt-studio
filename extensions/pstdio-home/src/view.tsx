@@ -15,6 +15,7 @@ import { ProjectSetupStatus } from "./components/project-setup-status";
 import { StartAboutPanel } from "./components/start-about-panel";
 import { StartActionList } from "./components/start-action-list";
 import { StartRecentList } from "./components/start-recent-list";
+import { type CoreRelease, WhatsNew } from "./components/whats-new";
 import type { readHome } from "./data";
 import { type RecentProjectResource, recentProjectResources } from "./recent-resources";
 import { subscribeHome } from "./subscriptions";
@@ -31,6 +32,22 @@ const HomeApp = (props: AppProps) => {
   const { context } = props;
   const [client] = useState(() => createWebviewClient<typeof commands>(context.host));
   const [data, setData] = useState<HomeData>();
+  const [release, setRelease] = useState<CoreRelease>();
+  useEffect(() => {
+    let cancelled = false;
+    // Older dashboards have no release data. Keep project actions available independently.
+    void context.host
+      .call("commands.execute", { commandId: "dashboard.productInfo", params: {} })
+      .then(({ outcome }) => {
+        if (cancelled || !outcome.ok) return;
+        const value = getCommandValue(outcome) as CoreRelease | undefined;
+        if (value?.features?.length) setRelease(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [context.host]);
   const [refresh, setRefresh] = useState(0);
   const [loadError, setLoadError] = useState<string>();
   const [actionError, setActionError] = useState<{ id: string; message: string }>();
@@ -151,6 +168,7 @@ const HomeApp = (props: AppProps) => {
             />
           </Box>
         </Stack>
+        {release && <WhatsNew release={release} />}
       </Stack>
     </ScrollArea>
   );

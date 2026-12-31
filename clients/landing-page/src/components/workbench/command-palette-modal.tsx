@@ -21,6 +21,7 @@ const VIEW_SEARCH_TEXT: Record<SidebarView, string> = {
   start: "home landing start here install",
   "what-is-prompt-studio": "what is prompt studio extensions tools building blocks workbench",
   examples: "examples tools icons coding agent dashboard kanban financial formula glossary building blocks",
+  roadmap: "product roadmap now next later plans",
   features: "features search notifications navigation extension management themes plumbing",
 };
 

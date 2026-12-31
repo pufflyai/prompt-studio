@@ -30,6 +30,7 @@ export const projectExtensionInstanceSchema = z.object({
   installName: z.string(),
   name: z.string(),
   displayName: z.string(),
+  releaseHighlight: z.object({ summary: z.string(), date: z.string().optional() }).optional(),
   version: z.string().nullable().optional(),
   description: z.string().optional(),
   icon: z.string().optional(),

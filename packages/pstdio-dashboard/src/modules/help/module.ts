@@ -1,4 +1,5 @@
 import type { TreeNode, WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
+import { createElement } from "react";
 import { readRuntimeConfig } from "@/lib/api";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardHelpMenuPath } from "@/shared/app/menu-paths";
@@ -6,6 +7,8 @@ import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
 } from "@/shared/workbench/dashboard-navigation-contribution";
+import { HelpChangelog } from "./changelog";
+import { curatedVersion, currentRelease } from "./core-version";
 
 const GITHUB_DOCS_URL = "https://github.com/pufflyai/prompt-studio";
 const DISCORD_URL = "https://discord.gg/3RxwUEk8fW";
@@ -31,12 +34,16 @@ const openHelpLink = (url: string) => {
   openDashboardHelpLink(url, window.open.bind(window));
 };
 
-const helpFooterNode = (): TreeNode => ({
+const helpFooterNode = (ctx: WorkbenchModuleContext): TreeNode => ({
   id: "help",
   label: "Help",
   icon: "CircleHelp",
   canHide: true,
   menuPath: dashboardHelpMenuPath,
+  menuFooter: createElement(HelpChangelog, {
+    projectId: ctx.pages.store.getState().projectId,
+    version: getDashboardVersion(),
+  }),
   menuPlacement: "top-start",
 });
 
@@ -45,8 +52,8 @@ const registerHelpSidenav = (ctx: WorkbenchModuleContext) =>
     id: "dashboard.help.footer",
     modes: ["project"],
     slot: "footer",
-    getStructure: () => [{ ...dashboardNavigationSections.footer, nodes: [helpFooterNode()] }],
-    getSections: () => [{ ...dashboardNavigationSections.footer, nodes: [helpFooterNode()] }],
+    getStructure: () => [{ ...dashboardNavigationSections.footer, nodes: [helpFooterNode(ctx)] }],
+    getSections: () => [{ ...dashboardNavigationSections.footer, nodes: [helpFooterNode(ctx)] }],
   });
 
 export const createHelpModule = () =>
@@ -69,7 +76,17 @@ export const createHelpModule = () =>
           category: "Help",
           description: getDashboardVersionLabel(),
         },
-        { execute: () => undefined, isEnabled: () => false },
+        {
+          execute: async () => {
+            const release = currentRelease(getDashboardVersion());
+            if (!release) return;
+            if (release.version === curatedVersion) return (await import("./core-release")).coreRelease;
+            return {
+              version: release.version,
+              features: release.notes.slice(1).map((title) => ({ title })),
+            };
+          },
+        },
       );
 
       ctx.layout.registerMenuItem(dashboardHelpMenuPath, {
@@ -81,14 +98,6 @@ export const createHelpModule = () =>
         commandId: dashboardCommandIds.openDiscord,
         order: 30,
         external: true,
-      });
-      ctx.layout.registerMenuItem(dashboardHelpMenuPath, {
-        commandId: dashboardCommandIds.productInfo,
-        label: "Prompt Studio",
-        description: getDashboardVersionLabel(),
-        iconSrc: "/logo.svg",
-        readOnly: true,
-        order: 40,
       });
     },
   }) satisfies WorkbenchModuleContribution;

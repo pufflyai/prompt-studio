@@ -79,6 +79,7 @@ export interface TreeNode {
   contextMenuActions?: TreeAction[];
   contextMenuPath?: MenuPath;
   menuPath?: MenuPath;
+  menuFooter?: unknown;
   menuPlacement?: "top-start" | "top-end" | "bottom-start" | "bottom-end" | "right-start" | "left-start";
   showContextMenuTrigger?: boolean;
   collapsible?: boolean;

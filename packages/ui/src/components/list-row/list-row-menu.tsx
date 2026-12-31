@@ -1,5 +1,5 @@
 import { Box, HStack, Icon, Stack, Text } from "@chakra-ui/react";
-import { Fragment, type ReactElement, useRef } from "react";
+import { Fragment, type ReactElement, type ReactNode, useRef } from "react";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 import type { ResourceContextAction } from "../overlays/resource-context-menu";
@@ -12,6 +12,7 @@ interface ListRowMenuProps {
   open: boolean;
   placement?: ListRowMenuPlacement;
   children: ReactElement;
+  footer?: ReactNode;
   onOpenChange: (open: boolean) => void;
   onSelect: (item: ListRowActionMenuItem) => void;
 }
@@ -28,7 +29,7 @@ const ListRowMenuItemIcon = (props: { item: ListRowActionMenuItem }) => {
 };
 
 export const ListRowMenu = (props: ListRowMenuProps) => {
-  const { children, items, onOpenChange, onSelect, open, placement = "right-start", triggerId } = props;
+  const { children, footer, items, onOpenChange, onSelect, open, placement = "right-start", triggerId } = props;
   const pending = useRef<ResourceContextAction | null>(null);
 
   return (
@@ -95,6 +96,7 @@ export const ListRowMenu = (props: ListRowMenuProps) => {
                 </Fragment>
               ))
             )}
+            {open && footer}
           </Menu.Content>
         </Menu.Positioner>
       </Portal>

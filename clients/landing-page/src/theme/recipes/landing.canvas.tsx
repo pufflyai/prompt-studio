@@ -49,6 +49,10 @@ export const Examples: Story = {
   id: "theme-landing-pages--examples",
   args: { initialPath: "/examples/coding-agent-dashboard/" },
 };
+export const Roadmap: Story = {
+  id: "theme-landing-pages--roadmap",
+  args: { initialPath: "/roadmap/" },
+};
 export const Features: Story = {
   id: "theme-landing-pages--features",
   args: { initialPath: "/features/" },

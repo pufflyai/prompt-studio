@@ -66,6 +66,14 @@ export const LANDING_PAGES: LandingPage[] = [
     description:
       "Try shared search, notifications, navigation, extension management, and themes. Build tools on the features already included in Prompt Studio.",
   },
+  {
+    path: "/roadmap/",
+    view: "roadmap",
+    label: VIEW_META.roadmap.label,
+    title: "Product roadmap | Prompt Studio",
+    description:
+      "See what the team is building now and exploring next for Prompt Studio, Planner, Cloud and extensions.",
+  },
   // Legal pages read as documents. Their text lives in `src/content/legal/<slug>.md`.
   {
     path: "/privacy/",

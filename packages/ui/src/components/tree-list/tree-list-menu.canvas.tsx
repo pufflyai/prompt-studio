@@ -59,6 +59,11 @@ export const FooterMenu: CanvasFrame<typeof meta> = {
                   label: "Help",
                   icon: <HelpCircle />,
                   menuPlacement: "top-start",
+                  menuFooter: (
+                    <Text borderTop="subtle" p="sm" textStyle="label/S/regular">
+                      Changelog
+                    </Text>
+                  ),
                   menuItems: [{ id: "docs", label: "Documentation" }],
                 },
               ],

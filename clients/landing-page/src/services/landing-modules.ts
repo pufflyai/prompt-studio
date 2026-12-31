@@ -15,6 +15,9 @@ export const WhatIsPage = deferredComponent(async () => ({
 export const ExamplesPage = deferredComponent(async () => ({
   default: (await import("../components/sections/examples-view")).ExamplesView,
 }));
+export const RoadmapPage = deferredComponent(async () => ({
+  default: (await import("../components/sections/roadmap-view")).RoadmapView,
+}));
 export const FeaturesPage = deferredComponent(async () => ({
   default: (await import("../components/sections/features-view")).FeaturesView,
 }));
@@ -38,6 +41,7 @@ export const BACKGROUND_MODULES = [
   WhatIsPage,
   ExamplesPage,
   FeaturesPage,
+  RoadmapPage,
   ReadingPage,
   DocsNavigation,
   BlogNavigation,
