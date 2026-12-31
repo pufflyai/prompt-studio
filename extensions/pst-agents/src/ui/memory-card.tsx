@@ -32,6 +32,7 @@ export function MemoryList({ children }: { children: ReactNode }) {
 
 interface MemoryCardProps {
   content: string;
+  categoryLabel?: string;
   createdAt?: string;
   editedAt?: string;
   dateTime: Intl.DateTimeFormat;
@@ -42,15 +43,20 @@ interface MemoryCardProps {
 }
 
 export function MemoryCard(props: MemoryCardProps) {
-  const { content, createdAt, editedAt, dateTime, disabled, onEdit, onDelete, t } = props;
+  const { content, categoryLabel, createdAt, editedAt, dateTime, disabled, onEdit, onDelete, t } = props;
   const edit = t("agents.edit", "Edit");
   const remove = t("agents.deleteMemory", "Delete memory");
   return (
     <HStack minH="tag-editor-row" align="center" gap="compact" px="xs" py="xs" _hover={{ bg: "bg.muted" }}>
       <Box minW="0" flex="1" overflowWrap="anywhere">
         <LazyRichMessage key={content} defaultState={content} fullWidth />
-        {(createdAt || editedAt) && (
+        {(categoryLabel || createdAt || editedAt) && (
           <HStack gap="xs" flexWrap="wrap" color="fg.muted" textStyle="label/S/regular" mt="2xs">
+            {categoryLabel && (
+              <Text as="span" textStyle="label/S/medium">
+                {categoryLabel}
+              </Text>
+            )}
             {createdAt && (
               <time dateTime={createdAt}>
                 {t("agents.memoryAdded", "Added")} {dateTime.format(new Date(createdAt))}

@@ -1,12 +1,15 @@
-import { Button, Card, createListCollection, Field, HStack, Portal, Select, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, LazyRichMessage, TagSwatch } from "@pstdio/ui";
+import { Button, createListCollection, Field, HStack, Select, Stack, Text } from "@chakra-ui/react";
+import { EmptyState, LazyRichMessage } from "@pstdio/ui";
 import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import { useState } from "react";
 import type { MemoryOperation } from "../memory";
-import { groupMemories } from "../memory-categories";
+
 import { categoryLabels } from "./category-labels";
-import { AddMemory, DeleteMemoryPrompt, MemoryCard, MemoryList } from "./memory-card";
+import { AddMemory, DeleteMemoryPrompt } from "./memory-card";
 import { MemoryCategoryEditor } from "./memory-category-editor";
+import { MemoryDialog } from "./memory-dialog";
+import { MemoryDisplayMenu, useMemoryDisplay } from "./memory-display-menu";
+import { MemoryGroups } from "./memory-groups";
 import { acknowledgeDraft, errorMessage } from "./model";
 import { type Client, ErrorMessage, type ScreenProps, useDraftGuard } from "./shared";
 
@@ -21,6 +24,7 @@ export function MemorySettings({ client, agentId, t, locale, data, refresh }: Me
       t={t}
       locale={locale}
       memory={data.memory}
+      preferences={client.preferences}
       refresh={refresh}
       readLatest={async () => (await client.commands["ui.settings.read"]({ agentId })).memory.revision}
       apply={async (expectedRevision, operation) =>
@@ -33,6 +37,7 @@ export function MemorySettings({ client, agentId, t, locale, data, refresh }: Me
 export type PanelMemory = Pick<Settings["memory"], "entries" | "categories" | "revision">;
 interface PanelProps extends Pick<ScreenProps, "locale" | "t"> {
   memory: PanelMemory;
+  preferences?: Client["preferences"];
   refresh(): Promise<void>;
   readLatest(): Promise<string>;
   apply(expectedRevision: string, operation: MemoryOperation): Promise<string>;
@@ -58,32 +63,15 @@ function entryOperation(edit: MemoryDraft, latest?: string): MemoryOperation {
   };
 }
 
-export function MemoryPanel(props: PanelProps) {
-  const { t, memory, apply, refresh } = props;
-  const [managing, setManaging] = useState(false);
-  if (!managing) return <MemoryEntries {...props} manage={() => setManaging(true)} />;
-  const groups = groupMemories(memory.categories, memory.entries);
-  return (
-    <MemoryCategoryEditor
-      t={t}
-      categories={memory.categories}
-      used={new Set(groups.map((group) => group.category.id))}
-      revision={memory.revision}
-      close={() => setManaging(false)}
-      save={async (revision, categories) => {
-        try {
-          await apply(revision, { kind: "set-categories", categories });
-        } finally {
-          await refresh();
-        }
-      }}
-    />
-  );
+function memoryTitle(edit: MemoryDraft, t: ScreenProps["t"]) {
+  if (edit.remove) return t("agents.deleteMemory", "Delete memory");
+  if (edit.isNew) return t("agents.addMemory", "Add memory");
+  return t("agents.editMemory", "Edit memory");
 }
 
-function MemoryEntries({ memory, t, locale, refresh, readLatest, apply, manage }: PanelProps & { manage(): void }) {
-  const groups = groupMemories(memory.categories, memory.entries);
-  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+export function MemoryPanel({ memory, t, locale, refresh, apply, readLatest, preferences }: PanelProps) {
+  const [managing, setManaging] = useState(false);
+  const { display, change, failed } = useMemoryDisplay(preferences);
   const [edit, setEdit] = useState<MemoryDraft>();
   const [reviewed, setReviewed] = useState<string>();
   const [error, setError] = useState<string>();
@@ -110,13 +98,65 @@ function MemoryEntries({ memory, t, locale, refresh, readLatest, apply, manage }
     items: memory.categories.map((row) => ({ value: row.id, label: labels.get(row.id)! })),
   });
   const editor = edit && (
-    <Card.Root variant="outline" borderRadius="xs">
-      <Card.Body gap="md">
+    <MemoryDialog
+      title={memoryTitle(edit, t)}
+      busy={busy}
+      close={() => setEdit(undefined)}
+      footer={
+        <HStack flexWrap="wrap">
+          <Button
+            size="sm"
+            disabled={
+              busy ||
+              !canApply ||
+              deleted ||
+              (!edit.remove && (!edit.content.trim() || !categoryOptions.find(edit.category)))
+            }
+            colorPalette={edit.remove ? "red" : undefined}
+            onClick={async () => {
+              setBusy(true);
+              setError(undefined);
+              try {
+                const saved = await apply(stale ? reviewed! : edit.revision, entryOperation(edit, latest?.content));
+                await refresh();
+                setEdit((current) => acknowledgeDraft(current, edit, { revision: saved, isNew: false }));
+                setReviewed(undefined);
+              } catch (cause) {
+                setError(errorMessage(cause));
+                await refresh();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {edit.remove ? t("agents.deleteMemory", "Delete memory") : t("agents.saveEntry", "Save entry")}
+          </Button>
+          {!edit.isNew && !edit.remove && (
+            <Button
+              size="sm"
+              variant="ghost"
+              colorPalette="red"
+              disabled={busy}
+              onClick={() => {
+                setEdit((current) => current && { ...current, remove: true });
+              }}
+            >
+              {t("agents.remove", "Remove")}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEdit(undefined)}>
+            {t("agents.cancel", "Cancel")}
+          </Button>
+        </HStack>
+      }
+    >
+      <Stack gap="md">
         {edit.remove ? (
           <DeleteMemoryPrompt t={t} content={edit.content} />
         ) : (
           <Stack gap="sm">
             <Select.Root
+              positioning={{ strategy: "fixed", hideWhenDetached: true }}
               size="sm"
               collection={categoryOptions}
               value={[edit.category]}
@@ -134,18 +174,16 @@ function MemoryEntries({ memory, t, locale, refresh, readLatest, apply, manage }
                   <Select.Indicator />
                 </Select.IndicatorGroup>
               </Select.Control>
-              <Portal>
-                <Select.Positioner>
-                  <Select.Content>
-                    {categoryOptions.items.map((item) => (
-                      <Select.Item key={item.value} item={item}>
-                        {item.label}
-                        <Select.ItemIndicator />
-                      </Select.Item>
-                    ))}
-                  </Select.Content>
-                </Select.Positioner>
-              </Portal>
+              <Select.Positioner>
+                <Select.Content>
+                  {categoryOptions.items.map((item) => (
+                    <Select.Item key={item.value} item={item}>
+                      {item.label}
+                      <Select.ItemIndicator />
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select.Positioner>
             </Select.Root>
             <Field.Root>
               <Field.Label>{t("agents.memoryEntry", "Memory entry")}</Field.Label>
@@ -160,7 +198,7 @@ function MemoryEntries({ memory, t, locale, refresh, readLatest, apply, manage }
             </Field.Root>
           </Stack>
         )}
-        {!edit.remove && <Text color="fg.muted">{t("agents.unsaved", "Unsaved changes")}</Text>}
+
         <ErrorMessage error={error} t={t} />
         {stale && (
           <Stack>
@@ -208,101 +246,48 @@ function MemoryEntries({ memory, t, locale, refresh, readLatest, apply, manage }
             )}
           </Stack>
         )}
-        <HStack>
-          <Button
-            size="sm"
-            disabled={
-              busy ||
-              !canApply ||
-              deleted ||
-              (!edit.remove && (!edit.content.trim() || !categoryOptions.find(edit.category)))
-            }
-            colorPalette={edit.remove ? "red" : undefined}
-            onClick={async () => {
-              setBusy(true);
-              setError(undefined);
-              try {
-                const saved = await apply(stale ? reviewed! : edit.revision, entryOperation(edit, latest?.content));
-                await refresh();
-                setEdit((current) => acknowledgeDraft(current, edit, { revision: saved, isNew: false }));
-                setReviewed(undefined);
-              } catch (cause) {
-                setError(errorMessage(cause));
-                await refresh();
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {edit.remove ? t("agents.deleteMemory", "Delete memory") : t("agents.saveEntry", "Save entry")}
-          </Button>
-          {!edit.isNew && !edit.remove && (
-            <Button
-              size="sm"
-              variant="ghost"
-              colorPalette="red"
-              disabled={busy}
-              onClick={() => {
-                setEdit((current) => current && { ...current, remove: true });
-              }}
-            >
-              {t("agents.remove", "Remove")}
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEdit(undefined)}>
-            {t("agents.cancel", "Cancel")}
-          </Button>
-        </HStack>
-      </Card.Body>
-    </Card.Root>
+      </Stack>
+    </MemoryDialog>
   );
   return (
     <Stack gap="md">
       <HStack flexWrap="wrap">
-        <AddMemory t={t} disabled={!!edit} onClick={() => begin()} />
-        <Button size="sm" variant="outline" disabled={!!edit} onClick={manage}>
+        <AddMemory t={t} onClick={() => begin()} />
+        <Button size="sm" variant="outline" onClick={() => setManaging(true)}>
           {t("agents.manageCategories", "Edit categories")}
         </Button>
+        <MemoryDisplayMenu t={t} display={display} change={change} />
       </HStack>
-      {(edit?.isNew || deleted) && editor}
-      {!memory.entries.length && !edit && (
+      {failed && (
+        <Text role="alert" color="fg.error">
+          {t("agents.displayFailed", "Display preferences are unavailable. Changes apply to this view only.")}
+        </Text>
+      )}
+      {memory.entries.length ? (
+        <MemoryGroups memory={memory} t={t} display={display} locale={locale} begin={begin} />
+      ) : (
         <EmptyState
           title={t("agents.emptyMemory", "No memory yet")}
           description={t("agents.emptyMemoryDescription", "Save project facts, preferences, and decisions here.")}
         />
       )}
-      {groups.map(({ category, entries }) => (
-        <Stack key={category.id} as="section" gap="xs">
-          <HStack gap="xs">
-            <TagSwatch color={category.color} icon={category.icon} />
-            <Text as="h3" textStyle="label/M/medium" overflowWrap="anywhere">
-              {labels.get(category.id)}
-            </Text>
-            <Text color="fg.muted" textStyle="label/S/regular">
-              {entries.length}
-            </Text>
-          </HStack>
-          <MemoryList>
-            {entries.map((entry) =>
-              entry.entryId === edit?.entryId ? (
-                <Stack key={entry.entryId}>{editor}</Stack>
-              ) : (
-                <MemoryCard
-                  key={entry.entryId}
-                  content={entry.content}
-                  createdAt={entry.createdAt}
-                  editedAt={entry.editedAt}
-                  dateTime={dateTime}
-                  t={t}
-                  disabled={!!edit}
-                  onEdit={() => begin(entry)}
-                  onDelete={() => begin(entry, true)}
-                />
-              ),
-            )}
-          </MemoryList>
-        </Stack>
-      ))}
+      {editor}
+      {managing && (
+        <MemoryCategoryEditor
+          t={t}
+          categories={memory.categories}
+          used={new Set(memory.entries.map((entry) => entry.category ?? "general"))}
+          revision={memory.revision}
+          close={() => setManaging(false)}
+          save={async (revision, categories) => {
+            try {
+              await apply(revision, { kind: "set-categories", categories });
+            } finally {
+              await refresh();
+            }
+          }}
+        />
+      )}
     </Stack>
   );
 }

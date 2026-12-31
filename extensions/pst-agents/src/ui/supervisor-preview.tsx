@@ -29,10 +29,17 @@ export function PreviewMemories({ t }: { t: Translate }) {
         provenance: [{ kind: "user-authored" }],
       },
       {
+        entryId: "docs",
+        category: "project",
+        content: "Publish the release notes in English and French.",
+        createdAt: "2026-04-05T10:00:00Z",
+        provenance: [{ kind: "verified-fact" }],
+      },
+      {
         entryId: "checks",
         category: "workflow",
         content: "Run focused checks before proposing a change.",
-        createdAt: "2026-04-04T10:00:00Z",
+        createdAt: "2026-04-05T09:30:00Z",
         editedAt: "2026-04-06T14:15:00Z",
         provenance: [{ kind: "correction" }],
       },

@@ -38,7 +38,7 @@ export const agentSettingsView = defineView({
   body: {
     kind: "webview",
     entry: packageAsset("./ui/settings-entry.tsx", import.meta.url),
-    capabilities: ["commands.execute", "navigation.open", "editing.session"],
+    capabilities: ["commands.execute", "navigation.open", "editing.session", "preferences.get", "preferences.set"],
   },
 });
 

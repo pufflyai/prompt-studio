@@ -2,4 +2,4 @@
 "agents": minor
 ---
 
-Group Supervisor memories by editable categories and show when each memory was added and last edited.
+Edit Supervisor memories in a dialog, group them by category and date added, and see when each memory was last edited.

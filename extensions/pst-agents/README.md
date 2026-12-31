@@ -41,7 +41,11 @@ Supervisor uses the default project folder. Saving Supervisor configuration move
 
 ## Project memory
 
-**Supervisor → Memories** groups entries by category. Choose **Edit categories** to add or rename a group, choose its color and icon, or drag it to change the order. Save the categories, then edit a memory to move it. Empty categories stay available in the editor. Move all memories out before deleting a category. General is the fallback for older entries and can be renamed.
+**Supervisor → Memories** groups entries by category and then by the local day they were added. Open **Display settings** to switch the two levels, turn off either grouping level, or show the oldest entries first. Choose **None** under **Group by** for a flat list. **Reset** restores the original view. Your display choices stay on this device for this project and leave the order in MEMORY.md unchanged.
+
+Choose **Add memory** or the pencil on a memory to open a dialog. Select the category and edit the text, then choose **Save entry**. **Cancel** discards your draft.
+
+Choose **Edit categories** to add or rename a group, choose its color and icon, or drag it to change the order. Save the categories, then edit a memory to move it. Empty categories stay available in the editor. Move all memories out before deleting a category. General is the fallback for older entries and can be renamed.
 
 Each card shows when the memory was added and when its text or category was last edited, in your local time. Older entries show only the times recorded since this feature was introduced. Restoring a revision restores its saved timestamps. These dates stay out of MEMORY.md.
 

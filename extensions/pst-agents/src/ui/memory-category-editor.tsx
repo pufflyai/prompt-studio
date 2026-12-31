@@ -3,6 +3,7 @@ import { TagEditor, type TagEditorValue } from "@pstdio/ui";
 import { useState } from "react";
 import { categoryColors, type MemoryCategory } from "../memory-categories";
 import { categoryLabels } from "./category-labels";
+import { MemoryDialog } from "./memory-dialog";
 import { errorMessage } from "./model";
 import { ErrorMessage, type Translate, useDraftGuard } from "./shared";
 
@@ -58,57 +59,66 @@ export function MemoryCategoryEditor({ categories, used, revision, t, save, clos
   else if (rows.some((row) => row.name.length > 64) || rows.length > 64)
     issue = t("agents.categoryLimit", "Use up to 64 categories with names of up to 64 characters.");
   return (
-    <Stack gap="sm">
-      <TagEditor
-        title={t("agents.memoryCategories", "Categories")}
-        description={t(
-          "agents.categoryHelp",
-          "Drag to reorder groups. The default category and categories with memories cannot be deleted.",
-        )}
-        framed
-        values={draft}
-        isSaving={busy}
-        onValuesChange={(values) =>
-          setDraft(values.map((value) => ({ ...value, isNew: !draft.some((row) => row.id === value.id) })))
-        }
-        addLabel={t("agents.addCategory", "Add category")}
-        addName={t("agents.newCategory", "New category")}
-        defaultAddIcon="bookmark"
-        colorOptions={categoryColors}
-        deleteButtonText={t("agents.deleteCategory", "Delete category")}
-        deleteHeadline={t("agents.confirmCategory", "Delete category?")}
-        deleteNotificationText={(value) =>
-          t("agents.categoryRemoval", "This will remove the empty category “{{name}}”.", { name: value.name })
-        }
-      />
-      {issue && (
-        <Text role="alert" color="fg.error">
-          {issue}
+    <MemoryDialog
+      title={t("agents.manageCategories", "Edit categories")}
+      busy={busy}
+      close={close}
+      footer={
+        <HStack flexWrap="wrap">
+          <Button
+            size="sm"
+            disabled={busy || !!issue || !dirty}
+            onClick={async () => {
+              setBusy(true);
+              setError(undefined);
+              try {
+                await save(original.revision, rows);
+                close();
+              } catch (cause) {
+                setError(errorMessage(cause));
+                setBusy(false);
+              }
+            }}
+          >
+            {t("agents.saveCategories", "Save categories")}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={close}>
+            {t("agents.cancel", "Cancel")}
+          </Button>
+        </HStack>
+      }
+    >
+      <Stack gap="sm">
+        <Text textStyle="paragraph/S/regular" color="fg.muted">
+          {t(
+            "agents.categoryHelp",
+            "Drag to reorder groups. The default category and categories with memories cannot be deleted.",
+          )}
         </Text>
-      )}
-      <ErrorMessage persistent error={error} t={t} />
-      <HStack flexWrap="wrap">
-        <Button
-          size="sm"
-          disabled={busy || !!issue || !dirty}
-          onClick={async () => {
-            setBusy(true);
-            setError(undefined);
-            try {
-              await save(original.revision, rows);
-              close();
-            } catch (cause) {
-              setError(errorMessage(cause));
-              setBusy(false);
-            }
-          }}
-        >
-          {t("agents.saveCategories", "Save categories")}
-        </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={close}>
-          {t("agents.cancel", "Cancel")}
-        </Button>
-      </HStack>
-    </Stack>
+        <TagEditor
+          framed
+          values={draft}
+          isSaving={busy}
+          onValuesChange={(values) =>
+            setDraft(values.map((value) => ({ ...value, isNew: !draft.some((row) => row.id === value.id) })))
+          }
+          addLabel={t("agents.addCategory", "Add category")}
+          addName={t("agents.newCategory", "New category")}
+          defaultAddIcon="bookmark"
+          colorOptions={categoryColors}
+          deleteButtonText={t("agents.deleteCategory", "Delete category")}
+          deleteHeadline={t("agents.confirmCategory", "Delete category?")}
+          deleteNotificationText={(value) =>
+            t("agents.categoryRemoval", "This will remove the empty category “{{name}}”.", { name: value.name })
+          }
+        />
+        {issue && (
+          <Text role="alert" color="fg.error">
+            {issue}
+          </Text>
+        )}
+        <ErrorMessage persistent error={error} t={t} />
+      </Stack>
+    </MemoryDialog>
   );
 }
