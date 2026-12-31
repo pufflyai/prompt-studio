@@ -83,12 +83,14 @@ export const Marmalade = () => (
 );
 
 export const RecordPlayer = {
+  fullscreen: false,
   name: "Record player",
   description: "Boombox's synthesized audio with play and seek. Local preview data only.",
   render: () => <RecordPlayerPreview />,
 };
 
 export const NightSky = {
+  fullscreen: false,
   name: "Observatory",
   description: "The night sky above the observatory, with its sample data.",
   render: () => <NightSkyPreview />,

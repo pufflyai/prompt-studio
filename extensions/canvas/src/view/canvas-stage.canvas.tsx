@@ -36,4 +36,4 @@ export const SelectedFrame = () => <Example canvas={interactionFixture} selected
 export const Populated = () => <Example canvas={populatedFixture} zoom={0.3} />;
 export const IntrinsicDocumentation = () => <Example canvas={documentationFixture} zoom={0.2} />;
 
-export const Loading = { name: "Loading", ...LoadingPreview };
+export const Loading = { name: "Loading", fullscreen: false, ...LoadingPreview };

@@ -50,7 +50,7 @@ export const Navigation = {
 };
 
 export const ComposerWithResources = {
-  name: "Session navigation",
+  name: "Compose with resources",
   fullscreen: true,
   ...frame(SessionNavigationExamples.default, SessionNavigationExamples.ComposerWithResources),
 };

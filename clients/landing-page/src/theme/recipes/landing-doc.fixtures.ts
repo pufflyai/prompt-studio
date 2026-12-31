@@ -1,9 +1,9 @@
-import olderBanner from "../../../../../design/art/blog-malleable-software.png?url";
-import olderLightBanner from "../../../../../design/art/blog-malleable-software-light.png?url";
-import toolBanner from "../../../../../design/art/blog-shape-art.png?url";
-import toolLightBanner from "../../../../../design/art/blog-shape-art-light.png?url";
-import banner from "../../../../../design/art/blog-welcome-to-prompt-studio.png?url";
-import lightBanner from "../../../../../design/art/blog-welcome-to-prompt-studio-light.png?url";
+import olderBanner from "../../content/blog/images/blog-prompt-studio-0-41.png?url";
+import olderLightBanner from "../../content/blog/images/blog-prompt-studio-0-41-light.png?url";
+import toolBanner from "../../content/blog/images/blog-prompt-studio-0-42.png?url";
+import toolLightBanner from "../../content/blog/images/blog-prompt-studio-0-42-light.png?url";
+import banner from "../../content/blog/images/blog-prompt-studio-0-43.png?url";
+import lightBanner from "../../content/blog/images/blog-prompt-studio-0-43-light.png?url";
 import type { LandingDocument, LandingPage } from "../../content/landing-pages";
 
 // Sample pages and markup only. Real docs come from the repo's markdown.

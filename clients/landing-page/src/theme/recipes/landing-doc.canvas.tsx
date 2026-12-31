@@ -152,8 +152,9 @@ export const BlogIndex = {
 export const PostHeader = {
   ...article,
   name: "Blog post",
+  description: "Choose the multi-section article and widen the frame to the xl breakpoint to see the page outline.",
   args: { ...article.args, outline: false },
-  controls: { ...article.controls, outline: { type: "boolean", label: "Show outline" } },
+  controls: { ...article.controls, outline: { type: "boolean", label: "Multi-section article" } },
   render: ({ longTitle, outline }: { longTitle: boolean; outline: boolean }) => (
     <PostView
       page={longTitle ? { ...STORY_POST, label: "Prompt Studio 0.39: tools that stay in sync" } : STORY_POST}

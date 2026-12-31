@@ -111,28 +111,22 @@ export const AccountSignIn = {
   render: () => <AccountSignInPreview />,
 };
 
+const states = {
+  Downloading: DownloadingPreview,
+  Synced: SyncedPreview,
+  "Setup failed": SetupFailedPreview,
+  "Sync stopped": SyncStoppedPreview,
+};
 export const Downloading = {
-  name: "Downloading",
-  description: "The status bar popover with synthetic Cloud data.",
-  render: () => <DownloadingPreview />,
-};
-
-export const Synced = {
-  name: "Synced",
-  description: "The status bar popover with synthetic Cloud data.",
-  render: () => <SyncedPreview />,
-};
-
-export const SetupFailed = {
-  name: "Setup failed",
-  description: "The status bar popover with synthetic Cloud data.",
-  render: () => <SetupFailedPreview />,
-};
-
-export const SyncStopped = {
-  name: "Sync stopped",
-  description: "The status bar popover with synthetic Cloud data.",
-  render: () => <SyncStoppedPreview />,
+  name: "Sync details",
+  args: { state: "Downloading" },
+  controls: {
+    state: { type: "select", label: "State", options: Object.keys(states).map((value) => ({ value, label: value })) },
+  },
+  render: ({ state }: { state: keyof typeof states }) => {
+    const Preview = states[state] ?? states.Downloading;
+    return <Preview />;
+  },
 };
 
 export const TeamManagement = {
