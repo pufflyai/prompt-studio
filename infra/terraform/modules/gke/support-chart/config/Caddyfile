@@ -21,9 +21,62 @@
     respond 404
   }
 }
+(resume_preview) {
+  header {
+    Content-Type "text/html; charset=utf-8"
+    Cache-Control no-store
+    Referrer-Policy no-referrer
+    Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    X-Content-Type-Options nosniff
+  }
+  respond `<!doctype html><html lang="en"><meta charset="utf-8"><title>Prompt Studio Cloud preview</title>
+  <body data-entry="https://{{ .Values.edge.host }}/accounts/v1/preview/resume/">
+  <p>Opening preview… If the preview doesn’t open, allow cookies and site storage, then reopen the original Cloud preview link.</p>
+  <script src="/.pc/resume.js"></script></body></html>` 200
+}
+
 {{ required "edge.previewHost is required" .Values.edge.previewHost }} {
   tls /etc/cloud-preview-tls/tls.crt /etc/cloud-preview-tls/tls.key
-  reverse_proxy pocketcoder-server:7080
+  @exchange {
+    method GET
+    path /.pc/open
+    query resume=1
+  }
+  @document {
+    method GET
+    header Sec-Fetch-Dest document
+    header Sec-Fetch-Mode navigate
+    header !Sec-Purpose
+    header !Purpose
+    not path /.pc/open /.pc/check /.pc/embed /.pc/embed.js /.pc/frames/* /.pc/return /.pc/resume.js
+  }
+  route {
+    handle /.pc/resume.js {
+      header Cache-Control no-store
+      rewrite * /resume.js
+      file_server {
+        root /etc/caddy
+      }
+    }
+    handle /.pc/return {
+      import resume_preview
+    }
+    reverse_proxy @exchange pocketcoder-server:7080 {
+      header_down Location ^/$ /.pc/return
+    }
+    reverse_proxy @document pocketcoder-server:7080 {
+      # The controller adds a framing CSP to every application response, including its 401s.
+      @missing {
+        status 401
+        header Content-Type application/json*
+        header !Content-Security-Policy
+      }
+      handle_response @missing {
+        import resume_preview
+      }
+    }
+    reverse_proxy pocketcoder-server:7080
+  }
 }
 
 {{ required "edge.monitoringHost is required" .Values.edge.monitoringHost }} {

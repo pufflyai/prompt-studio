@@ -311,7 +311,27 @@ test("open preview cookies follow device removal and account disable across work
     } finally {
       upstreamClock.mockRestore();
     }
+    const resume = new URL(`/v1/preview/resume/${workspaceId.replaceAll("-", "")}-web`, config.origin).href;
+    expect(await (await manager(new Request(resume))).text()).toContain('value="google"');
+    expect((await visit(auth, gateway, resume, browser)).status).toBe(403);
     const a = await open(firstLink, browser);
+    await checkError(await visit(auth, gateway, resume, unauthorized), 403, /access/i, otherId);
+    expect((await visit(auth, gateway, resume, browser, "prefetch")).status).toBe(204);
+    expect((await visit(auth, gateway, resume.replace("-web", "-other"), browser)).status).toBe(403);
+    const restored = await visit(auth, gateway, resume, browser);
+    expect(restored.status).toBe(303);
+    const target = new URL(restored.headers.get("location")!);
+    expect(target.searchParams.get("resume")).toBe("1");
+    expect(target.pathname).toBe("/.pc/open");
+    const resumedCookie = upstream.exchange(target.searchParams.get("token")!);
+    expect(upstream.read(resumedCookie)).toBe(200);
+    beforeRegistration = async () => {
+      await owner.removeDevice({ accountId, deviceId: first.deviceId });
+    };
+    await checkError(await visit(auth, gateway, firstLink, browser), 401, /service/i, accountId);
+    expect(upstream.lastKeyRevoked()).toBe(true);
+    beforeRegistration = undefined;
+    await checkError(await visit(auth, gateway, resume, browser), 403, /access/i, accountId);
     const b = await open(secondLink, browser);
     const c = await open(secondLink, await login.cookie(accountId));
     const d = await open(
@@ -320,12 +340,6 @@ test("open preview cookies follow device removal and account disable across work
     );
     const status = () => [a, b, c, d].map(upstream.read);
     expect(status()).toEqual([200, 200, 200, 200]);
-    beforeRegistration = async () => {
-      await owner.removeDevice({ accountId, deviceId: first.deviceId });
-    };
-    await checkError(await visit(auth, gateway, firstLink, browser), 401, /service/i, accountId);
-    expect(upstream.lastKeyRevoked()).toBe(true);
-    beforeRegistration = undefined;
     // Simulate a deployment with a mismatched service token while the user grant is valid.
     const unavailable = createWorkspaceGateway(
       {
@@ -341,9 +355,10 @@ test("open preview cookies follow device removal and account disable across work
     await owner.registerDevice({ accountId, ...deviceProfile(first.deviceId) });
     expect((await visit(auth, gateway, firstLink, browser)).status).toBe(403);
     upstream.stop();
+    await checkError(await visit(auth, gateway, resume, browser), 409, /starting.*ended/i, accountId);
     await checkError(await visit(auth, gateway, secondLink, browser), 409, /starting.*ended/i, accountId);
     upstream.setUnavailable(true);
-    expect(await revokePendingPreviews(service, transport)).toBe(1);
+    expect(await revokePendingPreviews(service, transport)).toBe(2);
     expect(status()).toEqual([200, 200, 200, 200]);
     upstream.setUnavailable(false);
     const timer = startPreviewRevocations(service, transport);
@@ -351,6 +366,7 @@ test("open preview cookies follow device removal and account disable across work
       const until = Date.now() + 3000;
       while (upstream.read(a) === 200 && Date.now() < until) await Bun.sleep(50);
       expect(status()).toEqual([401, 200, 200, 200]);
+      expect(upstream.read(resumedCookie)).toBe(401);
     } finally {
       clearInterval(timer);
     }
@@ -449,7 +465,7 @@ if (process.env.POCKETCODER_SRC) {
     try {
       for (let i = 0; i < 100 && (await server.store.getWorkspace(workspace.id)).state !== "ready"; i++)
         await Bun.sleep(50);
-      async function open(device: { token: string; deviceId: string }) {
+      async function open(device: { token: string; deviceId: string }, resume = false) {
         const { access_token } = await auth.workspaceAccess!.issue(device.token, device.deviceId);
         const res = await gateway(
           new Request(`${publicViews.apiOrigin}/v1/workspaces/${workspace.id}/previews/web`, {
@@ -458,7 +474,9 @@ if (process.env.POCKETCODER_SRC) {
           }),
         );
         expect(res.status).toBe(200);
-        const opened = await visit(auth, gateway, (await res.json()).url, browser);
+        const link = (await res.json()).url;
+        const path = `/v1/preview/resume/${workspace.id.replaceAll("-", "")}-web`;
+        const opened = await visit(auth, gateway, resume ? new URL(path, link).href : link, browser);
         expect(opened.status).toBe(303);
         const url = new URL(opened.headers.get("location")!);
         const headers = { host: url.host, "x-forwarded-host": url.host, "x-forwarded-proto": "https" };
@@ -478,7 +496,7 @@ if (process.env.POCKETCODER_SRC) {
       const snapshot = await owner.snapshot();
       const a = await open(first);
       const b = await open(second);
-      const c = await open(second);
+      const c = await open(second, true);
       const statuses = () => Promise.all([a(), b(), c()]);
       expect(await statuses()).toEqual([200, 200, 200]);
       await owner.removeDevice({ accountId, deviceId: first.deviceId });

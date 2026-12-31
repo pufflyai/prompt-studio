@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
 import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
@@ -88,6 +88,25 @@ export function createWorkspaceAccess(options: WorkspaceAccessOptions) {
   };
 
   return {
+    // A copied address identifies the preview, but carries no proof of access.
+    // Recover only the original selector for this account, then check it like a stable link.
+    async resumePreview(accountId: string, path: string) {
+      const [key] = await database
+        .select({ expires: previewKeys.expiresAt, reference: previewKeys.previewReference })
+        .from(previewKeys)
+        .where(
+          and(
+            eq(previewKeys.accountId, accountId),
+            eq(previewKeys.previewPath, path),
+            isNull(previewKeys.revokeRequestedAt),
+            gt(previewKeys.expiresAt, new Date()),
+          ),
+        )
+        .orderBy(desc(previewKeys.registeredAt), desc(previewKeys.keyId))
+        .limit(1);
+      if (!key?.reference) throw new DeviceAccessDenied();
+      return { deadline: key.expires.getTime(), reference: key.reference };
+    },
     async preview(accountId: string, path: string, deadline: number, reference: string) {
       if (deadline <= Date.now()) throw new DeviceAccessDenied();
       const active = await database
@@ -137,12 +156,19 @@ export function createWorkspaceAccess(options: WorkspaceAccessOptions) {
       };
     },
     previewKeys: previewKeyService(database, previewServiceToken, async (grant, key) => {
-      const { sub, deviceId, deviceBinding, exp } = await verify(grant);
+      const { sub, deviceId, deviceBinding, exp, previewPath, previewDeadline } = await verify(grant);
+      if (!previewPath || !previewDeadline || key.expiresAt.getTime() > previewDeadline) throw new DeviceAccessDenied();
       // Serialize registration with device removal, account disable and snapshot restore.
       await withAccountTransaction(database, sub, async (transaction) => {
         if ((await readBinding(sub, deviceId, transaction)) !== deviceBinding || exp * 1000 <= Date.now())
           throw new DeviceAccessDenied();
-        await transaction.insert(previewKeys).values({ ...key, accountId: sub, deviceId });
+        await transaction.insert(previewKeys).values({
+          ...key,
+          accountId: sub,
+          deviceId,
+          previewPath,
+          previewReference: previewReference(enrollment(deviceBinding), previewPath, key.expiresAt.getTime()),
+        });
       });
     }),
     async check(token: string, allowPreview = false) {

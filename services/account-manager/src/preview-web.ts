@@ -7,6 +7,8 @@ import { previewPath } from "./workspaces/preview-link";
 type Authentication = ReturnType<typeof createManagerAuthentication>;
 const route =
   /^\/v1\/preview\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/([a-z][a-z0-9-]{0,19})\/(\d{13})\/([\w-]{43})$/;
+const recovery =
+  /^\/v1\/preview\/resume\/([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})-([a-z][a-z0-9-]{0,19})$/;
 const headers = {
   "cache-control": "private, no-store",
   "referrer-policy": "no-referrer",
@@ -66,20 +68,31 @@ function signInMessage(url: URL) {
   return url.searchParams.has("retry") ? "Sign-in failed. Try again." : "Sign in to open this workspace preview.";
 }
 
+function previewTarget(path: string) {
+  const match = route.exec(path);
+  if (match)
+    return {
+      workspaceId: match[1]!,
+      name: match[2]!,
+      link: { deadline: Number(match[3]), reference: match[4]! },
+    };
+  const resume = recovery.exec(path);
+  if (resume) return { workspaceId: resume.slice(1, 6).join("-"), name: resume[6]! };
+}
+
 export async function previewWeb(
   auth: Authentication,
   request: Request,
   send: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ) {
   const url = new URL(request.url);
-  const match = route.exec(url.pathname);
+  const target = previewTarget(url.pathname);
   const access = auth.workspaceAccess;
-  if (!match || !access) return new Response("Preview unavailable.", { status: 404, headers });
+  if (!target || !access) return new Response("Preview unavailable.", { status: 404, headers });
   if (request.method !== "GET" && request.method !== "HEAD")
     return new Response("Method not allowed.", { status: 405, headers });
-  const [, workspaceId, name, until, reference] = match;
-  const deadline = Number(until);
-  const expired = () => deadline <= Date.now();
+  const { workspaceId, name, link } = target;
+  const expired = () => link && link.deadline <= Date.now();
   if (
     request.method === "HEAD" ||
     ["purpose", "sec-purpose"].some((key) => request.headers.get(key)?.includes("prefetch"))
@@ -92,7 +105,9 @@ export async function previewWeb(
     if (expired()) return page(auth, 410, reasons.expired, account);
     if (!account) return page(auth, 200, signInMessage(url));
     if (!account.id) return page(auth, 403, reasons.denied, account);
-    const viewer = await access.preview(account.id, previewPath(workspaceId!, name!), deadline, reference!);
+    const path = previewPath(workspaceId, name);
+    const { deadline, reference } = link ?? (await access.resumePreview(account.id, path));
+    const viewer = await access.preview(account.id, path, deadline, reference);
     // Only the configured Workspaces API receives this short-lived, path-scoped grant.
     const response = await send(viewer.url, {
       method: "POST",
@@ -100,7 +115,7 @@ export async function previewWeb(
       redirect: "error",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(40000)]),
     });
-    return await previewResponse(auth, response, account, workspaceId!, name!, deadline);
+    return await previewResponse(auth, response, account, workspaceId, name, deadline, !link);
   } catch (error) {
     if (expired()) return page(auth, 410, reasons.expired, account);
     if (error instanceof DeviceAccessDenied) return page(auth, 403, reasons.denied, account);
@@ -115,6 +130,7 @@ async function previewResponse(
   workspaceId: string,
   name: string,
   deadline: number,
+  resume: boolean,
 ) {
   if (!response.ok) {
     await response.body?.cancel();
@@ -134,5 +150,6 @@ async function previewResponse(
     !invitation.hostname.startsWith(`${workspaceId.replaceAll("-", "")}-${name}.`)
   )
     return page(auth, 502, reasons.unavailable, account);
+  if (resume) invitation.searchParams.set("resume", "1");
   return new Response(null, { status: 303, headers: { ...headers, location: invitation.href } });
 }
