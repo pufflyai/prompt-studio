@@ -114,3 +114,22 @@ test("the model list is empty, not an error, until the person signs in", async (
   const harness = createCopilotHarness(copilot.factory);
   expect(await harness.listModels(harnessContext())).toEqual([]);
 });
+
+test("Copilot discovery includes only local sessions in this folder", async () => {
+  const fixture = fakeCopilot(() => []);
+  fixture.client.listSessions = async (filter) => {
+    expect(filter).toEqual({ workingDirectory: "/repo" });
+    return ["/repo", "/elsewhere"].map((workingDirectory) => ({
+      sessionId: workingDirectory,
+      summary: "Past",
+      modifiedTime: new Date(1000),
+      startTime: new Date(500),
+      isRemote: false,
+      context: { workingDirectory },
+    }));
+  };
+  const harness = createCopilotHarness(fixture.factory);
+  expect(await harness.listSessions(harnessContext(), { cwd: "/repo" })).toEqual({
+    sessions: [{ agentSessionId: "/repo", title: "Past", updatedAt: new Date(1000).toISOString() }],
+  });
+});

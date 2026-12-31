@@ -358,3 +358,20 @@ test("command discovery does not start an unsupported Claude CLI", async () => {
   expect(started).toBe(false);
   expect(result.commands.map(({ name }) => name)).toEqual(["/plan", "/compact", "/goal"]);
 });
+
+test("Claude discovery leaves unrelated folders out and passes pagination to the CLI SDK", async () => {
+  const harness = createClaudeCodeHarness({
+    listSessions: async (opts) => {
+      expect(opts).toMatchObject({ dir: "/repo", offset: 50, limit: 50, includeWorktrees: false });
+      return ["/repo", "/other"].map((cwd, index) => ({
+        sessionId: `session-${index}`,
+        cwd,
+        summary: "Saved",
+        lastModified: 1,
+      }));
+    },
+  });
+  expect(await harness.listSessions!(ctx, { cwd: "/repo", cursor: "50" })).toMatchObject({
+    sessions: [{ agentSessionId: "session-0", title: "Saved" }],
+  });
+});

@@ -3,6 +3,7 @@ import type { HarnessAttachment, HarnessParams } from "@pstdio/sdk/extensions";
 import { createOpencodeAuthentication } from "./authentication";
 import { afterOpencodePlugins } from "./opencode-catalog-readiness";
 import { createCommandApi } from "./opencode-commands";
+import { createSessionDiscovery } from "./opencode-discovery";
 import { buildHeaders, buildRequestUrl, type OpencodeFetcher, requestJson, requireResponseOk } from "./opencode-http";
 import { toOpencodeModel } from "./opencode-model";
 import { promptBody } from "./opencode-prompt";
@@ -305,6 +306,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
     withRequest,
     startSession,
     sendSessionMessage,
+    ...createSessionDiscovery(deps.fetcher, withServerUrl),
     getSessionMessages,
     abortSession,
     forkSession,

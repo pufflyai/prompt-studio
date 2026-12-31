@@ -3,10 +3,8 @@ import { l10n, params } from "@pstdio/sdk/extensions";
 import { authenticateOpencode } from "./account-action";
 import { opencodeCommandState, prepareOpencodeOperation } from "./commands";
 import { detectOpencode } from "./detection";
-import { recoverOpencodeMessages } from "./history-reconciliation";
 import { parseOpencodeModels } from "./models";
 import { createOpencodeHarnessService } from "./opencode-harness-service";
-import { normalizeOpencodeMessage } from "./opencode-normalizer";
 import { resumeOpencodeQuestion } from "./opencode-question-session";
 import type { createOpencodeService } from "./opencode-service";
 import { toHarnessSession } from "./opencode-session-handle";
@@ -315,17 +313,12 @@ export const createOpencodeHarness = (
         );
       }),
 
-    getMessages: (ctx, input) =>
-      services.run(ctx, async () => {
-        const opencode = await serviceFor(ctx);
-        const messages = await opencode.getSessionMessages(input.agentSessionId, input.cwd);
-        return messages.map(normalizeOpencodeMessage);
-      }),
-    recoverMessages: (_ctx, input) => recoverOpencodeMessages(input),
+    ...createOpencodeHistory(services),
   };
 };
 
 import { resolveOpencodeCommand } from "./cli";
+import { createOpencodeHistory } from "./opencode-history";
 
 const readHarnessRequestId = (input: object) =>
   "harnessRequestId" in input && typeof input.harnessRequestId === "string" ? input.harnessRequestId : undefined;

@@ -705,3 +705,31 @@ describe("reattach", () => {
     expect(statusPatches.at(-1)?.value).toBe("disconnected");
   });
 });
+
+test("import reads only the selected directory's OpenCode conversation", async () => {
+  const calls: string[] = [];
+  const h = createOpencodeHarness(harnessDefaults(), {
+    ...serviceOverrides(),
+    fetcher: async (url, init) => {
+      expect(init?.method).toBe("GET");
+      const path = new URL(String(url)).pathname;
+      calls.push(path);
+      if (path === "/api/session")
+        return Response.json({
+          data: [
+            { id: "ses_one", location: { directory: "/repo" }, time: { updated: 1 } },
+            { id: "two", location: { directory: "/else" }, time: { updated: 1 } },
+          ],
+          cursor: { next: "more" },
+        });
+      if (path.endsWith("/message"))
+        return nativeMessagesResponse([{ role: "user", content: [{ type: "text", text: "hello" }] }]);
+      return Response.json({ data: { id: "ses_one", location: { directory: "/repo" }, title: "Explore" } });
+    },
+  });
+  expect(await h.listSessions!(ctx, { cwd: "/repo" })).toMatchObject({
+    sessions: [{ agentSessionId: "ses_one" }],
+    nextCursor: "more",
+  });
+  expect(calls).toEqual(["/api/session"]);
+});

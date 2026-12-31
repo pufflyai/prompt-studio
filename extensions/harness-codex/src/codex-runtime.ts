@@ -68,7 +68,7 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
     if (value.stale && (await value.worker.releaseIdle()) && workers.get(key) === value) workers.delete(key);
   };
   const withReader = async <T>(
-    input: ThreadInput,
+    input: Pick<ThreadInput, "env">,
     read: (transport: ReturnType<typeof createAppServerTransport>, signal: AbortSignal) => Promise<T>,
   ) => {
     const transport = server(input.env);
@@ -115,6 +115,10 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
       return released.every((result) => result.status === "fulfilled" && result.value);
     },
     prepareGoalUpdate: (input: Parameters<typeof keyOf>[0]) => workers.get(keyOf(input))?.worker.prepareGoalUpdate(),
+    listSessions: (input: { cwd: string; cursor?: string; env: Record<string, string> }) =>
+      withReader(input, async (transport, signal) => {
+        return listThreads(transport, signal, input);
+      }),
     readMessages: (input: ThreadInput) =>
       withReader(input, async (transport, signal) => {
         const result = (await transport.request(
@@ -214,5 +218,31 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
         }),
       );
     },
+  };
+};
+
+const listThreads = async (
+  transport: ReturnType<typeof createAppServerTransport>,
+  signal: AbortSignal,
+  input: { cwd: string; cursor?: string },
+) => {
+  const result = (await transport.request(
+    "thread/list",
+    { cwd: input.cwd, cursor: input.cursor, limit: 50, archived: false, sortKey: "updated_at" },
+    undefined,
+    signal,
+  )) as {
+    data: Array<{ id: string; cwd: string; name?: string | null; preview: string; updatedAt: number }>;
+    nextCursor?: string | null;
+  };
+  return {
+    sessions: result.data
+      .filter((thread) => thread.cwd === input.cwd)
+      .map((thread) => ({
+        agentSessionId: thread.id,
+        title: thread.name || thread.preview.slice(0, 120),
+        updatedAt: new Date(thread.updatedAt * 1000).toISOString(),
+      })),
+    nextCursor: result.nextCursor ?? undefined,
   };
 };

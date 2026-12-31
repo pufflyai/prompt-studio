@@ -24,6 +24,13 @@ const nativeResult = (
       return { turn: { id: `turn-${turn}`, status: "inProgress" } };
     case "thread/goal/set":
       return { goal: { status: params.status ?? "active" } };
+    case "thread/list":
+      return {
+        data: [
+          { id: "old", name: "Explore", cwd: "/workspace", updatedAt: 1 },
+          { id: "another", cwd: "/other" },
+        ],
+      };
     case "thread/read":
       return readState(String(params.threadId), recoveryActive);
     case "config/read":
