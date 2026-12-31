@@ -33,6 +33,7 @@ export const createRetainedTextPresentation = (connect: () => NativeTextPresenta
   };
   let retry = replace;
   return {
+    session: () => admitted,
     owns: (session: TextEditingSession) => session === admitted,
     open: () => run(replace),
     // A real placement close may have drained the session while its DOM survived.
