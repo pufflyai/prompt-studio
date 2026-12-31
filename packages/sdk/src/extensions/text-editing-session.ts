@@ -36,14 +36,37 @@ const bufferMemberEvents = (host: GuestHost, memberId: string) => {
     if (receive) receive(event);
     else early.push(event);
   });
+  const start = (listener: (event: TextEditingEvent) => void) => {
+    receive = listener;
+    for (const event of early.splice(0)) listener(event);
+  };
   return {
     stop,
-    start(listener: (event: TextEditingEvent) => void) {
-      receive = listener;
-      for (const event of early.splice(0)) listener(event);
+    start,
+    async recover(rejoin: () => Promise<void>) {
+      // The new channel can publish a snapshot before its open reply installs
+      // the new handle. Use the same event buffer as initial admission.
+      const listener = receive;
+      receive = undefined;
+      try {
+        await rejoin();
+      } finally {
+        if (listener) start(listener);
+      }
     },
   };
 };
+
+const initialSnapshot = (opened: TextEditingOpened, replica: ReturnType<typeof sessionReplica>) => ({
+  version: 0,
+  historyId: replica.seedId,
+  text: replica.document.getText("content"),
+  editable: opened.snapshot.editable,
+  closing: false,
+  pending: false,
+  connected: true,
+  participants: [],
+});
 
 export const openTextEditingSession = async (
   host: GuestHost,
@@ -72,16 +95,7 @@ export const openTextEditingSession = async (
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let canonicalSeed = opened.snapshot.seedId;
   const generationFence = createTextGenerationFence(generation);
-  let state: TextEditingSnapshot = {
-    version: 0,
-    historyId: replica.seedId,
-    text: replica.document.getText("content"),
-    editable: opened.snapshot.editable,
-    closing: false,
-    pending: false,
-    connected: true,
-    participants: [],
-  };
+  let state: TextEditingSnapshot = initialSnapshot(opened, replica);
   const blocked = () => textEditingBlocked(state.error);
   const publish = (patch: Partial<TextEditingSnapshot> = {}) => {
     state = {
@@ -156,12 +170,17 @@ export const openTextEditingSession = async (
     install,
     closed: () => lifecycle.closed(),
   });
-  function drive() {
-    if (lifecycle.closed() || writing || blocked()) return;
+  let needsRecovery = false;
+  const recover = async () => {
+    await events.recover(pump.recoverConnection);
+    needsRecovery = false;
+  };
+  function drive(retry = false) {
+    if (lifecycle.closed() || writing || (blocked() && !retry)) return;
     clearTimeout(retryTimer);
     retryTimer = undefined;
     writing = Promise.resolve()
-      .then(pump)
+      .then(needsRecovery ? recover : pump.submit)
       .catch(failed)
       .finally(() => {
         writing = undefined;
@@ -213,18 +232,26 @@ export const openTextEditingSession = async (
     publish,
   });
   events.start(receiveEvent);
+  const flush = async () => {
+    const prefix = fences.prefix();
+    await lifecycle.retryDrafts();
+    return flushPrefix(prefix);
+  };
   const operations = createTextEditingOperations({
     host,
     handle: () => handle,
     closed: () => lifecycle.closed() || lifecycle.closing(),
-    flush: async () => {
-      const prefix = fences.prefix();
-      await lifecycle.retryDrafts();
-      return flushPrefix(prefix);
-    },
+    flush,
     projectionFailed: () => state.error?.code === "projection_failed",
     settle: async () => {
       await writing;
+      if (lifecycle.closed() || lifecycle.closing() || !state.pending) return;
+      if (state.error?.code === "session_closed") needsRecovery = true;
+      if (!needsRecovery) return;
+      // Frozen child drafts need a live parent grant even without parent frames.
+      drive(state.error?.code === "session_closed");
+      await writing;
+      if (state.error) throw state.error;
     },
     publish,
     failed,
@@ -246,9 +273,7 @@ export const openTextEditingSession = async (
     beforeReceive: receiveHandlers.add,
     beforeClose: lifecycle.beforeClose,
     async flush() {
-      const prefix = fences.prefix();
-      await lifecycle.retryDrafts();
-      await flushPrefix(prefix);
+      await flush();
     },
     ...operations,
     close: lifecycle.close,
