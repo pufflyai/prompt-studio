@@ -1,5 +1,21 @@
 # pstdio-session-browser
 
+## 0.8.0
+
+_2026-12-30_
+
+### Minor Changes
+
+- 8841156: Pages use less vertical space. The tabs of a page, its search, filters and buttons share one row.
+- 133c19e: Sessions can suggest a reply when the agent finishes. Turn on **Suggest replies** in Sessions settings and choose the model. The suggestion appears in the empty chat input and Space fills it in.
+
+### Patch Changes
+
+- 487095f: Compose controls and panels with their views. Keep extension actions out of workbench chrome while retaining clicked-resource actions and keyboard access.
+- 487095f: Compose native view layouts in each extension and use the shared React entry lifecycle for Planner settings, milestones and Needs attention. Existing commands, routes and saved views keep their identities.
+- 072b093: Open the Sessions widget faster by preparing recent and pinned sessions before the first click and loading older pins together.
+- 487095f: Opening a ticket or a workspace keeps the project navigation in place. A ticket's files, requests, workspaces and sessions are in its Properties panel, where the properties are a group you can collapse. A workspace lists its sessions with its related resources. Creating, renaming and deleting in Workspaces use the app's own dialogs. A session's related resources have no button while there are none.
+
 ## 0.7.2
 
 _2026-12-26_

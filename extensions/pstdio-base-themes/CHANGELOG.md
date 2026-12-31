@@ -1,5 +1,14 @@
 # pstdio-base-themes
 
+## 0.46.5
+
+_2026-12-30_
+
+### Patch Changes
+
+- 008183c: Update the UI components used to preview the themes. The themes do not change.
+- dd9ca64: Explain what the extension adds, how to install it and where to learn more.
+
 ## 0.46.4
 
 _2026-12-16_

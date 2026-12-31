@@ -15,7 +15,8 @@ import { crashPackagedRuntime, waitForAutomaticRecovery } from "./packaged-runti
 const recoveryEnvironment = { PSTDIO_DEFAULT_EXTENSIONS: "[]" };
 
 // Intel macOS needs extra time for the startup and cleanup.
-if (process.platform === "darwin" && process.arch === "x64") test.describe.configure({ timeout: 120_000 });
+const intelMac = process.platform === "darwin" && process.arch === "x64";
+if (intelMac) test.describe.configure({ timeout: 120_000 });
 
 test("quits from recovery after the runtime crashes", async () => {
   const home = createPackagedHome();
@@ -36,7 +37,13 @@ test("quits from recovery after the runtime crashes", async () => {
       launched.lifecyclePage.getByRole("button", { name: "Quit", exact: true }).click(),
     );
 
-    await waitForExit(app.child);
+    // On hosted Intel Macs both windows can close promptly while Electron still drains its processes.
+    if (intelMac) {
+      await expect
+        .poll(() => launched.lifecyclePage.isClosed() && launched.page.isClosed(), { timeout: 10_000 })
+        .toBe(true);
+    }
+    await waitForExit(app.child, intelMac ? 30_000 : undefined);
   } finally {
     await disposePackagedApp(app);
     await removePackagedHome(home);
