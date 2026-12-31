@@ -45,12 +45,8 @@ const externalRuntime = process.env.PSTDIO_DESKTOP_EXTERNAL_RUNTIME === "1";
 const projectTabs = new DesktopProjectTabsStore(join(app.getPath("userData"), "project-tabs.json"));
 const workbenchState = new DesktopWorkbenchStateStore(join(app.getPath("userData"), "workbench-state.json"));
 
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: LIFECYCLE_SCHEME,
-    privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
-  },
-]);
+const privileges = { standard: true, secure: true, supportFetchAPI: true, codeCache: true };
+protocol.registerSchemesAsPrivileged([{ scheme: LIFECYCLE_SCHEME, privileges }]);
 
 let state: DesktopState = initialDesktopState;
 const additionalWindows = new DesktopAdditionalWindows();
@@ -192,6 +188,14 @@ const showWorkbenchRecovery = (failure: WorkbenchLoadFailure) => {
   });
 };
 
+const openWindow = async (controller: DesktopWindowController, launch: unknown) => {
+  const descriptor = runtimeManager.runtime?.descriptor;
+  if (state.kind !== "workbench" || !descriptor || quitFlow.isQuitting()) {
+    throw new Error("Wait for the workbench to be ready before opening a window");
+  }
+  await additionalWindows.open(controller, descriptor, workbenchState.getStartupAppearance(), launch);
+};
+
 const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
   const cliSetup = createMacOSCliSetup((error) => {
     logger.error({ event: "desktop.cli.install.failed", err: error }, "CLI setup failed");
@@ -287,13 +291,7 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
       // Offer the pst command once the person has a project, so the first launch asks for nothing.
       if (projectIds.length > 0) void cliSetup?.offerOnce();
     },
-    openWindow: async (controller, launch) => {
-      const descriptor = runtimeManager.runtime?.descriptor;
-      if (state.kind !== "workbench" || !descriptor || quitFlow.isQuitting()) {
-        throw new Error("Wait for the workbench to be ready before opening a window");
-      }
-      await additionalWindows.open(controller, descriptor, workbenchState.getStartupAppearance(), launch);
-    },
+    openWindow,
     takeResourceLink: links.take,
     takeWindowLaunch: (controller) => additionalWindows.takeLaunch(controller),
     confirmProjectWindow: (controller) => additionalWindows.confirmProjectWindow(controller),
@@ -348,7 +346,11 @@ if (installerEvent) {
   app.quit();
 } else {
   if (process.platform === "win32") app.setAppUserModelId("com.squirrel.PromptStudio.PromptStudio");
-  const links = connectResourceLinks(app, process.argv, primary, additionalWindows.forProject);
+  const links = connectResourceLinks(app, process.argv, primary, (id) =>
+    additionalWindows.forProject(id, (source, projectId) => {
+      void openWindow(source, { projectId }).catch((err) => logger.error({ err }, "Could not open the linked project"));
+    }),
+  );
   // Closing the window flushes the renderer's last layout writes after finishQuit.
   app.on("will-quit", () => workbenchState.flush());
   app.on("before-quit", (event) => {

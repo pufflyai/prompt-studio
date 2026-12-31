@@ -75,11 +75,17 @@ export class DesktopAdditionalWindows {
     return this.#original ? [this.#original, ...this.#windows.keys()] : [...this.#windows.keys()];
   }
 
-  forProject = (projectId: string) => {
+  forProject(projectId: string, openProject: (source: DesktopWindowController, localProjectId: string) => void) {
     for (const [controller, state] of this.#windows) {
       if (!state.launch.tab && state.tabs.projectIds.includes(projectId)) return controller;
     }
-  };
+    // A detached tab cannot consume OS links. Reopen its known local project and
+    // let the new primary validate the pending resource once its workbench loads.
+    const source = this.primary();
+    if (!source) return;
+    const launch = this.#windows.get(source)?.launch;
+    if (launch?.tab) openProject(source, launch.projectId);
+  }
 
   getTabs(controller: DesktopWindowController) {
     return this.#windows.get(controller)?.tabs;
