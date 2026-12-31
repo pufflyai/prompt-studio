@@ -27,7 +27,9 @@ const findDuplicateKeybinding = (existing: ExtensionKeybindingRecord[], binding:
 
 const mergeThemes = (target: ExtensionsCheckResponse, source: ExtensionsCheckResponse) => {
   for (const theme of source.themes) {
-    if (target.themes.some((candidate) => candidate.id === theme.id)) {
+    const existing = target.themes.find((candidate) => candidate.id === theme.id);
+    if (existing?.extensionId === theme.extensionId) continue;
+    if (existing) {
       addDiagnostic(target, {
         code: "duplicate_theme_id",
         extensionId: theme.extensionId,
@@ -42,7 +44,9 @@ const mergeThemes = (target: ExtensionsCheckResponse, source: ExtensionsCheckRes
 
 const mergeFileIconThemes = (target: ExtensionsCheckResponse, source: ExtensionsCheckResponse) => {
   for (const theme of source.fileIconThemes) {
-    if (target.fileIconThemes.some((candidate) => candidate.id === theme.id)) {
+    const existing = target.fileIconThemes.find((candidate) => candidate.id === theme.id);
+    if (existing?.extensionId === theme.extensionId) continue;
+    if (existing) {
       addDiagnostic(target, {
         code: "duplicate_file_icon_theme_id",
         extensionId: theme.extensionId,
