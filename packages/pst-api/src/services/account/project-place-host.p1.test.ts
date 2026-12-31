@@ -194,6 +194,27 @@ test.each([["/v1/teams"], ["studio"]])("a moved project keeps syncing while %s c
   expect(host.synced()).toEqual([]);
 });
 
+test("asking for new projects brings those of a new team and of a team that was here already", async () => {
+  const listed = async () => {
+    await host.account.listTeams(undefined, true);
+    return (await host.account.status()).teamProjects;
+  };
+  teams.push({ accountId: "guests", name: "Guests", role: "member", features: { relay: true } });
+  rosters.guests = [{ workbenchId: "shared", grantId: "grant" }];
+  expect(await listed()).toEqual({ shared: "guests" });
+  rosters.guests.push({ workbenchId: "second", grantId: "second-grant" });
+  await host.account.listTeams();
+  expect((await host.account.status()).teamProjects).toEqual({ shared: "guests" });
+  expect(await listed()).toEqual({ shared: "guests", second: "guests" });
+
+  for (const failing of ["studio", "/v1/workbenches"]) {
+    unreadable = [failing];
+    await expect(host.account.listTeams(undefined, true)).rejects.toThrow("Could not get the newest projects");
+  }
+  unreadable = [];
+  expect(await host.account.listTeams(undefined, true)).toHaveLength(2);
+});
+
 test("a shared project is known to be a team's before that team has answered", async () => {
   const { id } = await host.projects.create({ name: "Plans" });
   await host.account.moveProject(id, "studio");

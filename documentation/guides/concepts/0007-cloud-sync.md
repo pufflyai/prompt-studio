@@ -74,6 +74,10 @@ Choose **New team…** to create a team and share the project with it in one ste
 
 If you take a project out of a team, its members stop getting changes. Everyone keeps the copy they have. Before a project leaves a team or stops syncing on all your devices, Prompt Studio asks you to confirm. The status bar item offers this only to the team owner. Members find **Make local** in **Settings → Cloud → Cloud settings**.
 
+Choose **Invite** below the team's members to create a link for up to 10 people. It works for seven days and is shown once. After joining in the browser, a person opens the project in Prompt Studio and downloads it. If they open the app with another account, it asks them to sign in with the one that joined. Each new link leaves earlier ones working. Choose **Reset link** to stop them all.
+
+A team created in **Settings → Cloud → Teams** shares each project separately. Give a new member access there before they open the link's project.
+
 The project picker groups projects by place. **Create project** asks where the new project belongs, then for its folder.
 
 ## Create a team project

@@ -12,5 +12,6 @@ export const dashboardWidgetIds = {
   shortcutHelp: "dashboard-workbench.shortcut-help",
   projectPicker: "dashboard-workbench.project-picker",
   createProject: "dashboard-workbench.create-project",
+  sharedProject: "dashboard-workbench.shared-project",
   projectFolder: "dashboard-workbench.project-folder",
 } as const;

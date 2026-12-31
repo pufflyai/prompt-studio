@@ -37,7 +37,7 @@ export const createNativeCloudState = () => {
   let teamAccounts: TeamAccount[] = [];
   let teams = new Map<string, CloudRoster>();
   let online = false;
-  /** False until every team answered once for this account. */
+  /** Whether the last refresh read every team of this account. */
   let teamsRead = false;
   const scopesFor = (login: DeviceLogin | null) =>
     [personal, ...teams.values()].filter(
@@ -151,6 +151,7 @@ export const createNativeCloudState = () => {
           await input.reject(login);
           clear();
         } else if (!signal.aborted) {
+          teamsRead = false;
           apiLogger.warn({ event: "account.cloud_projects.unavailable" }, "Cloud projects will load later");
         }
         return;

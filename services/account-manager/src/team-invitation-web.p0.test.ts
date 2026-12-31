@@ -152,6 +152,7 @@ test("a link names the team, joins after the sign-in it asked for and opens the 
   const providers = ["google", "microsoft", "github"];
   let inspection = Response.json({ ...team, providers }, { status: 401 });
   let joins = 0;
+  let projectId: string | undefined = "launch plan";
   const view = await openPage({
     [signIn]: () => Response.json({ url: microsoft }),
     [inspect]: () => inspection.clone(),
@@ -161,7 +162,7 @@ test("a link names the team, joins after the sign-in it asked for and opens the 
     },
     [accept]: () => {
       joins += 1;
-      return Response.json({ ...team, state: "joined" });
+      return Response.json({ ...team, state: "joined", projectId });
     },
   });
   expect(view.title()).toBe("Alex Morgan invited you to Studio Team");
@@ -174,7 +175,9 @@ test("a link names the team, joins after the sign-in it asked for and opens the 
   await view.reload();
   expect(joins).toBe(1);
   expect(view.title()).toBe("You are in Studio Team");
-  expect(view.link("Open Prompt Studio")).toBe("pst://open");
+  expect(view.link("Open Prompt Studio")).toBe(
+    "pst://extension-resource/project/launch%20plan?extensionId=pstdio&projectId=launch%20plan",
+  );
   expect(view.link("Download Prompt Studio")).toBe("https://prompt.studio");
 
   // Someone who was signed in already must choose to join.
@@ -193,6 +196,12 @@ test("a link names the team, joins after the sign-in it asked for and opens the 
   expect(joins).toBe(1);
   expect(view.identity()).toBe("Signed in as morgan@work.test");
   expect(view.labels()).toEqual(["Join team", "Use another account"]);
+
+  // A link without a project opens only the app.
+  projectId = undefined;
+  await view.press("Join team");
+  expect(joins).toBe(2);
+  expect(view.link("Open Prompt Studio")).toBe("pst://open");
 });
 
 test("a used-up, expired or reset link gives one message, signed in or not", async () => {
