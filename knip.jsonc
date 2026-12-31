@@ -179,6 +179,7 @@
       "ignoreDependencies": [
         "github",
         "canvas",
+        "files",
         "workspaces",
         "harness-claude-code",
         "harness-codex",

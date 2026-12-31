@@ -239,6 +239,7 @@ const WorkbenchContent = (props: ProjectPanelProps & { frameRef: RefObject<HTMLD
           <WorkbenchFloatingSidePanel
             workbench={workbench}
             available={hasSidePanel}
+            frameRef={props.frameRef}
             contentSlotRef={setFloatingSidePanelSlot}
             header={sideHeader}
           />

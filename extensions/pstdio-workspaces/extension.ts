@@ -54,7 +54,6 @@ const filesTab = {
   id: "files",
   title: "Files",
   icon: "files",
-  optionalView: true,
   view: { kind: "view", extensionId: "pstdio.files", id: "file" },
 } as const;
 export default {

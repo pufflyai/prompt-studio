@@ -120,3 +120,27 @@ test("every connected project can clear its own progress when an update finishes
   for (const owner of [first, second])
     expect(notifications.take("2.0.0", owner)).toMatchObject({ title: null, upgrade: { version: "2.0.0" } });
 });
+
+test("every open project receives one installation and check result without replay in later windows", () => {
+  const owners = [{}, {}];
+  const options = {
+    currentVersion: "2.0.0",
+    receipt: { recordDownload: () => {}, consumeInstalled: () => true },
+    recipients: () => owners,
+    onNotice: () => {},
+    logError: () => {},
+  };
+  const notices = createDesktopUpdateNotifications(options);
+  notices.installed();
+  notices.progress("checking");
+  notices.failed(new Error("offline"));
+  for (const owner of owners) {
+    expect(notices.take(undefined, owner)).toMatchObject({
+      installed: { level: "info" },
+      outcome: { level: "error" },
+      title: null,
+    });
+    expect(notices.take(undefined, owner)).toBeUndefined();
+  }
+  expect(notices.take(undefined, {})).not.toHaveProperty("outcome");
+});

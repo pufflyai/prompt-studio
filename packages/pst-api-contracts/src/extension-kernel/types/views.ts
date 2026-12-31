@@ -63,8 +63,6 @@ export type ViewBody =
 
 /** One section of a view. The host shows its view while the section is selected. */
 export interface ViewTab {
-  /** Omit this tab when its view belongs to an extension that is not installed. */
-  readonly optionalView?: boolean;
   readonly id: string;
   readonly title: Localizable<string>;
   readonly icon?: string;

@@ -4,6 +4,7 @@ import { type ReactElement, type RefObject, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { closeWorkbenchTab } from "../../model/controllers/composition/reopen-tab";
 import { runUserAction } from "../../model/shared/run-user-action";
+import { placeShortcut } from "../keybindings/shortcut-placement";
 import { ActivityDot } from "../resource-changes/activity-dot";
 import { WorkbenchIcon } from "../shared/icon";
 import { RegionTabMenu } from "./region-tab-menu";
@@ -60,6 +61,7 @@ const RegionTabTooltip = (props: {
   );
   return (
     <Tooltip
+      ref={props.shortcut ? placeShortcut : undefined}
       open={props.shortcut ? true : undefined}
       content={
         props.shortcut ? (

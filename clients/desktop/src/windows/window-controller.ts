@@ -89,6 +89,7 @@ export class DesktopWindowController {
     preloadPath: string,
     startupAppearance: () => DesktopStartupAppearance | undefined,
     onWorkbenchFailure?: (failure: WorkbenchLoadFailure) => void,
+    sessionOrigin?: () => string | null,
   ) {
     const rendererRoot = join(import.meta.dirname, "renderer");
     // The partition is memory-only; the lifecycle renderer stays mounted in the window.
@@ -97,7 +98,7 @@ export class DesktopWindowController {
       readLifecycleAsset(request.url, rendererRoot, startupAppearance()),
     );
     const controller = new DesktopWindowController(preloadPath, startupAppearance(), onWorkbenchFailure);
-    secureSession(workbenchSession, () => controller.runtimeOrigin());
+    secureSession(workbenchSession, sessionOrigin ?? (() => controller.runtimeOrigin()));
     return controller;
   }
 

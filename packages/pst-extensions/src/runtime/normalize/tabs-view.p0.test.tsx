@@ -112,7 +112,7 @@ test("a tab of an unknown view is reported", () => {
   ]);
 });
 
-test("an absent optional tab provider leaves the owning view usable", () => {
+test("an absent external tab provider leaves the owning view usable", () => {
   const body: TabsViewBody = {
     kind: "tabs",
     tabs: [
@@ -120,7 +120,6 @@ test("an absent optional tab provider leaves the owning view usable", () => {
         id: "files",
         title: "Files",
         view: { kind: "view", extensionId: "other.files", id: "browser" },
-        optionalView: true,
       },
       tab,
     ],

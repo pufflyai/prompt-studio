@@ -4,6 +4,7 @@ import type { DesktopUpdateReceipt } from "./desktop-update-receipt";
 interface DesktopUpdateNotificationsOptions {
   currentVersion: string;
   receipt: Pick<DesktopUpdateReceipt, "recordDownload" | "consumeInstalled">;
+  recipients?: () => object[];
   onNotice: () => void;
   logError: (error: Error) => void;
 }
@@ -14,13 +15,16 @@ const progressTitles = {
 } satisfies Record<DesktopUpdatePhase, string>;
 
 export const createDesktopUpdateNotifications = (options: DesktopUpdateNotificationsOptions) => {
-  let pending: DesktopUpdateOutcome | undefined;
-  let pendingInstallation: DesktopUpdateOutcome | undefined;
+  // Transient results go only to windows open at the time. The downloaded version stays available to later windows.
+  const deliveries = (notice: DesktopUpdateOutcome) =>
+    new WeakMap((options.recipients?.() ?? [options]).map((owner) => [owner, notice] as const));
+  let pending = new WeakMap<object, DesktopUpdateOutcome>();
+  let pendingInstallation = new WeakMap<object, DesktopUpdateOutcome>();
   // Keep the current phase available after a reload. Null delivers the clear once.
   let progressTitle: string | null | undefined;
   let cleared = new WeakSet<object>();
   const show = (title: string, message: string, level: DesktopUpdateOutcome["level"] = "info") => {
-    pending = { level, title, message };
+    pending = deliveries({ level, title, message });
     options.onNotice();
   };
   const settle = (title: string, message: string, level?: DesktopUpdateOutcome["level"]) => {
@@ -30,10 +34,10 @@ export const createDesktopUpdateNotifications = (options: DesktopUpdateNotificat
 
   return {
     take(downloadedVersion?: string | null, owner: object = options): DesktopUpdateNotice | undefined {
-      const outcome = pending;
-      const installed = pendingInstallation;
-      pending = undefined;
-      pendingInstallation = undefined;
+      const outcome = pending.get(owner);
+      const installed = pendingInstallation.get(owner);
+      pending.delete(owner);
+      pendingInstallation.delete(owner);
       const title = progressTitle === null && cleared.has(owner) ? undefined : progressTitle;
       const upgrade = downloadedVersion == null ? downloadedVersion : { version: downloadedVersion };
       if (title === undefined && !installed && upgrade === undefined) return outcome;
@@ -58,7 +62,7 @@ export const createDesktopUpdateNotifications = (options: DesktopUpdateNotificat
         `You're running Prompt Studio ${options.currentVersion}. There are no newer updates available for this installation.`,
       ),
     downloaded: (version: string) => {
-      pending = undefined;
+      pending = new WeakMap();
       try {
         options.receipt.recordDownload(version);
       } catch (error) {
@@ -70,11 +74,11 @@ export const createDesktopUpdateNotifications = (options: DesktopUpdateNotificat
     installed: () => {
       try {
         if (options.receipt.consumeInstalled(options.currentVersion)) {
-          pendingInstallation = {
+          pendingInstallation = deliveries({
             level: "info",
             title: "Prompt Studio was updated successfully.",
             message: `You're now running Prompt Studio ${options.currentVersion}.`,
-          };
+          });
           options.onNotice();
         }
       } catch (error) {

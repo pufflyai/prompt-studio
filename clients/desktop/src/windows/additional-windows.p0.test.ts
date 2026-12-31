@@ -31,7 +31,9 @@ test("closing either project leaves its sibling running and only closing the las
   const windows = new DesktopAdditionalWindows();
   const first = fakeWindow();
   let quits = 0;
+  const promote = mock((_controller: DesktopWindowController) => {});
   windows.attach(first, {
+    promote,
     allowQuit: () => false,
     requestQuit: () => {
       quits++;
@@ -51,6 +53,8 @@ test("closing either project leaves its sibling running and only closing the las
   first.window.close();
   expect(quits).toBe(0);
   expect(windows.primary()).toBe(second);
+  expect(promote).toHaveBeenCalledTimes(1);
+  expect(promote).toHaveBeenCalledWith(second);
   windows.notifyUpdate();
   expect(second.notifyUpdate).toHaveBeenCalledTimes(2);
   expect(first.notifyUpdate).toHaveBeenCalledTimes(1);

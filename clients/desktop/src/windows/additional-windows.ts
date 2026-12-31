@@ -34,6 +34,7 @@ interface AdditionalWindowState {
 }
 
 interface WindowLifecycle {
+  promote: (controller: DesktopWindowController) => void;
   allowQuit: () => boolean;
   requestQuit: () => void;
   recover: (failure: WorkbenchLoadFailure) => void;
@@ -56,8 +57,11 @@ export class DesktopAdditionalWindows {
       this.#lifecycle?.requestQuit();
     });
     controller.window.once("closed", () => {
+      const wasPrimary = controller === this.primary();
       if (controller === this.#original) this.#original = undefined;
       this.#windows.delete(controller);
+      const next = this.primary();
+      if (wasPrimary && next) this.#lifecycle?.promote(next);
     });
   }
 

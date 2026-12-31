@@ -3,6 +3,7 @@ import { EmptyState, WindowTitleBar } from "@pstdio/ui";
 import type { DesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import type { DesktopWindowTab } from "@/lib/desktop-windows-bridge";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
+import { DesktopUpgradeConfirmation, type DesktopUpgradeController } from "@/modules/updates/desktop-upgrade";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
 import { DashboardHostPreferences } from "@/shared/workbench/dashboard-host-preferences";
 import type { WorkbenchCore } from "@/workbench/public/index";
@@ -13,6 +14,7 @@ interface DesktopTabWindowProps {
   workbench?: WorkbenchCore;
   tab?: DesktopWindowTab;
   lifecycle?: DesktopLifecycleBridge;
+  upgrade?: DesktopUpgradeController;
   platform: string;
   storage?: WorkbenchStorageLike;
 }
@@ -43,6 +45,7 @@ const OpenedTabWindow = (props: DesktopTabWindowProps & { workbench: WorkbenchCo
       titleBar={
         <>
           {props.lifecycle && <DesktopQuitConfirmation bridge={props.lifecycle} />}
+          {props.upgrade && <DesktopUpgradeConfirmation upgrade={props.upgrade} workbench={workbench} />}
           <DashboardHostPreferences workbench={workbench} />
           <WindowTitleBar platform={platform}>{title ? <Text truncate>{title}</Text> : null}</WindowTitleBar>
         </>

@@ -38,7 +38,29 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
   }
   await page.keyboard.down("ControlOrMeta");
   await page.keyboard.down("Alt");
-  await expect(preview.locator("[data-keyboard-tab-shortcut]").first()).toBeVisible();
+  const previews = preview.locator("[data-keyboard-tab-shortcut]");
+  await expect(previews.first()).toBeVisible();
+  await expect
+    .poll(() =>
+      previews.evaluateAll((items) => {
+        const boxes = items.map((item) => item.closest('[role="tooltip"]')!.getBoundingClientRect());
+        return (
+          boxes.length > 1 &&
+          boxes.every((box, index) =>
+            boxes
+              .slice(index + 1)
+              .every(
+                (other) =>
+                  box.right <= other.left ||
+                  other.right <= box.left ||
+                  box.bottom <= other.top ||
+                  other.bottom <= box.top,
+              ),
+          )
+        );
+      }),
+    )
+    .toBe(true);
   for (const tab of await tabs.all()) {
     expect(await tab.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(58);
   }

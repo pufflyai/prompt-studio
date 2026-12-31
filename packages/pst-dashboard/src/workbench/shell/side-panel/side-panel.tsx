@@ -9,7 +9,7 @@ import {
   Tooltip,
 } from "@pstdio/ui";
 import { Minimize2, Minus, SquareArrowOutUpRight } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
@@ -109,6 +109,7 @@ export const WorkbenchAttachedSidePanel = (props: WorkbenchSidePanelProps) => {
 
 interface WorkbenchFloatingSidePanelProps extends WorkbenchSidePanelProps {
   available?: boolean;
+  frameRef?: RefObject<HTMLDivElement | null>;
 }
 
 export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProps) => {
@@ -133,6 +134,35 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
     resizable: policy.resizable,
     bottom: floatingPanelBottom,
   });
+  // Keep the status controls beside the panel while it occupies the bottom edge.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const frame = props.frameRef?.current;
+    if (!visible || !panel || !frame) return;
+    const measure = () => {
+      const box = panel.getBoundingClientRect();
+      const bounds = frame.getBoundingClientRect();
+      const left = box.left - bounds.left;
+      const right = bounds.right - box.right;
+      const overlap = bounds.bottom - box.bottom <= floatingPanelGeometry.inset + 1;
+      frame.style.setProperty("--floating-left", overlap && left < right ? `${box.width + left}px` : "0px");
+      frame.style.setProperty("--floating-right", overlap && left >= right ? `${box.width + right}px` : "0px");
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    observer.observe(frame);
+    const positionObserver = new MutationObserver(measure);
+    positionObserver.observe(panel, { attributes: true, attributeFilter: ["style", "class"] });
+    panel.addEventListener("transitionend", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      positionObserver.disconnect();
+      panel.removeEventListener("transitionend", measure);
+      frame.style.removeProperty("--floating-left");
+      frame.style.removeProperty("--floating-right");
+    };
+  }, [visible, props.frameRef]);
   const previousFullscreen = useRef(fullscreen);
   useLayoutEffect(() => {
     const previous = previousFullscreen.current;

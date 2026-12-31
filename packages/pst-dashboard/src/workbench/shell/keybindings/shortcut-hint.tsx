@@ -3,6 +3,7 @@ import { PaletteShortcut, Tooltip } from "@pstdio/ui";
 import type { ReactElement, ReactNode } from "react";
 import type { NavigationTarget, WorkbenchCoreContributionContext } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { placeShortcut } from "./shortcut-placement";
 import { ShortcutPreview } from "./shortcut-preview";
 import { useActionShortcutHint } from "./use-action-shortcut-hint";
 
@@ -56,6 +57,7 @@ export const WorkbenchShortcutTooltip = (
   const shortcut = hint && <PaletteShortcut binding={hint.split(" → ")} />;
   return (
     <Tooltip
+      ref={preview && hint ? placeShortcut : undefined}
       open={preview && hint ? true : undefined}
       positioning={{ placement, hideWhenDetached: true }}
       contentProps={preview ? { pointerEvents: "none" } : undefined}

@@ -61,7 +61,8 @@ test("an open menu updates shortcut hints and New session works from Notes", asy
   await expect(item).toBeVisible();
   await page.keyboard.down("ControlOrMeta");
   await page.keyboard.down("Alt");
-  await expect(preview.getByRole("tooltip").locator("kbd").first()).toBeVisible();
+  await expect(item.locator("kbd")).toHaveCount(0);
+  await expect(preview.getByRole("tooltip").locator("kbd").getByText(/^S$/i).first()).toBeVisible();
   await page.keyboard.up("Alt");
   await page.keyboard.up("ControlOrMeta");
   await page.keyboard.press("Escape");

@@ -56,10 +56,11 @@ let state: DesktopState = initialDesktopState;
 const additionalWindows = new DesktopAdditionalWindows();
 const workbenchWindows = () => additionalWindows.list();
 const primary = additionalWindows.primary;
+const runtimeOrigin = () => primary()?.runtimeOrigin() ?? null;
 const performanceMonitor = createDesktopPerformanceMonitor({
   windows: () => ({
     ownedFrames: () => workbenchWindows().flatMap((controller) => controller.ownedFrames()),
-    runtimeOrigin: () => primary()?.runtimeOrigin() ?? null,
+    runtimeOrigin,
   }),
   backend: () => {
     const descriptor = runtimeManager.runtime?.descriptor;
@@ -77,7 +78,7 @@ const performanceMonitor = createDesktopPerformanceMonitor({
     logger.warn({ event: "desktop.performance.endpoint.failed", err: error }, "Performance endpoint failed");
   },
 });
-const desktopUpdates = createDesktopUpdates(logger, () => additionalWindows.notifyUpdate());
+const desktopUpdates = createDesktopUpdates(logger, () => additionalWindows.notifyUpdate(), workbenchWindows);
 
 const setState = (next: DesktopState) => {
   state = next;
@@ -199,9 +200,7 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
     Menu.buildFromTemplate(
       createApplicationMenuTemplate(
         process.platform,
-        () => {
-          void desktopUpdates.check();
-        },
+        () => void desktopUpdates.check(),
         (commandId) => {
           if (state.kind !== "workbench") return;
           const focused = BrowserWindow.getFocusedWindow();
@@ -218,8 +217,10 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
     preloadPath,
     () => workbenchState.getStartupAppearance(),
     showWorkbenchRecovery,
+    runtimeOrigin,
   );
   additionalWindows.attach(windowController, {
+    promote: (next) => next.updateState(state),
     allowQuit: quitFlow.isQuitAllowed,
     requestQuit: quitFlow.requestQuit,
     recover: showWorkbenchRecovery,

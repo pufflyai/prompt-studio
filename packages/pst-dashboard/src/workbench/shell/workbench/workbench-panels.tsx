@@ -131,7 +131,7 @@ export const WorkbenchStatusBar = (props: WorkbenchStatusBarProps) => {
       overflow="hidden"
     >
       <VisuallyHidden role="status">{systemNoticeAnnouncement}</VisuallyHidden>
-      <Box css={styles.root} ml={leftInset}>
+      <Box css={styles.root} ml={leftInset} pl="var(--floating-left, 0px)" pr="var(--floating-right, 0px)">
         <WorkbenchStatusBarItems workbench={workbench} chrome={systemOnly ? false : chrome} visible={visible} />
       </Box>
     </WorkbenchFocusRegion>
