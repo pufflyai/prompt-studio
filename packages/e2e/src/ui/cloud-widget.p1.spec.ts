@@ -203,10 +203,13 @@ test("a move that Cloud finishes later can be cancelled and does not come back",
   await expect(cloudItem(page)).toHaveText("Syncing");
   await page.reload();
   await expect(cloudItem(page)).toHaveText("Syncing");
+  // The open page can close the popover while it loads.
+  await expect(page.frameLocator('iframe[title="Home"]').getByText("Welcome to Prompt Studio")).toBeVisible();
   await openCloudWidget(page);
   await expect(moving).toBeVisible();
   await choose("All your devices");
   await expect(moving).toHaveCount(0);
+  await expect(place).toBeVisible();
   await expect(cloudItem(page)).toHaveText("Synced");
 
   await choose("Studio");
