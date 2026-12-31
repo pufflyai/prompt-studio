@@ -4,6 +4,7 @@ import { accountScopedPath, projectMoveSchema, type TeamAccount } from "pst-sync
 import { AccountRequestError } from "./account-errors";
 import { managerWorkbenchesSchema } from "./manager-account";
 import { ManagerRequestDenied } from "./manager-client";
+import { type DeviceReadIdentity, matchesDeviceAccount } from "./native-device-read";
 import type { createNativeManagerCall } from "./native-manager-call";
 import type { DeviceLogin } from "./native-store";
 import type { createProjectCopyStore } from "./project-copy-store";
@@ -55,8 +56,11 @@ interface MoverInput {
 }
 
 /** Everything that this device can check before it asks Cloud. */
-const checkMove = async (input: MoverInput, projectId: string, to?: string) => {
+const checkMove = async (input: MoverInput, projectId: string, to?: string, expected?: DeviceReadIdentity) => {
+  // Every request of the move uses this login, so this is the one to compare with the account that was asked for.
   const login = await input.current();
+  if (expected && !matchesDeviceAccount(login, expected))
+    throw new AccountRequestError("The signed-in account changed");
   const teams = await input.teams(login);
   const owned = (id: string) => teams.find((team) => team.accountId === id && team.role === "owner");
   if (to && !owned(to)) throw new AccountRequestError(ownerOnly);
@@ -73,8 +77,8 @@ const checkMove = async (input: MoverInput, projectId: string, to?: string) => {
 /** Puts a project on the person's own devices or in a team they own, whether or not Cloud stores it already. */
 export const createProjectMover =
   (input: MoverInput) =>
-  async (projectId: string, to?: string): Promise<ProjectPlaceResult> => {
-    const { login, accountId, team, place } = await checkMove(input, projectId, to);
+  async (projectId: string, to?: string, expected?: DeviceReadIdentity): Promise<ProjectPlaceResult> => {
+    const { login, accountId, team, place } = await checkMove(input, projectId, to, expected);
     const undo = await input.prepare(projectId);
     if (team) await input.claims.claim({ projectId, accountId: team, managerOrigin: login.managerOrigin });
     const request = (path: string, body?: unknown) =>

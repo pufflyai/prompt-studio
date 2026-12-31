@@ -13,15 +13,16 @@ await runScenario("B1", (capture) =>
     const lifecycle = app.browser
       .contexts()[0]!
       .pages()
-      .find((page) => !page.url().startsWith(app.runtime.origin));
+      .find((page) => page.url() === "pstdio://lifecycle/index.html");
     assert(lifecycle, "Startup window missing");
     const painted = await lifecycle.evaluate(() => {
       const paint = performance.getEntriesByName("first-contentful-paint")[0];
-      if (!paint) throw new Error("Startup window did not report its first paint");
-      return performance.timeOrigin + paint.startTime;
+      return paint && performance.timeOrigin + paint.startTime;
     });
     const budgets = desktopBudgets();
-    capture.record("window", painted - (performance.timeOrigin + app.startedAt), budgets.startupWindowMs);
+    // ADR 0037 documents missing Linux paint entries. Keep later observations while the missing metric fails qualification.
+    if (painted === undefined) capture.detail("missing-paint", "Startup window did not report its first paint");
+    else capture.record("window", painted - (performance.timeOrigin + app.startedAt), budgets.startupWindowMs);
     capture.record("shell", performance.now() - app.startedAt, budgets.coldStartMs);
     const { items: projects } = await request(app.runtime, "/projects/query");
     assert.equal(projects.length, 0, "First launch must begin with an empty home");

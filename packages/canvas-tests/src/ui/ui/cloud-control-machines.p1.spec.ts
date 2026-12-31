@@ -75,7 +75,7 @@ test("the Machines table folds rows into native Template groups", async ({ page 
 test("Cloud Control logs retry the older page without removing loaded rows", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/cloud-control/src/relay/logs-webview.canvas.tsx#ServiceLogs",
+    "extensions/cloud-control/src/deployed-machines-table.canvas.tsx#ServiceLogs",
   );
   const logs = preview.getByRole("table", { name: "Service logs" });
   const newest = logs.getByRole("cell", { name: "Synthetic request failure 1", exact: true });

@@ -3,6 +3,7 @@ import {
   type AccountSignInProvider,
   accountSignInProviderSchema,
   identitySchema,
+  type TeamInviteLinkInput,
   type TeamInviteRecipient,
   type TeamOwnershipDecision,
 } from "pst-sync-contracts";
@@ -17,6 +18,7 @@ import {
   findDevice,
   heartbeatDeviceInTransaction,
   listDevices,
+  listPausedProjects,
   listWorkbenches,
   registerDeviceInTransaction,
   removeDeviceInTransaction,
@@ -41,6 +43,7 @@ import {
   removeTeamMember,
 } from "./team-invitations";
 import { createTeamInviteCode, listTeamInviteCodes } from "./team-invite-codes";
+import { createTeamInviteLink } from "./team-invite-links";
 import { createOwnershipOffer, finishOwnershipOffer, readOwnershipOffer } from "./team-ownership";
 import {
   grantNewTeamProject,
@@ -107,6 +110,16 @@ const createProjectMove =
     apply(token, (transaction, { accountId: userId }) =>
       moveProject(transaction, userId, { accountId: destination ?? userId, workbenchId }, canClear),
     );
+
+const readAccount = async (transaction: ManagerTransaction, accountId: string, userId: string) => {
+  const pausedProjects = await listPausedProjects(transaction, accountId, userId);
+  const projectMoves = await listUnfinishedMoves(transaction, userId);
+  return {
+    features: await readAccountFeatures(transaction, accountId),
+    ...(pausedProjects.length > 0 && { pausedProjects }),
+    ...(projectMoves.length > 0 && { projectMoves }),
+  };
+};
 
 // Every other native request carries the device credential. Devices of one account manage each other.
 export const createDeviceAccess = (
@@ -203,6 +216,8 @@ export const createDeviceAccess = (
     invitations: (token: string, id: string) => owner(token, id, listTeamInvitations),
     inviteCodes: (token: string, id: string) => owner(token, id, listTeamInviteCodes),
     inviteCode: (token: string, id: string) => owner(token, id, createTeamInviteCode),
+    inviteLink: (token: string, id: string, input: TeamInviteLinkInput) =>
+      owner(token, id, (transaction, accountId) => createTeamInviteLink(transaction, accountId, input)),
     invite: (token: string, id: string, recipient: TeamInviteRecipient) =>
       owner(token, id, (transaction, accountId) => createTeamInvitation(transaction, accountId, recipient)),
     cancelInvitation: (token: string, id: string, inviteId: string) =>
@@ -218,7 +233,7 @@ export const createDeviceAccess = (
     leave: (token: string, id: string) =>
       team(token, id, (transaction, accountId, userId, role) => {
         if (role === "owner") throw new TeamMembershipDenied("Transfer ownership before leaving the team");
-        return removeTeamMember(transaction, accountId, userId);
+        return removeTeamMember(transaction, accountId, userId, true);
       }),
     inspectInvitation: (token: string, secret: unknown) =>
       apply(token, (transaction, { accountId }) => inspectTeamInvitation(transaction, accountId, secret)),
@@ -236,12 +251,7 @@ export const createDeviceAccess = (
     account: (token: string, selected?: string) =>
       scoped(token, selected, async (transaction, accountId, userId) => {
         const profile = await readProfile(transaction, userId);
-        const projectMoves = await listUnfinishedMoves(transaction, userId);
-        return {
-          features: await readAccountFeatures(transaction, accountId),
-          ...(profile && { profile }),
-          ...(projectMoves.length > 0 && { projectMoves }),
-        };
+        return { ...(await readAccount(transaction, accountId, userId)), ...(profile && { profile }) };
       }),
     heartbeat: (token: string) =>
       apply(token, (transaction, device) => heartbeatDeviceInTransaction(transaction, device)),

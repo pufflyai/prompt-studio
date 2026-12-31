@@ -1,39 +1,33 @@
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { ExtensionFolderDropZone } from "./extension-folder-drop-zone";
+import { frame, variants } from "../../../workbench/public/canvas";
+import * as ExtensionActionFeedbackExamples from "./extension-action-feedback.examples";
+import * as ExtensionFolderDropZoneExamples from "./extension-folder-drop-zone.examples";
+import * as ExtensionReplacementConfirmationExamples from "./extension-replacement-confirmation.examples";
 
-const meta: CanvasMeta<typeof ExtensionFolderDropZone> = {
-  title: "Product/Settings/Extensions/Folder install",
-  component: ExtensionFolderDropZone,
-  args: { onDropFolder: () => {}, installMenu: { onFolder: () => {}, onGitHub: () => {} } },
+export default { title: "Product/Settings/Extensions/Installation" };
+
+export const Idle = {
+  name: "Folder install",
+  ...variants(ExtensionFolderDropZoneExamples.default, {
+    Idle: ExtensionFolderDropZoneExamples.Idle,
+    "Drag over": ExtensionFolderDropZoneExamples.DragOver,
+    Uploading: ExtensionFolderDropZoneExamples.Uploading,
+    "Drop only": ExtensionFolderDropZoneExamples.DropOnly,
+    "Folder failed": ExtensionFolderDropZoneExamples.FolderFailed,
+  }),
 };
-export default meta;
-type Story = CanvasFrame<typeof ExtensionFolderDropZone>;
-export const Idle: Story = {
-  id: "projectsettings-extensionfolderdropzone--idle",
+
+export const UpgradeFeedback = {
+  name: "Action feedback",
+  ...variants(ExtensionActionFeedbackExamples.default, {
+    "Upgrade feedback": ExtensionActionFeedbackExamples.UpgradeFeedback,
+    "Install outcome unconfirmed": ExtensionActionFeedbackExamples.InstallOutcomeUnconfirmed,
+  }),
 };
-// Files dragged over the zone highlight it until they are dropped or leave.
-export const DragOver: Story = {
-  id: "projectsettings-extensionfolderdropzone--drag-over",
-};
-export const Uploading: Story = {
-  id: "projectsettings-extensionfolderdropzone--uploading",
-  args: { addingLabel: "Adding my-extension…" },
-};
-// Without the install menu, only dropping is offered.
-export const DropOnly: Story = {
-  id: "projectsettings-extensionfolderdropzone--drop-only",
-  args: { installMenu: undefined },
-};
-// A failed install or link opens beside Install extension until it is dismissed.
-export const FolderFailed: Story = {
-  id: "projectsettings-extensionfolderdropzone--folder-failed",
-  args: {
-    error: {
-      status: "error",
-      label: "Could not link the shared folder",
-      error: "This folder is not an extension. Choose the folder that holds its package.json.",
-    },
-    onDismissError: () => {},
-    onRetryError: () => {},
-  },
+
+export const ExistingExtension = {
+  name: "Existing extension",
+  ...frame(
+    ExtensionReplacementConfirmationExamples.default,
+    ExtensionReplacementConfirmationExamples.ExistingExtension,
+  ),
 };

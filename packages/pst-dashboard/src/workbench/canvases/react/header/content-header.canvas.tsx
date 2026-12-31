@@ -7,6 +7,14 @@ import { openOwnedViewMenu } from "../../../model/controllers/panel-menus/open-v
 import { createWorkbench, type WorkbenchPanelRenderInput } from "../../../model/index";
 import { Workbench, WorkbenchPanelToggles, WorkbenchThemeProvider } from "../../../public/react";
 import { WorkbenchActionBar } from "../../../shell/action-bar/action-bar";
+import { frame, variants } from "../../example-frame";
+import * as WorkbenchStatusBarExamples from "../workbench/workbench-status-bar.examples";
+import * as WorkbenchTitleBarExamples from "../workbench/workbench-title-bar.examples";
+import * as HeaderActionsExamples from "./header-actions.examples";
+import * as PageSectionsExamples from "./page-sections.examples";
+import * as RetainedDocumentPresenceExamples from "./retained-document-presence.examples";
+import * as WorkbenchNavChromeExamples from "./workbench-nav-chrome.examples";
+import * as WorkbenchPresenceExamples from "./workbench-presence.examples";
 
 const tool = { kind: "page", extensionId: "preview", id: "tool" } as const;
 const collection = { kind: "page", extensionId: "preview", id: "collection" } as const;
@@ -109,14 +117,13 @@ const createHeaderWorkbench = (renderHeader = (_input: WorkbenchPanelRenderInput
   workbench.pageLocations.navigate({ kind: "page", page: tool });
   return workbench;
 };
-export default {
-  title: "Product/Workbench/Header/Menu header",
+const meta = {
   description:
     "Pages put view controls and menus in their page header. Tabs have a movable menu header, hidden when empty. Built-in menus start on the right; different edges may stay open together. Narrow menus float at the parent content edge, hugging their content up to the parent height. Drag a tab menu header to dock it and its buttons to reorder.",
   fullscreen: true,
 } satisfies CanvasMeta;
 
-export const MovableMenuHeader = () => {
+const MovableMenuHeaderState = () => {
   const [workbench] = useState(createHeaderWorkbench);
   const move = (region: "side" | "secondary") => {
     const content = workbench.pages.getContent();
@@ -172,7 +179,7 @@ export const MovableMenuHeader = () => {
   );
 };
 
-export const PageHeaderActions = () => {
+const PageHeaderActionsState = () => {
   const [workbench] = useState(() => {
     const lifetime = new AbortController().signal;
     return createHeaderWorkbench((render) => (
@@ -209,4 +216,82 @@ export const PageHeaderActions = () => {
       <Workbench workbench={workbench} panelControlsPlacement="host" />
     </WorkbenchThemeProvider>
   );
+};
+
+export default { title: "Product/Workbench/Navigation/Headers and status bar" };
+
+export const MovableMenuHeader = { name: "Movable header", fullscreen: true, ...frame(meta, MovableMenuHeaderState) };
+
+export const PageHeaderActions = {
+  name: "Page header actions",
+  fullscreen: true,
+  ...frame(meta, PageHeaderActionsState),
+};
+
+export const FocusedResourceInLibrary = {
+  name: "Focused resource",
+  fullscreen: true,
+  ...variants(HeaderActionsExamples.default, {
+    "Focused resource in library": HeaderActionsExamples.FocusedResourceInLibrary,
+    "Breadcrumb actions for focused resource": HeaderActionsExamples.BreadcrumbActionsForFocusedResource,
+  }),
+};
+
+export const Sections = {
+  name: "Page sections",
+  fullscreen: true,
+  ...frame(PageSectionsExamples.default, PageSectionsExamples.Sections),
+};
+
+export const CloseAndReopen = {
+  name: "Reopen a document",
+  fullscreen: true,
+  ...frame(RetainedDocumentPresenceExamples.default, RetainedDocumentPresenceExamples.CloseAndReopen),
+};
+
+export const SidenavOpen = {
+  name: "Browser controls",
+  fullscreen: true,
+  ...variants(WorkbenchNavChromeExamples.default, {
+    "Sidenav open": WorkbenchNavChromeExamples.SidenavOpen,
+    "Sidenav closed": WorkbenchNavChromeExamples.SidenavClosed,
+  }),
+};
+
+export const AcrossOpenTabs = {
+  name: "Presence across tabs",
+  fullscreen: true,
+  ...frame(WorkbenchPresenceExamples.default, WorkbenchPresenceExamples.AcrossOpenTabs),
+};
+
+export const HostTitle = {
+  name: "Window title",
+  fullscreen: true,
+  ...variants(WorkbenchTitleBarExamples.default, {
+    "Host title": WorkbenchTitleBarExamples.HostTitle,
+    "Host panel controls": WorkbenchTitleBarExamples.HostPanelControls,
+  }),
+};
+
+export const SeveralOwnersInOrder = {
+  name: "Status bar",
+  fullscreen: true,
+  ...variants(WorkbenchStatusBarExamples.default, {
+    "Several owners in order": WorkbenchStatusBarExamples.SeveralOwnersInOrder,
+    "Mixed item heights": WorkbenchStatusBarExamples.MixedItemHeights,
+    "Item registered after mount": WorkbenchStatusBarExamples.ItemRegisteredAfterMount,
+    Empty: WorkbenchStatusBarExamples.Empty,
+  }),
+};
+
+export const ReorderableItems = {
+  name: "Reorderable items",
+  fullscreen: true,
+  ...frame(WorkbenchStatusBarExamples.default, WorkbenchStatusBarExamples.ReorderableItems),
+};
+
+export const DetailPopover = {
+  name: "Detail popover",
+  fullscreen: true,
+  ...frame(WorkbenchStatusBarExamples.default, WorkbenchStatusBarExamples.DetailPopover),
 };

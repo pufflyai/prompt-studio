@@ -37,7 +37,7 @@ export const createNativeCloudState = () => {
   let teamAccounts: TeamAccount[] = [];
   let teams = new Map<string, CloudRoster>();
   let online = false;
-  /** False until every team answered once for this account. */
+  /** Whether the last refresh read every team of this account. */
   let teamsRead = false;
   const scopesFor = (login: DeviceLogin | null) =>
     [personal, ...teams.values()].filter(
@@ -121,6 +121,12 @@ export const createNativeCloudState = () => {
     projectsFor: (login: DeviceLogin | null) =>
       matchesManagerLogin(personal, login) ? scopesFor(login).flatMap(({ ids }) => ids) : undefined,
     teamsRead: (login: DeviceLogin | null) => teamsRead && matchesManagerLogin(personal, login),
+    pausedProjects(login: DeviceLogin | null) {
+      const paused = scopesFor(login).flatMap(({ accountId, pausedProjects = [] }) =>
+        pausedProjects.map((id) => [id, accountId]),
+      );
+      return paused.length > 0 ? { pausedProjects: Object.fromEntries(paused) as Record<string, string> } : {};
+    },
     teamStatus(login: DeviceLogin | null) {
       if (!matchesManagerLogin(personal, login) || !teamAccounts.length) return {};
       return {
@@ -151,6 +157,7 @@ export const createNativeCloudState = () => {
           await input.reject(login);
           clear();
         } else if (!signal.aborted) {
+          teamsRead = false;
           apiLogger.warn({ event: "account.cloud_projects.unavailable" }, "Cloud projects will load later");
         }
         return;

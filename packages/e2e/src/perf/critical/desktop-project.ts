@@ -36,7 +36,26 @@ export const workbench = async (
   await page!.addInitScript(() => {
     if (window === window.top) localStorage.setItem("onboarding-complete", "true");
   });
-  await expect(page!.locator("#root")).not.toBeEmpty();
+  // A stalled renderer may never answer another evaluation after a mount timeout.
+  const renderer = { crashed: false, pageErrors: 0, loaded: false };
+  const crash = () => {
+    renderer.crashed = true;
+  };
+  const pageError = () => {
+    renderer.pageErrors++;
+  };
+  const load = () => {
+    renderer.loaded = true;
+  };
+  page!.on("crash", crash).on("pageerror", pageError).on("load", load);
+  try {
+    await expect(page!.locator("#root")).not.toBeEmpty();
+  } catch (error) {
+    console.error("Workbench events during mount", renderer);
+    throw error;
+  } finally {
+    page!.off("crash", crash).off("pageerror", pageError).off("load", load);
+  }
   return page!;
 };
 
@@ -78,20 +97,16 @@ export const seedProject = async (
   const conversation = await request(runtime, `/sessions/${session.id}/conversation`);
   assert.equal(conversation.messages.length, conversationFixture.messages);
   await selectProject(page, project.name);
-  const openConversation = async () => {
-    await desktopProject(page, project.name).click();
-    await page.getByRole("option", { name: "Sessions", exact: true }).click();
-    await page.getByRole("option", { name: session.title, exact: true }).click();
-    await page.locator('[data-testid="content-editable"][contenteditable="true"]:visible').waitFor();
-  };
-  await openConversation();
-  const showBottom = page.getByRole("button", { name: "Show Bottom Panel", exact: true });
-  if (await showBottom.isVisible()) await showBottom.click();
-  await page
-    .locator('[data-workbench-panel-header="secondary"]')
-    .getByRole("button", { name: "Add panel", exact: true })
-    .click();
-  await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
+  await desktopProject(page, project.name).click();
+  await openConversation(page, session.title);
+  // Project mode provides Main and Side. The terminal is addable in Side.
+  await showSidePanel(page);
+  const add = page
+    .locator('[data-workbench-panel-header="side"]')
+    .getByRole("button", { name: "Add panel", exact: true });
+  const menu = await add.getAttribute("aria-haspopup");
+  await add.click();
+  if (menu === "menu") await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
   const terminal = page.getByRole("textbox", { name: "Terminal input" });
   await terminal.fill(conversationFixture.terminal);
   await terminal.press("Enter");
@@ -127,6 +142,22 @@ export const selectProject = async (page: Page, name: string) => {
   // Measured switches still record their complete elapsed time against the fixed product budget.
   await expect(project).toBeVisible({ timeout: 30_000 });
 };
+// A background stream adds “New activity” to the option’s accessible name.
+const openConversation = async (page: Page, title: string) => {
+  const options = page.locator('[data-workbench-region="sidenav"]').getByRole("option");
+  const row = (label: string) => options.filter({ has: page.getByText(label, { exact: true }) });
+  await row("Sessions").click();
+  await row(title).click();
+  const composer = page.locator('[data-testid="content-editable"][contenteditable="true"]:visible');
+  await composer.waitFor();
+  return composer;
+};
+
+const showSidePanel = async (page: Page) => {
+  const show = page.getByRole("button", { name: "Show Side Panel", exact: true });
+  if (await show.isVisible()) await show.click();
+};
+
 export const projectActions = (runtime: Runtime, page: Page, fixture: ProjectFixture) => ({
   async home() {
     await selectProject(page, fixture.project.name);
@@ -135,11 +166,7 @@ export const projectActions = (runtime: Runtime, page: Page, fixture: ProjectFix
   },
   async conversation() {
     await this.home();
-    await page.getByRole("option", { name: "Sessions", exact: true }).click();
-    await page.getByRole("option", { name: fixture.session.title, exact: true }).click();
-    const composer = page.locator('[data-testid="content-editable"][contenteditable="true"]:visible');
-    await composer.waitFor();
-    return composer;
+    return openConversation(page, fixture.session.title);
   },
   async file() {
     await this.home();
@@ -156,8 +183,7 @@ export const projectActions = (runtime: Runtime, page: Page, fixture: ProjectFix
     await expect(page.locator(".monaco-editor:visible .view-lines")).toContainText("memoryWorkload");
   },
   async terminal() {
-    const show = page.getByRole("button", { name: "Show Bottom Panel", exact: true });
-    if (await show.isVisible()) await show.click();
+    await showSidePanel(page);
     await expect(page.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
   },
   async verify() {

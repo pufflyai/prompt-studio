@@ -27,6 +27,17 @@ export const teamInvitationSchema = recipientFields
 export const createdTeamInvitationSchema = teamInvitationSchema.safeExtend({ url: z.url() });
 export const teamInviteCodeSchema = z.strictObject({ id: identitySchema, expiresAt: z.iso.datetime() });
 export const createdTeamInviteCodeSchema = teamInviteCodeSchema.extend({ code: teamInviteSecretSchema });
+/** `workbenchId` is the project to open after joining. `reset` stops every earlier link of the team. */
+export const teamInviteLinkInputSchema = z.strictObject({
+  workbenchId: identitySchema.optional(),
+  reset: z.boolean().optional(),
+});
+export const teamInviteLinkSchema = z.strictObject({
+  id: identitySchema,
+  url: z.url(),
+  expiresAt: z.iso.datetime(),
+  usesLeft: z.int().positive(),
+});
 export const teamMemberSchema = z.strictObject({
   userId: identitySchema,
   name: z.string(),
@@ -62,6 +73,8 @@ export type TeamInvitation = z.infer<typeof teamInvitationSchema>;
 export type CreatedTeamInvitation = z.infer<typeof createdTeamInvitationSchema>;
 export type TeamInviteCode = z.infer<typeof teamInviteCodeSchema>;
 export type CreatedTeamInviteCode = z.infer<typeof createdTeamInviteCodeSchema>;
+export type TeamInviteLinkInput = z.infer<typeof teamInviteLinkInputSchema>;
+export type TeamInviteLink = z.infer<typeof teamInviteLinkSchema>;
 export type TeamMember = z.infer<typeof teamMemberSchema>;
 export type TeamInvitationView = z.infer<typeof teamInvitationViewSchema>;
 export type JoinedTeam = z.infer<typeof joinedTeamSchema>;
@@ -92,6 +105,7 @@ export const teamMembershipWriteSchema = z.discriminatedUnion("op", [
   }),
   teamTarget.extend({ op: z.literal("invite"), ...recipientFields.shape }).refine(hasRecipient),
   teamTarget.extend({ op: z.literal("inviteCode") }),
+  teamTarget.extend({ op: z.literal("inviteLink"), ...teamInviteLinkInputSchema.shape }),
   teamTarget.extend({ op: z.literal("cancelInvitation"), invitationId: identitySchema }),
   teamTarget.extend({ op: z.literal("removeMember"), userId: identitySchema }),
   teamTarget.extend({ op: z.literal("leave") }),
@@ -123,6 +137,7 @@ export type TeamMembershipWriteResult<Request extends TeamMembershipWrite> = {
   unmanageExtension: { ok: true };
   invite: CreatedTeamInvitation;
   inviteCode: CreatedTeamInviteCode;
+  inviteLink: TeamInviteLink;
   cancelInvitation: { ok: true };
   removeMember: { ok: true };
   leave: { ok: true };

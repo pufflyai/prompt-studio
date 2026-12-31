@@ -3,9 +3,14 @@ import { Breadcrumb, ScopedDialog as Dialog, getIconComponent, Header, Portal, T
 import { ViewSearchField } from "@pstdio/ui/collection-view";
 import { ResourceListRenderer } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
+import {
+  ChangesWithoutOptions as ChangesWithoutOptionsPreview,
+  CreateWorkspaceModal as CreateFromDevicePreview,
+  DeviceContextMenu as DeviceContextMenuPreview,
+} from "../.canvas/device-menus.examples";
 
 export default {
-  title: "Product/Workspaces/Workspaces extension",
+  title: "Extensions/Workspaces/Overview",
   fullscreen: true,
   description:
     "The ordinary Workspaces extension owns presentation. Native editors, trees and diff rendering stay shared.",
@@ -331,3 +336,25 @@ const CreateWorkspaceForm = (props: { onCreate: (name: string) => void }) => {
   );
 };
 export const CreateWorkspaceModal = () => <WorkspacesPreview initial="create" />;
+
+export const DeviceContextMenu = {
+  name: "Device context menu",
+  fullscreen: true,
+  render: () => <DeviceContextMenuPreview />,
+};
+
+export const CreateFromDevice = {
+  name: "Create from device menu",
+  fullscreen: true,
+  render: () => <CreateFromDevicePreview />,
+};
+
+export const ChangesWithoutOptions = {
+  name: "Changes without options",
+  fullscreen: true,
+  render: () => (
+    <ChangesWithoutOptionsPreview>
+      <WorktreeChanges />
+    </ChangesWithoutOptionsPreview>
+  ),
+};

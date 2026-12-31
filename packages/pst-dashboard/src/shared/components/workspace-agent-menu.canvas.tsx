@@ -2,10 +2,11 @@ import { Box, Button, Dialog, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Cpu, TerminalIcon } from "lucide-react";
 import { useState } from "react";
+import * as SessionResourceActionsExamples from "../../modules/sessions/session-resource-actions.examples";
+import { frame, variants } from "../../workbench/canvases/example-frame";
 import { WorkspaceAgentMenu, type WorkspacePanelMenuOption } from "./workspace-agent-menu";
 
 const meta: CanvasMeta<typeof WorkspaceAgentMenu> = {
-  title: "Product/Workspaces/Agent menu",
   component: WorkspaceAgentMenu,
   decorators: [
     (Story) => (
@@ -15,7 +16,7 @@ const meta: CanvasMeta<typeof WorkspaceAgentMenu> = {
     ),
   ],
 };
-export default meta;
+
 type Story = CanvasFrame<typeof WorkspaceAgentMenu>;
 const agentOptions = [
   { label: "Claude Code", value: "claude-code", icon: TerminalIcon },
@@ -56,7 +57,7 @@ const longModelList: WorkspacePanelMenuOption[] = [
   { label: "meta/llama-4-maverick", value: "meta/llama-4-maverick" },
   { label: "mistral/mistral-large", value: "mistral/mistral-large" },
 ];
-export const Default: Story = {
+const DefaultState: Story = {
   id: "shared-workspaceagentmenu--default",
   render: () => {
     const [selectedAgent, setSelectedAgent] = useState("claude-code");
@@ -77,7 +78,7 @@ export const Default: Story = {
     );
   },
 };
-export const SingleAgent: Story = {
+const SingleAgent: Story = {
   id: "shared-workspaceagentmenu--single-agent",
   render: () => {
     const [selectedModel, setSelectedModel] = useState("claude-sonnet-4");
@@ -93,7 +94,7 @@ export const SingleAgent: Story = {
     );
   },
 };
-export const LongModelList: Story = {
+const LongModelList: Story = {
   id: "shared-workspaceagentmenu--long-model-list",
   render: () => {
     const [selectedModel, setSelectedModel] = useState("google/gemini-2.5-flash");
@@ -109,7 +110,7 @@ export const LongModelList: Story = {
     );
   },
 };
-export const NoModels: Story = {
+const NoModels: Story = {
   id: "shared-workspaceagentmenu--no-models",
   render: () => {
     const [selectedAgent, setSelectedAgent] = useState("claude-code");
@@ -126,7 +127,7 @@ export const NoModels: Story = {
   },
 };
 // A harness without models, such as a remote machine whose template picks the model.
-export const WithoutModelChoice: Story = {
+const WithoutModelChoice: Story = {
   id: "shared-workspaceagentmenu--without-model-choice",
   render: () => {
     const [selectedAgent, setSelectedAgent] = useState("claude-code");
@@ -144,7 +145,7 @@ export const WithoutModelChoice: Story = {
   },
 };
 // A session's harness is fixed and offers no models, so there is nothing to choose.
-export const WithoutModelChoiceLockedAgent: Story = {
+const WithoutModelChoiceLockedAgent: Story = {
   id: "shared-workspaceagentmenu--without-model-choice-locked-agent",
   args: {
     agentOptions,
@@ -157,7 +158,7 @@ export const WithoutModelChoiceLockedAgent: Story = {
     isAgentSwitchDisabled: true,
   },
 };
-export const Disabled: Story = {
+const DisabledState: Story = {
   id: "shared-workspaceagentmenu--disabled",
   args: {
     agentOptions,
@@ -169,7 +170,7 @@ export const Disabled: Story = {
     isDisabled: true,
   },
 };
-export const DisabledAgentSwitch: Story = {
+const DisabledAgentSwitch: Story = {
   id: "shared-workspaceagentmenu--disabled-agent-switch",
   render: () => {
     const [selectedModel, setSelectedModel] = useState("claude-sonnet-4");
@@ -187,7 +188,7 @@ export const DisabledAgentSwitch: Story = {
   },
 };
 const unavailableReason = "Requires Codex 0.157.0 or newer. Found 0.155.0.";
-export const WithDisabledAgent: Story = {
+const WithDisabledAgent: Story = {
   id: "shared-workspaceagentmenu--with-disabled-agent",
   render: () => {
     const [selectedAgent, setSelectedAgent] = useState("claude-code");
@@ -218,7 +219,7 @@ export const WithDisabledAgent: Story = {
     );
   },
 };
-export const Loading: Story = {
+const Loading: Story = {
   id: "shared-workspaceagentmenu--loading",
   args: {
     agentOptions: [],
@@ -231,7 +232,7 @@ export const Loading: Story = {
     isModelsLoading: true,
   },
 };
-export const NoSelection: Story = {
+const NoSelection: Story = {
   id: "shared-workspaceagentmenu--no-selection",
   render: () => {
     const [selectedAgent, setSelectedAgent] = useState("");
@@ -252,7 +253,7 @@ export const NoSelection: Story = {
     );
   },
 };
-export const NoHarnessAvailable: Story = {
+const NoHarnessAvailable: Story = {
   id: "shared-workspaceagentmenu--no-harness-available",
   args: {
     agentOptions: [],
@@ -263,7 +264,7 @@ export const NoHarnessAvailable: Story = {
     onSelectModel: () => {},
   },
 };
-export const CommandDialogPlacement: Story = {
+const CommandDialogPlacementState: Story = {
   id: "shared-workspaceagentmenu--command-dialog-placement",
   fullscreen: true,
   render: () => {
@@ -310,4 +311,41 @@ export const CommandDialogPlacement: Story = {
       </Dialog.Root>
     );
   },
+};
+
+export default { title: "Product/Sessions/Agents and actions" };
+
+export const Default = {
+  name: "Agents and models",
+  ...variants(meta, {
+    Default: DefaultState,
+    "Single agent": SingleAgent,
+    "Long model list": LongModelList,
+    "No models": NoModels,
+    "Without model choice": WithoutModelChoice,
+    "Without model choice locked agent": WithoutModelChoiceLockedAgent,
+  }),
+};
+
+export const Disabled = {
+  name: "Availability",
+  ...variants(meta, {
+    Disabled: DisabledState,
+    "Disabled agent switch": DisabledAgentSwitch,
+    "With disabled agent": WithDisabledAgent,
+    Loading: Loading,
+    "No selection": NoSelection,
+    "No harness available": NoHarnessAvailable,
+  }),
+};
+
+export const CommandDialogPlacement = {
+  name: "Command dialog placement",
+  fullscreen: true,
+  ...frame(meta, CommandDialogPlacementState),
+};
+
+export const CopySessionId = {
+  name: "Session actions",
+  ...frame(SessionResourceActionsExamples.default, SessionResourceActionsExamples.CopySessionId),
 };

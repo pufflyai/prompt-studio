@@ -7,18 +7,23 @@ export const CloudStatusStates = {
   name: "Status bar states",
   render: Status.CloudStatusStates,
 };
+const states = {
+  Synced: Status.CloudPopoverSynced,
+  Offline: Status.CloudPopoverOffline,
+  "Coming soon": Status.CloudPopoverComingSoon,
+};
 export const CloudPopoverSynced = {
-  name: "Synced popover",
-  render: Status.CloudPopoverSynced,
+  name: "Status bar popover",
+  args: { state: "Synced" },
+  controls: {
+    state: { type: "select", label: "State", options: Object.keys(states).map((value) => ({ value, label: value })) },
+  },
+  render: ({ state }: { state: keyof typeof states }) => {
+    const Preview = states[state] ?? states.Synced;
+    return <Preview />;
+  },
 };
-export const CloudPopoverOffline = {
-  name: "Offline popover",
-  render: Status.CloudPopoverOffline,
-};
-export const CloudPopoverComingSoon = {
-  name: "Coming soon popover",
-  render: Status.CloudPopoverComingSoon,
-};
+
 export const CloudSettingsConnected = {
   name: "Connected settings",
   render: Settings.CloudSettingsConnected,

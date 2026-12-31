@@ -5,6 +5,9 @@ import {
   type AccountLoginStatus,
   type AccountSignInProvider,
   type AccountStatus,
+  type BillingSeatsQuote,
+  type BillingSeatsResult,
+  type BillingStatus,
   type CloudDeploymentSelection,
   type CloudDeploymentStatus,
   type CloudProjectCatalog,
@@ -36,6 +39,9 @@ export type {
   AccountDevice,
   AccountSignInProvider,
   AccountStatus,
+  BillingSeatsQuote,
+  BillingSeatsResult,
+  BillingStatus,
   CloudDeploymentSelection,
   CloudDeploymentStatus,
   DeviceLogin,
@@ -134,7 +140,38 @@ export const createAccountClient = (request: RequestFn) => {
     /** Cancels a pending sign-in. A sign-in that already completed stays complete. */
     cancelLogin: (id: string) =>
       request<Ok & { status: Exclude<AccountLoginStatus, "pending"> }>(login(id), { method: "DELETE" }),
-    teams: (options?: AccountReadOptions) => request<TeamAccount[]>("/v1/account/teams", options),
+    billing: {
+      /** The subscription of the signed-in person. Null means that the Cloud service has no payments. */
+      status: (options?: AccountReadOptions & { expected?: AccountReadIdentity }) =>
+        request<BillingStatus | null>(`/v1/account/billing${expectedIdentityQuery(options?.expected)}`, {
+          signal: options?.signal,
+        }),
+      /** Creates a payment page for a new subscription with this many seats, or for a payment that failed. */
+      checkout: (seats: number, expected?: AccountReadIdentity) =>
+        request<{ url: string }>("/v1/account/billing/checkout", { method: "POST", body: { seats, expected } }),
+      /** What this many seats cost now, for the rest of the paid time, and with each next payment. */
+      quoteSeats: (seats: number, options?: AccountReadOptions & { expected?: AccountReadIdentity }) => {
+        const query = new URLSearchParams({ seats: String(seats), ...options?.expected });
+        return request<BillingSeatsQuote>(`/v1/account/billing/seats?${query}`, { signal: options?.signal });
+      },
+      /**
+       * Changes the number of seats. More seats are charged to the saved payment method at once. If the result has a
+       * `url`, the new seats start after the person paid on that page.
+       */
+      setSeats: (seats: number, expected?: AccountReadIdentity) =>
+        request<BillingSeatsResult>("/v1/account/billing/seats", { method: "POST", body: { seats, expected } }),
+      /** Creates a page for the payment method and the invoices. */
+      portal: (expected?: AccountReadIdentity) =>
+        request<{ url: string }>("/v1/account/billing/portal", { method: "POST", body: { expected } }),
+      /** Ends the subscription at the end of the paid time, or keeps it. */
+      setCancellation: (cancel: boolean, expected?: AccountReadIdentity) =>
+        request<BillingStatus>("/v1/account/billing/cancellation", { method: "POST", body: { cancel, expected } }),
+    },
+    /** `refresh` also looks for projects that the teams got since the last refresh, and waits for the result. */
+    teams: (options?: AccountReadOptions & { refresh?: boolean }) =>
+      request<TeamAccount[]>(`/v1/account/teams${options?.refresh ? "?refresh=true" : ""}`, {
+        signal: options?.signal,
+      }),
     createTeam: (name: string, expected?: AccountReadIdentity, options?: CreateTeamOptions) =>
       request<TeamAccount>("/v1/account/teams", { method: "POST", body: { name, expected, options } }),
     readTeamMembership: <Input extends TeamMembershipRead>(input: Input, expected?: AccountReadIdentity) =>
@@ -209,10 +246,10 @@ export const createAccountClient = (request: RequestFn) => {
     syncProject: (projectId: string) => request<Ok>(project(projectId), { method: "PUT" }),
     /**
      * Puts a project in a team you own, or without a team on your own devices. It starts syncing if it was local, and
-     * keeps its history if it synced somewhere else.
+     * keeps its history if it synced somewhere else. With `expected`, it fails if another person signed in meanwhile.
      */
-    moveProject: (projectId: string, to: { teamAccountId?: string } = {}) =>
-      request<ProjectPlaceResult>(`${project(projectId)}/place`, { method: "PUT", body: to }),
+    moveProject: (projectId: string, to: { teamAccountId?: string } = {}, expected?: AccountReadIdentity) =>
+      request<ProjectPlaceResult>(`${project(projectId)}/place`, { method: "PUT", body: { ...to, expected } }),
     /** Stops syncing a cloud project. Every device keeps its local copy. */
     stopProjectSync: (projectId: string) => request<Ok>(project(projectId), { method: "DELETE" }),
     /** Applies or discards a held return, or clears the replaced-changes list, on this device. */

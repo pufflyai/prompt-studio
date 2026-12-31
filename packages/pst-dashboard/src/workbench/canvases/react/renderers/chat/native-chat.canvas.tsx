@@ -6,18 +6,20 @@ import { useState } from "react";
 import { createChatSession } from "../../../../extension-host/contributions/chat-session";
 import type { NativeChatHostProps } from "../../../../renderers/chat/native-chat-host";
 import { NativeChatView } from "../../../../renderers/chat/native-chat-view";
+import { frame, variants } from "../../../example-frame";
+import * as NativeChatWorkspaceExamples from "./native-chat-workspace.examples";
 
-export default { title: "Renderers/Native chat", fullscreen: true };
+const meta = { fullscreen: true };
 const composer = {
   emptyStateTitle: "No messages yet",
   emptyStateDescription: "Send a message to start this session.",
   chatInputPlaceholder: "Reply to the agent...",
 };
-export const FirstOpen = () => <ChatPanel {...composer} messages={[]} chatInputDefaultValue="Unsent draft" />;
-export const DelayedTranscript = () => (
+const FirstOpenState = () => <ChatPanel {...composer} messages={[]} chatInputDefaultValue="Unsent draft" />;
+const DelayedTranscript = () => (
   <ChatPanel {...composer} messages={[]} loading chatInputDefaultValue="Typing while history loads" />
 );
-export const Streaming = () => {
+const Streaming = () => {
   const [streaming, setStreaming] = useState(true);
   const [messages, setMessages] = useState<SessionMessage[]>([
     { id: "assistant", role: "assistant", parts: [{ type: "text", text: "Working on your request." }] },
@@ -38,7 +40,7 @@ export const Streaming = () => {
     />
   );
 };
-export const QueueHintWithKey = {
+const QueueHintWithKey = {
   name: "Queue hint with key",
   description: "Type to replace the Enter key hint. Clear the draft to see it again.",
   render: () => (
@@ -50,7 +52,7 @@ export const QueueHintWithKey = {
     />
   ),
 };
-export const OtherDevice = () => (
+const OtherDevice = () => (
   <ChatPanel
     {...composer}
     submitDisabled
@@ -60,7 +62,7 @@ export const OtherDevice = () => (
 );
 
 // Hold the local acknowledgement so the next draft can be edited before the send settles.
-export const PendingSend = {
+const PendingSendState = {
   description: "Send a message and start the next draft while Send is disabled. Accept or reject the first send.",
   render: function PendingSendPreview() {
     const [{ session, acknowledgement }] = useState(() => {
@@ -87,7 +89,7 @@ export const PendingSend = {
   },
 };
 
-export const PendingAttachment = {
+const PendingAttachmentState = {
   description: "Paste an image or a long snippet, then keep typing while the attachment uploads.",
   render: function PendingAttachmentPreview() {
     const [{ session, upload }] = useState(() => {
@@ -228,21 +230,21 @@ const NativeAccountPreview = (props: { state: AccountPreviewState }) => {
     </>
   );
 };
-export const SignInRequired = () => <NativeAccountPreview state="signed-out" />;
-export const AuthenticationChecking = () => <NativeAccountPreview state="checking" />;
-export const QuestionWhileAuthenticationLoads = {
+const SignInRequiredState = () => <NativeAccountPreview state="signed-out" />;
+const AuthenticationCheckingState = () => <NativeAccountPreview state="checking" />;
+const QuestionWhileAuthenticationLoadsState = {
   description:
     "The draft and question choices stay editable. Send answer and Skip are disabled until the harness is ready.",
   render: () => <NativeAccountPreview state="checking-question" />,
 };
-export const ApprovalWhileAuthenticationLoads = () => <NativeAccountPreview state="checking-approval" />;
-export const AuthenticationFailure = () => <NativeAccountPreview state="error" />;
-export const SignedOutHistory = () => <NativeAccountPreview state="history" />;
-export const ForkableReply = () => <NativeAccountPreview state="fork" />;
-export const ForkFailure = () => <NativeAccountPreview state="fork-failure" />;
-export const ReadOnlyFork = () => <NativeAccountPreview state="read-only" />;
+const ApprovalWhileAuthenticationLoadsState = () => <NativeAccountPreview state="checking-approval" />;
+const AuthenticationFailureState = () => <NativeAccountPreview state="error" />;
+const SignedOutHistory = () => <NativeAccountPreview state="history" />;
+const ForkableReplyState = () => <NativeAccountPreview state="fork" />;
+const ForkFailureState = () => <NativeAccountPreview state="fork-failure" />;
+const ReadOnlyForkState = () => <NativeAccountPreview state="read-only" />;
 
-export const ConversationFailure = () => {
+const ConversationFailureState = () => {
   const [session] = useState(() => {
     let attempts = 0;
     return createChatSession({
@@ -265,7 +267,7 @@ export const ConversationFailure = () => {
   return <NativeChatView session={session} conversationKey="connection-failure" action={undefined} />;
 };
 
-export const ReopenSession = () => {
+const ReopenSessionState = () => {
   const [open, setOpen] = useState(true);
   const [selected, setSelected] = useState(true);
   const [panelVisible, setPanelVisible] = useState(true);
@@ -312,4 +314,71 @@ export const ReopenSession = () => {
       </Box>
     </Stack>
   );
+};
+
+export default { title: "Product/Workbench/Views/Chat" };
+
+export const FirstOpen = {
+  name: "Conversation",
+  fullscreen: true,
+  ...variants(meta, {
+    "First open": FirstOpenState,
+    "Delayed transcript": DelayedTranscript,
+    Streaming: Streaming,
+    "Queue hint with key": QueueHintWithKey,
+    "Other device": OtherDevice,
+  }),
+};
+
+export const AuthenticationFailure = {
+  name: "Account access",
+  fullscreen: true,
+  ...variants(meta, { "Authentication failure": AuthenticationFailureState, "Signed out history": SignedOutHistory }),
+};
+
+export const PendingSend = { name: "Pending send", fullscreen: true, ...frame(meta, PendingSendState) };
+
+export const PendingAttachment = {
+  name: "Pending attachment",
+  fullscreen: true,
+  ...frame(meta, PendingAttachmentState),
+};
+
+export const SignInRequired = { name: "Sign in required", fullscreen: true, ...frame(meta, SignInRequiredState) };
+
+export const AuthenticationChecking = {
+  name: "Authentication checking",
+  fullscreen: true,
+  ...frame(meta, AuthenticationCheckingState),
+};
+
+export const QuestionWhileAuthenticationLoads = {
+  name: "Question while authentication loads",
+  fullscreen: true,
+  ...frame(meta, QuestionWhileAuthenticationLoadsState),
+};
+
+export const ApprovalWhileAuthenticationLoads = {
+  name: "Approval while authentication loads",
+  fullscreen: true,
+  ...frame(meta, ApprovalWhileAuthenticationLoadsState),
+};
+
+export const ForkableReply = { name: "Forkable reply", fullscreen: true, ...frame(meta, ForkableReplyState) };
+
+export const ForkFailure = { name: "Fork failure", fullscreen: true, ...frame(meta, ForkFailureState) };
+
+export const ReadOnlyFork = { name: "Read only fork", fullscreen: true, ...frame(meta, ReadOnlyForkState) };
+
+export const ConversationFailure = {
+  name: "Conversation failure",
+  fullscreen: true,
+  ...frame(meta, ConversationFailureState),
+};
+
+export const ReopenSession = { name: "Reopen session", fullscreen: true, ...frame(meta, ReopenSessionState) };
+
+export const WorkspaceAvailability = {
+  name: "Workspace availability",
+  ...frame(NativeChatWorkspaceExamples.default, NativeChatWorkspaceExamples.WorkspaceAvailability),
 };

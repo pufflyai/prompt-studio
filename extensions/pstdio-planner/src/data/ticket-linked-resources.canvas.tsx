@@ -2,6 +2,9 @@ import { Box, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { CollectionBadge, KanbanRendererCard } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
+import { ArchiveFilter } from "../ticket-archive-filter.examples";
+import { NewTicket as NewTicketPreview } from "../ticket-create-form.examples";
+import { Recovery as RecoveryPreview } from "../views/planner-read-error.examples";
 
 interface LinkedResource {
   id: string;
@@ -62,7 +65,7 @@ function TicketResourceBadges(props: { resources: LinkedResource[] }) {
 }
 
 export default {
-  title: "Extensions/Planner/Tickets/Linked resources",
+  title: "Extensions/Planner/Tickets",
   description: "One linked-resource badge list for workspaces, PRs, and artifacts. Sample data only.",
 } satisfies CanvasMeta;
 
@@ -78,3 +81,17 @@ export const NoLinkedResources: CanvasFrame = {
 export const UnavailableResource: CanvasFrame = {
   render: () => <TicketResourceBadges resources={[workspace, { ...pullRequest, unavailable: true }]} />,
 };
+
+export const Active = {
+  name: "Archive filter",
+  fullscreen: true,
+  args: { archived: false },
+  controls: { archived: { type: "boolean", label: "Show archived tickets" } },
+  render: ({ archived }: { archived: boolean }) => (
+    <ArchiveFilter key={String(archived)} state={archived ? "archived" : "active"} />
+  ),
+};
+
+export const NewTicket = { name: "New ticket", render: () => <NewTicketPreview /> };
+
+export const Recovery = { name: "Retry after a read error", render: () => <RecoveryPreview /> };

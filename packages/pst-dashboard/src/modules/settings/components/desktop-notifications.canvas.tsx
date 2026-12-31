@@ -106,7 +106,7 @@ const NotificationSettings = (props: PreviewArgs) => {
 
 const themeStorage = { getItem: () => null, setItem: () => {} };
 export default {
-  title: "Settings/Desktop notifications",
+  title: "Product/Settings/Desktop notifications",
   fullscreen: true,
   description:
     "Change system access, session event and focus in the Frame editor. The preview uses local state and simulated notifications.",

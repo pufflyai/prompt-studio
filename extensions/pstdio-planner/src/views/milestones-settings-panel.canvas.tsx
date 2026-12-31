@@ -5,6 +5,8 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { useState } from "react";
 import type { Deadline } from "../milestones/contracts";
 import { MilestonesSettings } from "./milestones-settings-panel";
+import { StatusSettingsStory } from "./status-settings-panel.examples";
+import { WorkflowSettings } from "./workflow-settings.examples";
 
 const createHost = () => {
   let deadlines: Deadline[] = [
@@ -74,8 +76,23 @@ const MilestonesSettingsPreview = () => {
 };
 
 export default {
-  title: "Extensions/Planner/Milestone settings",
+  title: "Extensions/Planner/Settings",
   component: MilestonesSettingsPreview,
 } satisfies CanvasMeta<typeof MilestonesSettingsPreview>;
 
-export const Default = {};
+export const Default = { name: "Milestones" };
+
+export const TicketStatuses = { name: "Ticket statuses", render: () => <StatusSettingsStory /> };
+
+export const DefaultStatuses = {
+  name: "Workflow settings",
+  args: { preset: "Defaults" },
+  controls: {
+    preset: {
+      type: "select",
+      label: "Statuses",
+      options: ["Defaults", "Custom", "Empty"].map((value) => ({ value, label: value })),
+    },
+  },
+  render: WorkflowSettings,
+};

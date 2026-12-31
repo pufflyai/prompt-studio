@@ -15,6 +15,7 @@ let service: ReturnType<typeof Bun.serve>;
 let rosters: Record<string, Roster>;
 let unreadable: string[];
 let projectMoves: { workbenchId: string; toAccountId: string }[] | undefined;
+let pausedProjects: Record<string, string[]>;
 let move: (projectId: string) => Response;
 let enroll: (url: URL) => Response | undefined;
 let deviceId: string;
@@ -26,6 +27,7 @@ beforeEach(async () => {
   teams = [{ accountId: "studio", name: "Studio", role: "owner", features: { relay: true } }];
   unreadable = [];
   projectMoves = undefined;
+  pausedProjects = {};
   move = () => Response.json({ state: "moved" });
   enroll = () => undefined;
   service = Bun.serve({
@@ -42,7 +44,12 @@ beforeEach(async () => {
       if (enrolled) return enrolled;
       const answers: Record<string, unknown> = {
         "/v1/teams": teams,
-        "/v1/account": { features: { relay: true }, projectDeletion: true, projectMoves },
+        "/v1/account": {
+          features: { relay: true },
+          projectDeletion: true,
+          projectMoves,
+          pausedProjects: pausedProjects[accountId],
+        },
         "/v1/project-deletions": [],
         "/v1/workbenches": rosters[accountId],
       };
@@ -194,6 +201,27 @@ test.each([["/v1/teams"], ["studio"]])("a moved project keeps syncing while %s c
   expect(host.synced()).toEqual([]);
 });
 
+test("asking for new projects brings those of a new team and of a team that was here already", async () => {
+  const listed = async () => {
+    await host.account.listTeams(undefined, true);
+    return (await host.account.status()).teamProjects;
+  };
+  teams.push({ accountId: "guests", name: "Guests", role: "member", features: { relay: true } });
+  rosters.guests = [{ workbenchId: "shared", grantId: "grant" }];
+  expect(await listed()).toEqual({ shared: "guests" });
+  rosters.guests.push({ workbenchId: "second", grantId: "second-grant" });
+  await host.account.listTeams();
+  expect((await host.account.status()).teamProjects).toEqual({ shared: "guests" });
+  expect(await listed()).toEqual({ shared: "guests", second: "guests" });
+
+  for (const failing of ["studio", "/v1/workbenches"]) {
+    unreadable = [failing];
+    await expect(host.account.listTeams(undefined, true)).rejects.toThrow("Could not get the newest projects");
+  }
+  unreadable = [];
+  expect(await host.account.listTeams(undefined, true)).toHaveLength(2);
+});
+
 test("a shared project is known to be a team's before that team has answered", async () => {
   const { id } = await host.projects.create({ name: "Plans" });
   await host.account.moveProject(id, "studio");
@@ -235,4 +263,54 @@ test("a move that Cloud finishes later is known until it ends, whichever device 
   const status = await host.account.status();
   expect(status.teamProjects).toEqual({ [id]: "studio" });
   expect(status.movingProjects).toBeUndefined();
+});
+
+test("projects without Cloud access are known as paused in their place", async () => {
+  pausedProjects = { person: ["notes"], studio: ["plans"] };
+  await host.account.refresh();
+  expect(await host.account.status()).toMatchObject({
+    cloudProjects: [],
+    teamProjects: {},
+    pausedProjects: { notes: "person", plans: "studio" },
+  });
+  pausedProjects = {};
+  await host.account.refresh();
+  expect((await host.account.status()).pausedProjects).toBeUndefined();
+});
+
+test("a project does not move to the account of another person who signed in meanwhile", async () => {
+  const { id } = await host.projects.create({ name: "Plans" });
+  const asked: string[] = [];
+  move = (projectId) => {
+    asked.push(projectId);
+    return Response.json({ state: "moved" });
+  };
+  const expected = { accountId: "somebody-else", managerOrigin: service.url.origin };
+  await expect(host.account.moveProject(id, undefined, expected)).rejects.toThrow("The signed-in account changed");
+  expect(asked).toEqual([]);
+  await host.account.moveProject(id, undefined, { ...expected, accountId: "person" });
+  expect(asked).toEqual([id]);
+
+  // The sign-in changes after the request arrived.
+  const store = createNativeStore(host.file);
+  const login = (await store.read())!;
+  const { get } = host.projects;
+  host.projects.get = async (projectId) => {
+    await store.save({ ...login, accountId: "somebody-else" });
+    return get(projectId);
+  };
+  await expect(host.account.moveProject(id, undefined, { ...expected, accountId: "person" })).rejects.toThrow(
+    "The signed-in account changed",
+  );
+  expect(asked).toEqual([id]);
+});
+
+test("a project that is only in Cloud stays in the list while it is paused", async () => {
+  const copy = { managerOrigin: service.url.origin, accountId: "person", deviceId, projectId: "notes", name: "Notes" };
+  await createProjectCopyStore(host.file).write({ ...copy, phase: "cloud-only" });
+  pausedProjects = { person: ["notes"] };
+  await host.account.refresh();
+  expect((await host.account.catalogProjects()).projects).toMatchObject([
+    { id: "notes", name: "Notes", presence: "cloud-only", actions: { download: false, deleteCloud: false } },
+  ]);
 });

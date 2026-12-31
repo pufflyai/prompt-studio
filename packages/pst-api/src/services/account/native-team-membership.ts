@@ -11,6 +11,7 @@ import {
   teamInvitationSchema,
   teamInvitationViewSchema,
   teamInviteCodeSchema,
+  teamInviteLinkSchema,
   teamInviteSecretSchema,
   teamMemberSchema,
   teamOwnershipOfferSchema,
@@ -42,6 +43,12 @@ const invitationSecret = (link: string, managerOrigin: string) => {
   return secret.data;
 };
 
+const noFreeSeat = (path: string) => {
+  if (path.endsWith("/accept")) return "This team has no free seat. Ask its owner to add one.";
+  if (path.includes("/ownership/")) return "You need a seat for each person in this team before you can own it.";
+  return "Every seat is used. Add a seat to invite more people.";
+};
+
 const ok = z.strictObject({ ok: z.literal(true) });
 
 export const createNativeTeamMembership = (input: {
@@ -70,6 +77,8 @@ export const createNativeTeamMembership = (input: {
       input.call(path, body, login.token, signal, login, true).catch((error) => {
         if (error instanceof ManagerRequestDenied && error.status === 403)
           throw new AccountRequestError("This team action is unavailable to the signed-in account");
+        if (error instanceof ManagerRequestDenied && error.status === 402)
+          throw new AccountRequestError(noFreeSeat(path), 402);
         throw error;
       });
     const result = await run(login, call);
@@ -137,6 +146,18 @@ export const createNativeTeamMembership = (input: {
             }
             case "inviteCode":
               return createdTeamInviteCodeSchema.parse(await call(`${teamPath(request.accountId)}/invite-codes`, {}));
+            case "inviteLink": {
+              const { workbenchId, reset } = request;
+              return teamInviteLinkSchema.parse(
+                await call(`${teamPath(request.accountId)}/invite-links`, { workbenchId, reset }).catch((error) => {
+                  if (!(error instanceof ManagerRequestDenied)) throw error;
+                  if (error.status === 409) throw new AccountRequestError("This project is not in the team");
+                  if ([404, 405].includes(error.status))
+                    throw new AccountRequestError("This Cloud service cannot create invite links yet");
+                  throw error;
+                }),
+              );
+            }
             case "acceptInviteCode":
               return joinedTeamSchema.parse(await call("/v1/team-invitations/accept", { secret: request.code }));
             case "invite":

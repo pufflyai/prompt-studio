@@ -1,24 +1,37 @@
-import { Stack, Text } from "@chakra-ui/react";
-import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { RendererReadNotice } from "../../../renderers/renderer-read-notice";
+import { frame, variants } from "../../example-frame";
+import * as RendererConnectionRecoveryExamples from "./renderer-connection-recovery.examples";
+import * as RendererReadContinuityExamples from "./renderer-read-continuity.examples";
+import * as RendererReadNoticeExamples from "./renderer-read-notice.examples";
+import * as RendererRebindingExamples from "./renderer-rebinding.examples";
 
-const meta = {
-  title: "Product/Workbench/Views/Read failure",
-  component: RendererReadNotice,
-  args: { error: "The view could not be refreshed. Try again.", retry: () => {} },
-} satisfies CanvasMeta<typeof RendererReadNotice>;
-export default meta;
-type Story = CanvasFrame<typeof RendererReadNotice>;
-export const InitialFailure: Story = {
-  id: "renderers-read-failure--initial-failure",
-  args: { initial: true },
+export default { title: "Product/Workbench/Views/Loading and recovery" };
+
+export const RetainedContent = {
+  name: "Retained content",
+  ...frame(RendererReadNoticeExamples.default, RendererReadNoticeExamples.RetainedContent),
 };
-export const RetainedContent: Story = {
-  id: "renderers-read-failure--retained-content",
-  render: (args) => (
-    <Stack position="relative" gap="md">
-      <RendererReadNotice {...args} />
-      <Text>Previously loaded content remains visible.</Text>
-    </Stack>
-  ),
+
+export const InitialFailure = {
+  name: "Initial failure",
+  ...frame(RendererReadNoticeExamples.default, RendererReadNoticeExamples.InitialFailure),
+};
+
+export const InitialConnectionFailure = {
+  name: "Connection failure",
+  ...frame(RendererConnectionRecoveryExamples.default, RendererConnectionRecoveryExamples.InitialConnectionFailure),
+};
+
+export const RefreshBeforeCompletion = {
+  name: "Refresh during loading",
+  fullscreen: true,
+  ...frame(RendererReadContinuityExamples.default, RendererReadContinuityExamples.RefreshBeforeCompletion),
+};
+
+export const ControlsResourceChange = {
+  name: "Switch resources",
+  ...variants(RendererRebindingExamples.default, {
+    "Controls resource change": RendererRebindingExamples.ControlsResourceChange,
+    "File contribution change": RendererRebindingExamples.FileContributionChange,
+    "Kanban view change": RendererRebindingExamples.KanbanViewChange,
+  }),
 };

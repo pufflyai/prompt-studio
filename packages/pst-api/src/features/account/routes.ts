@@ -1,6 +1,5 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { accountSignInProviderSchema, deviceCommandSchema } from "pst-api-contracts";
-import { teamMembershipReadSchema, teamMembershipWriteSchema } from "pst-sync-contracts";
 import { managerOriginSchema } from "../../services/account/manager-client";
 import {
   AccountRequestError,
@@ -8,6 +7,7 @@ import {
   type createNativeAccount,
 } from "../../services/account/native-account";
 import type { AppBindings } from "../../types";
+import { registerBillingRoutes } from "./billing-routes";
 import { registerCloudDeploymentRoutes } from "./cloud-deployment-routes";
 import { enforceDeviceCommandBodyLimit } from "./device-command-body";
 import { registerCloudProjectRoutes } from "./project-cloud-routes";
@@ -18,6 +18,7 @@ import {
   expectedProjectAccountQuery,
   readExpectedAccount,
 } from "./read-identity";
+import { registerTeamRoutes } from "./team-routes";
 
 const json = <T extends z.ZodType>(schema: T) => ({ content: { "application/json": { schema } } });
 const responses = {
@@ -25,6 +26,10 @@ const responses = {
   400: { description: "Account request unavailable.", ...json(z.object({ error: z.string() })) },
 };
 const params = z.object({ id: z.string().min(1) });
+const placeInput = z.strictObject({
+  teamAccountId: z.string().min(1).optional(),
+  expected: expectedAccountIdentity.optional(),
+});
 const tags = ["Account"];
 
 export const createAccountRoutes = (service: ReturnType<typeof createNativeAccount>) => {
@@ -32,7 +37,9 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
   routes.use("/account/projects/:id/devices/:deviceId/commands", enforceDeviceCommandBodyLimit);
   // Account service errors never reach generic API error logging or extension event payloads.
   routes.onError((error, c) =>
-    c.json({ error: error instanceof AccountRequestError ? error.message : accountUnavailableMessage }, 400),
+    error instanceof AccountRequestError
+      ? c.json({ error: error.message }, error.status)
+      : c.json({ error: accountUnavailableMessage }, 400),
   );
   registerProjectPrivacyRoutes(routes, service);
   routes.openapi(createRoute({ method: "post", path: "/account/publisher-identity", tags, responses }), async (c) => {
@@ -102,69 +109,7 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
     createRoute({ method: "post", path: "/account/projects/{id}/retry", tags, request: { params }, responses }),
     async (c) => c.json(await service.retryProjectSync(c.req.valid("param").id), 200),
   );
-  routes.openapi(createRoute({ method: "get", path: "/account/teams", tags, responses }), async (c) =>
-    c.json(await service.listTeams(c.req.raw.signal), 200),
-  );
-  routes.openapi(
-    createRoute({
-      method: "post",
-      path: "/account/teams",
-      tags,
-      request: {
-        body: {
-          required: true,
-          ...json(
-            z.object({
-              name: z.string().trim().min(1).max(100),
-              expected: expectedAccountIdentity.optional(),
-              options: z.strictObject({ membersOpenAllProjects: z.boolean().optional() }).optional(),
-            }),
-          ),
-        },
-      },
-      responses,
-    }),
-    async (c) => {
-      const { name, expected, options } = c.req.valid("json");
-      return c.json(await service.createTeam(name, expected, options), 200);
-    },
-  );
-  routes.openapi(
-    createRoute({
-      method: "post",
-      path: "/account/team-membership/read",
-      tags,
-      request: {
-        body: {
-          required: true,
-          ...json(z.strictObject({ request: teamMembershipReadSchema, expected: expectedAccountIdentity.optional() })),
-        },
-      },
-      responses,
-    }),
-    async (c) => {
-      const { request, expected } = c.req.valid("json");
-      return c.json(await service.readTeamMembership(request, expected, c.req.raw.signal), 200);
-    },
-  );
-  routes.openapi(
-    createRoute({
-      method: "post",
-      path: "/account/team-membership/write",
-      tags,
-      request: {
-        body: {
-          required: true,
-          ...json(z.strictObject({ request: teamMembershipWriteSchema, expected: expectedAccountIdentity.optional() })),
-        },
-      },
-      responses,
-    }),
-    async (c) => {
-      const { request, expected } = c.req.valid("json");
-      return c.json(await service.writeTeamMembership(request, expected), 200);
-    },
-  );
+  registerTeamRoutes(routes, service);
   routes.openapi(
     createRoute({
       method: "get",
@@ -176,6 +121,7 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
     async (c) => c.json(await service.status(), 200),
   );
   registerCloudDeploymentRoutes(routes, service.deployment);
+  registerBillingRoutes(routes, service.billing);
   routes.openapi(createRoute({ method: "post", path: "/account/logout", tags, responses }), async (c) =>
     c.json(await service.logout(), 200),
   );
@@ -211,10 +157,13 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
       path: "/account/projects/{id}/place",
       description: "Put a project in a team the signed-in person owns, or on their own devices.",
       tags,
-      request: { params, body: json(z.strictObject({ teamAccountId: z.string().min(1).optional() })) },
+      request: { params, body: json(placeInput) },
       responses,
     }),
-    async (c) => c.json(await service.moveProject(c.req.valid("param").id, c.req.valid("json").teamAccountId), 200),
+    async (c) => {
+      const { teamAccountId, expected } = c.req.valid("json");
+      return c.json(await service.moveProject(c.req.valid("param").id, teamAccountId, expected), 200);
+    },
   );
   routes.openapi(
     createRoute({ method: "delete", path: "/account/projects/{id}", tags, request: { params }, responses }),

@@ -22,7 +22,10 @@ const meta = {
 } satisfies CanvasMeta<typeof HtmlPreview>;
 export default meta;
 type Story = CanvasFrame<typeof meta>;
-export const Interactive: Story = { id: "extensions-artifacts-htmlpreview--interactive" };
+export const Interactive: Story = {
+  name: "Release checklist",
+  id: "extensions-artifacts-htmlpreview--interactive",
+};
 const KeyboardExample = () => {
   const [request, setRequest] = useState("Waiting");
   const heading = useRef<HTMLHeadingElement>(null);

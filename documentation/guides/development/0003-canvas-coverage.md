@@ -14,6 +14,8 @@ Use these five top-level categories in this repository. UI Canvas derives folder
 | Website | Landing pages, documentation layouts, and website brand examples. |
 | Proposals | Active alternatives under a ticket and readable feature name. |
 
+Group examples in `extensions/` and `.pstdio/extensions/` under `Extensions/<extension name>/<example>`, except for active proposals. Reuse the existing extension folder. For example, use `Extensions/Prompt Studio Cloud/Account and sync`. Use the package display name, with the established short names Planner and Performance. The repository preview build checks the extension name, proposal ticket path, conflicting titles and duplicate frame names.
+
 Use sentence case, preserving product names and acronyms such as UI Canvas, Prompt Studio Dev, API, HTML, and JSON. Choose the home by the example's purpose: a shared Tree list is a design-system component, workbench navigation belongs to Product, and a Planner timeline belongs to Extensions. Source folders need not match display categories.
 
 Give each canvas a unique full title. For a subject with several canvases, put its main example at `Overview` and name specialized examples by behavior, such as `Design system/Components/Data display/Data table/JSON cells`. Keep a single-canvas subject direct, such as `Design system/Components/Forms/Button`. Use short frame state names where possible; retain meaningful interaction, error, and platform distinctions.
@@ -23,6 +25,10 @@ Compare actual behavior before retiring a duplicate. Similar titles alone do not
 Changing a title or frame's display `name` preserves saved work because canvas identity is its relative source path and frame identity is its export name. Keep both stable during naming cleanup. Do not move sources or exports for cosmetic consistency. When the user requests consolidation, retain the primary frame export and its saved arrangement, and record each retired export with the retained frame and navigation choice that replace it. Leave stored layout entries intact. Retired frames no longer have separate visible positions or themes; all their states share the retained frame's arrangement. A title change alone is not consolidation.
 
 Put new alternatives in `proposals/<ticket>/` under their owning package, titled `Proposals/<ticket> <feature>`. Keep shipped examples in their normal home. Apply accepted changes to production and remove the proposal folder in the same change. The retained frame-editor workflow study demonstrates local parameter and playback behavior under `Extensions/UI Canvas/Frame editor workflow`; it is no longer an active alternative.
+
+Group related states under one feature. For example, open Product → Settings → Extensions → Manage extensions, select Installed extensions and change Example in the Frame editor. Use the same approach for dialogs so the selector remains accessible. Keep independent actions and browser entry points separately addressable. Put supporting scenarios in sibling `*.examples.tsx` files and compiled browser fixtures in `*.fixture.tsx` files. Neither should add another entry to the design browser.
+
+Before handing off a proposal, check its ticket with `pst pstdio.planner get-ticket --id PS-…`. Remove discarded or completed alternatives, including those for archived tickets. The build checks folder and title agreement offline. Ticket status requires Planner.
 
 ## Choosing examples
 

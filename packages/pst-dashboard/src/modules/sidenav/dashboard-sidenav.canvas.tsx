@@ -16,6 +16,7 @@ import {
   registerWorkspaceProviderViews,
   workspacePages,
 } from "@/workspaces-provider.test-support";
+import { variants } from "../../workbench/public/canvas";
 import { createCommandPaletteModule } from "../command-palette/module";
 import { registerExtensionsDialog } from "../extensions/extensions-dialog";
 import { createHeadersModule } from "../headers/module";
@@ -245,7 +246,6 @@ const openTicketPage = (workbench: WorkbenchCore) => {
 const openStartPage = (workbench: WorkbenchCore) =>
   void workbench.navigation.openTarget({ kind: "page", page: dashboardHomePage });
 const meta = {
-  title: "Product/Workbench/Navigation/Sidebar",
   fullscreen: true,
   decorators: [
     (Story) => (
@@ -255,7 +255,7 @@ const meta = {
     ),
   ],
 } satisfies CanvasMeta;
-export default meta;
+
 type Story = CanvasFrame;
 const SidenavStory = (props: { open: (workbench: WorkbenchCore) => void }) => {
   const { open } = props;
@@ -271,11 +271,11 @@ const SidenavStory = (props: { open: (workbench: WorkbenchCore) => void }) => {
   );
 };
 // F15: global collections stay fixed while the resource region is empty.
-export const ProjectMode: Story = {
+const ProjectModeState: Story = {
   id: "dashboard-sidenav--project-mode",
   render: () => <SidenavStory open={openStartPage} />,
 };
-export const OverflowWithPinnedChrome: Story = {
+const OverflowWithPinnedChrome: Story = {
   id: "dashboard-sidenav--overflow-with-pinned-chrome",
   name: "Overflow with pinned header and footer",
   render: () => (
@@ -312,32 +312,32 @@ export const OverflowWithPinnedChrome: Story = {
   ),
 };
 // Aggregate collection: Workspaces is not duplicated in the resource region.
-export const WorkspacesView: Story = {
+const WorkspacesView: Story = {
   id: "dashboard-sidenav--workspaces-view",
   render: () => <SidenavStory open={(workbench) => void openWorkspaceFixture(workbench)} />,
 };
-export const WorkspacesViewHover: Story = {
+const WorkspacesViewHover: Story = {
   id: "dashboard-sidenav--workspaces-view-hover",
   render: () => <SidenavStory open={(workbench) => void openWorkspaceFixture(workbench)} />,
 };
 // F17: a separator marks the boundary before the ticket's resource tree.
-export const TicketMode: Story = {
+const TicketMode: Story = {
   id: "dashboard-sidenav--ticket-mode",
   name: "Ticket page navigation",
   render: () => <SidenavStory open={openTicketPage} />,
 };
 // F22: the linked resource keeps the ticket ancestry and Back restores the selected ticket.
-export const TicketWorkspaceBackJourney: Story = {
+const TicketWorkspaceBackJourney: Story = {
   id: "dashboard-sidenav--ticket-workspace-back-journey",
   name: "Ticket linked workspace and back",
   render: () => <SidenavStory open={openTicketPage} />,
 };
 // Session mode: global collections stay fixed above an expanded Sessions group with inline creation.
-export const SessionMode: Story = {
+const SessionMode: Story = {
   id: "dashboard-sidenav--session-mode",
   render: () => <SidenavStory open={(workbench) => void openSessionsPage(workbench)} />,
 };
-export const ProjectFolder: Story = {
+const ProjectFolder: Story = {
   id: "dashboard-sidenav--project-folder",
   name: "Project folder keeps project navigation",
   render: () => (
@@ -354,7 +354,7 @@ export const ProjectFolder: Story = {
   ),
 };
 // Workspace pages replace project navigation with their own sessions and a return control.
-export const WorkspaceResource: Story = {
+const WorkspaceResource: Story = {
   id: "dashboard-sidenav--workspace-resource",
   render: () => (
     <SidenavStory
@@ -368,4 +368,22 @@ export const WorkspaceResource: Story = {
       }}
     />
   ),
+};
+
+export default { title: "Product/Workbench/Navigation/Sidebar" };
+
+export const ProjectMode = {
+  name: "Sidebar",
+  fullscreen: true,
+  ...variants(meta, {
+    "Project mode": ProjectModeState,
+    "Overflow with pinned header and footer": OverflowWithPinnedChrome,
+    "Workspaces view": WorkspacesView,
+    "Workspaces view hover": WorkspacesViewHover,
+    "Ticket page navigation": TicketMode,
+    "Ticket linked workspace and back": TicketWorkspaceBackJourney,
+    "Session mode": SessionMode,
+    "Project folder keeps project navigation": ProjectFolder,
+    "Workspace resource": WorkspaceResource,
+  }),
 };

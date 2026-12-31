@@ -1,5 +1,8 @@
 export {
   accountSignInProviderSchema,
+  type BillingSeatsQuote,
+  type BillingSeatsResult,
+  type BillingStatus,
   type CloudDeploymentSelection,
   type CloudDeploymentStatus,
   teamMembershipReadSchema,

@@ -127,6 +127,20 @@ pst logout
 
 It prints `Logged out. Local projects stay on this device.` If the account service cannot be reached, the device still logs out here but stays on the account's list. Remove it from another device with `pst devices remove`.
 
+## `pst account billing`
+
+```sh
+pst account billing [show|subscribe|seats|manage|cancel|keep] [--seats <number>] [--confirm]
+```
+
+Manages your own Cloud subscription and prints JSON. The amounts, the currency and the tax rule come from the payment provider.
+
+- `show` is the default. It prints the state, the lines with their amounts, the seats that are used and the next payment. Without a subscription, it prints what a new one costs. It prints `null` if the Cloud service has no payments, such as a self-hosted one.
+- `subscribe` prints the address of the payment page. Open it in a browser to pay. `--seats` is the number of people you pay for. Without it, everyone in your teams gets a seat. After a failed payment, the page repairs that payment.
+- `seats --seats <number>` prints what this number of seats costs now and with each next payment. Add `--confirm` to change it. More seats are charged to your payment method at once. If the answer has a `url`, open it to confirm the payment. Fewer seats are not refunded and cannot be fewer than the people who use one.
+- `manage` prints the address of the page with the payment method and the invoices.
+- `cancel` ends the subscription after the time that is already paid. `keep` takes that back.
+
 ## `pst cloud-deployment`
 
 ```sh
