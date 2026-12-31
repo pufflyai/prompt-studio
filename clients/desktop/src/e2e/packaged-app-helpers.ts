@@ -206,14 +206,14 @@ export const launchPackagedApp = async (home: string, runtimeEnvironment: Record
   }
 };
 
-export const waitForExit = (child: ChildProcess) =>
+export const waitForExit = (child: ChildProcess, timeoutMs = 10_000) =>
   test.step("Wait for packaged app process to exit", async () => {
     await new Promise<void>((resolveExit, rejectExit) => {
       if (child.exitCode !== null || child.signalCode !== null) {
         resolveExit();
         return;
       }
-      const timeout = setTimeout(() => rejectExit(new Error("Packaged app did not exit gracefully")), 10_000);
+      const timeout = setTimeout(() => rejectExit(new Error("Packaged app did not exit gracefully")), timeoutMs);
       child.once("exit", () => {
         clearTimeout(timeout);
         resolveExit();

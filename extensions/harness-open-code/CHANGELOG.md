@@ -1,5 +1,13 @@
 # harness-open-code
 
+## 0.49.3
+
+_2026-12-30_
+
+### Patch Changes
+
+- dd9ca64: Fix the source link for the OpenCode logo.
+
 ## 0.49.2
 
 _2026-12-26_

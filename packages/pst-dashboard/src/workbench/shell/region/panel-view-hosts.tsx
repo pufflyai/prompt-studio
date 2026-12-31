@@ -200,8 +200,8 @@ const PanelViewPortal = (props: {
         if (region) workbench.focus.setActiveRegion(isPanel(region) ? region : getWorkbenchPanelForMenuRegion(region));
       }}
     >
-      {/* Each retained view owns its viewport independently of the other tabs. */}
-      <UiScopeActivity active={active}>
+      {/* The workbench suspends Main on a project switch. Only leaving its page should dismiss overlays. */}
+      <UiScopeActivity active={region === "main" ? props.placementSelected : active}>
         <RegionScrollArea>
           {/* Preserve collection state while deferring updates and reads for hidden pages. */}
           <Activity mode={active || preview || !collection ? "visible" : "hidden"}>
