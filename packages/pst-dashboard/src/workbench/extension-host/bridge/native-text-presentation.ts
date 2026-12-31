@@ -2,6 +2,7 @@ import { createTextEditingClient, type TextEditingRequest, type TextEditingSessi
 import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
 import { createGuestHost } from "pst-extensions/bridge/guest";
 import { capabilityReply, createHostEventPublisher } from "pst-extensions/bridge/host";
+import { closedTextView } from "../../model/text-editing/closed-text-view";
 import { releasePlacementTextGuest } from "../../model/text-editing/placement-text-guests";
 import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";
 import type { WorkbenchTextEditingInput } from "./webview-text-editing";
@@ -19,11 +20,6 @@ export const createNativeTextPresentation = (input: NativeTextPresentationInput)
   let opening: Promise<TextEditingSession> | undefined;
   let retrying: Promise<TextEditingSession> | undefined;
   let closing: Promise<void> | undefined;
-  const closed = () =>
-    Object.assign(new Error("This text view is no longer open"), {
-      code: "session_closed",
-      retryable: false,
-    });
   const prepareSessionClose = () => {
     closing ??= Promise.resolve()
       .then(async () => {
@@ -45,7 +41,7 @@ export const createNativeTextPresentation = (input: NativeTextPresentationInput)
   const host = createGuestHost(
     (request) =>
       capabilityReply(async () => {
-        if (lifetime.signal.aborted) throw closed();
+        if (lifetime.signal.aborted) throw closedTextView();
         try {
           return await gate.call(request);
         } catch (error) {
@@ -77,14 +73,14 @@ export const createNativeTextPresentation = (input: NativeTextPresentationInput)
   const client = createTextEditingClient(host);
   const admit = () => client.open({ selected: true });
   const open = () => {
-    if (lifetime.signal.aborted || closing) return Promise.reject(closed());
+    if (lifetime.signal.aborted || closing) return Promise.reject(closedTextView());
     opening ??= Promise.resolve().then(admit);
     return opening;
   };
   return {
     open,
     retry() {
-      if (lifetime.signal.aborted || closing) return Promise.reject(closed());
+      if (lifetime.signal.aborted || closing) return Promise.reject(closedTextView());
       if (!opening) return open();
       retrying ??= opening
         .then(
@@ -94,7 +90,7 @@ export const createNativeTextPresentation = (input: NativeTextPresentationInput)
           },
           async () => {
             await releasePlacementTextGuest(input.workbench, events);
-            if (lifetime.signal.aborted || closing) throw closed();
+            if (lifetime.signal.aborted || closing) throw closedTextView();
             opening = Promise.resolve().then(admit);
             return opening;
           },

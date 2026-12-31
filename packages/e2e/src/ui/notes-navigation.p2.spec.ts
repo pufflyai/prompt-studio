@@ -257,7 +257,7 @@ test("opens notes in the project Sidenav tree and follows the active note throug
   }
 });
 
-test("Retry reconnects a note after its text session was closed", async ({ page, request }) => {
+test("automatically reconnects a note after its text session was closed", async ({ page, request }) => {
   const repoRoot = mkdtempSync(join(tmpdir(), "pstdio-note-reconnect-"));
   const response = await request.post(`${uiOrigin}/v1/projects`, {
     data: folderProjectInput({ name: "Notes reconnect" }, repoRoot),
@@ -288,7 +288,10 @@ test("Retry reconnects a note after its text session was closed", async ({ page,
     await editor.click();
 
     let disposedToken: string | undefined;
-    const message = "This text connection was disposed";
+    const message = "This text view is no longer open";
+    const replacement = page.waitForResponse(
+      (response) => response.url().endsWith(`/v1/projects/${project.id}/text-editing/open`) && response.ok(),
+    );
     await expect.poll(() => running.size).toBe(0);
     await page.route(`**${textPath}`, (route) => {
       const { token, request } = route.request().postDataJSON();
@@ -298,9 +301,9 @@ test("Retry reconnects a note after its text session was closed", async ({ page,
     });
     await editor.press("ArrowLeft");
     await editor.press("ArrowRight");
-    await expect(page.getByText(message, { exact: true })).toBeVisible();
-    await expect(editor).toHaveAttribute("contenteditable", "false");
-    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await replacement;
+    expect(disposedToken).toBeTruthy();
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeHidden();
     await expect(page.getByText(message, { exact: true })).toBeHidden();
     await verifyNativePublicTextEditor(page, "Original text");
     await editor.fill("Text saved after reconnecting");
