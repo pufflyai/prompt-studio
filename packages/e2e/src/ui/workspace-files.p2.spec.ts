@@ -178,25 +178,28 @@ test("Files opens the project folder without Changes and restores its document",
     const row = page.locator("header").filter({ has: toggle });
     await expect(row.getByRole("textbox", { name: "Search files" })).toBeVisible();
     await expect(row.getByRole("button", { name: /Navigate (back|forward)/i })).toHaveCount(0);
-    const content = page
-      .locator("header")
-      .filter({ has: page.getByLabel("File path tools/launch-demo/SKILL.md", { exact: true }) });
+    const content = page.locator("header").filter({ has: path });
+    const separator = page.getByRole("separator", { name: "Resize Files", exact: true });
     const editor = page.locator(".monaco-editor").filter({ visible: true });
     const checkAlignment = async () => {
+      const width = Number(await separator.getAttribute("aria-valuenow"));
       const [treeHeader, fileHeader, body] = await Promise.all([
         row.boundingBox(),
         content.boundingBox(),
         editor.boundingBox(),
       ]);
+      expect(Math.abs(treeHeader!.width - width)).toBeLessThan(1);
       expect(Math.abs(treeHeader!.y - fileHeader!.y)).toBeLessThan(2);
       expect(Math.abs(fileHeader!.x - body!.x)).toBeLessThan(2);
       expect(Math.abs(fileHeader!.y + fileHeader!.height - body!.y)).toBeLessThan(2);
       expect(treeHeader!.x + treeHeader!.width).toBeLessThanOrEqual(fileHeader!.x);
     };
-    await checkAlignment();
-    const separator = page.getByRole("separator", { name: "Resize Files", exact: true });
+    await expect(checkAlignment).toPass({ timeout: 5000 });
+    const before = await separator.getAttribute("aria-valuenow");
     await separator.press("ArrowRight");
-    await checkAlignment();
+    await expect(separator).not.toHaveAttribute("aria-valuenow", before!);
+    // The accessible size updates before the two panes finish animating to that width.
+    await expect(checkAlignment).toPass({ timeout: 5000 });
     await toggle.click();
     await expect(files).toBeHidden();
     await expect(path).toBeVisible();
