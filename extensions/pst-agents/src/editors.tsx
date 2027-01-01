@@ -8,6 +8,7 @@ import type {
 import { defineCommand, definePage, defineView, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
 import { Controls } from "@pstdio/sdk/extensions/components";
 import { z } from "zod";
+import { profileControl } from "./agent-profiles";
 import {
   agentSettingsView,
   agentSettingsPage as richSettingsPage,
@@ -54,15 +55,29 @@ const settingsView = defineView({
         query={async (ctx, { renderer }) => {
           const agent = await ownedAgent(ctx, resourceId(renderer));
           if (agent.configRevision !== currentRevision(renderer)) throw new StaleRevision();
+          const picker = await profileControl(ctx, agent.harness);
+          const custom = "harnessId" in agent.harness ? agent.harness : { harnessId: "" };
           return {
-            params: [{ type: "harness", name: "Harness and model", id: "harness", defaultValue: agent.harness }],
+            params: [
+              ...(picker ? [picker] : []),
+              {
+                type: "harness",
+                preserveSettings: true,
+                name: picker ? "Custom harness and model" : "Harness and model",
+                id: "harness",
+                defaultValue: custom,
+              },
+            ],
           };
         }}
         onApply={async (ctx, { renderer, values }) => {
-          const input = settingsSchema.parse(values);
+          const harness =
+            values.profileId && values.profileId !== "custom" ? { profileId: values.profileId } : values.harness;
+          const input = settingsSchema.parse({ harness });
+          const selection = "profileId" in input.harness ? input.harness : { harness: input.harness };
           const saved = commandValue(
             await ctx.commands.execute(configure.ref, {
-              params: { ...input, agentId: resourceId(renderer), expectedRevision: currentRevision(renderer) },
+              params: { ...selection, agentId: resourceId(renderer), expectedRevision: currentRevision(renderer) },
             }),
           );
           presentEditor(ctx, settingsPageId, agentRef(ctx, saved), saved.configRevision);

@@ -1,0 +1,12 @@
+{
+  "title": "Profils d’agent",
+  "add": "Ajouter un profil",
+  "edit": "Modifier le profil",
+  "save": "Enregistrer le profil",
+  "remove": "Supprimer le profil",
+  "name": "Nom",
+  "model": "Agent et modèle",
+  "list": "Lister les profils d’agent",
+  "resolve": "Résoudre un profil d’agent",
+  "future": "Les changements s’appliquent aux prochaines exécutions dans tous les réglages qui utilisent ce profil."
+}

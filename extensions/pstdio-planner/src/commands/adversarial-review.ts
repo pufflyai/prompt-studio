@@ -1,6 +1,6 @@
 import { defineCommand, l10n, params, type ResourceAnchor } from "@pstdio/sdk/extensions";
 import { linkedWorkspacePages } from "../data/linked-workspaces";
-import { selectedReviewHarness } from "../data/review-harness";
+import { resolveReviewer } from "../data/review-harness";
 import { renderOwnedTemplate } from "../data/template-store";
 import { resolveTicketAnchor } from "./ticket-actions";
 
@@ -48,7 +48,7 @@ export const startAdversarialReviewCommand = defineCommand({
       title: `Adversarial review: ${ticket.shorthand}`,
       workspaceId: workspace.id,
       anchors: [{ ...anchor, metadata: { ...anchor.metadata, purpose: "adversarial-review" } }],
-      harness: selectedReviewHarness(await ctx.settings.all()),
+      harness: await resolveReviewer(ctx, await ctx.settings.all()),
       prompt,
     });
     // The implementing session is holding a slot while it waits for the review.

@@ -10,5 +10,6 @@ export const hostFixtureSources = {
   mode: resolve(import.meta.dirname, "mode"),
   menu: resolve(import.meta.dirname, "menu"),
   document: resolve(import.meta.dirname, "document"),
+  agentProfiles: resolve(import.meta.dirname, "../../../../extensions/pstdio-agent-profiles"),
   settings: resolve(import.meta.dirname, "settings"),
 };

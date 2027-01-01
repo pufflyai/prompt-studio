@@ -30,7 +30,7 @@ const harnessSchema = z
 
 export const settingsSchema = z.object({
   name: z.string().trim().min(1).max(100).default(supervisorName),
-  harness: harnessSchema,
+  harness: z.union([harnessSchema, z.strictObject({ profileId: z.string().trim().min(1) })]),
   workspaceId: workspaceParam.optional(),
 });
 type AgentSettings = z.input<typeof settingsSchema>;

@@ -1,0 +1,32 @@
+{
+  "name": "agent-profiles",
+  "version": "0.1.0",
+  "displayName": "Agent profiles",
+  "icon": "contact",
+  "description": "Reuse named harnesses, models and run options across projects on this device.",
+  "publisher": "pstdio",
+  "main": "./extension.ts",
+  "engines": {
+    "pstdio": "^0.7.0"
+  },
+  "pstdio": {
+    "scope": "user"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check"
+  },
+  "dependencies": {
+    "@pstdio/sdk": "0.54.0-preview.sha-0ebe8cc93a23218a0f35cbaa7206ccba7573f92e",
+    "@tanstack/react-query": "^5.90.21",
+    "react": "19.2.4",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@types/react": "^19.0.0",
+    "typescript": "6.0.2"
+  }
+}

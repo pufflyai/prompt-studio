@@ -149,3 +149,36 @@ test("workflow settings keep the target branch as free text", async () => {
   await saveWorkflowSettings(ctx, { ...result.values, "implementation.defaultTargetBranch": "main" });
   expect(settings["implementation.defaultTargetBranch"]).toBe("main");
 });
+
+test("the reviewer keeps only the profile ID and checks availability without dropping the choice", async () => {
+  const settings: Record<string, unknown> = { "workflow.statuses": emptyWorkflowStatuses() };
+  const ctx = makeCommandContext({
+    storage: createMemoryStorage(),
+    params: {},
+    overrides: {
+      settings: {
+        all: async () => settings,
+        set: async (key, value) => {
+          settings[key] = value;
+        },
+      },
+    },
+  });
+  Object.assign(ctx.commands, {
+    discover: async () => [{ command: { extensionId: "pstdio.agent-profiles" } }],
+    execute: async () => ({
+      ok: true,
+      value: {
+        profiles: [{ id: "saved", name: "Review", harnessId: "code", model: "large", reason: "Model unavailable" }],
+      },
+    }),
+  });
+  const initial = await queryWorkflowSettings(ctx);
+  await saveWorkflowSettings(ctx, { ...initial.values, profileId: "saved", "implementation.adversarialReview": true });
+  expect(settings["implementation.reviewHarness"]).toEqual({ profileId: "saved" });
+  const form = await queryWorkflowSettings(ctx);
+  expect(form.values).toMatchObject({ profileId: "saved" });
+  expect(form.groups.flatMap((g) => g.params).find((p) => p.id === "profileId")?.description).toContain(
+    "Review is unavailable",
+  );
+});

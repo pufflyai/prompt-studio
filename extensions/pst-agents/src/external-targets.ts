@@ -8,6 +8,7 @@ import {
   type StorageRecord,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { resolveChoice } from "./agent-profiles";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { alertSession } from "./alert-session";
 import { changed } from "./events";
@@ -217,6 +218,7 @@ const submit = async (
       return admit({ kind: "existing", sessionId });
     }
     await requireExecutionWorkspace(ctx, agent);
+    const harness = await resolveChoice(ctx, agent.harness);
     // A new thread starts from the instructions and memory of the agent record that guards admission.
     const workspace = await externalWorkspace(
       ctx,
@@ -236,7 +238,7 @@ const submit = async (
           kind: "new",
           title: input.teamId.startsWith("@") ? "Channels · Supervisor" : "Slack · Supervisor",
           workspaceId: workspace.id,
-          harness: agent.harness,
+          harness,
           anchors: [{ ...agentRef(ctx, agent), role: "primary" }],
         },
         workspace,

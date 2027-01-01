@@ -64,9 +64,18 @@ export const configure = defineCommand({
   id: "configure",
   title: l10n("agents.configure", "Configure Supervisor"),
   cli: true,
-  params: { ...agentSettings, agentId, expectedRevision: revision },
+  params: {
+    name: agentSettings.name,
+    harness: params.harness({ label: l10n("agents.model", "Harness and model") }),
+    profileId: params.text({ label: l10n("agents.profile", "Agent profile ID") }),
+    agentId,
+    expectedRevision: revision,
+  },
   async run(ctx, input) {
-    const saved = await configureAgent(ctx, input);
+    if (Boolean(input.profileId) === Boolean(input.harness))
+      throw new Error("Choose either an agent profile or a custom harness and model.");
+    const harness = input.harness ?? { profileId: input.profileId! };
+    const saved = await configureAgent(ctx, { ...input, harness });
     await changed(ctx, saved.id);
     return saved;
   },

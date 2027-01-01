@@ -1,4 +1,5 @@
 import type { ControlParam, ControlsQueryResult, ControlValueMap, ExtensionContextBase } from "@pstdio/sdk/extensions";
+import { profileControl } from "../agent-profiles";
 import { saveWorkflowStatusSelections } from "../commands/workflow-statuses";
 import { isValidMaxInProgress, maxInProgressSetting, resolveMaxInProgress } from "../data/automation-policy";
 import { reviewHarnessSetting, savedReviewHarness, unselectedHarness } from "../data/review-harness";
@@ -105,19 +106,28 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
     return { ...field, defaultValue: value, singleLine: true };
   });
   const reviewHarness = savedReviewHarness(settings);
-  values[reviewHarnessSetting] = { ...reviewHarness };
-  params.splice(params.findIndex(({ id }) => id === "implementation.adversarialReview") + 1, 0, {
-    id: reviewHarnessSetting,
-    name: "Reviewer model",
-    description:
-      "Uses the Runtime default until you choose a reviewer harness. Turning off Adversarial review resets it.",
-    type: "harness",
-    // Opening this page must not select a model or drop a saved one that is unavailable right now.
-    preserveSettings: true,
-    // Saving with the review off resets the model, so a selection made then would be lost.
-    readOnly: values["implementation.adversarialReview"] === false,
-    defaultValue: reviewHarness,
-  });
+  const picker = await profileControl(ctx, reviewHarness);
+  const custom = "harnessId" in reviewHarness ? reviewHarness : unselectedHarness;
+  values[reviewHarnessSetting] = { ...custom };
+  if (picker) values.profileId = picker.defaultValue;
+  const readOnly = values["implementation.adversarialReview"] === false;
+  params.splice(
+    params.findIndex(({ id }) => id === "implementation.adversarialReview") + 1,
+    0,
+    ...(picker ? [{ ...picker, name: "Reviewer model", readOnly }] : []),
+    {
+      id: reviewHarnessSetting,
+      name: picker ? "Custom harness and model" : "Reviewer model",
+      description:
+        "Uses the Runtime default until you choose a reviewer harness. Turning off Adversarial review resets it.",
+      type: "harness",
+      // Opening this page must not select a model or drop a saved one that is unavailable right now.
+      preserveSettings: true,
+      // Saving with the review off resets the model, so a selection made then would be lost.
+      readOnly: values["implementation.adversarialReview"] === false,
+      defaultValue: custom,
+    },
+  );
   return {
     groups: [
       {
@@ -160,7 +170,10 @@ export const saveWorkflowSettings = async (ctx: ExtensionContextBase, values: Co
     if (values[field.id] !== undefined) await ctx.settings.set(field.id, values[field.id]);
   }
   // The shared picker cannot clear a selection, so turning the review off returns to the Runtime default.
-  const reviewHarness =
-    values["implementation.adversarialReview"] === false ? { ...unselectedHarness } : values[reviewHarnessSetting];
+  const chosen =
+    typeof values.profileId === "string" && values.profileId !== "custom"
+      ? { profileId: values.profileId }
+      : values[reviewHarnessSetting];
+  const reviewHarness = values["implementation.adversarialReview"] === false ? { ...unselectedHarness } : chosen;
   if (reviewHarness !== undefined) await ctx.settings.set(reviewHarnessSetting, reviewHarness);
 };

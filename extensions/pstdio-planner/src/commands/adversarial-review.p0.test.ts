@@ -180,3 +180,9 @@ test("later messages do not replace the first review findings", async () => {
     findings: "Critical: a.ts:1",
   });
 });
+
+test("a missing reviewer profile never starts a review with the Runtime default", async () => {
+  const { start, creates } = await setup({ "implementation.reviewHarness": { profileId: "lost" } });
+  await expect(start({ ticket: "PS-1", workspaceId: "workspace-1" })).rejects.toThrow(/profile/i);
+  expect(creates).toHaveLength(0);
+});

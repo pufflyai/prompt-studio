@@ -10,6 +10,7 @@ import {
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { Controls } from "@pstdio/sdk/extensions/components";
+import { type Choice, profileControl, resolveChoice } from "./agent-profiles";
 
 const enabledSetting = "suggestedReplies.enabled";
 const harnessSetting = "suggestedReplies.harness";
@@ -33,14 +34,16 @@ const readSettings = async (ctx: ExtensionContextBase) => {
   const settings = await ctx.settings.all();
   return {
     enabled: settings[enabledSetting] === true,
-    harness: (settings[harnessSetting] as ExtensionHarnessInput | undefined) ?? unselected,
+    harness: (settings[harnessSetting] as Choice | undefined) ?? unselected,
   };
 };
 
 /** The chosen model, or nothing while suggestions are off or have no model. */
 export const readSuggestionModel = async (ctx: ExtensionContextBase) => {
   const { enabled, harness } = await readSettings(ctx);
-  return enabled && harness.harnessId ? harness : undefined;
+  if (!enabled) return;
+  const selected = await resolveChoice(ctx, harness);
+  return selected.harnessId ? selected : undefined;
 };
 
 // The last failed attempt per project. The chat stays quiet; Settings explains why nothing appears.
@@ -60,16 +63,18 @@ const modelDescription = (failure: string | undefined) => {
 
 export const querySuggestionSettings = async (ctx: ExtensionContextBase): Promise<ControlsQueryResult> => {
   const { enabled, harness } = await readSettings(ctx);
+  const picker = await profileControl(ctx, harness);
+  const custom = "harnessId" in harness ? harness : unselected;
   const model = {
     id: harnessSetting,
     name: "Suggestion model",
-    description: modelDescription(failures.get(ctx.projectId)),
+    description: picker ? undefined : modelDescription(failures.get(ctx.projectId)),
     type: "harness",
     // Opening this page must not select a model or drop a saved one that is unavailable right now.
     preserveSettings: true,
     // TODO(SDK): drop the cast once the released SDK types `requires`.
     requires: "text-generation",
-    defaultValue: { ...harness },
+    defaultValue: { ...custom },
   } as HarnessControl;
   return {
     params: [
@@ -81,9 +86,22 @@ export const querySuggestionSettings = async (ctx: ExtensionContextBase): Promis
         type: "boolean",
         defaultValue: enabled,
       },
-      model,
+      ...(picker
+        ? [
+            {
+              ...picker,
+              name: "Suggestion model",
+              description: `${picker.description} ${modelDescription(failures.get(ctx.projectId))}`,
+            },
+          ]
+        : []),
+      ...("profileId" in harness ? [] : [{ ...model, name: picker ? "Custom harness and model" : model.name }]),
     ],
-    values: { [enabledSetting]: enabled, [harnessSetting]: { ...harness } },
+    values: {
+      [enabledSetting]: enabled,
+      ...(picker ? { profileId: picker.defaultValue } : {}),
+      [harnessSetting]: { ...custom },
+    },
   };
 };
 
@@ -93,6 +111,8 @@ export const saveSuggestionSetting = async (
 ) => {
   const { controlId, value } = input;
   if (controlId === enabledSetting && typeof value === "boolean") await ctx.settings.set(controlId, value);
+  else if (controlId === "profileId" && typeof value === "string" && value)
+    await ctx.settings.set(harnessSetting, value === "custom" ? unselected : { profileId: value });
   else if (controlId === harnessSetting && value && typeof value === "object" && "harnessId" in value)
     await ctx.settings.set(controlId, value);
   else throw new Error("Unknown suggestion setting.");

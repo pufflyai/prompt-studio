@@ -138,7 +138,12 @@ export const watchSuggestedReply = (ctx: CommandContext, input: SuggestedReplyWa
 
   const suggest = async () => {
     const request = readRequest();
-    const harness = request && (await readSuggestionModel(ctx));
+    const harness =
+      request &&
+      (await readSuggestionModel(ctx).catch((error) => {
+        suggestionFailed(ctx, error);
+        return undefined;
+      }));
     if (!harness) return;
     const key = JSON.stringify([ctx.projectId, sessionId, request, harness]);
     if (key === answered || signal.aborted) return;
