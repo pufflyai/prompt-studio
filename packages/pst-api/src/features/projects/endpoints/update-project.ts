@@ -43,6 +43,8 @@ export const updateProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<t
 
     if (body.default_agent_params) {
       if (!body.default_agent_id) return c.json({ error: "Choose a harness for these options." }, 400);
+      if (body.default_agent_model === undefined)
+        return c.json({ error: "Choose a model or pass null to use the harness default." }, 400);
       const [choice] = await checkHarnesses(deps, id, [
         {
           harnessId: body.default_agent_id,
