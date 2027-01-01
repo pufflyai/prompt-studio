@@ -1,5 +1,13 @@
 # @pstdio/canvas
 
+## 0.54.0-nightly.20270101030212
+
+_2027-01-01_
+
+### Minor Changes
+
+- f1a9fc3: Show participants, follow a presenter and highlight a selection on a shared board.
+
 ## 0.53.0
 
 _2026-12-18_

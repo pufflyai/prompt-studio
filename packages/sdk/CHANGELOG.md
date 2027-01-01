@@ -1,5 +1,67 @@
 # @pstdio/sdk
 
+## 0.54.0-nightly.20270101030212
+
+_2027-01-01_
+
+### Minor Changes
+
+- a0e012a: Show when another participant is typing a new Activity comment or a thread reply.
+- f1a22dd: Define an indexed data source once with `defineCollectionSource` and reuse it in commands, boards and tables.
+- 9c01120: Fit more controls in a panel with `density: "compact"`. Text fields take `rows` and `hideLabel`, and one action can be `primary`.
+- 9c01120: Define the layout of all nine native view kinds in extension JSX. Existing declarations retain their default layouts. Use isolated React entries for custom components with hooks and event handlers.
+- 9c01120: Place a collection's saved views and filters in the same row as its actions with `Views`, `Filters` and `Spacer`, and mark the main action with `variant="primary"`. Saved views are now round, so they look different from tabs.
+- da8fdf4: Build an extension view in one of two ways: `kind: "composed"` with Prompt Studio's components, such as `Table`, `Kanban`, `Controls` and `Panel`, or `kind: "webview"` for your own page. Rearrange a component by listing its parts, such as `Kanban.Toolbar` and `Kanban.Content`. Declare what a resource offers with `actions` on its resource kind, and add actions to sessions and workspaces with `extendResourceKind`. A status bar popover shows its view's title and buttons in a header.
+
+  This replaces the built-in view kinds such as `kind: "kanban"`, `toolbarActions`, `rowActions`, `selectionActions`, `viewMenus`, `menus`, `menuSlots` and `defineSlot`. Installed extensions keep working. Change these declarations when you update an extension to this SDK.
+
+- 978b051: Extensions can now join a specific running request with `steerIfRequestId`. Messages queue separately if a different turn is active. Standalone extension validation also supports toolbar commands supplied by another installed extension.
+- f1f8f6e: Connect extensions to providers that use a browser and a device code for sign-in.
+- 9c01120: Let a mode open its side panel as a floating window with `regionSettings.side.presentation`.
+- 9c01120: Let a composed view float its buttons over the content instead of placing them in the header, with `toggle="floating"` on `Panel` and `placement="floating"` on `Action`. Panels that do not fit beside a narrow view now open over it.
+- 88fa582: Browse and import conversations in harness settings and continue them in their original agents. Add a reusable Agent Client Protocol client for harness extensions.
+- 9c01120: Leave an extension's app mode from anywhere. Clicking the project name returns to the last project page, and browser Back and Forward restore the mode of every entry instead of showing the app's layout without a page. Extensions can add their own back control with `workbenchCommands.leaveMode`.
+- 9c01120: Show list attributes as plain text columns with `display: { kind: "text" }`, and make a row stand out with `emphasized`.
+- 9c01120: Keep a webview and a controls view in step while a value changes. With `client.controls.live(view, onEdits)`, a webview receives each value someone drags or types in the controls view, and shows its own unsaved values there.
+- 9c01120: An extension view can place `<Include view={…} />` above or below its body, so one panel can show a form and the resource's links together. The menus of a tab and of the current page list the resource's actions and the view's own actions. An empty list says "Nothing here yet".
+- 73ef071: Declare an extension page with its route and one `view`. For sections inside a page, such as files and changes, put `<Tabs>` with a `<Tab>` for each section in that view. The search, filters, `Live` buttons and actions of the open section are in the same row as the tabs. The page's URL keeps the selected section, and a link can open one with `tab: "changes"`.
+
+  This replaces `main` and `slots` in `definePage`, with their `presentation`, `cardinality`, `landing`, `fixedTabs` and `empty` settings. Put side panels in `<Panel side="right">`, or use `definePlacement` for a panel that stays across pages. A page param can no longer be named `tab`. Installed extensions keep working. Change these declarations when you update an extension to this SDK.
+
+- 9c01120: Set the starting width and limits of a composed `Panel` with `size`.
+- 73ef071: A panel that you declare with `definePlacement` now opens each item in its own tab: a preview until a person pins it. The `cardinality` setting of its `binding` is gone. For one panel that follows the selection on a page, put `<Panel>` in the page's view. Installed extensions keep working, and the setting in them no longer has an effect.
+
+  You can drag the tab of an item onto Main when the extension has a page for that kind of item. Extensions no longer need to connect the two with `panelView`.
+
+- 9c01120: Deprecate navigation trees that a page owns in the `content` slot, which replace the project navigation while that page is open. Own the rows with the mode, or show them inside the page's view. A panel that shows a tree has no button while the tree is empty, unless the panel opens by default. A panel that opens over a narrow view is as tall as its content.
+- 9c01120: Compose actions and child panels directly with the view body. Keep extension controls out of tabs, breadcrumbs and header menus. Existing installed packages retain compatibility adapters.
+- 7d306dd: Let extensions verify the current participant and check actions on shared team resources.
+- 1ce4a9d: Share opt-in presence, temporary view state and short-lived events on a project resource.
+- 9c01120: Let a mode show one header with `singleHeader`. It names the page, holds the page's buttons and panel switches, and keeps the resource's other actions in the page's menu.
+- f4e24cc: Let chat views offer a suggested reply that Space fills in, and let extensions ask a model for a short text without creating a session.
+- 2caf21a: Remove machine tokens, the notification inbox and concurrency limits. Migrate clients to paginated queries and extension API 0.7. Existing user extensions targeting 0.6.7 keep their manifests and data. Replace calls to removed APIs. The upgrade exports inbox history beside the database and discards machine credentials.
+- ddd6b60: Remove the deprecated `lastCommand` webview prop in extension API 0.7. Command results stay with the caller. Use `client.events.subscribe` or `refreshOn` to refresh other views.
+
+### Patch Changes
+
+- 0ebe8cc: Give an extension's `Action` the placement `menu`, which lists it in the menu of its page or tab without a button.
+- 9c01120: Extension views can place `<Activity />` above or below their body, so comments and changes sit under a document. Controls views can use a `tokens` field, which shows each entry, such as an email address, as a bubble. Menus and popovers have rounder corners. A side panel stays docked or floating when you hide and reopen it.
+- 6ad5580: With the Teams flag on, a team owner can choose **Invite** in the Prompt Studio Cloud item to copy a link for several people. The invitation page opens the shared project in the app, which asks for sign-in and offers the download if needed. `pst teams invite-link --project` names the project that opens.
+- 8f24b10: With the Teams flag on, you can subscribe to Cloud from the Prompt Studio Cloud item, if your Cloud service sells it. You choose how many seats to buy. After the payment, Prompt Studio finishes what you chose: syncing the project or sharing it with a new team. Inviting people needs a free seat, and you can add seats from the invite step. The Cloud settings show what you pay, and let you change the seats or cancel. `pst account billing` and `client.account.billing` do the same.
+- 9c01120: Keep the valid actions and panels of a composed extension view when one is invalid, and name the invalid one. Ignore spaces and failed conditions between composed elements. Report misspelled view source options, unsupported conditions and unknown action icons.
+- e7c0482: An extension's details page shows when its version was released. Installed extensions show the date of the installed release and available ones the date of the release you would install. Extensions from a folder or GitHub show no date. `api.extensions.release` reads the date of an installed release.
+- 3877f7f: Sign in to a self-hosted Cloud deployment with GitHub from Cloud settings or `pst login --provider github`. Operators can restrict new GitHub sign-ins to active members of a GitHub organization or specific GitHub user IDs.
+- bea2dd5: Allow extension views to request the project's default agent and model without restoring the last selection from a browser.
+- 3a7a1ad: Use `pst` in CLI help and examples, accept short runtime settings and extension manifest fields, and open existing `pstdio://` resource links alongside `pst://` links.
+- 96c5199: Recover pending Markdown edits on a fresh connection when the original text session closes before a save is acknowledged.
+- 2629456: Describe pages with one view in the SDK README, instead of the page panels that they replace.
+- 99820c3: Show a session's status as a tooltip on its icon in the Sidenav and resource lists, and read the status in plain words. Show navigation tooltips beside the panel to keep its rows visible.
+- 2e9e7ee: Open status-bar popovers from keyboard shortcuts and links, add the Sessions widget flag, and remove the floating Side panel bubble. Status-bar items can show a label, an icon and a new-activity dot, and open a view in their popover. The Side panel shortcut now reopens the Side panel in Main fullscreen. Tree rows that save their own moves, such as pinned sessions, can be dragged out of their group and onto any panel, and those drops show at once. Date labels and empty-state rows are plain text instead of buttons.
+- 3fe474c: You can move an existing project to a Cloud team with `pst projects share` or `account.moveProject`, and back to your own devices with `account.moveProject`. It keeps its history, files and agent sessions, and your other devices follow. `pst teams create --open-to-members` creates a team whose members can open all its projects.
+- 6294ce9: Invite several people to a Cloud team with one link: `pst teams invite-link` or the `inviteLink` operation of `account.writeTeamMembership`. `--reset` stops earlier links.
+- 3462cf4: `<Tree>` can load the rows under a row when someone opens it. Pass the loader as `loadChildren`.
+- 16afb85: Use current workspace hooks and harnesses when a long-running Slack worker starts a session. On macOS and Linux, the local CLI can verify an active OpenCode shell without an invocation token in its environment.
+
 ## 0.53.0
 
 _2026-12-18_

@@ -1,5 +1,63 @@
 # @pstdio/ui
 
+## 0.54.0-nightly.20270101030212
+
+_2027-01-01_
+
+### Minor Changes
+
+- 2296497: Show the tickets, sessions and previews linked to an Activity comment with `Activity.Resources`. Long lists collapse behind one button.
+- a0e012a: Show when another participant is typing a new Activity comment or a thread reply.
+- 9c01120: Fit more controls in a panel with `density: "compact"`. Text fields take `rows` and `hideLabel`, and one action can be `primary`.
+- 9c01120: Arrange a dashboard's header row yourself with `header`, which hands you the title and each editing control. The row is now as tall as other header rows, and all its buttons match.
+- 9c01120: Define the layout of all nine native view kinds in extension JSX. Existing declarations retain their default layouts. Use isolated React entries for custom components with hooks and event handlers.
+- 9c01120: Show list attributes as plain text columns with `display: { kind: "text" }`, and make a row stand out with `emphasized`.
+- ac913bd: Quote part of a conversation in your next message. Select text in a session and choose Quote to add it to the chat input.
+- 9c01120: Compose actions and child panels directly with the view body. Keep extension controls out of tabs, breadcrumbs and header menus. Existing installed packages retain compatibility adapters.
+- f1a9fc3: Show participants, follow a presenter and highlight a selection on a shared board.
+- 73ef071: Boards, tables and lists use less vertical space. Saved views, search and filters share one row with the buttons of the view, and with the tabs of the page when it has sections. A board or table with only one saved view no longer shows a tab for it.
+- f4e24cc: Let chat views offer a suggested reply that Space fills in, and let extensions ask a model for a short text without creating a session.
+- 9c01120: Count in frames on a `KeyframeTimeline` with `timeUnit="frames"`.
+- 2caf21a: Remove machine tokens, the notification inbox and concurrency limits. Migrate clients to paginated queries and extension API 0.7. Existing user extensions targeting 0.6.7 keep their manifests and data. Replace calls to removed APIs. The upgrade exports inbox history beside the database and discards machine credentials.
+
+### Patch Changes
+
+- 9c01120: Extension views can place `<Activity />` above or below their body, so comments and changes sit under a document. Controls views can use a `tokens` field, which shows each entry, such as an email address, as a bubble. Menus and popovers have rounder corners. A side panel stays docked or floating when you hide and reopen it.
+- 4b0917f: Boards, lists, tables and controls open without showing the page loader first. Prompt Studio loads their code shortly after it starts, and a view opened before that shows its own skeleton. `@pstdio/ui/data-table-skeleton` and `@pstdio/ui/kanban-skeleton` provide these skeletons without the full components.
+- 240ab0f: The chat input's "to queue" hint shows Enter as a key, and shortcut hints show Enter with a return-key icon.
+- 6822bc5: Keep the chat cursor visible. During a response, Enter steers when available and otherwise queues. Command+Enter on macOS or Ctrl+Enter elsewhere always queues during a response.
+- 9c01120: Clear a number field or type a number outside its range without saving a wrong value. A rejected change to a control returns to the saved value and shows the reason below that control. Panel buttons sit at the panel's end of the row and are filled only while the panel is open, and a page's Activity button joins that row. Typing over a triple-clicked paragraph no longer merges it with the next block.
+- ec97428: Keep typing smooth while sessions stream: closed workspace and model menus no longer re-render their rows on every update.
+- 60c161f: Keep panel menus closed until you open them and prevent resizing a panel from reopening menus that no longer fit. Files opens with a file list beside the editor and switches between the list and document on narrow screens.
+- 9c01120: Draw a line between the content of a composed extension view and its header and footer, and put a toolbar's line on the side that faces the content.
+- 9c01120: Keep boards, tables, transcripts, terminal messages and action labels visible and scrollable inside Row and Column, and keep the default spacing between grouped parts and custom card content.
+- 9c01120: Show a view's actions, and a page's Activity, as icon buttons with a tooltip. The menu of a saved view no longer scrolls when it fits, and its Delete entry looks like the other delete buttons. "Back to project" works when the last project page now belongs to an app.
+- dcae332: Close project windows independently, show updates in every project window, and preview shortcuts with Command–Option or Control–Alt in tooltips. Keep icons visible, tighten the breadcrumb controls, and align floating panel margins.
+- 9c01120: Text is one pixel larger at the small and default sizes. View and filter rows are as tall as tab headers. The menus of a tab and of the current page list actions first, then **Panel** with the moves, then **Location** with Copy link. A view beside the page no longer repeats its tab's menu behind a "…" button. The fullscreen button only appears when the mode has another panel to hide.
+- 6b73302: Move dragged items and panels with the pointer and show neighboring items in their new positions before release. Highlight destination groups with the Kanban highlight color. Keep dragged panels above sticky headers and let neighboring panels fill the space during the move.
+- 9c01120: Every scrollbar has the same size and color, also in extension webviews. Collapsible groups of a properties form use the same heading as the sections of a list.
+- 3a7a1ad: Use `pst` in CLI help and examples, accept short runtime settings and extension manifest fields, and open existing `pstdio://` resource links alongside `pst://` links.
+- 7843e90: Load the chat link parser from `@pstdio/ui/chat-links` without loading the chat panel or Markdown editor.
+- 7843e90: Load fewer scripts when reopening a project and verify the desktop runtime during Debian installation and updates.
+
+  Keep text typed just before a session closes in the editor's pending changes.
+
+- 9c01120: Menus are as wide as their content and keep a small distance from the panel they open from. A side panel that you close stays closed when a slower action finishes afterwards. A document keeps saving when only another field of the same record changed, such as a note's icon, and a slow reload no longer brings older text back while you type. An empty activity list shows a small message without a title.
+- cb1272b: Pressing Enter as soon as a `#` suggestion appears picks it instead of sending the message.
+- d7aee2d: The `#` reference menu shows single-line results as each source answers and reuses the last results for the same search.
+- 351701e: Strike through text from the rich text selection toolbar or with ⌘⇧X (Ctrl+Shift+X on Windows and Linux).
+- 9c01120: Draw the `full` radius as a real pill on wide elements instead of an ellipse.
+- ad89538: Keep workbench views and status controls usable when a sandbox blocks browser storage.
+  Continue scrolling the article when a long alert reaches its end.
+- ba34898: Select several files and folders in the Files tree with Shift-click or Cmd/Ctrl-click, then delete or move them together. Delete commands run from menus and tables now always ask first.
+- 99820c3: Show a session's status as a tooltip on its icon in the Sidenav and resource lists, and read the status in plain words. Show navigation tooltips beside the panel to keep its rows visible.
+- 2e9e7ee: Open status-bar popovers from keyboard shortcuts and links, add the Sessions widget flag, and remove the floating Side panel bubble. Status-bar items can show a label, an icon and a new-activity dot, and open a view in their popover. The Side panel shortcut now reopens the Side panel in Main fullscreen. Tree rows that save their own moves, such as pinned sessions, can be dragged out of their group and onto any panel, and those drops show at once. Date labels and empty-state rows are plain text instead of buttons.
+- 3f87cb4: Settings support icon buttons beside group headings and compact inline forms that share the page’s save and reset controls.
+- 3cf2be6: The sidenav slides in when you open a section with its own navigation and slides back when you return, unless your system asks for reduced motion.
+- 3e5a294: Sorted Kanban boards and lists no longer make cards look reorderable within a column. Cards still move to another column, group or lane.
+- f97cf36: Keep drag helper types compatible with strict React 19 projects.
+- b305722: Keep completed preview tours closed and failed views recoverable, keep dragged items solid and in line with their list while the others slide aside, and keep fixed tree rows still during drag and drop. Navigation groups, status widgets, project tabs and tools make room without covering each other. Carry a whole panel under the pointer while its neighbors slide aside, and put Navigation, Main and Side in any order from left to right. Edit queued messages directly in the chat input. Project mode now opens former bottom tabs in Side.
+
 ## 0.53.0
 
 _2026-12-18_
