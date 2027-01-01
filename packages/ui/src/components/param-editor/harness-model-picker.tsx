@@ -1,6 +1,11 @@
-import { type HarnessPresets, presetOptions } from "./harness-presets";
+import { HStack } from "@chakra-ui/react";
+import { SettingsRow } from "../settings/settings-list";
+import type { HarnessPresets } from "./harness-presets";
+import { HarnessProfileMenu } from "./harness-profile-menu";
+import { selectionOptionIcon } from "./inputs/selection-menu";
 import { moveSelectedModelFirst } from "./model-option-order";
 import type { SelectionOption, SelectionParam } from "./param-editor.types";
+import { ParamEditorLabel } from "./param-editor-label";
 import { ParamEditorRow } from "./param-editor-row";
 
 interface HarnessModelPickerProps extends HarnessPresets {
@@ -34,15 +39,42 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
     onHarnessChange,
     onModelChange,
   } = props;
-  const presets = presetOptions(
-    props,
-    models.map((m) => m.id),
+  if (props.presets?.length) {
+    const menu = (
+      <HarnessProfileMenu
+        {...props}
+        fieldLabel={props.variant === "settings" ? label : undefined}
+        agentOptions={harnesses.map((h) => ({
+          value: h.id,
+          label: h.name,
+          icon: h.icon ? () => selectionOptionIcon(h, "3.5") : undefined,
+          disabled: h.disabled,
+        }))}
+        modelOptions={models.map((m) => ({ value: m.id, label: m.name, description: m.description }))}
+        selectedAgent={harnessId}
+        selectedModel={model}
+        onSelectAgent={onHarnessChange}
+        onSelectModel={onModelChange}
+        isDisabled={disabled}
+        isAgentSwitchDisabled={props.lockHarness}
+        isModelsLoading={loadingModels}
+        form
+      />
+    );
+    return props.variant === "settings" ? (
+      <SettingsRow label={label} description={description} wide disabled={disabled}>
+        {menu}
+      </SettingsRow>
+    ) : (
+      <HStack px="sm" py="xs" justify="space-between">
+        <ParamEditorLabel name={label} description={description} />
+        {menu}
+      </HStack>
+    );
+  }
+  const options: SelectionOption[] = moveSelectedModelFirst(models, (modelOption) => modelOption.id === model).map(
+    (modelOption) => ({ ...modelOption, icon: "Cpu" }),
   );
-  const selected = presets.find((p) => p.selected)?.key ?? model;
-  const options: (SelectionOption & { section?: string })[] = moveSelectedModelFirst(
-    models,
-    (modelOption) => modelOption.id === model,
-  ).map((modelOption) => ({ ...modelOption, icon: "Cpu", section: presets.length ? "Models" : undefined }));
   if (loadingModels && options.length === 0)
     options.push({
       id: "model-loading",
@@ -50,29 +82,18 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
       icon: "Cpu",
       disabled: true,
     });
-  options.unshift(
-    ...presets.map((p) => ({
-      id: p.key,
-      name: p.name,
-      description: p.description,
-      disabled: p.disabled,
-      icon: "Bookmark",
-      section: "Presets",
-      actionOnly: true,
-    })),
-  );
   const param: SelectionParam = {
     id: "model",
     name: label,
     description,
     type: "selection",
-    defaultValue: selected,
+    defaultValue: model,
     options,
     placeholder: "Select model",
-    searchable: options.length > 5,
+    searchable: models.length > 5,
     searchPlaceholder: "Search models…",
     emptyText: "No models available",
-    disabled: disabled || (!presets.length && harnesses.length === 0 && !loadingHarnesses),
+    disabled: disabled || (harnesses.length === 0 && !loadingHarnesses),
     group: {
       id: "harnessId",
       name: "Harness",
@@ -90,15 +111,11 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
       onOpenSelection={props.onOpenPresets}
       variant={props.variant}
       param={param}
-      values={{ model: selected, harnessId }}
+      values={{ model, harnessId }}
       onChange={(id, value) => {
         if (typeof value !== "string") return;
         if (id === "harnessId") onHarnessChange(value);
-        if (id === "model") {
-          const preset = presets.find((p) => p.key === value);
-          if (!preset) onModelChange(value);
-          else if (!preset.disabled) props.onPresetChange?.(preset.id);
-        }
+        if (id === "model") onModelChange(value);
       }}
     />
   );

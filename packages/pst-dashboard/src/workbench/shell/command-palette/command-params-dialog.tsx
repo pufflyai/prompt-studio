@@ -230,7 +230,11 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
               current[entry.key] === error ? current : { ...current, [entry.key]: error },
             ),
         };
-        const custom = renderParamField?.({ ...fieldProps, context: request?.context });
+        const custom = renderParamField?.({
+          ...fieldProps,
+          commandId: request.record.command.id,
+          context: request?.context,
+        });
         return (
           <FieldContainer key={entry.key}>
             {entry.key === titleParam && entry.type === "text" ? (

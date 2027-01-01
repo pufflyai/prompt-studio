@@ -62,6 +62,8 @@ const DefaultState: Story = {
   render: () => {
     const [selectedAgent, setSelectedAgent] = useState("claude-code");
     const [selectedModel, setSelectedModel] = useState("claude-sonnet-4");
+    const [selectedPreset, setPreset] = useState<string | undefined>("quick");
+    const [browse, setBrowse] = useState("");
     const handleSelectAgent = (agent: string) => {
       setSelectedAgent(agent);
       setSelectedModel(defaultModelByAgent[agent] ?? "");
@@ -71,10 +73,19 @@ const DefaultState: Story = {
         agentOptions={agentOptions}
         selectedAgent={selectedAgent}
         presets={[
-          { id: "quick", name: "Quick review", description: "Codex · o3" },
+          { id: "quick", name: "Light", icon: "zap", color: "orange", description: "Codex · o3" },
           { id: "offline", name: "Deep review", description: "Harness unavailable", disabled: true },
         ]}
-        onPresetChange={() => {
+        selectedPreset={selectedPreset}
+        onBrowseHarness={setBrowse}
+        browsedModels={modelsByAgent[browse]}
+        onChooseModel={(agent, model) => {
+          setPreset(undefined);
+          setSelectedAgent(agent);
+          setSelectedModel(model);
+        }}
+        onPresetChange={(id) => {
+          setPreset(id);
           setSelectedAgent("codex");
           setSelectedModel("o3");
         }}

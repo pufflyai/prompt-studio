@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { HarnessModelPicker } from "./harness-model-picker";
+import { profileMenuLists } from "./harness-profile-menu";
 
 test("the selected model leads the list so long model lists keep it visible", () => {
   const field = HarnessModelPicker({
@@ -64,63 +65,35 @@ test("each harness shows its own icon and falls back to the terminal icon", () =
   ]);
 });
 
-test("presets and models with colliding IDs remain separate choices in the same picker", () => {
+test("profiles and harnesses are siblings and browsing never selects a model", () => {
   const changes: string[] = [];
-  const field = HarnessModelPicker({
-    label: "Model",
-    harnessId: "saved",
-    harnesses: [{ id: "saved", name: "Saved" }],
-    models: [{ id: "preset:review", name: "Ordinary model" }],
+  const props = {
+    agentOptions: [
+      { value: "profiles", label: "Codex" },
+      { value: "other", label: "Other" },
+    ],
+    selectedAgent: "profiles",
+    selectedModel: "review",
+    modelOptions: [{ value: "review", label: "Review model" }],
     presets: [
-      { id: "review", name: "Reviewer", description: "saved" },
-      { id: "missing", name: "Missing", description: "Unavailable", disabled: true },
+      { id: "review", name: "Light", description: "Quick", icon: "zap", color: "orange" },
+      { id: "missing", name: "Missing", description: "Missing", disabled: true },
     ],
     selectedPreset: "review",
-    onHarnessChange: () => {},
-    onModelChange: (id) => changes.push(id),
-    onPresetChange: (id) => changes.push(id),
-  });
-  const [review, missing, model] = field.props.param.options;
-  expect(field.props.values.model).toBe(review.id);
-  expect([review.section, model.section]).toEqual(["Presets", "Models"]);
-  for (const option of [missing, review, model]) field.props.onChange("model", option.id);
-  expect(changes).toEqual(["review", "preset:review"]);
-});
-
-test("copying a preset for the same model never leaves a synthetic selection in the form", async () => {
-  const { act, create } = await import("react-test-renderer");
-  const { SelectionInput } = await import("./inputs/selection-input");
-  const field = HarnessModelPicker({
-    label: "Model",
-    harnessId: "code",
-    model: "medium",
-    harnesses: [{ id: "code", name: "Code" }],
-    models: [{ id: "medium", name: "Medium" }],
-    presets: [{ id: "review", name: "Review", description: "Low effort" }],
-    onPresetChange: () => {},
-    onHarnessChange: () => {},
-    onModelChange: () => {},
-  });
-  let selected: string[] = [];
-  let toggle!: (id: string) => void;
-  const Capture = () => {
-    const input = SelectionInput({ ...field.props.param, fullWidth: true, onChange: field.props.onChange });
-    const menu = input.props.children[1];
-    selected = menu.props.selectedIds;
-    toggle = menu.props.onToggle;
-    return null;
+    onSelectAgent: () => {},
+    onSelectModel: (id: string) => changes.push(id),
+    onPresetChange: (id: string) => changes.push(`profile:${id}`),
   };
-  const previous = globalThis.IS_REACT_ACT_ENVIRONMENT;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  let view!: ReturnType<typeof create>;
-  await act(async () => {
-    view = create(<Capture />);
-  });
-  try {
-    await act(async () => toggle(field.props.param.options[0].id));
-    expect(selected).toEqual(["medium"]);
-  } finally {
-    await act(async () => view.unmount());
-    globalThis.IS_REACT_ACT_ENVIRONMENT = previous;
-  }
+  const root = profileMenuLists(props, "profiles");
+  expect(root.items.map((item) => item.label)).toEqual(["Profiles", "Codex", "Other"]);
+  const models = profileMenuLists(props, root.items[1].id);
+  expect(models.children[0].isSelected).toBe(false);
+  expect(root.children[0]).toMatchObject({ label: "Light", iconColor: "orange.fg", isSelected: true });
+  expect(changes).toEqual([]);
+  root.children[1].onSelect?.();
+  root.children[0].onSelect?.();
+  models.children[0].onSelect?.();
+  expect(changes).toEqual(["profile:review", "review"]);
+  const locked = profileMenuLists({ ...props, isAgentSwitchDisabled: true }, "profiles");
+  expect(locked.items.map((item) => item.label)).toEqual(["Profiles", "Codex"]);
 });

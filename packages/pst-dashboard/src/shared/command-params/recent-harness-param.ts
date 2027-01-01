@@ -191,3 +191,22 @@ export const resolveInitialHarnessSelection = (input: {
 
   return input.current;
 };
+
+// Keep only a reference on this device. The provider owns the options and instructions.
+export const readRecentProfile = (scope?: string) => {
+  try {
+    return scope ? readStorage()?.getItem(`${storageKey(scope)}:profile`) || undefined : undefined;
+  } catch {
+    return undefined;
+  }
+};
+export const saveRecentProfile = (scope: string | undefined, id?: string) => {
+  if (!scope) return;
+  try {
+    const key = `${storageKey(scope)}:profile`;
+    if (id) readStorage()?.setItem(key, id);
+    else readStorage()?.removeItem(key);
+  } catch {
+    /* The picker remains usable when storage is disabled. */
+  }
+};

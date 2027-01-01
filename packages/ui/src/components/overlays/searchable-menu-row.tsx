@@ -1,5 +1,5 @@
 import { Box, HStack, Icon, Text } from "@chakra-ui/react";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { ListRow } from "@/components/list-row/list-row";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
@@ -20,6 +20,7 @@ export const SearchableMenuRow = (props: SearchableMenuRowProps) => {
     </HStack>
   ) : undefined;
   if (!multiple && item.isSelected) endContent = <Icon as={Check} boxSize="3.5" />;
+  if (item.hasChildren) endContent = <Icon as={ChevronRight} boxSize="3.5" color="fg.muted" />;
   const content = (
     <Box h="auto" p="0" data-searchable-menu-row="">
       <ListRow

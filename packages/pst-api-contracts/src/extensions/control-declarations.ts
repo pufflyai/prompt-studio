@@ -10,6 +10,8 @@ const harness = z.union([
   z.strictObject({
     // Empty is an unselected native picker; session execution validates the chosen identity.
     harnessId: z.string(),
+    presetId: z.string().optional(),
+    instructions: z.string().optional(),
     model: z.string().optional(),
     params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   }),
@@ -198,6 +200,7 @@ export const controlParamSchema = z.discriminatedUnion("type", [
 ]) satisfies z.ZodType<ControlParam>;
 
 export const controlGroupSchema = z.strictObject({
+  appearance: z.object({ icon: z.string(), color: z.string() }).optional(),
   id: z.string(),
   title: z.string(),
   description: z.string().optional(),

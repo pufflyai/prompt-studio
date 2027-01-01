@@ -29,9 +29,11 @@ const fixture = async (
     reattach?: (input: HarnessReattachInput) => HarnessSession;
   } = {},
 ) => {
+  const prompts: unknown[] = [];
   let starts = 0;
   const turn = (input: HarnessStartInput | HarnessResumeInput) => {
     starts++;
+    prompts.push(input.prompt);
     const offset = "messageOffset" in input ? (input.messageOffset ?? 0) : 0;
     if (!emptyConversation) {
       input.events.push({
@@ -82,7 +84,7 @@ const fixture = async (
     },
     prompt: "Hello",
   };
-  return { app, project, workspace, scope, api, request, starts: () => starts, registry, options };
+  return { app, project, workspace, scope, api, request, prompts, starts: () => starts, registry, options };
 };
 
 test("concurrent same-key admissions recover the same durable session and correlated result", async () => {
@@ -92,7 +94,11 @@ test("concurrent same-key admissions recover the same durable session and correl
     if (event.table === "workspace_sessions" && event.op === "set") links.push(event.data);
   });
   try {
-    const receipts = await Promise.all(Array.from({ length: 5 }, () => f.api.submissions.submit(f.request)));
+    const request = {
+      ...f.request,
+      target: { ...f.request.target, harness: { ...f.request.target.harness, instructions: "Be brief." } },
+    };
+    const receipts = await Promise.all(Array.from({ length: 5 }, () => f.api.submissions.submit(request)));
     expect(new Set(receipts.map((r) => r.requestId)).size).toBe(1);
     expect(new Set(receipts.map((r) => r.sessionId)).size).toBe(1);
     const capacity = f.app.deps.localDevice;
@@ -107,12 +113,11 @@ test("concurrent same-key admissions recover the same durable session and correl
       exitCause: "completed",
     });
     expect(f.starts()).toBe(1);
+    expect(f.prompts).toEqual(["Be brief.\n\nHello"]);
     expect(links).toContainEqual(
       expect.objectContaining({ session_id: receipts[0]!.sessionId, workspace_id: f.workspace.id }),
     );
-    await expectRejection(f.api.submissions.submit({ ...f.request, prompt: "Changed" })).toThrow(
-      "idempotency_conflict",
-    );
+    await expectRejection(f.api.submissions.submit({ ...request, prompt: "Changed" })).toThrow("idempotency_conflict");
   } finally {
     detach();
     await f.app.close();

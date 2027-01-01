@@ -2,6 +2,7 @@ import type { ExtensionSessionsApi } from "pst-api-contracts/extension-kernel";
 import { createLocalSession, SessionCreateRefused } from "../../sessions/create-local-session";
 import { createSessionBodySchema } from "../../sessions/dto";
 import { toExtensionSession } from "../../sessions/extension-session";
+import { profilePrompt } from "../../sessions/profile-prompt";
 import type { ExtensionsRouteDeps } from "../deps";
 import { resolveHarnessInput } from "./prompt";
 import { createSessionAccess, type SessionApiScope } from "./session-access";
@@ -15,6 +16,9 @@ export const createScopedSession = async (
   const { read, requireProjectSession, requireProjectWorkspace } = createSessionAccess(deps, input);
 
   input.signal?.throwIfAborted();
+  if (sessionInput.prompt && !sessionInput.operation) {
+    sessionInput = { ...sessionInput, prompt: profilePrompt(sessionInput.prompt, sessionInput.harness?.instructions) };
+  }
   const remote = await createRemoteSession(deps, input, sessionInput);
   if (remote) return remote;
   createSessionBodySchema.parse({

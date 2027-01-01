@@ -107,7 +107,7 @@ export type MultiSelectParam<TRequired extends boolean | undefined = boolean | u
 };
 
 export type HarnessParam<TRequired extends boolean | undefined = boolean | undefined> = ParamBase<
-  { harnessId: string; model?: string; params?: Record<string, string | boolean> },
+  { harnessId: string; model?: string; params?: Record<string, string | boolean>; instructions?: string },
   TRequired
 > & {
   type: "harness";

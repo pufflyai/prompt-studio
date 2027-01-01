@@ -4,6 +4,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
 import { SectionHeading } from "../list-row/section-heading";
+import { getIconComponent } from "../primitives/icon-options";
 import { SettingsGroup } from "../settings/settings-list";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorRow } from "./param-editor-row";
@@ -13,6 +14,7 @@ interface ParamEditorSectionProps {
   /** Settings variant only: group actions at the end of the heading. */
   actions?: ReactNode;
   title?: string;
+  appearance?: { icon: string; color: string };
   description?: string;
   params: Param[];
   defaultValues: ParamValueMap;
@@ -192,7 +194,25 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
     );
     if (!canCollapse)
       return (
-        <SettingsGroup title={title} description={status} actions={props.actions}>
+        <SettingsGroup
+          title={
+            props.appearance ? (
+              <Flex align="center" gap="xs">
+                <Icon
+                  aria-hidden
+                  as={getIconComponent(props.appearance.icon)}
+                  boxSize="4"
+                  color={`${props.appearance.color}.fg`}
+                />
+                {title}
+              </Flex>
+            ) : (
+              title
+            )
+          }
+          description={status}
+          actions={props.actions}
+        >
           {body}
         </SettingsGroup>
       );

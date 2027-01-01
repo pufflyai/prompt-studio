@@ -80,7 +80,9 @@ test("a text generation picker offers only harnesses that can answer outside a s
     expect(offered).toEqual(["claude", "other"]);
     expect(presets).toEqual(["review", "session"]);
     select("review");
-    expect(changes).toEqual([{ harnessId: "claude", model: "fast", params: { effort: "low", verbose: true } }]);
+    expect(changes).toEqual([
+      { presetId: "review", harnessId: "claude", model: "fast", params: { effort: "low", verbose: true } },
+    ]);
     await act(async () => renderer?.update(show("text-generation")));
     expect(offered).toEqual(["claude"]);
     expect(presets).toEqual(["review"]);

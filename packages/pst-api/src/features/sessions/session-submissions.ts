@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { createLocalSession, SessionCreateRefused } from "./create-local-session";
+import { profilePrompt } from "./profile-prompt";
 import { recoverDispatchSender } from "./recover-dispatch-sender";
 import { sendSessionFollowUp } from "./send-session-followup";
 import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
@@ -31,6 +32,7 @@ const inputSchema = z
           harness: z
             .object({
               harnessId: z.string().min(1),
+              instructions: z.string().max(4000).optional(),
               model: z.string().optional(),
               params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
             })
@@ -209,7 +211,7 @@ export const createSessionSubmissionsApi = (
             { project, workspace },
             {
               title: target.title,
-              prompt: input.prompt,
+              prompt: profilePrompt(input.prompt, harness.instructions),
               agent: harness.harnessId,
               model: harness.model,
               params: harness.params,
