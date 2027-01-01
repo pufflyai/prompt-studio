@@ -31,10 +31,15 @@ test("edits preserve references, and a removed model never falls back to another
 test("resolution returns current effective options without writing defaults into the profile", async () => {
   const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
   let effort = "low";
-  Object.assign(ctx.sessions, { checkHarnesses: async () => [{ supportsTextGeneration: true, params: { effort } }] });
+  Object.assign(ctx.sessions, {
+    checkHarnesses: async () => [{ supportsTextGeneration: true, effectiveModel: "default", params: { effort } }],
+  });
   const saved = await saveProfile(ctx, { name: "Default", harness: { harnessId: "code" } });
   effort = "high";
   expect(await resolveProfile(ctx, { profileId: saved.id })).toMatchObject({ harness: { params: { effort: "high" } } });
-  expect((await listProfiles(ctx)).profiles[0]).toMatchObject({ effectiveParams: { effort: "high" } });
+  expect((await listProfiles(ctx)).profiles[0]).toMatchObject({
+    effectiveModel: "default",
+    effectiveParams: { effort: "high" },
+  });
   expect(saved.params).toBeUndefined();
 });
