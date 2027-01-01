@@ -63,12 +63,14 @@ const modelDescription = (failure: string | undefined) => {
 
 export const querySuggestionSettings = async (ctx: ExtensionContextBase): Promise<ControlsQueryResult> => {
   const { enabled, harness } = await readSettings(ctx);
+  const supported = "checkHarnesses" in ctx.sessions;
+  const needsUpdate = !supported && "profileId" in harness;
   const model = {
     id: harnessSetting,
     name: "Suggestion model",
     description: modelDescription(failures.get(ctx.projectId)),
     type: "harness",
-    profileReferences: true,
+    ...(supported && { profileReferences: true }),
     // Opening this page must not select a model or drop a saved one that is unavailable right now.
     preserveSettings: true,
     // TODO(SDK): drop the cast once the released SDK types `requires` and profile references.
@@ -85,9 +87,16 @@ export const querySuggestionSettings = async (ctx: ExtensionContextBase): Promis
         type: "boolean",
         defaultValue: enabled,
       },
-      model,
+      needsUpdate
+        ? {
+            id: "suggestionUpdate",
+            type: "readOnly",
+            name: "Suggestion model",
+            value: "Update Prompt Studio to change this saved preset.",
+          }
+        : model,
     ],
-    values: { [enabledSetting]: enabled, [harnessSetting]: model.defaultValue },
+    values: { [enabledSetting]: enabled, ...(!needsUpdate && { [harnessSetting]: model.defaultValue }) },
   };
 };
 

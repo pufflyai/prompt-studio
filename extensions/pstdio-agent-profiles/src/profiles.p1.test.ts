@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { removeProfile, resolveProfile, saveProfile } from "./profiles";
+import { listProfiles, removeProfile, resolveProfile, saveProfile } from "./profiles";
 
 test("edits preserve references, and a removed model never falls back to another choice", async () => {
   const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
@@ -32,5 +32,6 @@ test("resolution returns current effective options without writing defaults into
   const saved = await saveProfile(ctx, { name: "Default", harness: { harnessId: "code" } });
   effort = "high";
   expect(await resolveProfile(ctx, { profileId: saved.id })).toMatchObject({ harness: { params: { effort: "high" } } });
+  expect((await listProfiles(ctx)).profiles[0]).toMatchObject({ effectiveParams: { effort: "high" } });
   expect(saved.params).toBeUndefined();
 });

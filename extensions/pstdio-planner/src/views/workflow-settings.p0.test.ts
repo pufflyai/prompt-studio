@@ -164,6 +164,7 @@ test("the reviewer keeps a profile reference in the shared model picker", async 
       },
     },
   });
+  Object.assign(ctx.sessions, { checkHarnesses: async () => [] });
   const initial = await queryWorkflowSettings(ctx);
   const key = "implementation.reviewHarness";
   const reference = { profileId: "saved" };
@@ -182,4 +183,9 @@ test("the reviewer keeps a profile reference in the shared model picker", async 
     defaultValue: reference,
   });
   expect(controls.some((p) => p.id === "profileId")).toBe(false);
+  Reflect.deleteProperty(ctx.sessions, "checkHarnesses");
+  const legacy = await queryWorkflowSettings(ctx);
+  expect(legacy.groups.flatMap((g) => g.params).some((p) => p.id === key)).toBe(false);
+  await saveWorkflowSettings(ctx, legacy.values);
+  expect(settings[key]).toEqual(reference);
 });

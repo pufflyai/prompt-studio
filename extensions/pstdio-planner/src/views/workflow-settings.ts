@@ -105,21 +105,34 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
     return { ...field, defaultValue: value, singleLine: true };
   });
   const reviewHarness = savedReviewHarness(settings);
-  // The published SDK predates profile references in harness controls.
-  values[reviewHarnessSetting] = { ...reviewHarness } as ControlValueMap[string];
-  params.splice(params.findIndex(({ id }) => id === "implementation.adversarialReview") + 1, 0, {
-    id: reviewHarnessSetting,
-    name: "Reviewer model",
-    description:
-      "Uses the Runtime default until you choose a reviewer harness. Turning off Adversarial review resets it.",
-    type: "harness",
-    profileReferences: true,
-    // Opening this page must not select a model or drop a saved one that is unavailable right now.
-    preserveSettings: true,
-    // Saving with the review off resets the model, so a selection made then would be lost.
-    readOnly: values["implementation.adversarialReview"] === false,
-    defaultValue: reviewHarness,
-  } as ControlParam);
+  const supported = "checkHarnesses" in ctx.sessions;
+  const needsUpdate = !supported && "profileId" in reviewHarness;
+  // Older hosts reject an unknown harness control field or a profile-only value.
+  if (!needsUpdate) values[reviewHarnessSetting] = { ...reviewHarness } as ControlValueMap[string];
+  params.splice(
+    params.findIndex(({ id }) => id === "implementation.adversarialReview") + 1,
+    0,
+    needsUpdate
+      ? {
+          id: "reviewerUpdate",
+          type: "readOnly",
+          name: "Reviewer model",
+          value: "Update Prompt Studio to change this saved preset.",
+        }
+      : ({
+          id: reviewHarnessSetting,
+          name: "Reviewer model",
+          description:
+            "Uses the Runtime default until you choose a reviewer harness. Turning off Adversarial review resets it.",
+          type: "harness",
+          ...(supported && { profileReferences: true }),
+          // Opening this page must not select a model or drop a saved one that is unavailable right now.
+          preserveSettings: true,
+          // Saving with the review off resets the model, so a selection made then would be lost.
+          readOnly: values["implementation.adversarialReview"] === false,
+          defaultValue: reviewHarness,
+        } as ControlParam),
+  );
   return {
     groups: [
       {

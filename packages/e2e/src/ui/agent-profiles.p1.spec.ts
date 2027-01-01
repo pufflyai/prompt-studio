@@ -35,7 +35,16 @@ test("a saved agent profile can be edited in Settings and survives reopening the
   await defaults.getByRole("button").first().click();
   await expect(page.getByText("Presets", { exact: true })).toBeVisible();
   const preset = page.getByText("Quick review", { exact: true });
+  const applied = page.waitForResponse(
+    (response) => response.request().method() === "PATCH" && response.url().endsWith(`/projects/${project.id}`),
+  );
   await preset.click();
+  const response = await applied;
+  expect(response.status()).toBe(200);
+  expect(response.request().postDataJSON()).toMatchObject({
+    default_agent_id: expect.stringMatching(/fake/),
+    default_agent_params: expect.any(Object),
+  });
   await expect(preset).toBeHidden();
   await expect(defaults).toContainText(/fake/i);
 });
