@@ -5,6 +5,10 @@ import { createResourceActionsProject, prepareResourceActionsDashboard } from ".
 
 test("a saved agent profile can be edited in Settings and survives reopening the panel", async ({ page, request }) => {
   const project = await createResourceActionsProject(request);
+  // Profiles are shared by all projects on the device, including repeated test runs.
+  const suffix = project.id.slice(-8);
+  const originalName = `Light review ${suffix}`;
+  const renamedProfile = `Quick review ${suffix}`;
   await installProjectFixture(request, "agentProfiles", project.id, uiOrigin);
   await prepareResourceActionsDashboard(page, project.id);
   await page.goto(`/projects/${project.id}/sessions`);
@@ -15,15 +19,15 @@ test("a saved agent profile can be edited in Settings and survives reopening the
   await open();
   await page.getByRole("button", { name: "Add profile", exact: true }).click();
   const add = page.getByRole("dialog", { name: "Add profile" });
-  await add.getByRole("textbox", { name: "Name" }).fill("Light review");
+  await add.getByRole("textbox", { name: "Name" }).fill(originalName);
   await add.getByRole("button", { name: "Add profile" }).click();
-  const saved = page.getByRole("region", { name: "Light review" });
+  const saved = page.getByRole("region", { name: originalName });
   await expect(saved).toContainText("fake");
   await saved.getByRole("button", { name: "Edit profile" }).click();
   const edit = page.getByRole("dialog", { name: "Edit profile" });
-  await edit.getByRole("textbox", { name: "Name" }).fill("Quick review");
+  await edit.getByRole("textbox", { name: "Name" }).fill(renamedProfile);
   await edit.getByRole("button", { name: "Save changes" }).click();
-  const renamed = page.getByRole("region", { name: "Quick review" });
+  const renamed = page.getByRole("region", { name: renamedProfile });
   await expect(renamed).toBeVisible();
   await page.getByRole("button", { name: "Close Agent profiles", exact: true }).click();
   await expect(renamed).toBeHidden();
@@ -35,7 +39,7 @@ test("a saved agent profile can be edited in Settings and survives reopening the
   await defaults.getByRole("button").first().click();
   await expect(page.getByText("Presets", { exact: true })).toBeVisible();
   // Opening the menu refreshes the catalog. Its cached rows are disabled until that read settles.
-  const preset = page.getByRole("menuitem", { name: "Quick review", exact: true });
+  const preset = page.getByRole("menuitem", { name: renamedProfile, exact: true });
   await expect(preset).toBeEnabled();
   const applied = page.waitForResponse(
     (response) => response.request().method() === "PATCH" && response.url().endsWith(`/projects/${project.id}`),
