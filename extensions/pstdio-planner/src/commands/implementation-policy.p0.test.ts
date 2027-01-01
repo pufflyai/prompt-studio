@@ -46,3 +46,27 @@ describe("implementation workflow policy", () => {
     expect(result).toMatchObject({ adversarialReview, openPr, defaultTargetBranch: null });
   });
 });
+
+test("a missing profile preserves the policy and reports the blocked review", async () => {
+  const result = await implementationPolicyCommand.run(
+    ...makeCommandArgs({
+      storage: createMemoryStorage(),
+      params: {},
+      overrides: {
+        settings: {
+          all: async () => ({
+            "implementation.reviewHarness": { profileId: "lost" },
+            "implementation.openPr": true,
+            "implementation.defaultTargetBranch": "origin/main",
+          }),
+        },
+      },
+    }),
+  );
+  expect(result).toMatchObject({
+    openPr: true,
+    defaultTargetBranch: "origin/main",
+    reviewHarness: { profileId: "lost" },
+    reviewHarnessError: expect.stringContaining("unavailable"),
+  });
+});

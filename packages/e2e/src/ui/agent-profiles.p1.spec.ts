@@ -11,7 +11,7 @@ test("a saved agent profile can be edited in Settings and survives reopening the
   await installProjectFixture(request, "agentProfiles", project.id, uiOrigin);
   await prepareResourceActionsDashboard(page, project.id);
   const open = async () => {
-    await page.goto(`/projects/${project.id}/`);
+    await page.goto(`/projects/${project.id}/sessions`);
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Agent profiles", exact: true }).click();
   };

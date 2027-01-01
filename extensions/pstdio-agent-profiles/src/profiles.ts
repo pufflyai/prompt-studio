@@ -72,6 +72,13 @@ interface SaveInput {
   harness: ExtensionHarnessInput;
   expected?: string;
 }
+// The settings guard is available alongside checkHarnesses on the candidate host.
+const replaceProfiles = async (ctx: ExtensionContextBase, expectedValue: Profile[], next: Profile[]) => {
+  const settings: { set(key: string, value: Profile[], options: { expectedValue: Profile[] }): Promise<void> } =
+    ctx.settings;
+  await settings.set("profiles", next, { expectedValue });
+  await ctx.events.emit(changed, {});
+};
 export const saveProfile = async (ctx: ExtensionContextBase, input: SaveInput) => {
   const name = input.name.trim();
   if (!name || name.length > 80) throw new Error("Enter a name of 1 to 80 characters.");
@@ -88,10 +95,11 @@ export const saveProfile = async (ctx: ExtensionContextBase, input: SaveInput) =
   if (!previous && profiles.length >= 50)
     throw new Error("Remove a profile before adding another. This device has 50 profiles.");
   const profile = { id: previous?.id ?? crypto.randomUUID(), name, ...harness, updatedAt: new Date().toISOString() };
-  if (previous) profiles[profiles.indexOf(previous)] = profile;
-  else profiles.push(profile);
-  await ctx.settings.set("profiles", profiles);
-  await ctx.events.emit(changed, {});
+  await replaceProfiles(
+    ctx,
+    profiles,
+    previous ? profiles.map((p) => (p === previous ? profile : p)) : [...profiles, profile],
+  );
   return profile;
 };
 export const removeProfile = async (
@@ -102,11 +110,11 @@ export const removeProfile = async (
   const current = profiles.find((p) => p.id === profileId);
   if (!current || (expected && current.updatedAt !== expected))
     throw new Error("This profile changed. Reopen it and try again.");
-  await ctx.settings.set(
-    "profiles",
+  await replaceProfiles(
+    ctx,
+    profiles,
     profiles.filter((p) => p.id !== profileId),
   );
-  await ctx.events.emit(changed, {});
 };
 const contract = contractRef.forExtension({ publisher: "pstdio", name: "agent-profiles" });
 const list = contract<Record<string, never>, { profiles: Checked[] }>("profiles.list.v1");

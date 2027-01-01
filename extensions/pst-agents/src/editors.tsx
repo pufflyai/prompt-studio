@@ -63,6 +63,7 @@ const settingsView = defineView({
               {
                 type: "harness",
                 preserveSettings: true,
+                ...(picker && { enabledBySelection: { id: picker.id, value: "custom" } }),
                 name: picker ? "Custom harness and model" : "Harness and model",
                 id: "harness",
                 defaultValue: custom,
