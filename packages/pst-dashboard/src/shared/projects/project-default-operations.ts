@@ -1,4 +1,6 @@
 import type { UpdateProjectInput } from "@pstdio/sdk/api";
+import { collectPages, type PstdioClient } from "@pstdio/sdk/client";
+import { findAgentModel } from "pst-api-contracts/agent-model-params";
 import { classifyApiWrite, operationSubject, type WorkbenchOperations } from "@/workbench/public/index";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 
@@ -7,6 +9,19 @@ export type ProjectDefaultPatch = Pick<
   "default_agent_id" | "default_agent_model" | "default_agent_params"
 >;
 export type ProjectDefaults = Required<Omit<ProjectDefaultPatch, "default_agent_params">>;
+
+export const readPresetParams = async (
+  agents: Pick<PstdioClient["agents"], "getParamDefaults" | "queryModels">,
+  projectId: string,
+  agentId: string,
+  model?: string,
+) => {
+  // Omitting the model in the defaults API reads the base schema, even when
+  // the harness default model has its own options.
+  const selected =
+    model ?? findAgentModel(await collectPages((page) => agents.queryModels(projectId, agentId, page)), undefined)?.id;
+  return (await agents.getParamDefaults(projectId, agentId, selected)).defaults;
+};
 
 const domain = "project.defaults";
 
