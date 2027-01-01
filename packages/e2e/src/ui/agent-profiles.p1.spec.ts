@@ -3,15 +3,12 @@ import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 import { createResourceActionsProject, prepareResourceActionsDashboard } from "./helpers/resource-actions";
 
-test("a saved agent profile can be edited in Settings and survives reopening the project", async ({
-  page,
-  request,
-}) => {
+test("a saved agent profile can be edited in Settings and survives reopening the panel", async ({ page, request }) => {
   const project = await createResourceActionsProject(request);
   await installProjectFixture(request, "agentProfiles", project.id, uiOrigin);
   await prepareResourceActionsDashboard(page, project.id);
+  await page.goto(`/projects/${project.id}/sessions`);
   const open = async () => {
-    await page.goto(`/projects/${project.id}/sessions`);
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Agent profiles", exact: true }).click();
   };
@@ -28,6 +25,8 @@ test("a saved agent profile can be edited in Settings and survives reopening the
   await edit.getByRole("button", { name: "Save changes" }).click();
   const renamed = page.getByRole("region", { name: "Quick review" });
   await expect(renamed).toBeVisible();
+  await page.getByRole("button", { name: "Close Agent profiles", exact: true }).click();
+  await expect(renamed).toBeHidden();
   await open();
   await expect(renamed).toContainText("fake");
   await expect(saved).toHaveCount(0);
