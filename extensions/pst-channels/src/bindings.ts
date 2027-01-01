@@ -173,23 +173,13 @@ const saveBindingChange = async (
   return next;
 };
 
-const bindingTarget = ({
-  agentTarget,
-  sessionId,
-  harnessId,
-  model,
-  options,
-}: {
-  agentTarget?: Binding["agentTarget"];
-  sessionId?: string;
-  harnessId?: string;
-  model?: string;
-  options?: Record<string, string | boolean>;
-}) => {
+const sourceHarness = (harnessId?: string, model?: string) =>
+  harnessId ? { harnessId, ...(model && { model }) } : undefined;
+const bindingTarget = ({ agentTarget, sessionId, harness }: Pick<Binding, "agentTarget" | "sessionId" | "harness">) => {
   if (sessionId) return { sessionId };
   if (agentTarget) return { agentTarget };
-  if (!harnessId) throw new Error("Choose a provider.");
-  return { harness: { harnessId, ...(model ? { model } : {}), ...(options ? { params: options } : {}) } };
+  if (!harness?.harnessId) throw new Error("Choose a provider.");
+  return { harness };
 };
 
 const configureBinding = defineCommand({
@@ -243,7 +233,7 @@ type SourceSettings = {
   postTargets?: string[];
   allowEveryone: boolean;
   channelName?: string;
-  options?: Record<string, string | boolean>;
+  harness?: Binding["harness"];
 };
 export const configureSource = async (ctx: CommandContext, input: SourceConfig, source?: SourceSettings) => {
   const {
@@ -280,7 +270,11 @@ export const configureSource = async (ctx: CommandContext, input: SourceConfig, 
         appId: connection.inboundAppId,
       })
     : undefined;
-  const target = bindingTarget({ agentTarget, sessionId, harnessId, model, options: source?.options });
+  const target = bindingTarget({
+    agentTarget,
+    sessionId,
+    harness: source?.harness ?? sourceHarness(harnessId, model),
+  });
   const pendingRetirement = bindingRetirement(observed.value, true);
   const next: Binding = {
     schema: 1,

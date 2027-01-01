@@ -98,6 +98,7 @@ const setup = async (connectionDevice: string | null = "device") => {
 const harness = {
   harnessId: "pstdio.harness-codex.harness.codex",
   model: "selected-model",
+  instructions: "Use short replies.",
   params: { effort: "high" },
 };
 const action = async (ctx: Awaited<ReturnType<typeof setup>>["ctx"], id = "add-source", channel?: string) => {

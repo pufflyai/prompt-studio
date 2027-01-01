@@ -15,7 +15,18 @@ const choice = z.object({
   model: z.string().trim().min(1).optional(),
   params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
 });
-const stored = choice.extend({ id: z.string().min(1), name: z.string().trim().min(1).max(80), updatedAt: z.string() });
+const stored = choice.extend({
+  appearance: z
+    .object({
+      icon: z.string().min(1).max(80),
+      color: z.enum(["gray", "red", "orange", "yellow", "green", "teal", "blue", "cyan", "purple", "pink"]),
+    })
+    .optional(),
+  instructions: z.string().trim().max(4000).optional(),
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(80),
+  updatedAt: z.string(),
+});
 type Profile = z.infer<typeof stored>;
 type Availability = { reason?: string; supportsTextGeneration: boolean };
 type Checked = Profile & Availability & { effectiveParams?: ExtensionHarnessInput["params"] };
@@ -64,10 +75,16 @@ export const resolveProfile = async (ctx: ExtensionContextBase, { profileId }: {
   return {
     status: "ready" as const,
     profile: { ...profile, supportsTextGeneration: availability.supportsTextGeneration },
-    harness: { ...harness, params: availability.params ?? harness.params },
+    harness: {
+      ...harness,
+      ...(profile.instructions && { instructions: profile.instructions }),
+      params: availability.params ?? harness.params,
+    },
   };
 };
 interface SaveInput {
+  appearance?: unknown;
+  instructions?: string;
   profileId?: string;
   name: string;
   harness: ExtensionHarnessInput;
@@ -95,7 +112,14 @@ export const saveProfile = async (ctx: ExtensionContextBase, input: SaveInput) =
     throw new Error("Choose a different profile name.");
   if (!previous && profiles.length >= 50)
     throw new Error("Remove a profile before adding another. This device has 50 profiles.");
-  const profile = { id: previous?.id ?? crypto.randomUUID(), name, ...harness, updatedAt: new Date().toISOString() };
+  const profile = stored.parse({
+    id: previous?.id ?? crypto.randomUUID(),
+    name,
+    ...harness,
+    ...(input.appearance !== undefined && { appearance: input.appearance }),
+    ...(input.instructions?.trim() && { instructions: input.instructions.trim() }),
+    updatedAt: new Date().toISOString(),
+  });
   await replaceProfiles(
     ctx,
     profiles,
@@ -143,7 +167,23 @@ export const fields = {
     label: l10n("name", "Name"),
     description: l10n("future", "Changes apply to future runs in every setting that uses this profile."),
   }),
-  harness: params.harness({ required: true, label: l10n("model", "Harness and model") }),
+  appearance: params.json({
+    label: l10n("appearance", "Icon and color"),
+    metadata: { presentation: "icon-color" },
+    defaultValue: { icon: "bookmark", color: "blue" },
+  }),
+  harness: params.harness({
+    required: true,
+    metadata: { profileTemplate: true },
+    label: l10n("model", "Harness and model"),
+  }),
+  instructions: params.longText({
+    label: l10n("instructions", "Additional instructions"),
+    description: l10n(
+      "instructionsHint",
+      "Added to the first prompt of new sessions and to text generation. Leave blank to use the original prompt.",
+    ),
+  }),
 };
 export const save = defineCommand({
   id: "save",

@@ -22,13 +22,29 @@ export const query = async (ctx: ExtensionContextBase): Promise<ControlsQueryRes
     },
   ];
   const actionBindings: NonNullable<ControlsQueryResult["actionBindings"]> = [{ id: "add", groupId: "profiles" }];
-  for (const { id, name, harnessId, model, params, reason, updatedAt } of profiles) {
+  for (const { id, name, harnessId, model, params, reason, updatedAt, appearance, instructions } of profiles) {
     const options = Object.entries(params ?? {}).map(([key, value]) => `${key.replaceAll("_", " ")} ${value}`);
     const summary = [harnessId.split(".").at(-1), model ?? "Default model", ...options].join(" · ");
-    groups.push({ id, title: name, description: reason ? `${summary} · Unavailable. ${reason}` : summary, params: [] });
+    groups.push({
+      id,
+      ...(appearance && { appearance }),
+      title: name,
+      description: reason ? `${summary} · Unavailable. ${reason}` : summary,
+      params: [],
+    });
     const ref = { profileId: id, expected: updatedAt };
     actionBindings.push(
-      { id: "edit", groupId: id, params: { ...ref, name, harness: { harnessId, model, params } } },
+      {
+        id: "edit",
+        groupId: id,
+        params: {
+          ...ref,
+          name,
+          ...(appearance && { appearance }),
+          ...(instructions && { instructions }),
+          harness: { harnessId, model, params },
+        },
+      },
       { id: "remove", groupId: id, params: ref },
     );
   }

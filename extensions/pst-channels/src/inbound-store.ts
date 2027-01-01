@@ -19,7 +19,7 @@ export type Binding = {
   replyMode?: "multipart" | "stream";
   sessionId?: string;
   mentionsOnly?: boolean;
-  harness?: { harnessId: string; model?: string; params?: Record<string, string | boolean> };
+  harness?: { harnessId: string; instructions?: string; model?: string; params?: Record<string, string | boolean> };
   agentTarget?: { agentId: string; revision: string };
   pendingRetirement?: {
     previous: Pick<Binding, "agentTarget" | "enabled" | "appId" | "channelId" | "teamId" | "generation">;

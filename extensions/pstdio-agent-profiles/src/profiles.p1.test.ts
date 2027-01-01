@@ -9,14 +9,17 @@ test("edits preserve references, and a removed model never falls back to another
     checkHarnesses: async () => [{ supportsTextGeneration: true, reason: available ? undefined : "Model unavailable" }],
   });
   const harness = { harnessId: "code", model: "light", params: { effort: "low" } };
-  const saved = await saveProfile(ctx, { name: " Light ", harness });
+  const appearance = { icon: "zap", color: "orange" };
+  const saved = await saveProfile(ctx, { name: " Light ", harness, appearance, instructions: " Be concise. " });
+  expect((await listProfiles(ctx)).profiles[0]).toMatchObject({ appearance, instructions: "Be concise." });
   expect(saved.name).toBe("Light");
   await expect(saveProfile(ctx, { name: "LIGHT", harness })).rejects.toThrow("name");
   const reference = { profileId: saved.id };
   const before = await resolveProfile(ctx, reference);
   const updated = await saveProfile(ctx, { ...reference, name: "Heavy", harness: { ...harness, model: "heavy" } });
   expect(updated.id).toBe(saved.id);
-  expect(before).toMatchObject({ status: "ready", harness });
+  expect(before).toMatchObject({ status: "ready", harness: { ...harness, instructions: "Be concise." } });
+  expect(updated.instructions).toBeUndefined();
   expect(await resolveProfile(ctx, reference)).toMatchObject({ status: "ready", harness: { model: "heavy" } });
   available = false;
   await expect(resolveProfile(ctx, reference)).rejects.toThrow("Heavy");

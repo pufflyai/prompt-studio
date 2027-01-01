@@ -1259,7 +1259,11 @@ test("a new Supervisor run snapshots a profile and an admission retry keeps the 
     discover: async () => [{ extensionId: "pstdio.agent-profiles", command: { extensionId: "pstdio.agent-profiles" } }],
     execute: async () => ({
       ok: true,
-      value: { status: "ready", profile: { name: "Helper" }, harness: { harnessId: "code", model } },
+      value: {
+        status: "ready",
+        profile: { name: "Helper" },
+        harness: { harnessId: "code", model, instructions: `Use ${model}.` },
+      },
     }),
   });
   await configureAgent(f.ctx, {
@@ -1269,6 +1273,7 @@ test("a new Supervisor run snapshots a profile and an admission retry keeps the 
   });
   const request = { agentId: f.agent.id, key: "snapshot", prompt: "Check work" };
   expect(await wakeAgent(f.ctx, request)).toMatchObject({ harness: "code", model });
+  expect(f.inputs[0]?.prompt).toBe(`${planOpening}Use original.\n\nCheck work`);
   model = "edited";
   expect(await wakeAgent(f.ctx, request)).toMatchObject({ harness: "code", model: "original" });
 });
