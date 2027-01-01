@@ -17,6 +17,13 @@ test("native composer requests compact harness controls without changing setting
           },
           controls: [
             {
+              id: "mode",
+              name: "Mode",
+              type: "selection",
+              defaultValue: "custom",
+              options: [{ id: "custom", name: "Custom" }],
+            },
+            {
               id: "agent",
               name: "Agent",
               type: "harness",
@@ -27,7 +34,7 @@ test("native composer requests compact harness controls without changing setting
             },
           ],
         }}
-        draft={{ values: { mode: "custom", agent: { harnessId: "claude", model: "sonnet" } } }}
+        draft={{ values: { agent: { harnessId: "claude", model: "sonnet" } } }}
         editingQueuedRequest
         changeValues={() => {}}
         renderParamField={(field) => {
