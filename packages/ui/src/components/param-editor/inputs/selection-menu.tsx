@@ -16,9 +16,6 @@ export interface SelectionMenuOption {
   /** Palette key (e.g. "blue") applied to the option's icon. */
   color?: string;
   description?: string;
-  section?: string;
-  /** The owner supplies the resulting value, which can differ from this action's ID. */
-  actionOnly?: boolean;
   disabled?: boolean;
 }
 
@@ -66,7 +63,7 @@ const iconComponent = (icon: string) => {
   return component;
 };
 
-const selectionIconComponent = (option: SelectionMenuOption | undefined) =>
+export const selectionIconComponent = (option: SelectionMenuOption | undefined) =>
   option?.icon ? iconComponent(option.icon) : undefined;
 
 export const selectionOptionIcon = (option: SelectionMenuOption | undefined, boxSize: string) => {
@@ -161,7 +158,6 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
     const items: SearchableMenuItem[] = options.map((option) => ({
       id: option.id,
       label: option.name,
-      group: option.section,
       searchText: [option.id, option.description].filter(Boolean).join(" "),
       secondaryLabel: option.description,
       icon: selectionIconComponent(option),

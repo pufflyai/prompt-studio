@@ -89,6 +89,7 @@ export const ParamEditor = (props: ParamEditorProps) => {
               footer={props.renderGroupFooter?.(group)}
               actions={props.renderGroupActions?.(group)}
               title={group.title}
+              appearance={group.appearance}
               description={group.description}
               params={group.params}
               defaultValues={values}

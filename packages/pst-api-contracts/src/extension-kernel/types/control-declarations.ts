@@ -1,7 +1,9 @@
 import type { ResourceRef } from "./resources";
 import type { ExtensionHarnessInput } from "./sessions";
 
-export type HarnessControlValue = Pick<ExtensionHarnessInput, keyof ExtensionHarnessInput> | { profileId: string };
+export type HarnessControlValue =
+  | (Pick<ExtensionHarnessInput, keyof ExtensionHarnessInput> & { presetId?: string })
+  | { profileId: string };
 /** The host supplies the same harness, model and option picker used by command forms. */
 export interface HarnessControl extends BaseControl {
   type: "harness";
@@ -275,6 +277,7 @@ export type ControlParam =
   | VectorControl;
 
 export interface ControlGroup {
+  appearance?: { icon: string; color: string };
   id: string;
   title: string;
   description?: string;

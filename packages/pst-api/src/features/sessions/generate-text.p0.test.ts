@@ -18,7 +18,7 @@ test("a prompt reaches the chosen model and stops when the caller cancels", asyn
     }),
     "project",
     {
-      harness: { harnessId: "harness", model: "small", params: { effort: "low" } },
+      harness: { harnessId: "harness", instructions: "Be concise.", model: "small", params: { effort: "low" } },
       system: "Reply",
       prompt: "Ship it?",
     },
@@ -26,7 +26,12 @@ test("a prompt reaches the chosen model and stops when the caller cancels", asyn
   );
 
   expect(result).toEqual({ text: "Yes" });
-  expect(received).toMatchObject({ model: "small", params: { effort: "low" }, system: "Reply", prompt: "Ship it?" });
+  expect(received).toMatchObject({
+    model: "small",
+    params: { effort: "low" },
+    system: "Reply",
+    prompt: "Be concise.\n\nShip it?",
+  });
   controller.abort();
   expect(received?.signal?.aborted).toBe(true);
 });
