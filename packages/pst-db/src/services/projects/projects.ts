@@ -1,11 +1,12 @@
 import { and, asc, eq, gt, isNull, notInArray, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
-import { project_extensions, projects } from "../../db/schemas.pg";
+import { preferences, project_extensions, projects } from "../../db/schemas.pg";
 import { projectExtensionRow } from "../extension-instances/project-extension-row";
 import { pruneAllDocumentFiles } from "../extension-storage/document-file-retention";
 import { dropRecordIndexes } from "../extension-storage/record-index-lifecycle";
 import { recordIndexRows as storage_record_indexes } from "../extension-storage/record-index-rows";
 import { pruneRecoveryProject } from "../extension-storage/recovery-file-retention";
+import { harnessParamsPreferenceKey } from "../preferences/preference-owners";
 import { type PageQuery, pageBoundary, pageLimit, queryPage } from "../query-page";
 import { deriveShorthand } from "./derive-shorthand";
 
@@ -79,21 +80,46 @@ export const createProjectsDBService = (db: DbClient) => {
 
   const setDefaults = async (
     id: string,
-    input: { default_agent_id?: string | null; default_agent_model?: string | null },
+    input: {
+      default_agent_id?: string | null;
+      default_agent_model?: string | null;
+      default_agent_params?: Record<string, string | boolean>;
+    },
   ) => {
-    const existing = await get(id);
-    if (!existing) return null;
-
-    const next = {
-      default_agent_id: input.default_agent_id === undefined ? existing.default_agent_id : input.default_agent_id,
-      default_agent_model:
-        input.default_agent_model === undefined ? existing.default_agent_model : input.default_agent_model,
-      updated_at: nowTimestamp(),
-    };
-
-    await db.update(projects).set(next).where(eq(projects.id, id));
-
-    return { ...existing, ...next } satisfies ProjectRecord;
+    return db.transaction(async (tx) => {
+      const updated_at = nowTimestamp();
+      const [updated] = await tx
+        .update(projects)
+        .set({
+          default_agent_id: input.default_agent_id,
+          default_agent_model: input.default_agent_model,
+          updated_at,
+        })
+        .where(and(eq(projects.id, id), isNull(projects.deleted_at)))
+        .returning();
+      if (!updated) return null;
+      if (input.default_agent_params && input.default_agent_id) {
+        // Merge only the preset's overrides against the live row in this transaction.
+        // Another tab may have changed unrelated options since the picker opened.
+        await tx
+          .insert(preferences)
+          .values({
+            ...harnessParamsPreferenceKey(id, input.default_agent_id),
+            project_id: id,
+            sync: "team",
+            updated_at,
+            value: { value: input.default_agent_params, created_at: updated_at },
+          })
+          .onConflictDoUpdate({
+            target: [preferences.scope, preferences.scope_id, preferences.extension_id, preferences.key],
+            set: {
+              value: sql`jsonb_set(${preferences.value}, '{value}', (${preferences.value}->'value') || (excluded.value->'value'))`,
+              updated_at,
+            },
+          });
+      }
+      return updated;
+    });
   };
 
   const remove = async (id: string) => {

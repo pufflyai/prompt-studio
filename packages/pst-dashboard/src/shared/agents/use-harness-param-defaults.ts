@@ -27,31 +27,3 @@ export const useUpdateHarnessParamDefaults = (projectId: string | undefined, age
     },
   });
 };
-
-export const useApplyHarnessPreset = (projectId: string, select: (id: string, model?: string) => Promise<unknown>) => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      harnessId,
-      model,
-      params,
-    }: {
-      harnessId: string;
-      model?: string;
-      params?: HarnessParamValues;
-    }) => {
-      if (!params || !Object.keys(params).length) return select(harnessId, model);
-      const api = getApiClient().agents;
-      const { defaults } = await api.getParamDefaults(projectId, harnessId);
-      await api.setParamDefaults(projectId, harnessId, { ...defaults, ...params });
-      try {
-        await select(harnessId, model);
-      } catch (error) {
-        await api.setParamDefaults(projectId, harnessId, defaults);
-        throw error;
-      } finally {
-        await queryClient.invalidateQueries({ queryKey: ["harness-param-defaults", projectId, harnessId] });
-      }
-    },
-  });
-};

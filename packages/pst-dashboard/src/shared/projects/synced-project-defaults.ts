@@ -3,7 +3,11 @@ import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { getWorkbenchOperations } from "@/workbench/public/index";
-import { createProjectDefaultOperations, type ProjectDefaultPatch } from "./project-default-operations";
+import {
+  createProjectDefaultOperations,
+  type ProjectDefaultPatch,
+  type ProjectDefaults,
+} from "./project-default-operations";
 
 export const getProjectDefaultOperations = createRuntimeState((owner) => {
   const api = getRuntimeApiClient(owner).projects;
@@ -47,10 +51,7 @@ export const getProjectDefaultOperations = createRuntimeState((owner) => {
   };
 });
 
-export const useProjectedProjectDefaults = <T extends Required<ProjectDefaultPatch>>(
-  projectId?: string,
-  confirmed?: T,
-) => {
+export const useProjectedProjectDefaults = <T extends ProjectDefaults>(projectId?: string, confirmed?: T) => {
   const operations = getProjectDefaultOperations();
   useSyncExternalStore(operations.subscribe, operations.snapshot, operations.snapshot);
   return operations.project(projectId, confirmed);

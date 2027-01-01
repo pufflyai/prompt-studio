@@ -2,8 +2,11 @@ import type { UpdateProjectInput } from "@pstdio/sdk/api";
 import { classifyApiWrite, operationSubject, type WorkbenchOperations } from "@/workbench/public/index";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 
-export type ProjectDefaultPatch = Pick<UpdateProjectInput, "default_agent_id" | "default_agent_model">;
-type ProjectDefaults = Required<ProjectDefaultPatch>;
+export type ProjectDefaultPatch = Pick<
+  UpdateProjectInput,
+  "default_agent_id" | "default_agent_model" | "default_agent_params"
+>;
+export type ProjectDefaults = Required<Omit<ProjectDefaultPatch, "default_agent_params">>;
 
 const domain = "project.defaults";
 
@@ -37,7 +40,9 @@ export const createProjectDefaultOperations = <T extends ProjectDefaults>(input:
       reconcile,
       async check(signal) {
         const result = await input.read(projectId, signal);
-        const fields = Object.keys(patch) as (keyof ProjectDefaultPatch)[];
+        // A project read does not include option preferences, so it cannot confirm a preset write.
+        if (patch.default_agent_params) return { status: "unknown" };
+        const fields = Object.keys(patch) as (keyof ProjectDefaults)[];
         return fields.every((field) => Object.is(result[field], patch[field]))
           ? { status: "confirmed", result }
           : { status: "unknown" };

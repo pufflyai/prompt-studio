@@ -70,12 +70,13 @@ export const useHarnessPresets = (projectId: string | undefined, options: Preset
     selected,
     current: selected?.disabled ? undefined : profiles.find((p) => p.id === profileId),
     menu: {
-      presets,
+      presets: query.isFetching ? presets.map((preset) => ({ ...preset, disabled: true })) : presets,
       selectedPreset: profileId,
       onOpenPresets: () => {
-        void query.refetch({ cancelRefetch: false });
+        if (projectId) void query.refetch({ cancelRefetch: false });
       },
       onPresetChange: (id: string) => {
+        if (query.isFetching) return;
         const preset = profiles.find((p) => p.id === id);
         if (preset && !presets.find((p) => p.id === id)?.disabled) onSelect(preset);
       },

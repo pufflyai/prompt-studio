@@ -17,6 +17,8 @@ export interface SelectionMenuOption {
   color?: string;
   description?: string;
   section?: string;
+  /** The owner supplies the resulting value, which can differ from this action's ID. */
+  actionOnly?: boolean;
   disabled?: boolean;
 }
 
