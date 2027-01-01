@@ -77,6 +77,7 @@ export const NativeChatControls = (props: NativeChatControlsProps) => {
             key={param.id}
             presentation="chat"
             param={{ ...param, preserveSettings: param.preserveSettings || props.editingQueuedRequest }}
+            values={draft.values}
             value={draft.values[param.id] ?? param.defaultValue}
             readOnly={Boolean(conversation.readOnly || props.initializing)}
             renderParamField={renderParamField}

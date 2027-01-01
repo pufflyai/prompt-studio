@@ -22,11 +22,12 @@ test("native composer requests compact harness controls without changing setting
               type: "harness",
               defaultValue: { harnessId: "" },
               lockIdentity: true,
+              enabledBySelection: { id: "mode", value: "custom" },
               settingsMode: "resolved",
             },
           ],
         }}
-        draft={{ values: { agent: { harnessId: "claude", model: "sonnet" } } }}
+        draft={{ values: { mode: "custom", agent: { harnessId: "claude", model: "sonnet" } } }}
         editingQueuedRequest
         changeValues={() => {}}
         renderParamField={(field) => {
@@ -38,6 +39,9 @@ test("native composer requests compact harness controls without changing setting
   );
   expect(markup.indexOf(">Sonnet<")).toBeLessThan(markup.indexOf('aria-label="Harness controls"'));
   expect(fields).toMatchObject([
-    { harness: { presentation: "chat", lockIdentity: true, preserveSettings: true, settingsMode: "resolved" } },
+    {
+      disabled: false,
+      harness: { presentation: "chat", lockIdentity: true, preserveSettings: true, settingsMode: "resolved" },
+    },
   ]);
 });
