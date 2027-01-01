@@ -17,19 +17,11 @@ test("native composer requests compact harness controls without changing setting
           },
           controls: [
             {
-              id: "mode",
-              name: "Mode",
-              type: "selection",
-              defaultValue: "custom",
-              options: [{ id: "custom", name: "Custom" }],
-            },
-            {
               id: "agent",
               name: "Agent",
               type: "harness",
               defaultValue: { harnessId: "" },
               lockIdentity: true,
-              enabledBySelection: { id: "mode", value: "custom" },
               settingsMode: "resolved",
             },
           ],
@@ -46,9 +38,6 @@ test("native composer requests compact harness controls without changing setting
   );
   expect(markup.indexOf(">Sonnet<")).toBeLessThan(markup.indexOf('aria-label="Harness controls"'));
   expect(fields).toMatchObject([
-    {
-      disabled: false,
-      harness: { presentation: "chat", lockIdentity: true, preserveSettings: true, settingsMode: "resolved" },
-    },
+    { harness: { presentation: "chat", lockIdentity: true, preserveSettings: true, settingsMode: "resolved" } },
   ]);
 });

@@ -1,7 +1,7 @@
 import type { ResourceRef } from "./resources";
 import type { ExtensionHarnessInput } from "./sessions";
 
-export type HarnessControlValue = Pick<ExtensionHarnessInput, keyof ExtensionHarnessInput>;
+export type HarnessControlValue = Pick<ExtensionHarnessInput, keyof ExtensionHarnessInput> | { profileId: string };
 /** The host supplies the same harness, model and option picker used by command forms. */
 export interface HarnessControl extends BaseControl {
   type: "harness";
@@ -9,8 +9,8 @@ export interface HarnessControl extends BaseControl {
   lockIdentity?: boolean;
   /** Keep saved request model/params even when discovery no longer advertises them. */
   preserveSettings?: boolean;
-  /** Enable editing only while the named selection has this value. */
-  enabledBySelection?: { id: string; value: string };
+  /** Persist a profile reference instead of copying its values. Resolve it when work starts. */
+  profileReferences?: boolean;
   /** Emit resolved defaults on edits for services that merge persisted settings. Defaults to overrides only. */
   settingsMode?: "overrides" | "resolved";
   /** List only harnesses that support `ctx.sessions.generateText`. */

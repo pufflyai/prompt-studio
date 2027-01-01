@@ -1,9 +1,10 @@
 import { Box, Button, Icon, Text } from "@chakra-ui/react";
-import { ChevronDown, Cpu, TerminalIcon } from "lucide-react";
+import { Bookmark, ChevronDown, Cpu, TerminalIcon } from "lucide-react";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { ListRow } from "../list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "../overlays/searchable-menu";
 import { Tooltip } from "../primitives/tooltip";
+import { type HarnessPresets, presetOptions } from "./harness-presets";
 import { moveSelectedModelFirst } from "./model-option-order";
 
 export interface WorkspacePanelMenuOption {
@@ -28,7 +29,7 @@ interface HarnessModelMenuLabels {
   modelSearchPlaceholder: string;
 }
 
-export interface HarnessModelMenuProps {
+export interface HarnessModelMenuProps extends HarnessPresets {
   agentOptions: AgentMenuOption[];
   selectedAgent: string;
   onSelectAgent: (agent: string) => void;
@@ -130,6 +131,17 @@ const renderMenuTriggerButton = (props: MenuTriggerButtonProps) => {
   return disabled ? <Box minW="0">{button}</Box> : button;
 };
 
+const menuLabels = (labels: HarnessModelMenuProps["labels"]) => ({
+  agentSelect: labels?.agentSelect ?? "Select harness",
+  agentUnknown: labels?.agentUnknown ?? "No harness available",
+  agentLoading: labels?.agentLoading ?? "Loading harnesses...",
+  modelSelect: labels?.modelSelect ?? "Select model",
+  modelNone: labels?.modelNone ?? "No models",
+  modelNoneAvailable: labels?.modelNoneAvailable ?? "No models available",
+  modelLoading: labels?.modelLoading ?? "Loading models...",
+  modelSearchPlaceholder: labels?.modelSearchPlaceholder ?? "Search models…",
+});
+
 export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
   const {
     agentOptions,
@@ -148,17 +160,7 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
     portalled = true,
     size = "sm",
   } = props;
-  const resolvedLabels = {
-    agentSelect: labels?.agentSelect ?? "Select harness",
-    agentUnknown: labels?.agentUnknown ?? "No harness available",
-    agentLoading: labels?.agentLoading ?? "Loading harnesses...",
-    modelSelect: labels?.modelSelect ?? "Select model",
-    modelNone: labels?.modelNone ?? "No models",
-    modelNoneAvailable: labels?.modelNoneAvailable ?? "No models available",
-    modelLoading: labels?.modelLoading ?? "Loading models...",
-    modelSearchPlaceholder: labels?.modelSearchPlaceholder ?? "Search models…",
-  };
-
+  const resolvedLabels = menuLabels(labels);
   const selectedAgentIcon = agentOptions.find((option) => option.value === selectedAgent)?.icon ?? TerminalIcon;
   const agentLabel =
     agentOptions.length === 0
@@ -170,11 +172,32 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
     : getSelectedLabel(modelOptions, selectedModel, resolvedLabels.modelSelect, resolvedLabels.modelNone);
   const isSwitchDisabled =
     isDisabled || isAgentSwitchDisabled || (shouldDisableSingleAgentSwitch && agentOptions.length <= 1);
-  const isMenuDisabled = isDisabled || (agentOptions.length === 0 && modelOptions.length === 0);
+  const presets = presetOptions(
+    props,
+    [...modelOptions, ...agentOptions].map((o) => o.value),
+  );
+  const selectedPreset = presets.find((p) => p.selected);
+  const presetItems: SearchableMenuItem[] = presets.map((p) => ({
+    id: p.key,
+    label: p.name,
+    secondaryLabel: p.description,
+    searchText: p.description,
+    icon: Bookmark,
+    group: "Presets",
+    isDisabled: isDisabled || p.disabled,
+    isSelected: p.selected,
+    onSelect: () => {
+      if (!isDisabled && !p.disabled) props.onPresetChange?.(p.id);
+    },
+  }));
+  const opened = ({ open }: { open: boolean }) => {
+    if (open) props.onOpenPresets?.();
+  };
+  const isMenuDisabled = isDisabled || (!presets.length && agentOptions.length === 0 && modelOptions.length === 0);
   const agentMenuItems = buildAgentMenuItems(agentOptions, selectedAgent, isAgentsLoading, resolvedLabels);
   const modelMenuItems = buildModelMenuItems(
     modelOptions,
-    selectedModel,
+    selectedPreset ? "" : selectedModel,
     isModelsLoading,
     isDisabled,
     onSelectModel,
@@ -193,29 +216,34 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
     </Menu.Item>
   );
   if (!offersModels) {
-    if (isAgentSwitchDisabled) return null;
+    if (isAgentSwitchDisabled && !presets.length) return null;
     return (
       <SearchableMenu
         fixedHeight
         trigger={
           <Tooltip content={resolvedLabels.agentSelect}>
             {renderMenuTriggerButton({
-              label: selectedAgentLabel,
+              label: selectedPreset?.name ?? selectedAgentLabel,
               ariaLabel: resolvedLabels.agentSelect,
-              disabled: isSwitchDisabled,
+              disabled: isDisabled || (isSwitchDisabled && !presets.length),
               icon: selectedAgentIcon,
               size,
             })}
           </Tooltip>
         }
-        items={agentMenuItems.map((item) => ({
-          ...item,
-          isDisabled: isSwitchDisabled || item.isDisabled,
-          onSelect: () => {
-            if (!isSwitchDisabled && !item.isDisabled) onSelectAgent(item.id);
-          },
-        }))}
-        showSearch={false}
+        onOpenChange={opened}
+        items={[
+          ...presetItems,
+          ...agentMenuItems.map((item) => ({
+            group: presets.length ? "Harnesses" : undefined,
+            ...item,
+            isDisabled: isSwitchDisabled || item.isDisabled,
+            onSelect: () => {
+              if (!isSwitchDisabled && !item.isDisabled) onSelectAgent(item.id);
+            },
+          })),
+        ]}
+        showSearch={presets.length > 5}
         width="260px"
         portalled={portalled}
         searchPlaceholder={resolvedLabels.modelSearchPlaceholder}
@@ -231,7 +259,7 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
       trigger={
         <Tooltip content={isMenuDisabled ? resolvedLabels.modelNoneAvailable : resolvedLabels.modelSelect}>
           {renderMenuTriggerButton({
-            label: selectedModelLabel,
+            label: selectedPreset?.name ?? selectedModelLabel,
             ariaLabel: resolvedLabels.modelSelect,
             disabled: isMenuDisabled,
             icon: selectedAgentIcon,
@@ -239,8 +267,13 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
           })}
         </Tooltip>
       }
-      items={modelMenuItems}
-      showSearch={modelOptions.length > 5}
+      onOpenChange={opened}
+      items={
+        presets.length
+          ? [...presetItems, ...modelMenuItems.map((item) => ({ ...item, group: "Models" }))]
+          : modelMenuItems
+      }
+      showSearch={modelOptions.length + presets.length > 5}
       width="260px"
       portalled={portalled}
       searchPlaceholder={resolvedLabels.modelSearchPlaceholder}

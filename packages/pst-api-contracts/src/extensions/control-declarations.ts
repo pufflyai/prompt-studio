@@ -6,12 +6,15 @@ const base = { id: z.string(), name: z.string(), description: z.string().optiona
 const numeric = { min: z.number().optional(), max: z.number().optional(), step: z.number().optional() };
 const vector = z.strictObject({ x: z.number(), y: z.number() });
 const range = z.tuple([z.number(), z.number()]);
-const harness = z.strictObject({
-  // Empty is an unselected native picker; session execution validates the chosen identity.
-  harnessId: z.string(),
-  model: z.string().optional(),
-  params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
-});
+const harness = z.union([
+  z.strictObject({
+    // Empty is an unselected native picker; session execution validates the chosen identity.
+    harnessId: z.string(),
+    model: z.string().optional(),
+    params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+  }),
+  z.strictObject({ profileId: z.string().min(1) }),
+]);
 const selectionValue = z.union([z.string(), z.array(z.string())]);
 const selectionOption = z.strictObject({
   id: z.string(),
@@ -46,7 +49,7 @@ export const controlParamSchema = z.discriminatedUnion("type", [
     defaultValue: harness,
     lockIdentity: z.boolean().optional(),
     preserveSettings: z.boolean().optional(),
-    enabledBySelection: z.strictObject({ id: z.string(), value: z.string() }).optional(),
+    profileReferences: z.boolean().optional(),
     settingsMode: z.enum(["overrides", "resolved"]).optional(),
     requires: z.literal("text-generation").optional(),
   }),

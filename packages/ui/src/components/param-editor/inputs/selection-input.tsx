@@ -7,6 +7,7 @@ import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
 import { SelectionMenu, type SelectionMenuOption, selectionOptionIcon } from "./selection-menu";
 
 interface SelectionInputProps {
+  onOpen?: () => void;
   id: string;
   defaultValue: string | string[];
   name: string;
@@ -171,7 +172,10 @@ export const SelectionInput = (props: SelectionInputProps) => {
       reselectable={clearable}
       disabled={disabled}
       open={menuState.open}
-      onOpenChange={({ open }) => setMenuState({ open, searchable })}
+      onOpenChange={({ open }) => {
+        if (open) props.onOpen?.();
+        setMenuState({ open, searchable });
+      }}
       searchable={menuState.open ? menuState.searchable : searchable}
       searchPlaceholder={searchPlaceholder}
       emptyText={emptyText}

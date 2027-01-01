@@ -65,10 +65,6 @@ export const NativeChatControls = (props: NativeChatControlsProps) => {
     changeValues(values);
     void run({ type: "control", id, values }).catch(() => undefined);
   };
-  const selections: ControlValueMap = {};
-  for (const control of conversation.controls ?? []) {
-    if (control.type === "selection") selections[control.id] = draft.values[control.id] ?? control.defaultValue;
-  }
   const fields = conversation.controls?.filter(
     (param) => param.id !== conversation.workspace?.controlId && param.id !== conversation.workspace?.deviceControlId,
   );
@@ -81,7 +77,6 @@ export const NativeChatControls = (props: NativeChatControlsProps) => {
             key={param.id}
             presentation="chat"
             param={{ ...param, preserveSettings: param.preserveSettings || props.editingQueuedRequest }}
-            values={selections}
             value={draft.values[param.id] ?? param.defaultValue}
             readOnly={Boolean(conversation.readOnly || props.initializing)}
             renderParamField={renderParamField}

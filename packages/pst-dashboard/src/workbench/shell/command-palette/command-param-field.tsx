@@ -10,6 +10,7 @@ export interface CommandParamFieldProps extends FormFieldProps {
     presentation?: "chat" | "settings";
     lockIdentity?: boolean;
     preserveSettings?: boolean;
+    profileReferences?: boolean;
     settingsMode?: "overrides" | "resolved";
     requires?: "text-generation";
   };

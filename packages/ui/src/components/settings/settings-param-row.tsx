@@ -43,6 +43,7 @@ export const SettingsParamRow = (props: ParamEditorRowProps) => {
     onOpenResource,
     readOnly,
     changeDelay,
+    onOpenSelection: props.onOpenSelection,
   };
   if (param.type === "text" || param.type === "number" || param.type === "selection" || param.type === "date") {
     const disabled =
