@@ -16,6 +16,7 @@ export interface SelectionMenuOption {
   /** Palette key (e.g. "blue") applied to the option's icon. */
   color?: string;
   description?: string;
+  section?: string;
   disabled?: boolean;
 }
 
@@ -158,6 +159,7 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
     const items: SearchableMenuItem[] = options.map((option) => ({
       id: option.id,
       label: option.name,
+      group: option.section,
       searchText: [option.id, option.description].filter(Boolean).join(" "),
       secondaryLabel: option.description,
       icon: selectionIconComponent(option),

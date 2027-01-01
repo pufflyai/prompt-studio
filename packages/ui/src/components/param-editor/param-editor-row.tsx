@@ -11,6 +11,7 @@ export interface ParamEditorRowProps {
   onOpenResource?: (ref: ResourceRefValue) => void;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
   changeDelay?: number;
+  onOpenSelection?: () => void;
   readOnly?: boolean;
   fullWidth?: boolean;
   variant?: "default" | "small" | "settings";
@@ -36,6 +37,7 @@ export const ParamEditorRow = (props: ParamEditorRowProps) => {
       css={small ? { "--param-row-height": "1.5rem" } : undefined}
     >
       <ParamEditorField
+        onOpenSelection={props.onOpenSelection}
         param={param}
         defaultValues={values}
         onChange={onChange ?? (() => undefined)}

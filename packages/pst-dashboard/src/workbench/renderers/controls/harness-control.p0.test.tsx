@@ -35,30 +35,29 @@ test("public native harness controls keep identity and saved-request constraints
   expect(updated).toEqual({ harnessId: "saved", model: "unadvertised-B", params: { thinking: "low" } });
 });
 
-test("a custom harness control follows the draft selection before applying", () => {
+test("linked settings can select a preset without supplying a fallback harness", () => {
   const param = controlParamSchema.parse({
     id: "model",
     name: "Model",
     type: "harness",
-    defaultValue: { harnessId: "" },
-    enabledBySelection: { id: "mode", value: "custom" },
+    defaultValue: { profileId: "saved" },
+    profileReferences: true,
   });
   if (param.type !== "harness") throw Error("Expected harness control");
-  const disabled = (mode: string) => {
-    let field: CommandParamFieldProps | undefined;
-    HarnessControl({
-      param,
-      value: param.defaultValue,
-      values: { mode },
-      readOnly: false,
-      onChange: () => {},
-      renderParamField: (props) => {
-        field = props;
-        return <span />;
-      },
-    });
-    return field?.disabled;
-  };
-  expect(disabled("saved")).toBe(true);
-  expect(disabled("custom")).toBe(false);
+  let value: ControlValue | undefined;
+  HarnessControl({
+    param,
+    value: param.defaultValue,
+    readOnly: false,
+    onChange: (next) => {
+      value = next;
+    },
+    renderParamField: (field) => {
+      expect(field.harness?.profileReferences).toBe(true);
+      expect(JSON.parse(String(field.value))).toEqual({ profileId: "saved" });
+      field.onChange(JSON.stringify({ profileId: "other" }));
+      return <span />;
+    },
+  });
+  expect(value).toEqual({ profileId: "other" });
 });

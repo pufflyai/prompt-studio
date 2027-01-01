@@ -17,6 +17,7 @@ import { useHarnessParamPresentation } from "@/shared/agents/harness-param-prese
 import { useAgentModels } from "@/shared/agents/use-agent-models";
 import { useAgents } from "@/shared/agents/use-agents";
 import { useHarnessParamDefaults } from "@/shared/agents/use-harness-param-defaults";
+import { useHarnessPresets } from "@/shared/agents/use-harness-presets";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { ExtensionIcon } from "@/shared/components/extension-icon";
 import { WorkspaceAgentMenu } from "@/shared/components/workspace-agent-menu";
@@ -49,18 +50,52 @@ const readHarness = (value: CommandParamFieldProps["value"]) => {
   };
 };
 
+const usePresetChoice = (projectId: string | undefined, props: HarnessParamFieldProps) => {
+  const { value, disabled, onChange } = props;
+  const { lockIdentity, settingsMode, profileReferences, requires } = props.harness ?? {};
+  const rawId = profileReferences && parseParamRecord(value).profileId;
+  const profileId = typeof rawId === "string" ? rawId : undefined;
+  const preserveSettings = Boolean(profileId || props.inline || props.harness?.preserveSettings);
+  const choice = readHarness(value);
+  const { menu, selected, current } = useHarnessPresets(projectId, {
+    profileId,
+    requires,
+    lockedHarness: lockIdentity ? choice.harnessId : undefined,
+    onSelect: (preset) => {
+      if (disabled) return;
+      if (profileReferences) return onChange(serializeParamRecord({ profileId: preset.id }));
+      const next = {
+        harnessId: preset.harnessId,
+        model: preset.model,
+        params: settingsMode === "resolved" ? (preset.effectiveParams ?? preset.params) : preset.params,
+      };
+      if (!preserveSettings) saveRecentHarnessSelection(projectId, next);
+      onChange(serializeParamRecord(next));
+    },
+  });
+  return {
+    menu,
+    selected,
+    preserveSettings,
+    harnessId: current?.harnessId ?? choice.harnessId,
+    model: current ? (current.model ?? "") : choice.model,
+    params: current ? (current.params ?? {}) : choice.params,
+  };
+};
+
+const useEligibleAgents = (projectId: string | undefined, requires?: "text-generation") => {
+  const { data = [], isLoading } = useAgents(projectId);
+  const agents = requires === "text-generation" ? data.filter((agent) => agent.supportsTextGeneration) : data;
+  return { agents, isAgentsLoading: isLoading };
+};
+
 export const HarnessParamField = (props: HarnessParamFieldProps) => {
-  const { entry, value, disabled, onChange, workbench } = props;
+  const { entry, disabled, onChange, workbench } = props;
   const { lockIdentity, settingsMode } = props.harness ?? {};
-  const preserveSettings = props.inline || props.harness?.preserveSettings;
   const projectId = getDashboardSelectedProjectId(workbench);
   const { data: project } = useProject(projectId);
-  const { data: enabledAgents = [], isLoading: isAgentsLoading } = useAgents(projectId);
-  const agents =
-    props.harness?.requires === "text-generation"
-      ? enabledAgents.filter((agent) => agent.supportsTextGeneration)
-      : enabledAgents;
-  const { harnessId, model, params } = readHarness(value);
+  const { agents, isAgentsLoading } = useEligibleAgents(projectId, props.harness?.requires);
+  const { menu, selected, preserveSettings, harnessId, model, params } = usePresetChoice(projectId, props);
   // A stored selection can point at a harness whose extension is disabled; treat it as
   // unselected so the menu shows its empty state instead of fetching 404ing models.
   const isResolvedAgent = agents.some((agent) => agent.id === harnessId);
@@ -197,6 +232,7 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
     return (
       <HStack gap="2xs" minW="0">
         <WorkspaceAgentMenu
+          {...menu}
           agentOptions={agentOptions}
           selectedAgent={isResolvedAgent ? harnessId : ""}
           onSelectAgent={handleSelectAgent}
@@ -224,9 +260,10 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
   const picker = (
     <>
       <HarnessModelPicker
+        {...menu}
         variant={props.harness?.presentation}
         label={commandParamName(entry)}
-        description={entry.description}
+        description={selected?.disabled ? selected.description : entry.description}
         harnesses={agents.map((agent) => ({
           id: agent.id,
           name: agent.name,
@@ -260,7 +297,11 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
   );
 
   if (!props.inline) return picker;
-  const label = modelOptions.find((option) => option.value === model)?.label || selectedAgentInfo?.name || entry.label;
+  const label =
+    selected?.name ||
+    modelOptions.find((option) => option.value === model)?.label ||
+    selectedAgentInfo?.name ||
+    entry.label;
   return (
     <InlineHarnessPicker entry={entry} label={label} disabled={disabled}>
       {picker}

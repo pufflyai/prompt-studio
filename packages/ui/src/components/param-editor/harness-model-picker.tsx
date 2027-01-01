@@ -1,8 +1,9 @@
+import { type HarnessPresets, presetOptions } from "./harness-presets";
 import { moveSelectedModelFirst } from "./model-option-order";
 import type { SelectionOption, SelectionParam } from "./param-editor.types";
 import { ParamEditorRow } from "./param-editor-row";
 
-interface HarnessModelPickerProps {
+interface HarnessModelPickerProps extends HarnessPresets {
   label: string;
   description?: string;
   /** `icon` is the harness extension's icon: an icon name or a `data:image/` URL. */
@@ -33,9 +34,15 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
     onHarnessChange,
     onModelChange,
   } = props;
-  const options: SelectionOption[] = moveSelectedModelFirst(models, (modelOption) => modelOption.id === model).map(
-    (modelOption) => ({ ...modelOption, icon: "Cpu" }),
+  const presets = presetOptions(
+    props,
+    models.map((m) => m.id),
   );
+  const selected = presets.find((p) => p.selected)?.key ?? model;
+  const options: (SelectionOption & { section?: string })[] = moveSelectedModelFirst(
+    models,
+    (modelOption) => modelOption.id === model,
+  ).map((modelOption) => ({ ...modelOption, icon: "Cpu", section: presets.length ? "Models" : undefined }));
   if (loadingModels && options.length === 0)
     options.push({
       id: "model-loading",
@@ -43,18 +50,28 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
       icon: "Cpu",
       disabled: true,
     });
+  options.unshift(
+    ...presets.map((p) => ({
+      id: p.key,
+      name: p.name,
+      description: p.description,
+      disabled: p.disabled,
+      icon: "Bookmark",
+      section: "Presets",
+    })),
+  );
   const param: SelectionParam = {
     id: "model",
     name: label,
     description,
     type: "selection",
-    defaultValue: model,
+    defaultValue: selected,
     options,
     placeholder: "Select model",
-    searchable: models.length > 5,
+    searchable: options.length > 5,
     searchPlaceholder: "Search models…",
     emptyText: "No models available",
-    disabled: disabled || (harnesses.length === 0 && !loadingHarnesses),
+    disabled: disabled || (!presets.length && harnesses.length === 0 && !loadingHarnesses),
     group: {
       id: "harnessId",
       name: "Harness",
@@ -69,13 +86,18 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
   };
   return (
     <ParamEditorRow
+      onOpenSelection={props.onOpenPresets}
       variant={props.variant}
       param={param}
-      values={{ model, harnessId }}
+      values={{ model: selected, harnessId }}
       onChange={(id, value) => {
         if (typeof value !== "string") return;
         if (id === "harnessId") onHarnessChange(value);
-        if (id === "model") onModelChange(value);
+        if (id === "model") {
+          const preset = presets.find((p) => p.key === value);
+          if (!preset) onModelChange(value);
+          else if (!preset.disabled) props.onPresetChange?.(preset.id);
+        }
       }}
     />
   );

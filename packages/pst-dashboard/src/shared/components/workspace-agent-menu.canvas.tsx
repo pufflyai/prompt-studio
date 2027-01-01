@@ -70,6 +70,14 @@ const DefaultState: Story = {
       <WorkspaceAgentMenu
         agentOptions={agentOptions}
         selectedAgent={selectedAgent}
+        presets={[
+          { id: "quick", name: "Quick review", description: "Codex · o3" },
+          { id: "offline", name: "Deep review", description: "Harness unavailable", disabled: true },
+        ]}
+        onPresetChange={() => {
+          setSelectedAgent("codex");
+          setSelectedModel("o3");
+        }}
         onSelectAgent={handleSelectAgent}
         modelOptions={modelsByAgent[selectedAgent] ?? []}
         selectedModel={selectedModel}
