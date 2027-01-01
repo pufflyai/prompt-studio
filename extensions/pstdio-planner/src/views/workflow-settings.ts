@@ -123,7 +123,7 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
       type: "harness",
       // Opening this page must not select a model or drop a saved one that is unavailable right now.
       preserveSettings: true,
-      ...(picker && { enabledBySelection: { id: picker.id, value: "custom" } }),
+      ...(picker && "checkHarnesses" in ctx.sessions && { enabledBySelection: { id: picker.id, value: "custom" } }),
       // Saving with the review off resets the model, so a selection made then would be lost.
       readOnly: values["implementation.adversarialReview"] === false,
       defaultValue: custom,
