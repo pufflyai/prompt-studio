@@ -35,7 +35,7 @@ const presetValue = (preset: HarnessPreset, config: CommandParamFieldProps["harn
   return serializeParamRecord({
     ...(config?.presentation === "chat" && { presetId: preset.id }),
     harnessId: preset.harnessId,
-    model: preset.model,
+    model: preset.model ?? (config?.presentation === "chat" ? preset.effectiveModel : undefined),
     params: config?.settingsMode === "resolved" ? (preset.effectiveParams ?? preset.params) : preset.params,
     instructions: preset.instructions,
   });
@@ -44,24 +44,39 @@ const presetValue = (preset: HarnessPreset, config: CommandParamFieldProps["harn
 const scopes = (projectId: string | undefined, { commandId, entry, harness, inline }: CommandParamFieldProps) => {
   const template = entry.metadata?.profileTemplate === true;
   const chat = harness?.presentation === "chat";
-  const key = commandId ?? (chat ? "new-chat" : undefined);
-  const scope = projectId && key ? JSON.stringify([projectId, key, entry.key]) : projectId;
+  // Keep the existing chat history. Each command has a separate history for each harness field.
+  const scope = projectId && commandId ? JSON.stringify([projectId, commandId, entry.key]) : projectId;
   const remember =
-    key && !inline && !template && !harness?.lockIdentity && !harness?.preserveSettings && !harness?.profileReferences;
+    (chat || commandId) &&
+    !inline &&
+    !template &&
+    !harness?.lockIdentity &&
+    !harness?.preserveSettings &&
+    !harness?.profileReferences;
   return { scope, formScope: remember ? scope : undefined, template, chat };
+};
+
+const profileIdentity = (
+  { harness, value, disabled }: CommandParamFieldProps,
+  formId: string | undefined,
+  harnessId: string,
+) => {
+  const raw = parseParamRecord(value);
+  const chat = harness?.presentation === "chat";
+  const snapshot = chat && Boolean(harnessId);
+  const remembered = chat && disabled ? undefined : formId;
+  const localId = snapshot ? raw.presetId : remembered;
+  const id = harness?.profileReferences ? raw.profileId : localId;
+  return { profileId: typeof id === "string" ? id : undefined, snapshot };
 };
 
 export const usePresetChoice = (projectId: string | undefined, props: CommandParamFieldProps) => {
   const { value, disabled, onChange, harness, onValidationChange } = props;
   const { lockIdentity, profileReferences, requires } = harness ?? {};
-  const { scope, formScope, template, chat } = scopes(projectId, props);
+  const { scope, formScope, template } = scopes(projectId, props);
   const choice = readHarness(value);
   const [formId, setFormId] = useState(() => (choice.harnessId ? undefined : readRecentProfile(formScope)));
-  const raw = parseParamRecord(value);
-  const snapshot = chat && Boolean(choice.harnessId);
-  const localId = snapshot ? raw.presetId : formId;
-  const id = profileReferences ? raw.profileId : localId;
-  const profileId = typeof id === "string" ? id : undefined;
+  const { snapshot, profileId } = profileIdentity(props, formId, choice.harnessId);
   const remember = (next?: string) => {
     setFormId(next);
     saveRecentProfile(formScope, next);
@@ -112,7 +127,7 @@ export const usePresetChoice = (projectId: string | undefined, props: CommandPar
     scope,
     chooseModel,
     harnessId: active?.harnessId ?? choice.harnessId,
-    model: active ? (active.model ?? "") : choice.model,
+    model: active ? (active.model ?? active.effectiveModel ?? "") : choice.model,
     params: active ? (active.params ?? {}) : choice.params,
   };
 };

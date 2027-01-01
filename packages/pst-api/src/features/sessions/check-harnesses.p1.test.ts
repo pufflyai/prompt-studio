@@ -31,10 +31,12 @@ test("saved choices share one catalog read and reject unavailable models and inv
     { harnessId: "code", model: "full", params: { effort: true } },
     { harnessId: "code", model: "gone" },
     { harnessId: "absent" },
+    { harnessId: "code" },
   ]);
   expect(results[0]?.reason).toContain("effort");
   expect(results[1]).toEqual({ supportsTextGeneration: true, params: { effort: true, required: true, other: false } });
   expect(results[2]?.reason).toContain("gone");
   expect(results[3]?.reason).toContain("enabled");
+  expect(results[4]).toMatchObject({ effectiveModel: "fast" });
   expect(calls).toBe(1);
 });

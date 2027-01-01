@@ -129,6 +129,9 @@ export const saveRecentHarnessSelection = (
   const resolvedStorage = resolveStorage(storage);
   if (!projectId || !resolvedStorage || !selection.harnessId) return;
 
+  // A deliberate manual choice supersedes any saved profile, even for an already populated draft.
+  const profileKey = `${storageKey(projectId)}:profile`;
+  if (resolvedStorage.getItem(profileKey)) resolvedStorage.setItem(profileKey, "");
   const recent = readRecentHarnessSelection(projectId, resolvedStorage);
   const previous = setupFor(recent, selection.harnessId);
   const hasModel = Object.hasOwn(selection, "model");

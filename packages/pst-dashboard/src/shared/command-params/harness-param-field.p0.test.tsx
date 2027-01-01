@@ -8,7 +8,9 @@ import { HarnessParamField } from "./harness-param-field";
 import {
   createMemoryRecentHarnessStorage,
   readRecentHarnessSetup,
+  readRecentProfile,
   saveRecentHarnessSelection,
+  saveRecentProfile,
 } from "./recent-harness-param";
 
 test("parameter edits remember the active model even when it came from the catalog or a session", async () => {
@@ -68,9 +70,11 @@ test("parameter edits remember the active model even when it came from the catal
           </QueryClientProvider>,
         );
       });
+      saveRecentProfile("model-memory", "previous");
       await act(async () => {
         field.props.children[1].props.onOverridesChange({ effort: "high" });
       });
+      expect(readRecentProfile("model-memory")).toBeUndefined();
       expect(readRecentHarnessSetup("model-memory", "codex", storage)).toEqual({ model, params: { effort: "high" } });
       await act(async () => renderer?.unmount());
       renderer = undefined;
