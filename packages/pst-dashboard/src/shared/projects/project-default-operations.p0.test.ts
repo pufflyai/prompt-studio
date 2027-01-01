@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
 import { getWorkbenchOperations } from "@/workbench/public/index";
-import { createProjectDefaultOperations } from "./project-default-operations";
+import { createProjectDefaultOperations, readPresetParams } from "./project-default-operations";
 
 test("settings and launch surfaces see the latest project default while writes and reads settle", async () => {
   const registry = getWorkbenchOperations(createScopedQueryClient({ runtimeId: "test", extensionId: "pstdio" }));
@@ -101,4 +101,19 @@ test("checking a lost preset response verifies its overrides and releases queued
   expect(registry.getSnapshot().recovery).toEqual([]);
   await next.result;
   expect(writes).toBe(2);
+});
+
+test("preset recovery checks the default model's overrides when no model was selected", async () => {
+  const params = await readPresetParams(
+    {
+      queryModels: async () => ({ items: [{ id: "first" }, { id: "chosen", isDefault: true }], nextCursor: null }),
+      getParamDefaults: async (_project, _agent, model) => ({
+        schema: null,
+        defaults: { effort: model === "chosen" ? "high" : "medium" },
+      }),
+    },
+    "alpha",
+    "code",
+  );
+  expect(params.effort).toBe("high");
 });
