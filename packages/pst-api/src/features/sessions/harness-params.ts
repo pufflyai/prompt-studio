@@ -7,7 +7,7 @@ import type { SessionsRouteDeps } from "./deps";
 
 export class HarnessParamError extends Error {}
 
-type HarnessParamDeps = Pick<SessionsRouteDeps, "preferencesDBService" | "harnessRegistry">;
+export type HarnessParamDeps = Pick<SessionsRouteDeps, "preferencesDBService" | "harnessRegistry">;
 interface StoredDefaults {
   value: unknown;
   created_at: string;
@@ -95,14 +95,27 @@ export const resolveHarnessRunParams = async (
   const models = await harness.listModels({ projectId: input.projectId });
   const model = findAgentModel(models, input.model);
   const schema = resolveAgentModelParams(harness.params, model);
-  const projectDefaults = filterDeclaredHarnessParams(schema, await readHarnessProjectDefaults(deps, input));
-  const persistedOverrides = filterDeclaredHarnessParams(schema, input.persistedOverrides ?? {});
+  return effectiveHarnessParams(
+    schema,
+    await readHarnessProjectDefaults(deps, input),
+    input.overrides,
+    input.persistedOverrides,
+  );
+};
 
+export const effectiveHarnessParams = (
+  schema: HarnessParamsSchema | null,
+  defaults: HarnessParams,
+  overrides?: HarnessParams,
+  persisted?: HarnessParams,
+) => {
+  const projectDefaults = filterDeclaredHarnessParams(schema, defaults);
+  const persistedOverrides = filterDeclaredHarnessParams(schema, persisted ?? {});
   const params = {
     ...defaultHarnessParams(schema),
     ...projectDefaults,
     ...persistedOverrides,
-    ...(input.overrides ?? {}),
+    ...(overrides ?? {}),
   };
 
   try {

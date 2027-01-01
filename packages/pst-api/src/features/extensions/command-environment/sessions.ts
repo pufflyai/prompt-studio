@@ -57,7 +57,7 @@ export const createSessionsApi = (
         }),
       );
     },
-    checkHarnesses: (inputs) => read(() => checkHarnesses(deps.harnessRegistry, input.projectId, inputs)),
+    checkHarnesses: (inputs) => read(() => checkHarnesses(deps, input.projectId, inputs)),
     generateText: (request) => read(() => generateText(deps, input.projectId, request, input.signal)),
     stop: async (id) => {
       input.signal?.throwIfAborted();
