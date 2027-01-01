@@ -46,6 +46,7 @@ export const controlParamSchema = z.discriminatedUnion("type", [
     defaultValue: harness,
     lockIdentity: z.boolean().optional(),
     preserveSettings: z.boolean().optional(),
+    enabledBySelection: z.strictObject({ id: z.string(), value: z.string() }).optional(),
     settingsMode: z.enum(["overrides", "resolved"]).optional(),
     requires: z.literal("text-generation").optional(),
   }),

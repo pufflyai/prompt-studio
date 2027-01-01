@@ -50,6 +50,7 @@ export const ControlsContent = (props: ControlsContentProps) => {
             <HarnessControl
               presentation={settingsPage ? "settings" : undefined}
               param={param}
+              values={state.values}
               value={state.values[param.id] ?? param.defaultValue}
               readOnly={readOnly}
               renderParamField={renderParamField}

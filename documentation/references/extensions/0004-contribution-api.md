@@ -190,6 +190,7 @@ A native controls view stacks its fields for reading and filling in. The options
 
 Add `density: "compact"` to the source for a tool's properties beside a canvas: fields are lower, sliders sit beside their number, and read-only values sit beside their name.
 
+- `enabledBySelection: { id: "mode", value: "custom" }` on a harness field enables it while the selection named `mode` is set to `custom`. Switching modes keeps the draft choice.
 - `rows` on a text field with several lines sets its starting height.
 - `hideLabel` on a text field shows the name as the placeholder instead. On an actions field it removes the label.
 - `primary` on an action option fills its button. Use it once, for the action people come for.

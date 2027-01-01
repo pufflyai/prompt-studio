@@ -148,3 +148,22 @@ describe("extension settings persistence", () => {
     expect(stored?.value_json === "claude-sonnet-4" || stored?.value_json === "claude-opus-4").toBe(true);
   });
 });
+
+test("two projects cannot silently overwrite the same device setting", async () => {
+  const key = {
+    owner_type: "device_extension" as const,
+    owner_id: "pstdio.extension-lab",
+    extension_id: "pstdio.extension-lab",
+    key: "shared",
+  };
+  const writes = await Promise.allSettled(
+    ["a", "b"].map((id) => service.setValue({ ...key, value_json: [id], guard: { expected: [], fallback: [] } })),
+  );
+  expect(writes.filter((write) => write.status === "fulfilled")).toHaveLength(1);
+  const current = (await service.getValue(key))!.value_json;
+  await expect(service.setValue({ ...key, value_json: [], guard: { expected: [], fallback: [] } })).rejects.toThrow(
+    "changed",
+  );
+  await service.setValue({ ...key, value_json: ["edited"], guard: { expected: current, fallback: [] } });
+  expect((await service.getValue(key))!.value_json).toEqual(["edited"]);
+});

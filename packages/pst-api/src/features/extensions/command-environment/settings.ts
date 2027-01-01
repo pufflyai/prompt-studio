@@ -34,8 +34,8 @@ export const createSettingsApi = (
       );
       return record.value as never;
     },
-    async set(key, value) {
-      await deps.extensionSettingsService.set(context, String(key), value);
+    async set(key, value, options) {
+      await deps.extensionSettingsService.set(context, String(key), value, undefined, options);
     },
     async delete(key) {
       await deps.extensionSettingsService.delete(context, String(key));

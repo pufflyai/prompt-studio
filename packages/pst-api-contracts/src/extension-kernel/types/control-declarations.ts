@@ -9,6 +9,8 @@ export interface HarnessControl extends BaseControl {
   lockIdentity?: boolean;
   /** Keep saved request model/params even when discovery no longer advertises them. */
   preserveSettings?: boolean;
+  /** Enable editing only while the named selection has this value. */
+  enabledBySelection?: { id: string; value: string };
   /** Emit resolved defaults on edits for services that merge persisted settings. Defaults to overrides only. */
   settingsMode?: "overrides" | "resolved";
   /** List only harnesses that support `ctx.sessions.generateText`. */

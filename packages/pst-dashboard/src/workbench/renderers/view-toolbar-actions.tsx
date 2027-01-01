@@ -153,7 +153,20 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
       disabled={inline ? props.settings?.disabled || !edit || edit.disabled : locked}
       workbench={workbench}
       request={locked && !inline ? null : request}
-      renderParamField={renderParamField}
+      renderParamField={
+        renderParamField &&
+        ((field) => {
+          // An existing settings value may refer to a currently unavailable model.
+          const args = request?.request.args;
+          const saved =
+            props.settings &&
+            field.entry.type === "harness" &&
+            args &&
+            typeof args === "object" &&
+            Object.hasOwn(args, field.entry.key);
+          return renderParamField(saved ? { ...field, harness: { ...field.harness, preserveSettings: true } } : field);
+        })
+      }
       onClose={() => setRequest((current) => (current === request ? null : current))}
     />
   );
