@@ -58,6 +58,7 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
       disabled: p.disabled,
       icon: "Bookmark",
       section: "Presets",
+      actionOnly: true,
     })),
   );
   const param: SelectionParam = {

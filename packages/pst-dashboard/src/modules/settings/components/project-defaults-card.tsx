@@ -6,11 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useHarnessParamPresentation } from "@/shared/agents/harness-param-presentation";
 import { useAgentModels } from "@/shared/agents/use-agent-models";
 import { useAgents } from "@/shared/agents/use-agents";
-import {
-  useApplyHarnessPreset,
-  useHarnessParamDefaults,
-  useUpdateHarnessParamDefaults,
-} from "@/shared/agents/use-harness-param-defaults";
+import { useHarnessParamDefaults, useUpdateHarnessParamDefaults } from "@/shared/agents/use-harness-param-defaults";
 import { useHarnessPresets } from "@/shared/agents/use-harness-presets";
 import { ExtensionIcon } from "@/shared/components/extension-icon";
 import { useActionError } from "@/shared/components/use-action-error";
@@ -33,15 +29,20 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   const { data: project } = useProjectDefaults(projectId);
   const updateProjectDefaults = useUpdateProjectDefaults(projectId);
 
-  const applyPreset = useApplyHarnessPreset(projectId, (id, model) =>
-    updateProjectDefaults.mutateAsync({ default_agent_id: id, default_agent_model: model ?? null }),
-  );
   const { menu } = useHarnessPresets(projectId, {
     onSelect: (preset) => {
       clearError();
-      applyPreset.mutate(preset, {
-        onError: (error) => showError({ title: t("harnessesPanel.runDefaultsSaveError"), description: error.message }),
-      });
+      updateProjectDefaults.mutate(
+        {
+          default_agent_id: preset.harnessId,
+          default_agent_model: preset.model ?? null,
+          default_agent_params: preset.params ?? {},
+        },
+        {
+          onError: (error) =>
+            showError({ title: t("harnessesPanel.runDefaultsSaveError"), description: error.message }),
+        },
+      );
     },
   });
 
@@ -146,7 +147,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
             selectedModel={selectedModelId}
             onSelectModel={handleSelectModel}
             offersModels={selectedHarness?.supportsModels ?? true}
-            isDisabled={updateProjectDefaults.isPending || applyPreset.isPending || updateParamDefaults.isPending}
+            isDisabled={updateProjectDefaults.isPending || updateParamDefaults.isPending}
             isAgentsLoading={isAgentsLoading}
             isModelsLoading={isModelsLoading}
             labels={{
@@ -169,7 +170,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
             )}
             overrides={paramValues}
             onOverridesChange={handleParamsChange}
-            disabled={applyPreset.isPending || paramDefaults.isLoading || updateParamDefaults.isPending}
+            disabled={updateProjectDefaults.isPending || paramDefaults.isLoading || updateParamDefaults.isPending}
           />
         </Box>
       </SettingsGroup>

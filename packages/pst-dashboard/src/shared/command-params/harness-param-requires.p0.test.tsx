@@ -39,6 +39,7 @@ test("a text generation picker offers only harnesses that can answer outside a s
       { id: "session", name: "Session", harnessId: "other", supportsTextGeneration: false },
     ],
   );
+  let locked = false;
   let offered: string[] = [];
   let presets: string[] = [];
   let select: (id: string) => void = () => {};
@@ -47,10 +48,11 @@ test("a text generation picker offers only harnesses that can answer outside a s
     const field = HarnessParamField({
       workbench,
       entry: { key: "harness", type: "harness", label: "Model" },
-      value: JSON.stringify({ harnessId: "" }),
+      value: JSON.stringify({ harnessId: locked ? "other" : "" }),
       disabled: false,
       harness: {
         presentation: "chat",
+        lockIdentity: locked,
         preserveSettings: true,
         requires,
         settingsMode: "resolved",
@@ -85,6 +87,24 @@ test("a text generation picker offers only harnesses that can answer outside a s
     select("session");
     select("review");
     expect(changes.slice(1)).toEqual([{ profileId: "review" }]);
+    locked = true;
+    await act(async () => renderer?.update(show()));
+    expect(presets).toEqual(["session"]);
+    select("review");
+    expect(changes).toHaveLength(2);
+    const refresh = Promise.withResolvers<never[]>();
+    const pending = client.fetchQuery({
+      queryKey: ["harness-presets", "text-generation"],
+      queryFn: () => refresh.promise,
+      staleTime: 0,
+    });
+    await act(async () => renderer?.update(show()));
+    select("session");
+    expect(changes).toHaveLength(2);
+    refresh.resolve([]);
+    await pending;
+    await act(async () => renderer?.update(show()));
+    expect(presets).toEqual([]);
   } finally {
     await act(async () => renderer?.unmount());
     client.clear();

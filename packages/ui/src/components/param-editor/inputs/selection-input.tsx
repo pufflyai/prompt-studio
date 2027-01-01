@@ -112,6 +112,10 @@ export const SelectionInput = (props: SelectionInputProps) => {
 
   const handleToggle = (optionId: string) => {
     if (!multiSelect) {
+      if (options.some((option) => option.id === optionId && option.actionOnly)) {
+        onChange(id, optionId);
+        return;
+      }
       // Re-picking the selected option clears it, so a single-select needs no
       // extra "none" row cluttering the list.
       commit(clearable && selectedIds.includes(optionId) ? "" : optionId);

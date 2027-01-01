@@ -19,6 +19,10 @@ export const useUpdateProjectDefaults = (projectId: string) => {
   const client = useQueryClient();
   const operations = getProjectDefaultOperations();
   return useMutation({
+    onSettled: async (_data, _error, patch) => {
+      if (patch.default_agent_params)
+        await client.invalidateQueries({ queryKey: ["harness-param-defaults", projectId, patch.default_agent_id] });
+    },
     mutationFn: (patch: ProjectDefaultPatch) =>
       operations.update(projectId, patch, (project) => {
         // Prevent an earlier fetch from overwriting the accepted post-write read.

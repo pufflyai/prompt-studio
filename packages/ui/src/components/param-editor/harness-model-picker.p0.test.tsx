@@ -86,3 +86,41 @@ test("presets and models with colliding IDs remain separate choices in the same 
   for (const option of [missing, review, model]) field.props.onChange("model", option.id);
   expect(changes).toEqual(["review", "preset:review"]);
 });
+
+test("copying a preset for the same model never leaves a synthetic selection in the form", async () => {
+  const { act, create } = await import("react-test-renderer");
+  const { SelectionInput } = await import("./inputs/selection-input");
+  const field = HarnessModelPicker({
+    label: "Model",
+    harnessId: "code",
+    model: "medium",
+    harnesses: [{ id: "code", name: "Code" }],
+    models: [{ id: "medium", name: "Medium" }],
+    presets: [{ id: "review", name: "Review", description: "Low effort" }],
+    onPresetChange: () => {},
+    onHarnessChange: () => {},
+    onModelChange: () => {},
+  });
+  let selected: string[] = [];
+  let toggle!: (id: string) => void;
+  const Capture = () => {
+    const input = SelectionInput({ ...field.props.param, fullWidth: true, onChange: field.props.onChange });
+    const menu = input.props.children[1];
+    selected = menu.props.selectedIds;
+    toggle = menu.props.onToggle;
+    return null;
+  };
+  const previous = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  let view!: ReturnType<typeof create>;
+  await act(async () => {
+    view = create(<Capture />);
+  });
+  try {
+    await act(async () => toggle(field.props.param.options[0].id));
+    expect(selected).toEqual(["medium"]);
+  } finally {
+    await act(async () => view.unmount());
+    globalThis.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
