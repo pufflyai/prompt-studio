@@ -31,7 +31,11 @@ export const checkHarnesses = async (deps: HarnessParamDeps, projectId: string, 
         if (input.model && !model) throw new Error(`Model “${input.model}” is unavailable.`);
         const schema = resolveAgentModelParams(info.params, model);
         const params = effectiveHarnessParams(schema, info.defaults, input.params);
-        return { params, supportsTextGeneration: info.supportsTextGeneration };
+        return {
+          params,
+          ...(!input.model && model && { effectiveModel: model.id }),
+          supportsTextGeneration: info.supportsTextGeneration,
+        };
       } catch (error) {
         return { supportsTextGeneration: false, reason: error instanceof Error ? error.message : String(error) };
       }

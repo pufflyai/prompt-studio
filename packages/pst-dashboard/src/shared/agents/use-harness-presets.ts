@@ -14,6 +14,7 @@ const profile = z.object({
   name: z.string(),
   harnessId: z.string(),
   model: z.string().optional(),
+  effectiveModel: z.string().optional(),
   appearance: z.object({ icon: z.string(), color: z.string() }).optional(),
   instructions: z.string().optional(),
   params,

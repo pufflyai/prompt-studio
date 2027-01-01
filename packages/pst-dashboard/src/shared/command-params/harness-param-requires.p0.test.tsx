@@ -31,7 +31,7 @@ test("a text generation picker offers only harnesses that can answer outside a s
         id: "review",
         name: "Review",
         harnessId: "claude",
-        model: "fast",
+        effectiveModel: "fast",
         params: { effort: "low" },
         effectiveParams: { effort: "low", verbose: true },
         supportsTextGeneration: true,
