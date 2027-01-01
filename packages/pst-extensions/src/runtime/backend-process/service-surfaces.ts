@@ -180,6 +180,7 @@ export const serviceSurfaces: Members = {
       "listActivity",
       "removeQueuedFollowUp",
       "moveQueuedFollowUp",
+      "checkHarnesses",
       "getDraftHarnessCommands",
       "generateText",
       "getHarnessCommands",

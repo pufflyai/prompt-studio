@@ -124,6 +124,7 @@ export const createCommandContextDefaults = (input: {
       removeQueuedFollowUp: unavailable,
       moveQueuedFollowUp: unavailable,
       generateText: unavailable,
+      checkHarnesses: unavailable,
       getDraftHarnessCommands: unavailable,
       getHarnessCommands: unavailable,
       invokeHarnessOperation: unavailable,

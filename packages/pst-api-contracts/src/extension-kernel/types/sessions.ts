@@ -183,6 +183,8 @@ export interface SessionSubmissionsApi {
 }
 
 export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
+  /** Check up to 50 harness choices against this project's live model and option catalogs, in input order. */
+  checkHarnesses(inputs: ExtensionHarnessInput[]): Promise<{ supportsTextGeneration: boolean; reason?: string }[]>;
   submissions: SessionSubmissionsApi;
   /** @deprecated Use submissions and history for ordinary reviews. This draft capability is unavailable. */
   restricted?: RestrictedSessionsApi;
