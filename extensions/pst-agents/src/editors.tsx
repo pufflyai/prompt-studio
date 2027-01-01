@@ -8,7 +8,6 @@ import type {
 import { defineCommand, definePage, defineView, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
 import { Controls } from "@pstdio/sdk/extensions/components";
 import { z } from "zod";
-import { profileControl } from "./agent-profiles";
 import {
   agentSettingsView,
   agentSettingsPage as richSettingsPage,
@@ -55,27 +54,21 @@ const settingsView = defineView({
         query={async (ctx, { renderer }) => {
           const agent = await ownedAgent(ctx, resourceId(renderer));
           if (agent.configRevision !== currentRevision(renderer)) throw new StaleRevision();
-          const picker = await profileControl(ctx, agent.harness);
-          const custom = "harnessId" in agent.harness ? agent.harness : { harnessId: "" };
           return {
             params: [
-              ...(picker ? [picker] : []),
               {
                 type: "harness",
                 preserveSettings: true,
-                ...(picker &&
-                  "checkHarnesses" in ctx.sessions && { enabledBySelection: { id: picker.id, value: "custom" } }),
-                name: picker ? "Custom harness and model" : "Harness and model",
+                profileReferences: true,
+                name: "Harness and model",
                 id: "harness",
-                defaultValue: custom,
-              },
+                defaultValue: agent.harness,
+              } as ControlParam,
             ],
           };
         }}
         onApply={async (ctx, { renderer, values }) => {
-          const harness =
-            values.profileId && values.profileId !== "custom" ? { profileId: values.profileId } : values.harness;
-          const input = settingsSchema.parse({ harness });
+          const input = settingsSchema.parse(values);
           const selection = "profileId" in input.harness ? input.harness : { harness: input.harness };
           const saved = commandValue(
             await ctx.commands.execute(configure.ref, {

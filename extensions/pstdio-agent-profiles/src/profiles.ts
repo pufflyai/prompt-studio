@@ -18,7 +18,7 @@ const choice = z.object({
 const stored = choice.extend({ id: z.string().min(1), name: z.string().trim().min(1).max(80), updatedAt: z.string() });
 type Profile = z.infer<typeof stored>;
 type Availability = { reason?: string; supportsTextGeneration: boolean };
-type Checked = Profile & Availability;
+type Checked = Profile & Availability & { effectiveParams?: ExtensionHarnessInput["params"] };
 const read = async (ctx: ExtensionContextBase) =>
   stored
     .array()
@@ -48,6 +48,7 @@ export const listProfiles = async (ctx: ExtensionContextBase) => {
   return {
     profiles: profiles.map((profile, i) => ({
       ...profile,
+      effectiveParams: availability[i]?.params,
       reason: availability[i]?.reason,
       supportsTextGeneration: availability[i]?.supportsTextGeneration ?? false,
     })),

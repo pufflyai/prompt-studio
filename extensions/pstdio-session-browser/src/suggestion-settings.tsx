@@ -10,7 +10,7 @@ import {
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { Controls } from "@pstdio/sdk/extensions/components";
-import { type Choice, profileControl, resolveChoice } from "./agent-profiles";
+import { type Choice, resolveChoice } from "./agent-profiles";
 
 const enabledSetting = "suggestedReplies.enabled";
 const harnessSetting = "suggestedReplies.harness";
@@ -63,18 +63,17 @@ const modelDescription = (failure: string | undefined) => {
 
 export const querySuggestionSettings = async (ctx: ExtensionContextBase): Promise<ControlsQueryResult> => {
   const { enabled, harness } = await readSettings(ctx);
-  const picker = await profileControl(ctx, harness);
-  const custom = "harnessId" in harness ? harness : unselected;
   const model = {
     id: harnessSetting,
     name: "Suggestion model",
-    description: picker ? undefined : modelDescription(failures.get(ctx.projectId)),
+    description: modelDescription(failures.get(ctx.projectId)),
     type: "harness",
+    profileReferences: true,
     // Opening this page must not select a model or drop a saved one that is unavailable right now.
     preserveSettings: true,
-    // TODO(SDK): drop the cast once the released SDK types `requires`.
+    // TODO(SDK): drop the cast once the released SDK types `requires` and profile references.
     requires: "text-generation",
-    defaultValue: { ...custom },
+    defaultValue: { ...harness },
   } as HarnessControl;
   return {
     params: [
@@ -86,22 +85,9 @@ export const querySuggestionSettings = async (ctx: ExtensionContextBase): Promis
         type: "boolean",
         defaultValue: enabled,
       },
-      ...(picker
-        ? [
-            {
-              ...picker,
-              name: "Suggestion model",
-              description: `${picker.description} ${modelDescription(failures.get(ctx.projectId))}`,
-            },
-          ]
-        : []),
-      ...("profileId" in harness ? [] : [{ ...model, name: picker ? "Custom harness and model" : model.name }]),
+      model,
     ],
-    values: {
-      [enabledSetting]: enabled,
-      ...(picker ? { profileId: picker.defaultValue } : {}),
-      [harnessSetting]: { ...custom },
-    },
+    values: { [enabledSetting]: enabled, [harnessSetting]: model.defaultValue },
   };
 };
 
@@ -111,9 +97,12 @@ export const saveSuggestionSetting = async (
 ) => {
   const { controlId, value } = input;
   if (controlId === enabledSetting && typeof value === "boolean") await ctx.settings.set(controlId, value);
-  else if (controlId === "profileId" && typeof value === "string" && value)
-    await ctx.settings.set(harnessSetting, value === "custom" ? unselected : { profileId: value });
-  else if (controlId === harnessSetting && value && typeof value === "object" && "harnessId" in value)
+  else if (
+    controlId === harnessSetting &&
+    value &&
+    typeof value === "object" &&
+    ("harnessId" in value || "profileId" in value)
+  )
     await ctx.settings.set(controlId, value);
   else throw new Error("Unknown suggestion setting.");
   // A failure belongs to the setup it happened with.

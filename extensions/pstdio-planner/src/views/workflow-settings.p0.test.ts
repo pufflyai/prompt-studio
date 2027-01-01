@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ControlParam } from "@pstdio/sdk/extensions";
+import type { ControlParam, ControlValueMap } from "@pstdio/sdk/extensions";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { automationPolicyCommand } from "../commands/automation-policy";
 import { makeCommandContext } from "../commands/command-context.fixture";
@@ -150,7 +150,7 @@ test("workflow settings keep the target branch as free text", async () => {
   expect(settings["implementation.defaultTargetBranch"]).toBe("main");
 });
 
-test("the reviewer keeps only the profile ID and checks availability without dropping the choice", async () => {
+test("the reviewer keeps a profile reference in the shared model picker", async () => {
   const settings: Record<string, unknown> = { "workflow.statuses": emptyWorkflowStatuses() };
   const ctx = makeCommandContext({
     storage: createMemoryStorage(),
@@ -164,21 +164,22 @@ test("the reviewer keeps only the profile ID and checks availability without dro
       },
     },
   });
-  Object.assign(ctx.commands, {
-    discover: async () => [{ command: { extensionId: "pstdio.agent-profiles" } }],
-    execute: async () => ({
-      ok: true,
-      value: {
-        profiles: [{ id: "saved", name: "Review", harnessId: "code", model: "large", reason: "Model unavailable" }],
-      },
-    }),
-  });
   const initial = await queryWorkflowSettings(ctx);
-  await saveWorkflowSettings(ctx, { ...initial.values, profileId: "saved", "implementation.adversarialReview": true });
-  expect(settings["implementation.reviewHarness"]).toEqual({ profileId: "saved" });
+  const key = "implementation.reviewHarness";
+  const reference = { profileId: "saved" };
+  await saveWorkflowSettings(ctx, {
+    ...initial.values,
+    [key]: reference as unknown as ControlValueMap[string],
+    "implementation.adversarialReview": true,
+  });
+  expect(settings[key]).toEqual(reference);
   const form = await queryWorkflowSettings(ctx);
-  expect(form.values).toMatchObject({ profileId: "saved" });
-  expect(form.groups.flatMap((g) => g.params).find((p) => p.id === "profileId")?.description).toContain(
-    "Review is unavailable",
-  );
+  expect(form.values).toMatchObject({ [key]: reference });
+  const controls = form.groups.flatMap((g) => g.params);
+  expect(controls.find((p) => p.id === key)).toMatchObject({
+    type: "harness",
+    profileReferences: true,
+    defaultValue: reference,
+  });
+  expect(controls.some((p) => p.id === "profileId")).toBe(false);
 });

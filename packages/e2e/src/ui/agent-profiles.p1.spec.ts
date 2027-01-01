@@ -30,4 +30,12 @@ test("a saved agent profile can be edited in Settings and survives reopening the
   await open();
   await expect(renamed).toContainText("fake");
   await expect(saved).toHaveCount(0);
+  await page.getByRole("option", { name: "Runtime", exact: true }).click();
+  const defaults = page.getByTestId("project-defaults-card");
+  await defaults.getByRole("button").first().click();
+  await expect(page.getByText("Presets", { exact: true })).toBeVisible();
+  const preset = page.getByText("Quick review", { exact: true });
+  await preset.click();
+  await expect(preset).toBeHidden();
+  await expect(defaults).toContainText(/fake/i);
 });
