@@ -5,6 +5,7 @@ import type {
   ResourceRef,
   SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
+import { resolveChoice } from "./agent-profiles";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import {
@@ -241,7 +242,10 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         ...(await routineAdmissionGuard(ctx, run)),
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
-        prompt: planOpening + (await loadTask(ctx.storage, saved)),
+        prompt:
+          planOpening +
+          (run.profileInstructions ? `${run.profileInstructions}\n\n` : "") +
+          (await loadTask(ctx.storage, saved)),
         attachments: run.attachments?.map(({ fileId }) => ({ file_id: fileId })),
       };
       if (run.threadId) {
@@ -319,8 +323,14 @@ async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: Ru
   const manual = trigger.kind === "manual";
   const history = await ensureAvailable(ctx, agent, manual, manual ? thread : undefined);
   if (!thread) await requireExecutionWorkspace(ctx, agent);
+  const harness = thread
+    ? { harnessId: thread.harness, model: thread.model, params: thread.params }
+    : await resolveChoice(ctx, agent.harness);
+  const instructions =
+    "instructions" in harness && typeof harness.instructions === "string" ? harness.instructions.trim() : "";
   const asset = await stageMarkdown(ctx.storage, prompt);
-  const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash, history);
+  const receipt = createRunIntent(ctx.projectId, { ...agent, harness }, thread, trigger, id, promptHash, history);
+  if (instructions) receipt.profileInstructions = instructions;
   if (request.attachments?.length) receipt.attachments = request.attachments;
   if (trigger.kind === "scheduled") receipt.admissionOwner = await currentAdmissionOwner(ctx);
   await requireDevice(ctx, agent);

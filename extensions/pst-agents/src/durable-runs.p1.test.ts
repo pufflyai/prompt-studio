@@ -1250,3 +1250,30 @@ test("late Slack mirrors cannot recreate Activity during or after deletion", asy
   await mirrorPost.run(hook, { ...event, agentId: agent.id, postId: "missing" });
   expect(await read()).toBeUndefined();
 });
+
+test("a new Supervisor run snapshots a profile and an admission retry keeps the original model", async () => {
+  const f = await routineFixture();
+  const { configureAgent } = await import("./profiles");
+  let model = "original";
+  Object.assign(f.ctx.commands, {
+    discover: async () => [{ extensionId: "pstdio.agent-profiles", command: { extensionId: "pstdio.agent-profiles" } }],
+    execute: async () => ({
+      ok: true,
+      value: {
+        status: "ready",
+        profile: { name: "Helper" },
+        harness: { harnessId: "code", model, instructions: `Use ${model}.` },
+      },
+    }),
+  });
+  await configureAgent(f.ctx, {
+    agentId: f.agent.id,
+    expectedRevision: f.agent.configRevision,
+    harness: { profileId: "helper" },
+  });
+  const request = { agentId: f.agent.id, key: "snapshot", prompt: "Check work" };
+  expect(await wakeAgent(f.ctx, request)).toMatchObject({ harness: "code", model });
+  expect(f.inputs[0]?.prompt).toBe(`${planOpening}Use original.\n\nCheck work`);
+  model = "edited";
+  expect(await wakeAgent(f.ctx, request)).toMatchObject({ harness: "code", model: "original" });
+});

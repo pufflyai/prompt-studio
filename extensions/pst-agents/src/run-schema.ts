@@ -15,6 +15,7 @@ export const runSchema = z.strictObject({
   agentId: z.string(),
   createdAt: z.string(),
   promptHash: z.string(),
+  profileInstructions: z.string().max(4000).optional(),
   attachments: taskFiles.optional(),
   harness: z.string(),
   model: z.string().optional(),
@@ -96,7 +97,7 @@ export type RunTrigger =
 
 export function createRunIntent(
   projectId: string,
-  agent: Agent,
+  agent: Agent & { harness: import("@pstdio/sdk/extensions").ExtensionHarnessInput },
   thread: AgentRun | undefined,
   trigger: RunTrigger,
   id: string,

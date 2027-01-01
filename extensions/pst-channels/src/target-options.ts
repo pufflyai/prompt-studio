@@ -210,7 +210,7 @@ export const saveSource = defineCommand({
         channelName,
         postTargets,
         allowEveryone: !allow?.trim(),
-        options: target === "new" ? harness?.params : undefined,
+        harness: target === "new" ? harness : undefined,
       },
     );
   },

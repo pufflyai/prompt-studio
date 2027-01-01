@@ -176,3 +176,35 @@ test("a suggestion is a short plain reply or nothing", () => {
   expect(cleanReply("  ")).toBeUndefined();
   expect(cleanReply("x".repeat(1_001))).toBeUndefined();
 });
+
+test("a suggestion resolves the saved profile again for each turn", async () => {
+  const calls: unknown[] = [];
+  const chat = await setUp(
+    "named",
+    async ({ harness }) => {
+      calls.push(harness);
+      return { text: "Yes" };
+    },
+    { "suggestedReplies.harness": { profileId: "light" } },
+  );
+  let current = model;
+  Object.assign(chat.f.ctx.commands, {
+    discover: async () => [{ extensionId: "pstdio.agent-profiles", command: { extensionId: "pstdio.agent-profiles" } }],
+    execute: async () => ({
+      ok: true,
+      value: { status: "ready", profile: { name: "Light", supportsTextGeneration: true }, harness: current },
+    }),
+  });
+  try {
+    for (const id of ["one", "two"]) {
+      const next = chat.suggestion();
+      await chat.messages([asked, { ...answered, id }]);
+      await chat.status("completed");
+      await next;
+      current = { ...model, model: "new" };
+    }
+    expect(calls).toEqual([model, current]);
+  } finally {
+    await chat.close();
+  }
+});

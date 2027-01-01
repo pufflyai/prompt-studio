@@ -54,15 +54,38 @@ const settingsView = defineView({
         query={async (ctx, { renderer }) => {
           const agent = await ownedAgent(ctx, resourceId(renderer));
           if (agent.configRevision !== currentRevision(renderer)) throw new StaleRevision();
+          const supported = "checkHarnesses" in ctx.sessions;
+          if (!supported && "profileId" in agent.harness)
+            return {
+              readOnly: true,
+              params: [
+                {
+                  id: "harnessUpdate",
+                  type: "readOnly",
+                  name: "Harness and model",
+                  value: "Update Prompt Studio to change this saved preset.",
+                },
+              ],
+            };
           return {
-            params: [{ type: "harness", name: "Harness and model", id: "harness", defaultValue: agent.harness }],
+            params: [
+              {
+                type: "harness",
+                preserveSettings: true,
+                ...(supported && { profileReferences: true }),
+                name: "Harness and model",
+                id: "harness",
+                defaultValue: agent.harness,
+              } as ControlParam,
+            ],
           };
         }}
         onApply={async (ctx, { renderer, values }) => {
           const input = settingsSchema.parse(values);
+          const selection = "profileId" in input.harness ? input.harness : { harness: input.harness };
           const saved = commandValue(
             await ctx.commands.execute(configure.ref, {
-              params: { ...input, agentId: resourceId(renderer), expectedRevision: currentRevision(renderer) },
+              params: { ...selection, agentId: resourceId(renderer), expectedRevision: currentRevision(renderer) },
             }),
           );
           presentEditor(ctx, settingsPageId, agentRef(ctx, saved), saved.configRevision);

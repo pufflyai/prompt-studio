@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ControlParam } from "@pstdio/sdk/extensions";
+import type { ControlParam, ControlValueMap } from "@pstdio/sdk/extensions";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { automationPolicyCommand } from "../commands/automation-policy";
 import { makeCommandContext } from "../commands/command-context.fixture";
@@ -148,4 +148,44 @@ test("workflow settings keep the target branch as free text", async () => {
   expect(branch).toMatchObject({ type: "text", singleLine: true, defaultValue: "origin/old-release" });
   await saveWorkflowSettings(ctx, { ...result.values, "implementation.defaultTargetBranch": "main" });
   expect(settings["implementation.defaultTargetBranch"]).toBe("main");
+});
+
+test("the reviewer keeps a profile reference in the shared model picker", async () => {
+  const settings: Record<string, unknown> = { "workflow.statuses": emptyWorkflowStatuses() };
+  const ctx = makeCommandContext({
+    storage: createMemoryStorage(),
+    params: {},
+    overrides: {
+      settings: {
+        all: async () => settings,
+        set: async (key, value) => {
+          settings[key] = value;
+        },
+      },
+    },
+  });
+  Object.assign(ctx.sessions, { checkHarnesses: async () => [] });
+  const initial = await queryWorkflowSettings(ctx);
+  const key = "implementation.reviewHarness";
+  const reference = { profileId: "saved" };
+  await saveWorkflowSettings(ctx, {
+    ...initial.values,
+    [key]: reference as unknown as ControlValueMap[string],
+    "implementation.adversarialReview": true,
+  });
+  expect(settings[key]).toEqual(reference);
+  const form = await queryWorkflowSettings(ctx);
+  expect(form.values).toMatchObject({ [key]: reference });
+  const controls = form.groups.flatMap((g) => g.params);
+  expect(controls.find((p) => p.id === key)).toMatchObject({
+    type: "harness",
+    profileReferences: true,
+    defaultValue: reference,
+  });
+  expect(controls.some((p) => p.id === "profileId")).toBe(false);
+  Reflect.deleteProperty(ctx.sessions, "checkHarnesses");
+  const legacy = await queryWorkflowSettings(ctx);
+  expect(legacy.groups.flatMap((g) => g.params).some((p) => p.id === key)).toBe(false);
+  await saveWorkflowSettings(ctx, legacy.values);
+  expect(settings[key]).toEqual(reference);
 });

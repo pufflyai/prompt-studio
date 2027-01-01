@@ -23,6 +23,7 @@ const workspaceParam = z.string().trim().min(1).max(200);
 const harnessSchema = z
   .strictObject({
     harnessId: z.string().trim().min(1).max(160),
+    instructions: z.string().max(4000).optional(),
     model: z.string().trim().min(1).max(160).optional(),
     params: z.record(z.string().max(80), z.union([z.string().max(256), z.boolean()])).optional(),
   })
@@ -30,7 +31,7 @@ const harnessSchema = z
 
 export const settingsSchema = z.object({
   name: z.string().trim().min(1).max(100).default(supervisorName),
-  harness: harnessSchema,
+  harness: z.union([harnessSchema, z.strictObject({ profileId: z.string().trim().min(1) })]),
   workspaceId: workspaceParam.optional(),
 });
 type AgentSettings = z.input<typeof settingsSchema>;

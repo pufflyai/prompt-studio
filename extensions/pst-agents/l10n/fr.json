@@ -1,4 +1,5 @@
 {
+  "agents.profile": "Identifiant du profil d’agent",
   "agents.postingRun": "Identifier la demande Supervisor en cours",
   "agents.activityPost": "Publier dans cette conversation Supervisor",
   "agents.sentToSlack": "Envoyé à Slack · {{channel}}",
