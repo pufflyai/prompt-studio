@@ -13,6 +13,7 @@ const domain = "project.defaults";
 export const createProjectDefaultOperations = <T extends ProjectDefaults>(input: {
   operations: WorkbenchOperations;
   read(projectId: string, signal: AbortSignal): Promise<T>;
+  readParams(projectId: string, agentId: string, model?: string): Promise<Record<string, string | boolean>>;
   write(projectId: string, patch: ProjectDefaultPatch, signal: AbortSignal): Promise<T>;
 }) => ({
   snapshot: input.operations.getSnapshot,
@@ -40,12 +41,21 @@ export const createProjectDefaultOperations = <T extends ProjectDefaults>(input:
       reconcile,
       async check(signal) {
         const result = await input.read(projectId, signal);
-        // A project read does not include option preferences, so it cannot confirm a preset write.
-        if (patch.default_agent_params) return { status: "unknown" };
-        const fields = Object.keys(patch) as (keyof ProjectDefaults)[];
-        return fields.every((field) => Object.is(result[field], patch[field]))
-          ? { status: "confirmed", result }
-          : { status: "unknown" };
+        const { default_agent_params, ...identity } = patch;
+        const fields = Object.keys(identity) as (keyof ProjectDefaults)[];
+        if (!fields.every((field) => Object.is(result[field], identity[field]))) return { status: "unknown" };
+        const overrides = Object.entries(default_agent_params ?? {});
+        if (overrides.length) {
+          if (!result.default_agent_id) return { status: "unknown" };
+          const stored = await input.readParams(
+            projectId,
+            result.default_agent_id,
+            result.default_agent_model ?? undefined,
+          );
+          signal.throwIfAborted();
+          if (!overrides.every(([key, value]) => stored[key] === value)) return { status: "unknown" };
+        }
+        return { status: "confirmed", result };
       },
       classify: classifyApiWrite,
     });

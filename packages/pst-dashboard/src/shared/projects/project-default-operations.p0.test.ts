@@ -12,6 +12,7 @@ test("settings and launch surfaces see the latest project default while writes a
   const writes: unknown[] = [];
   const input = {
     operations: registry,
+    readParams: async () => ({}),
     read: async () => confirmed,
     write: (_projectId: string, value: Partial<typeof confirmed>) => {
       writes.push(value);
@@ -51,6 +52,7 @@ test("checks only the attempted project fields after a lost response", async () 
   let writes = 0;
   const actions = createProjectDefaultOperations({
     operations: registry,
+    readParams: async () => ({}),
     read: async (id) => {
       expect(id).toBe("alpha");
       return state;
@@ -69,4 +71,34 @@ test("checks only the attempted project fields after a lost response", async () 
   await registry.check(pending.id);
   expect(registry.getSnapshot().recovery).toEqual([]);
   expect(writes).toBe(1);
+});
+
+test("checking a lost preset response verifies its overrides and releases queued model edits", async () => {
+  const registry = getWorkbenchOperations(createScopedQueryClient({ runtimeId: "test", extensionId: "pstdio" }));
+  const result = { default_agent_id: "code", default_agent_model: "small" };
+  let effort = "medium";
+  let writes = 0;
+  const actions = createProjectDefaultOperations({
+    operations: registry,
+    read: async () => result,
+    readParams: async (projectId, agent, model) => {
+      expect([projectId, agent, model]).toEqual(["alpha", "code", "small"]);
+      return { effort, fast: true };
+    },
+    write: async () => {
+      if (++writes === 1) throw new PstdioConnectionError(new Error("Response lost"));
+      return { ...result, default_agent_model: "large" };
+    },
+  });
+  const first = actions.submit("alpha", { ...result, default_agent_params: { effort: "low" } }, async () => {});
+  await expect(first.result).rejects.toThrow();
+  const next = actions.submit("alpha", { default_agent_model: "large" }, async () => {});
+  await registry.check(first.id);
+  expect(registry.getSnapshot().recovery[0]?.status).toBe("unknown");
+  expect(writes).toBe(1);
+  effort = "low";
+  await registry.check(first.id);
+  expect(registry.getSnapshot().recovery).toEqual([]);
+  await next.result;
+  expect(writes).toBe(2);
 });

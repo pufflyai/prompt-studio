@@ -14,6 +14,8 @@ export const getProjectDefaultOperations = createRuntimeState((owner) => {
   const operations = createProjectDefaultOperations({
     operations: getWorkbenchOperations(getDashboardScopedQueries(owner)),
     read: (projectId, signal) => api.get(projectId, { signal }),
+    readParams: async (projectId, agentId, model) =>
+      (await getRuntimeApiClient(owner).agents.getParamDefaults(projectId, agentId, model)).defaults,
     write: (projectId, patch, signal) => api.update(projectId, patch, { signal }),
   });
   const read = (projectId: string) => owner.getCollection("projects").state.get(projectId);

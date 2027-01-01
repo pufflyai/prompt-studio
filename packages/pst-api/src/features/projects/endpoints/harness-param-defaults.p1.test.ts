@@ -83,12 +83,14 @@ test("applying a Runtime preset commits model and option overrides together and 
   const path = `/v1/projects/${project.id}`;
   const agent = testHarnessId("effort");
   const paramsPath = `${path}/harnesses/${encodeURIComponent(agent)}/params`;
-  const patch = (model: string, params: Record<string, string | boolean>) =>
+  const patch = (model: string | undefined, params: Record<string, string | boolean>) =>
     handle.app.request(path, {
       method: "PATCH",
       headers,
       body: JSON.stringify({ default_agent_id: agent, default_agent_model: model, default_agent_params: params }),
     });
+  expect((await patch("no-effort", {})).status).toBe(200);
+  expect((await patch(undefined, { effort: "high" })).status).toBe(400);
   expect((await patch("high-default", { effort: "medium", fast: true })).status).toBe(200);
   expect((await patch("high-default", { effort: "high" })).status).toBe(200);
   expect((await patch("no-effort", { effort: "high" })).status).toBe(400);
