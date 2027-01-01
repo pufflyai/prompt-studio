@@ -34,7 +34,9 @@ test("a saved agent profile can be edited in Settings and survives reopening the
   const defaults = page.getByTestId("project-defaults-card");
   await defaults.getByRole("button").first().click();
   await expect(page.getByText("Presets", { exact: true })).toBeVisible();
-  const preset = page.getByText("Quick review", { exact: true });
+  // Opening the menu refreshes the catalog. Its cached rows are disabled until that read settles.
+  const preset = page.getByRole("menuitem", { name: "Quick review", exact: true });
+  await expect(preset).toBeEnabled();
   const applied = page.waitForResponse(
     (response) => response.request().method() === "PATCH" && response.url().endsWith(`/projects/${project.id}`),
   );
