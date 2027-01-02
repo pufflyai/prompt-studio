@@ -38,7 +38,7 @@ function Ramp({ title, range }: { title: string; range: string[] }) {
 export function PaletteExamples() {
   return (
     <>
-      <Example title="Categorical palette">
+      <Example title="Categorical palette (blue first)">
         <Chart
           ariaLabel="Carbon categorical palette"
           definition={defineChart(
