@@ -230,7 +230,9 @@ describe("artifact mount watch service", () => {
     mkdirSync(join(harness.boards(), "..", "runs"), { recursive: true });
     writeFileSync(join(harness.boards(), "..", "runs", "run-1.json"), "{}");
 
-    await waitFor(() => harness.state.calls().length > 0);
+    // The hook logs its call before writing. Watch for echoes only after the index exists.
+    const indexPath = join(harness.boards(), "index.json");
+    await waitFor(() => existsSync(indexPath));
     await Bun.sleep(1_500);
     expect(harness.state.calls()).toEqual([
       expect.objectContaining({
@@ -241,7 +243,7 @@ describe("artifact mount watch service", () => {
       }),
     ]);
     expect(harness.changeEvents()).toEqual(["artifact.changed:pstdio.dashboards.artifact.boards"]);
-    expect(readFileSync(join(harness.boards(), "index.json"), "utf8")).toBe('["ops.json","sales.json"]');
+    expect(readFileSync(indexPath, "utf8")).toBe('["ops.json","sales.json"]');
   });
 
   test("a catalog retry picks up new mount targets without another source edit", async () => {
