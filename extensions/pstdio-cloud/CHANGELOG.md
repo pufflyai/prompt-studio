@@ -1,5 +1,13 @@
 # pstdio-cloud
 
+## 0.7.2
+
+_2027-01-02_
+
+### Patch Changes
+
+- a1ce17c: Find related UI Canvas examples together under the extension's name in Extensions.
+
 ## 0.7.1
 
 _2026-12-30_

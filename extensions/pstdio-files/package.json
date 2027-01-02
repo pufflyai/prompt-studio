@@ -1,6 +1,6 @@
 {
   "name": "files",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "displayName": "Files",
   "publisher": "pstdio",
   "description": "Browse, search and edit your project files.",

@@ -1,5 +1,17 @@
 # agents
 
+## 0.9.0
+
+_2027-01-02_
+
+### Minor Changes
+
+- 808263d: Edit Supervisor memories in a dialog, group them by category and date added, and see when each memory was last edited.
+
+### Patch Changes
+
+- a1ce17c: Find related UI Canvas examples together under the extension's name in Extensions.
+
 ## 0.8.0
 
 _2026-12-30_

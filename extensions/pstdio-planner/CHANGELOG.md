@@ -1,5 +1,13 @@
 # pstdio-planner
 
+## 0.53.1
+
+_2027-01-02_
+
+### Patch Changes
+
+- a1ce17c: Find related UI Canvas examples together under the extension's name in Extensions.
+
 ## 0.53.0
 
 _2026-12-30_
