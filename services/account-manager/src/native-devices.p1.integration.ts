@@ -188,8 +188,12 @@ describe("Google native sign-in", () => {
   }, nativeStartupTimeoutMs);
   afterAll(() => native?.close());
 
-  test("two native hosts log in as devices of one user and manage each other through the real manager", () =>
-    native!.run());
+  // After startup this case moves a project to the team and back, revokes a device and restarts both hosts.
+  test(
+    "two native hosts log in as devices of one user and manage each other through the real manager",
+    () => native!.run(),
+    15_000,
+  );
 });
 
 for (const provider of ["microsoft", "github"])
