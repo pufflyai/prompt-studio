@@ -1,5 +1,17 @@
 # pstdio-workspaces
 
+## 0.6.0
+
+_2027-01-02_
+
+### Minor Changes
+
+- dcae332: Browse and edit project files with the separate Files extension. The Code pack includes both Files and Workspaces, and Workspaces shows its Files tab when Files is installed.
+
+### Patch Changes
+
+- a1ce17c: Find related UI Canvas examples together under the extension's name in Extensions.
+
 ## 0.5.0
 
 _2026-12-30_

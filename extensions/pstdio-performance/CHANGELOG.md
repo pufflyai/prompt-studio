@@ -1,5 +1,13 @@
 # pstdio-performance
 
+## 0.2.8
+
+_2027-01-02_
+
+### Patch Changes
+
+- a1ce17c: Find related UI Canvas examples together under the extension's name in Extensions.
+
 ## 0.2.7
 
 _2026-12-30_

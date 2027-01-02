@@ -1,5 +1,13 @@
 # agent-quotas
 
+## 0.4.3
+
+_2027-01-02_
+
+### Patch Changes
+
+- a1ce17c: Find related UI Canvas examples together under the extension's name in Extensions.
+
 ## 0.4.2
 
 _2026-12-30_

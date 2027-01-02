@@ -1,5 +1,13 @@
 # pstdio-home
 
+## 0.4.6
+
+_2027-01-02_
+
+### Patch Changes
+
+- a1ce17c: Find related UI Canvas examples together under the extension's name in Extensions.
+
 ## 0.4.5
 
 _2026-12-30_

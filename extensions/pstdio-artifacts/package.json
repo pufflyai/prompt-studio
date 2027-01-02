@@ -1,6 +1,6 @@
 {
   "name": "artifacts",
-  "version": "0.48.0",
+  "version": "0.48.1",
   "displayName": "Pages",
   "description": "Publish interactive HTML pages and browse their saved revisions.",
   "publisher": "pstdio",

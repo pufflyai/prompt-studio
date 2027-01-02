@@ -1,6 +1,6 @@
 {
   "name": "workspaces",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "displayName": "Workspaces",
   "publisher": "pstdio",
   "description": "Manage workspaces, changes and session history across devices.",
