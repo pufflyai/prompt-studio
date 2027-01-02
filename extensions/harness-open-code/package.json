@@ -6,7 +6,7 @@
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.3.1 || ^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0"
+    "pstdio": "^0.7.0"
   },
   "pstdio": {
     "scope": "user",
@@ -22,7 +22,7 @@
     "format": "biome check --write ."
   },
   "dependencies": {
-    "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
+    "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99",
     "@opencode/cli": "2.6.6"
   },
   "devDependencies": {

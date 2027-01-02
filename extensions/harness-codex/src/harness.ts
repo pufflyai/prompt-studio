@@ -157,6 +157,10 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
         questionResponse: input.questionResponse,
       }),
 
+    listSessions: async (ctx, { cwd, cursor }) => {
+      if (!cwd) return { sessions: [] };
+      return deps.runtime.listSessions({ cwd, cursor, env: ctx.projectId ? { PSTDIO_PROJECT_ID: ctx.projectId } : {} });
+    },
     getMessages: async (ctx, input) =>
       snapshotCodexMessageImages(
         await deps.runtime.readMessages({ ...input, env: sessionEnv(ctx, { sessionId: input.agentSessionId }) }),

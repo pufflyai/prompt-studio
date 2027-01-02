@@ -331,7 +331,7 @@
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.355",
         "@anthropic-ai/claude-code": "2.1.355",
-        "@pstdio/sdk": "0.47.0-preview.sha-672868b5858a636445f33ab85fb14060a2b7e5b5",
+        "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
@@ -343,7 +343,7 @@
       "version": "0.49.0",
       "dependencies": {
         "@openai/codex": "0.179.0",
-        "@pstdio/sdk": "0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216",
+        "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
@@ -355,7 +355,29 @@
       "version": "0.48.3",
       "dependencies": {
         "@github/copilot-sdk": "1.0.34",
-        "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
+        "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "extensions/harness-gemini": {
+      "name": "harness-gemini",
+      "version": "0.1.0",
+      "dependencies": {
+        "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "extensions/harness-mistral": {
+      "name": "harness-mistral",
+      "version": "0.1.0",
+      "dependencies": {
+        "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
@@ -367,7 +389,7 @@
       "version": "0.49.3",
       "dependencies": {
         "@opencode/cli": "2.6.6",
-        "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
+        "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99",
       },
       "devDependencies": {
         "@opencode/client": "2.6.6",
@@ -381,7 +403,7 @@
       "dependencies": {
         "@earendil-works/pi-ai": "1.11.0",
         "@earendil-works/pi-coding-agent": "1.11.0",
-        "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
+        "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99",
         "cross-spawn": "7.1.2",
       },
       "devDependencies": {
@@ -3797,6 +3819,10 @@
 
     "harness-copilot": ["harness-copilot@workspace:extensions/harness-copilot"],
 
+    "harness-gemini": ["harness-gemini@workspace:extensions/harness-gemini"],
+
+    "harness-mistral": ["harness-mistral@workspace:extensions/harness-mistral"],
+
     "harness-open-code": ["harness-open-code@workspace:extensions/harness-open-code"],
 
     "harness-pi": ["harness-pi@workspace:extensions/harness-pi"],
@@ -5827,15 +5853,19 @@
 
     "handlebars/source-map": ["source-map@0.6.1", "", {}, "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="],
 
-    "harness-claude-code/@pstdio/sdk": ["@pstdio/sdk@0.47.0-preview.sha-672868b5858a636445f33ab85fb14060a2b7e5b5", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "^19.0.0" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-mzio8VZ5PZI6bgkpQqw/O7kgsQswwMJCUQMmJwb05Umb9NgC61hPh5PbO230M5XkTlgYDSzkWGYX4inrFGWfvw=="],
+    "harness-claude-code/@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99", "", { "dependencies": { "@agentclientprotocol/sdk": "2.16.1", "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-2FA35vzD3MN7KRKc04d8/X79dpzdMCvQXQp27l9HiHDgeLWcpJ00sG1UA08WfnaWgvX0OH2nbFDA+iX4fdVN1A=="],
 
-    "harness-codex/@pstdio/sdk": ["@pstdio/sdk@0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-xHAnZcOYhtAcztcztwJpxfLC+aM6B0fxDsMVCQYYx1cIJb13ubxOGCT+vlqnYQurcZU6kcA9Tsmd/64CxK8Kow=="],
+    "harness-codex/@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99", "", { "dependencies": { "@agentclientprotocol/sdk": "2.16.1", "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-2FA35vzD3MN7KRKc04d8/X79dpzdMCvQXQp27l9HiHDgeLWcpJ00sG1UA08WfnaWgvX0OH2nbFDA+iX4fdVN1A=="],
 
-    "harness-copilot/@pstdio/sdk": ["@pstdio/sdk@0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f", "", { "dependencies": { "@noble/hashes": "^2.4.0", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "^19.0.0" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-pC9upOF69Zp2jYDprPkwoJErTSBOx7u95P+z0Pk38qHeLU9VHlS3mNhwnjdvAGmrYay6gMmRv8fi5HCEStafIA=="],
+    "harness-copilot/@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99", "", { "dependencies": { "@agentclientprotocol/sdk": "2.16.1", "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-2FA35vzD3MN7KRKc04d8/X79dpzdMCvQXQp27l9HiHDgeLWcpJ00sG1UA08WfnaWgvX0OH2nbFDA+iX4fdVN1A=="],
 
-    "harness-open-code/@pstdio/sdk": ["@pstdio/sdk@0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f", "", { "dependencies": { "@noble/hashes": "^2.4.0", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "^19.0.0" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-pC9upOF69Zp2jYDprPkwoJErTSBOx7u95P+z0Pk38qHeLU9VHlS3mNhwnjdvAGmrYay6gMmRv8fi5HCEStafIA=="],
+    "harness-gemini/@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99", "", { "dependencies": { "@agentclientprotocol/sdk": "2.16.1", "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-2FA35vzD3MN7KRKc04d8/X79dpzdMCvQXQp27l9HiHDgeLWcpJ00sG1UA08WfnaWgvX0OH2nbFDA+iX4fdVN1A=="],
 
-    "harness-pi/@pstdio/sdk": ["@pstdio/sdk@0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f", "", { "dependencies": { "@noble/hashes": "^2.4.0", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "^19.0.0" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-pC9upOF69Zp2jYDprPkwoJErTSBOx7u95P+z0Pk38qHeLU9VHlS3mNhwnjdvAGmrYay6gMmRv8fi5HCEStafIA=="],
+    "harness-mistral/@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99", "", { "dependencies": { "@agentclientprotocol/sdk": "2.16.1", "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-2FA35vzD3MN7KRKc04d8/X79dpzdMCvQXQp27l9HiHDgeLWcpJ00sG1UA08WfnaWgvX0OH2nbFDA+iX4fdVN1A=="],
+
+    "harness-open-code/@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99", "", { "dependencies": { "@agentclientprotocol/sdk": "2.16.1", "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-2FA35vzD3MN7KRKc04d8/X79dpzdMCvQXQp27l9HiHDgeLWcpJ00sG1UA08WfnaWgvX0OH2nbFDA+iX4fdVN1A=="],
+
+    "harness-pi/@pstdio/sdk": ["@pstdio/sdk@0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99", "", { "dependencies": { "@agentclientprotocol/sdk": "2.16.1", "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4", "react-dom": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react", "react-dom"] }, "sha512-2FA35vzD3MN7KRKc04d8/X79dpzdMCvQXQp27l9HiHDgeLWcpJ00sG1UA08WfnaWgvX0OH2nbFDA+iX4fdVN1A=="],
 
     "hast-util-to-html/@types/hast": ["@types/hast@3.0.4", "", { "dependencies": { "@types/unist": "*" } }, "sha512-WPs+bbQw5aCj+x6laNGWLH3wviHtoCv/P3+otBhbOhJgG8qtpdAMlTCxLtsTWA7LH1Oh/bFCHsBn0TPS5m30EQ=="],
 
@@ -6871,7 +6901,19 @@
 
     "glob/minimatch/brace-expansion": ["brace-expansion@5.0.4", "", { "dependencies": { "balanced-match": "^4.0.2" } }, "sha512-h+DEnpVvxmfVefa4jFbCf5HdH5YMDXRsmKflpf1pILZWRFlTbJpxeU55nJl4Smt5HQaGzg1o6RHFPJaOqnmBDg=="],
 
+    "harness-claude-code/@pstdio/sdk/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
     "harness-codex/@pstdio/sdk/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "harness-copilot/@pstdio/sdk/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "harness-gemini/@pstdio/sdk/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "harness-mistral/@pstdio/sdk/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "harness-open-code/@pstdio/sdk/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "harness-pi/@pstdio/sdk/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "home/@pstdio/sdk/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 

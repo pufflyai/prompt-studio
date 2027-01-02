@@ -122,6 +122,7 @@ type ClaudeCodeDeps = {
   initialize: (cwd: string) => Promise<Record<string, unknown>>;
   generateText: typeof generateClaudeText;
   now: () => number;
+  listSessions: typeof import("@anthropic-ai/claude-agent-sdk").listSessions;
   readTranscript: (agentSessionId: string, cwd?: string) => Promise<string>;
 };
 
@@ -132,6 +133,7 @@ const defaultDeps: ClaudeCodeDeps = {
   initialize: initializeClaude,
   generateText: generateClaudeText,
   now: Date.now,
+  listSessions: async (options) => (await import("@anthropic-ai/claude-agent-sdk")).listSessions(options),
   readTranscript: defaultReadTranscript,
 };
 
@@ -264,6 +266,28 @@ export const createClaudeCodeHarness = (overrides: Partial<ClaudeCodeDeps> = {})
         signal: input.signal,
       }),
 
+    listSessions: async (_ctx, { cwd, cursor }) => {
+      if (!cwd) return { sessions: [] };
+      const offset = Number(cursor ?? 0);
+      if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid session offset.");
+      const items = await deps.listSessions({
+        dir: cwd,
+        limit: 50,
+        offset,
+        includeWorktrees: false,
+        includeProgrammatic: true,
+      });
+      return {
+        sessions: items
+          .filter((item) => !item.cwd || item.cwd === cwd)
+          .map((item) => ({
+            agentSessionId: item.sessionId,
+            title: item.customTitle || item.summary || item.firstPrompt?.slice(0, 120),
+            updatedAt: new Date(item.lastModified).toISOString(),
+          })),
+        nextCursor: items.length === 50 ? String(offset + 50) : undefined,
+      };
+    },
     getMessages: async (_ctx, input) => {
       const content = await deps.readTranscript(input.agentSessionId, input.cwd);
       return normalizeClaudeCodeMessages(parseTranscript(content));

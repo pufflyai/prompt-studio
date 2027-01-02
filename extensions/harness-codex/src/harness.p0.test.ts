@@ -102,3 +102,17 @@ describe("codex harness detection", () => {
     expect(await missing.listModels!(ctx)).toEqual([]);
   });
 });
+
+test("discovery scopes threads to the requested folder and starts no turn", async () => {
+  const { peer } = await import("./shared-server-peer");
+  const { runtime, calls } = peer();
+  try {
+    const harness = createCodexHarness({ runtime });
+    expect(await harness.listSessions!(ctx, { cwd: "/workspace" })).toMatchObject({
+      sessions: [{ agentSessionId: "old", title: "Explore" }],
+    });
+    expect(calls.filter((c) => c.method.startsWith("thread/")).map((c) => c.method)).toEqual(["thread/list"]);
+  } finally {
+    await runtime.dispose();
+  }
+});

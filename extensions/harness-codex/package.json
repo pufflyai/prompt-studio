@@ -6,7 +6,7 @@
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0"
+    "pstdio": "^0.7.0"
   },
   "pstdio": {
     "scope": "user",
@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@openai/codex": "0.179.0",
-    "@pstdio/sdk": "0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216"
+    "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

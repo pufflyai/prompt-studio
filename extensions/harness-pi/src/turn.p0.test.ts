@@ -79,3 +79,38 @@ test("a long Pi turn publishes only changes, including an earlier tool result an
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("Pi refuses to prompt a different session matched by prefix", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pi-mismatch-"));
+  try {
+    const script = join(root, "provider.ts");
+    await Bun.write(
+      script,
+      `
+      for await (const chunk of Bun.stdin.stream()) {
+        const command=JSON.parse(new TextDecoder().decode(chunk));
+        if(command.type==="prompt") await Bun.write("prompted","yes");
+        console.log(JSON.stringify({type:"response",id:command.id,success:true,data:{sessionId:"other-id"}}));
+      }
+    `,
+    );
+    const turn = startPiTurn(
+      {
+        agentSessionId: "other",
+        sessionId: "host",
+        cwd: root,
+        prompt: "Private",
+        events: { getMessages: () => [], push: () => {} },
+      },
+      { command: [process.execPath, script] },
+    );
+    try {
+      await expect(turn.session).rejects.toThrow("full Pi session ID");
+    } finally {
+      await turn.stop();
+    }
+    expect(await Bun.file(join(root, "prompted")).exists()).toBe(false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,34 @@
+{
+  "name": "harness-gemini",
+  "version": "0.1.0",
+  "displayName": "Gemini CLI",
+  "description": "Run and resume Gemini CLI conversations over ACP.",
+  "publisher": "pstdio",
+  "icon": "./assets/icon.svg",
+  "main": "./extension.ts",
+  "engines": {
+    "pstdio": "^0.7.0"
+  },
+  "pstdio": {
+    "scope": "user",
+    "processEnvironment": [
+      "GEMINI_API_KEY"
+    ]
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test --silent",
+    "test:coverage": "bun test --coverage",
+    "typecheck": "bun check",
+    "lint": "bun run typecheck && biome check .",
+    "format": "biome check --write ."
+  },
+  "dependencies": {
+    "@pstdio/sdk": "0.54.0-preview.sha-88fa582ea3b413a41b28157c148e82ebc19c9b99"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2"
+  }
+}

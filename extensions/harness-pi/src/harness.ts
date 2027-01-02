@@ -98,10 +98,41 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
         if (typeof state.sessionId !== "string") throw new Error("Pi did not return the forked session.");
         return { agentSessionId: state.sessionId };
       }),
+    listSessions: async (_ctx: HarnessContext, { cwd }: { cwd?: string }) => {
+      if (!cwd) return { sessions: [] };
+      const { SessionManager, SettingsManager } = await import("@earendil-works/pi-coding-agent");
+      const { resolve, join } = await import("node:path");
+      const agentDir = options.env?.PI_CODING_AGENT_DIR;
+      const { homedir } = await import("node:os");
+      const override = options.env?.PI_CODING_AGENT_SESSION_DIR ?? process.env.PI_CODING_AGENT_SESSION_DIR;
+      const configured = override || SettingsManager.create(cwd, agentDir).getSessionDir();
+      let directory: string | undefined;
+      if (configured) directory = resolve(cwd, configured.replace(/^~(?=[/\\]|$)/, homedir()));
+      else if (agentDir) {
+        const name = resolve(cwd)
+          .replace(/^[/\\]/, "")
+          .replace(/[/\\:]/g, "-");
+        directory = join(agentDir, "sessions", `--${name}--`);
+      }
+      const entries = await SessionManager.list(cwd, directory);
+      return {
+        sessions: entries
+          .filter((item) => item.cwd === cwd && item.messageCount > 0)
+          .map((item) => ({
+            agentSessionId: item.id,
+            title: item.name || item.firstMessage.slice(0, 120),
+            updatedAt: item.modified.toISOString(),
+          })),
+      };
+    },
     getMessages: (ctx, input) =>
       request(ctx, async (signal) => {
         const command = await requirePiCommand(ctx, { ...options, signal, cwd: input.cwd });
+        // Pi also accepts files and ambiguous ID prefixes. Neither is a stable session identity.
+        if (input.agentSessionId.endsWith(".jsonl") || /[\\/]/.test(input.agentSessionId))
+          throw new Error("Provide the full Pi session ID.");
         const data = await piRequest("get_state", ["--session", input.agentSessionId], command);
+        if (data.sessionId !== input.agentSessionId) throw new Error("Provide the full Pi session ID.");
         if (typeof data.sessionFile !== "string") throw new Error("Pi did not return its session history file.");
         return readPiHistory(data.sessionFile);
       }),

@@ -15,6 +15,35 @@ afterEach(async () => {
   await fixture?.close();
 });
 
+test("Pi lists the configured session directory and filters by workspace", async () => {
+  fixture = await piFixture();
+  const directory = `${fixture.root}/shared`;
+  for (const cwd of [fixture.root, `${fixture.root}/unrelated`]) {
+    const session = SessionManager.create(cwd, directory);
+    session.appendMessage({ role: "user", content: "Saved question", timestamp: Date.now() });
+    session.appendMessage({
+      role: "assistant",
+      content: [{ type: "text", text: "Answer" }],
+      api: "openai-completions",
+      provider: "fixture",
+      model: "test",
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: "stop",
+      timestamp: Date.now(),
+    });
+  }
+  const harness = createPiHarness({ env: { PI_CODING_AGENT_SESSION_DIR: "shared" } });
+  const page = await harness.listSessions(fixture.context, { cwd: fixture.root });
+  expect(page.sessions.map((item) => item.title)).toEqual(["Saved question"]);
+});
+
 test(
   "fork copies native context without a model request and resumes independently",
   async () => {
@@ -32,6 +61,8 @@ test(
       agentSessionId: source.agentSessionId!,
       cwd: fixture.root,
     });
+    const page = await fixture.harness.listSessions(fixture.context, { cwd: fixture.root });
+    expect(page.sessions.some((item) => item.agentSessionId === source.agentSessionId)).toBe(true);
     const selectedIndex = original.findIndex((message) => message.parts.some((part) => part.type === "tool"));
     expect(selectedIndex).toBeGreaterThan(0);
     const prefix = original.slice(0, selectedIndex + 1);
@@ -323,3 +354,20 @@ test("the private Pi catalog exposes Claude 5.6 with supported effort choices", 
     options: ["off", "minimal", "low", "medium", "high"].map((value) => expect.objectContaining({ value })),
   });
 }, 15_000);
+
+test("Pi history requires the full session ID and rejects filenames", async () => {
+  fixture = await piFixture();
+  const session = await fixture.harness.start(fixture.context, {
+    prompt: "Hello",
+    sessionId: "history",
+    cwd: fixture.root,
+    model: "fixture/test",
+    events: fixture.sink(),
+  });
+  await session.done;
+  const read = (agentSessionId: string) =>
+    fixture.harness.getMessages(fixture.context, { agentSessionId, cwd: fixture.root });
+  await expect(read(session.agentSessionId!.slice(0, 8))).rejects.toThrow("full Pi session ID");
+  await expect(read("history.jsonl")).rejects.toThrow("full Pi session ID");
+  expect((await read(session.agentSessionId!)).length).toBeGreaterThan(0);
+});

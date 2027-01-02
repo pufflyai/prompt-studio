@@ -142,6 +142,19 @@ export const createCopilotHarness = (factory: CopilotClientFactory = createCopil
     },
     start: run,
     resume: run,
+    listSessions: async (ctx, { cwd }) => {
+      if (!cwd) return { sessions: [] };
+      const items = await short(ctx, (client) => client.listSessions({ workingDirectory: cwd }), { cwd });
+      return {
+        sessions: items
+          .filter((item) => !item.isRemote && item.context?.workingDirectory === cwd)
+          .map((item) => ({
+            agentSessionId: item.sessionId,
+            title: item.summary,
+            updatedAt: item.modifiedTime.toISOString(),
+          })),
+      };
+    },
     getMessages: (ctx, input) =>
       short(ctx, async (client) => normalizeCopilotEvents(await client.readEvents(input.agentSessionId)), {
         cwd: input.cwd,
