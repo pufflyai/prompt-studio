@@ -38,7 +38,7 @@ function Ramp({ title, range }: { title: string; range: string[] }) {
 export function PaletteExamples() {
   return (
     <>
-      <Example title="Categorical palette (blue first)">
+      <Example title="Categorical palette">
         <Chart
           ariaLabel="Carbon categorical palette"
           definition={defineChart(
@@ -52,7 +52,7 @@ export function PaletteExamples() {
                 }),
               ],
               scales: { x: { scale: () => scaleBand().padding(0.2) }, y: { scale: scaleLinear, axis: false } },
-              color: { domain: categories.map(({ category }) => category), range: chartPalette.map((color, i) => i === 0 ? chartPalette[7] : i === 7 ? chartPalette[0] : color) },
+              color: { domain: categories.map(({ category }) => category), range: chartPalette },
             },
             options,
           )}

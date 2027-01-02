@@ -48,6 +48,7 @@ test("Carbon palette keeps fourteen distinct theme colors", async ({ page }) => 
     .locator(".ts-chart__marks :is(rect, path)");
   await expect(marks).toHaveCount(14);
   const colors = await marks.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).fill));
+  expect(colors[0]).toBe("rgb(0, 45, 156)");
   expect(new Set(colors).size).toBe(14);
   const shell = page.frameLocator("[data-verification-host]");
   await shell.getByRole("button", { name: "Theme for Visualizations", exact: true }).click();
@@ -55,5 +56,6 @@ test("Carbon palette keeps fourteen distinct theme colors", async ({ page }) => 
   // Wait for the theme to apply before sampling the dark palette.
   await expect.poll(() => marks.first().evaluate((element) => getComputedStyle(element).fill)).not.toBe(colors[0]);
   const darkColors = await marks.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).fill));
+  expect(darkColors[0]).toBe("rgb(69, 137, 255)");
   expect(new Set(darkColors).size).toBe(14);
 });
