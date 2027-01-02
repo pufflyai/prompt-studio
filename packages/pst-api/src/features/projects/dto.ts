@@ -17,10 +17,11 @@ export const createProjectBodySchema = z.union([
   })),
 ]);
 export const updateProjectBodySchema = z.union([
-  projectUpdateRequestSchema.transform(({ defaultAgentId, defaultAgentModel, ...input }) => ({
+  projectUpdateRequestSchema.transform(({ defaultAgentId, defaultAgentModel, defaultAgentParams, ...input }) => ({
     ...input,
     default_agent_id: defaultAgentId,
     default_agent_model: defaultAgentModel,
+    default_agent_params: defaultAgentParams,
   })),
   updateProjectInputSchema.strict(),
 ]);

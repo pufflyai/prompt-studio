@@ -26,6 +26,7 @@ interface ParamEditorFieldProps {
   onOpenResource?: (ref: ResourceRefValue) => void;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
   changeDelay?: number;
+  onOpenSelection?: () => void;
   readOnly?: boolean;
   fullWidth?: boolean;
   controlProps?: SettingsControlProps;
@@ -162,6 +163,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
     case "selection":
       return (
         <SelectionInput
+          onOpen={props.onOpenSelection}
           controlProps={props.controlProps}
           {...common}
           name={param.name}

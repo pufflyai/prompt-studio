@@ -129,6 +129,9 @@ export const saveRecentHarnessSelection = (
   const resolvedStorage = resolveStorage(storage);
   if (!projectId || !resolvedStorage || !selection.harnessId) return;
 
+  // A deliberate manual choice supersedes any saved profile, even for an already populated draft.
+  const profileKey = `${storageKey(projectId)}:profile`;
+  if (resolvedStorage.getItem(profileKey)) resolvedStorage.setItem(profileKey, "");
   const recent = readRecentHarnessSelection(projectId, resolvedStorage);
   const previous = setupFor(recent, selection.harnessId);
   const hasModel = Object.hasOwn(selection, "model");
@@ -190,4 +193,23 @@ export const resolveInitialHarnessSelection = (input: {
   if (fallback) return restore(fallback.id);
 
   return input.current;
+};
+
+// Keep only a reference on this device. The provider owns the options and instructions.
+export const readRecentProfile = (scope?: string) => {
+  try {
+    return scope ? readStorage()?.getItem(`${storageKey(scope)}:profile`) || undefined : undefined;
+  } catch {
+    return undefined;
+  }
+};
+export const saveRecentProfile = (scope: string | undefined, id?: string) => {
+  if (!scope) return;
+  try {
+    const key = `${storageKey(scope)}:profile`;
+    if (id) readStorage()?.setItem(key, id);
+    else readStorage()?.removeItem(key);
+  } catch {
+    /* The picker remains usable when storage is disabled. */
+  }
 };

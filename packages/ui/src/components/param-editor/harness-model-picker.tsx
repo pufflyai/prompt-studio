@@ -1,8 +1,14 @@
+import { HStack } from "@chakra-ui/react";
+import { SettingsRow } from "../settings/settings-list";
+import type { HarnessPresets } from "./harness-presets";
+import { HarnessProfileMenu } from "./harness-profile-menu";
+import { selectionOptionIcon } from "./inputs/selection-menu";
 import { moveSelectedModelFirst } from "./model-option-order";
 import type { SelectionOption, SelectionParam } from "./param-editor.types";
+import { ParamEditorLabel } from "./param-editor-label";
 import { ParamEditorRow } from "./param-editor-row";
 
-interface HarnessModelPickerProps {
+interface HarnessModelPickerProps extends HarnessPresets {
   label: string;
   description?: string;
   /** `icon` is the harness extension's icon: an icon name or a `data:image/` URL. */
@@ -33,6 +39,39 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
     onHarnessChange,
     onModelChange,
   } = props;
+  if (props.presets?.length) {
+    const menu = (
+      <HarnessProfileMenu
+        {...props}
+        fieldLabel={props.variant === "settings" ? label : undefined}
+        agentOptions={harnesses.map((h) => ({
+          value: h.id,
+          label: h.name,
+          icon: h.icon ? () => selectionOptionIcon(h, "3.5") : undefined,
+          disabled: h.disabled,
+        }))}
+        modelOptions={models.map((m) => ({ value: m.id, label: m.name, description: m.description }))}
+        selectedAgent={harnessId}
+        selectedModel={model}
+        onSelectAgent={onHarnessChange}
+        onSelectModel={onModelChange}
+        isDisabled={disabled}
+        isAgentSwitchDisabled={props.lockHarness}
+        isModelsLoading={loadingModels}
+        form
+      />
+    );
+    return props.variant === "settings" ? (
+      <SettingsRow label={label} description={description} wide disabled={disabled}>
+        {menu}
+      </SettingsRow>
+    ) : (
+      <HStack px="sm" py="xs" justify="space-between">
+        <ParamEditorLabel name={label} description={description} />
+        {menu}
+      </HStack>
+    );
+  }
   const options: SelectionOption[] = moveSelectedModelFirst(models, (modelOption) => modelOption.id === model).map(
     (modelOption) => ({ ...modelOption, icon: "Cpu" }),
   );
@@ -69,6 +108,7 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
   };
   return (
     <ParamEditorRow
+      onOpenSelection={props.onOpenPresets}
       variant={props.variant}
       param={param}
       values={{ model, harnessId }}

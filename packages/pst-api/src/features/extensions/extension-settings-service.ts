@@ -143,6 +143,7 @@ export const createExtensionSettingsService = (deps: ExtensionSettingsServiceDep
     key: string,
     value: unknown,
     scope?: ExtensionSettingDefinitionRecord["scope"],
+    options?: { expectedValue: unknown },
   ) => {
     const definition = definitionFor(context, key);
     validateScope(definition, key, scope);
@@ -151,6 +152,7 @@ export const createExtensionSettingsService = (deps: ExtensionSettingsServiceDep
       ...ownerFor(context, definition),
       key,
       value_json: value,
+      ...(options && { guard: { expected: options.expectedValue, fallback: definition.default } }),
     });
     await deps.onChanged?.(context, definition);
     return toValueRecord(definition, stored);

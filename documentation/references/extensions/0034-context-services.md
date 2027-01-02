@@ -55,6 +55,7 @@ These methods are also on the command context:
 | `ctx.net.findFreePort({ host? })` | Returns a free TCP port on `host`, `127.0.0.1` by default. |
 | `ctx.connections.stream(connectionId, request)` | Sends a request through a named connection and yields `response`, `data`, and `end` events. See [Named connections](0033-connections.md#named-connections). |
 | `ctx.logger.info`, `ctx.logger.warn`, `ctx.logger.error` | Write `(message, metadata?)` to the runtime log with event `extension.log`. The default log level, `error`, drops `info` and `warn`. |
+| `ctx.settings.set(key, value, { expectedValue })` | Saves only if the stored JSON value still matches the expected value. An unset key uses its declared default. A conflict rejects the command so the editor can reload. |
 | `ctx.settings.delete(key)` | Removes the stored value of a setting. |
 
 The workspace file and diff methods in the table need extension API 0.4.0 or later.

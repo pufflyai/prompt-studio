@@ -183,6 +183,15 @@ export interface SessionSubmissionsApi {
 }
 
 export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
+  /** Check up to 50 harness choices against this project's live model and option catalogs, in input order. */
+  checkHarnesses(inputs: ExtensionHarnessInput[]): Promise<
+    {
+      supportsTextGeneration: boolean;
+      reason?: string;
+      effectiveModel?: string;
+      params?: ExtensionHarnessInput["params"];
+    }[]
+  >;
   submissions: SessionSubmissionsApi;
   /** @deprecated Use submissions and history for ordinary reviews. This draft capability is unavailable. */
   restricted?: RestrictedSessionsApi;
@@ -256,6 +265,8 @@ export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
 }
 
 export interface ExtensionHarnessInput {
+  /** Optional user-provided instructions for a new conversation or text generation. */
+  instructions?: string;
   harnessId: string;
   model?: string;
   /** Run params the harness declares for the model, such as reasoning effort. They override the project's defaults. */

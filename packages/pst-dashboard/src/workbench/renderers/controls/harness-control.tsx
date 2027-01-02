@@ -30,6 +30,7 @@ export const HarnessControl = (props: HarnessControlProps) => {
       presentation: props.presentation,
       lockIdentity: param.lockIdentity,
       preserveSettings: param.preserveSettings,
+      ...(param.profileReferences && { profileReferences: true }),
       settingsMode: param.settingsMode,
       requires: param.requires,
     },

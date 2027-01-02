@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { and, eq, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { preferences } from "../../db/schemas/preferences";
@@ -8,11 +9,21 @@ import { preferenceOwnerWhere } from "../preferences/preferences";
 export type { ExtensionSettingOwner, ExtensionSettingOwnerType } from "../preferences/preference-owners";
 
 export type ExtensionSettingKey = ExtensionSettingOwner & { key: string };
-export type SetExtensionSettingInput = ExtensionSettingKey & { value_json: unknown };
+export type SetExtensionSettingInput = ExtensionSettingKey & {
+  value_json: unknown;
+  guard?: { expected: unknown; fallback: unknown };
+};
 interface StoredSetting {
   value: unknown;
   created_at: string;
 }
+const checkExpectedValue = (
+  current: typeof preferences.$inferSelect | undefined,
+  guard: NonNullable<SetExtensionSettingInput["guard"]>,
+) => {
+  const value = current ? (current.value as StoredSetting).value : guard.fallback;
+  if (!isDeepStrictEqual(value, guard.expected)) throw new Error("This setting changed. Reopen it and try again.");
+};
 const result = (row: typeof preferences.$inferSelect, owner: ExtensionSettingOwner) => ({
   ...owner,
   key: row.key.slice("setting:".length),
@@ -38,6 +49,12 @@ export const createExtensionSettingsDBService = (db: DbClient) => {
     },
     async setValue(input: SetExtensionSettingInput) {
       return db.transaction(async (tx) => {
+        // PGlite serializes transactions. Include the comparison in the write transaction
+        // so commands in different project runtimes cannot both replace a shared value.
+        if (input.guard) {
+          const [current] = await tx.select().from(preferences).where(whereKey(input));
+          checkExpectedValue(current, input.guard);
+        }
         const stamp = new Date().toISOString();
         let projectId: string | null = null;
         if (input.owner_type === "extension_instance") {

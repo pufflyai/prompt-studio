@@ -199,7 +199,11 @@ export interface ExtensionNetApi {
 export interface ExtensionSettingsApi<TSettings extends Record<string, unknown> = Record<string, unknown>> {
   all(): Promise<Partial<TSettings>>;
   get<TKey extends keyof TSettings & string>(key: TKey): Promise<TSettings[TKey] | undefined>;
-  set<TKey extends keyof TSettings & string>(key: TKey, value: TSettings[TKey]): Promise<void>;
+  set<TKey extends keyof TSettings & string>(
+    key: TKey,
+    value: TSettings[TKey],
+    options?: { expectedValue: TSettings[TKey] },
+  ): Promise<void>;
   delete<TKey extends keyof TSettings & string>(key: TKey): Promise<void>;
 }
 

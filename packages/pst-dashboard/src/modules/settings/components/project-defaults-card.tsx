@@ -2,11 +2,14 @@ import { Box, Stack } from "@chakra-ui/react";
 import { SettingsGroup, SettingsRow } from "@pstdio/ui";
 import { filterHarnessParamValues, HarnessParamEditor, type HarnessParamValues } from "@pstdio/ui/param-editor";
 import { findAgentModel } from "pst-api-contracts/agent-model-params";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHarnessParamPresentation } from "@/shared/agents/harness-param-presentation";
 import { useAgentModels } from "@/shared/agents/use-agent-models";
 import { useAgents } from "@/shared/agents/use-agents";
 import { useHarnessParamDefaults, useUpdateHarnessParamDefaults } from "@/shared/agents/use-harness-param-defaults";
+import { type HarnessPreset, useHarnessPresets } from "@/shared/agents/use-harness-presets";
+import { readRecentProfile, saveRecentProfile } from "@/shared/command-params/recent-harness-param";
 import { ExtensionIcon } from "@/shared/components/extension-icon";
 import { useActionError } from "@/shared/components/use-action-error";
 import { WorkspaceAgentMenu } from "@/shared/components/workspace-agent-menu";
@@ -27,6 +30,31 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   const { data: agents = [], isLoading: isAgentsLoading } = useAgents(projectId);
   const { data: project } = useProjectDefaults(projectId);
   const updateProjectDefaults = useUpdateProjectDefaults(projectId);
+
+  const scope = JSON.stringify([projectId, "runtime"]);
+  const [profileId, setProfileId] = useState(() => readRecentProfile(scope));
+  const remember = (id?: string) => {
+    saveRecentProfile(scope, id);
+    setProfileId(id);
+  };
+  const { menu, current } = useHarnessPresets(projectId, {
+    profileId,
+    onSelect: (preset) => {
+      clearError();
+      updateProjectDefaults.mutate(
+        {
+          default_agent_id: preset.harnessId,
+          default_agent_model: preset.model ?? null,
+          default_agent_params: preset.params ?? {},
+        },
+        {
+          onSuccess: () => remember(preset.id),
+          onError: (error) =>
+            showError({ title: t("harnessesPanel.runDefaultsSaveError"), description: error.message }),
+        },
+      );
+    },
+  });
 
   const harnessOptions = agents.map((agent) => ({
     label: agent.name,
@@ -68,6 +96,8 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   const storedParamDefaults = paramDefaults.data?.defaults ?? {};
   const paramValues = filterHarnessParamValues(paramSchema, storedParamDefaults);
 
+  const savedOptions = useHarnessParamDefaults(projectId, current?.harnessId, current?.model);
+  const active = matchesPreset(current, selectedHarnessId, storedModelId, savedOptions.data?.defaults);
   const handleSelectHarness = (agentId: string) => {
     clearError();
     updateProjectDefaults.mutate(
@@ -83,12 +113,13 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
     );
   };
 
-  const handleSelectModel = (modelId: string) => {
-    if (!selectedHarnessId) return;
+  const handleSelectModel = (modelId: string, agentId = selectedHarnessId) => {
+    if (!agentId) return;
     clearError();
     updateProjectDefaults.mutate(
-      { default_agent_id: selectedHarnessId, default_agent_model: modelId || null },
+      { default_agent_id: agentId, default_agent_model: modelId || null },
       {
+        onSuccess: () => remember(),
         onError: (error) => {
           showError({
             title: t("agentRow.failedToSetDefaultModel"),
@@ -121,6 +152,9 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
       <SettingsGroup>
         <SettingsRow label={t("agentRow.defaultsLabel")} wide>
           <WorkspaceAgentMenu
+            {...menu}
+            selectedPreset={active ? profileId : undefined}
+            onChooseModel={(agent, model) => handleSelectModel(model, agent)}
             agentOptions={harnessOptions}
             selectedAgent={selectedHarnessId}
             onSelectAgent={handleSelectHarness}
@@ -128,7 +162,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
             selectedModel={selectedModelId}
             onSelectModel={handleSelectModel}
             offersModels={selectedHarness?.supportsModels ?? true}
-            isDisabled={updateProjectDefaults.isPending}
+            isDisabled={updateProjectDefaults.isPending || updateParamDefaults.isPending}
             isAgentsLoading={isAgentsLoading}
             isModelsLoading={isModelsLoading}
             labels={{
@@ -143,18 +177,30 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
             }}
           />
         </SettingsRow>
-        <Box opacity={paramDefaults.isLoading ? 0.5 : 1} data-testid="project-run-defaults">
-          <HarnessParamEditor
-            variant="settings"
-            schema={Object.fromEntries(
-              Object.entries(paramSchema ?? {}).filter(([key]) => key !== "collaboration_mode"),
-            )}
-            overrides={paramValues}
-            onOverridesChange={handleParamsChange}
-            disabled={paramDefaults.isLoading || updateParamDefaults.isPending}
-          />
-        </Box>
+        {!active && (
+          <Box opacity={paramDefaults.isLoading ? 0.5 : 1} data-testid="project-run-defaults">
+            <HarnessParamEditor
+              variant="settings"
+              schema={Object.fromEntries(
+                Object.entries(paramSchema ?? {}).filter(([key]) => key !== "collaboration_mode"),
+              )}
+              overrides={paramValues}
+              onOverridesChange={handleParamsChange}
+              disabled={updateProjectDefaults.isPending || paramDefaults.isLoading || updateParamDefaults.isPending}
+            />
+          </Box>
+        )}
       </SettingsGroup>
     </Stack>
   );
+};
+
+const matchesPreset = (
+  current: HarnessPreset | undefined,
+  harnessId: string,
+  model: string,
+  defaults?: HarnessParamValues,
+) => {
+  if (!current || current.harnessId !== harnessId || (current.model ?? "") !== model) return false;
+  return Object.entries(current.params ?? {}).every(([key, value]) => defaults?.[key] === value);
 };

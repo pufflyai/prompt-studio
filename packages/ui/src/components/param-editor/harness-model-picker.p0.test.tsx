@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { HarnessModelPicker } from "./harness-model-picker";
+import { profileMenuLists } from "./harness-profile-menu";
 
 test("the selected model leads the list so long model lists keep it visible", () => {
   const field = HarnessModelPicker({
@@ -62,4 +63,37 @@ test("each harness shows its own icon and falls back to the terminal icon", () =
     "data:image/svg+xml;base64,PHN2Zy8+",
     "Terminal",
   ]);
+});
+
+test("profiles and harnesses are siblings and browsing never selects a model", () => {
+  const changes: string[] = [];
+  const props = {
+    agentOptions: [
+      { value: "profiles", label: "Codex" },
+      { value: "other", label: "Other" },
+    ],
+    selectedAgent: "profiles",
+    selectedModel: "review",
+    modelOptions: [{ value: "review", label: "Review model" }],
+    presets: [
+      { id: "review", name: "Light", description: "Quick", icon: "zap", color: "orange" },
+      { id: "missing", name: "Missing", description: "Missing", disabled: true },
+    ],
+    selectedPreset: "review",
+    onSelectAgent: () => {},
+    onSelectModel: (id: string) => changes.push(id),
+    onPresetChange: (id: string) => changes.push(`profile:${id}`),
+  };
+  const root = profileMenuLists(props, "profiles");
+  expect(root.items.map((item) => item.label)).toEqual(["Profiles", "Codex", "Other"]);
+  const models = profileMenuLists(props, root.items[1].id);
+  expect(models.children[0].isSelected).toBe(false);
+  expect(root.children[0]).toMatchObject({ label: "Light", iconColor: "orange.fg", isSelected: true });
+  expect(changes).toEqual([]);
+  root.children[1].onSelect?.();
+  root.children[0].onSelect?.();
+  models.children[0].onSelect?.();
+  expect(changes).toEqual(["profile:review", "review"]);
+  const locked = profileMenuLists({ ...props, isAgentSwitchDisabled: true }, "profiles");
+  expect(locked.items.map((item) => item.label)).toEqual(["Profiles", "Codex"]);
 });

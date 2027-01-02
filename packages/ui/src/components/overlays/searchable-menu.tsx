@@ -22,6 +22,7 @@ export interface SearchableMenuItem {
   iconColor?: string;
   variant?: "default" | "compact" | "full-width";
   isDisabled?: boolean;
+  hasChildren?: boolean;
   isSelected?: boolean;
   /** Items sharing a group render under one label, in the order the group first appears. */
   group?: string;
@@ -31,6 +32,7 @@ export interface SearchableMenuItem {
 export interface SearchableMenuParentList<T extends SearchableMenuItem> {
   items: T[];
   selectedLabel: string;
+  startAtParent?: boolean;
   selectedIcon?: ElementType;
   ariaLabel?: string;
   disabled?: boolean;
@@ -276,7 +278,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     setQuery("");
 
     if (details.open && hasParentList) {
-      setActiveList("child");
+      setActiveList(parentList?.startAtParent ? "parent" : "child");
     }
 
     onOpenChange?.(details);
@@ -298,7 +300,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     parentList.onSelect?.(item);
   };
 
-  const resolvedHeader = parentList ? (
+  const groupHeader = parentList ? (
     <SearchableMenuGroupHeader
       parentList={parentList}
       searchable={config.showSearch}
@@ -307,6 +309,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
   ) : (
     header
   );
+  const resolvedHeader = isShowingParent && parentList?.startAtParent ? null : groupHeader;
   const shouldShowSeparator = Boolean(resolvedHeader) && !config.showSearch;
 
   const searchInput = config.showSearch ? (

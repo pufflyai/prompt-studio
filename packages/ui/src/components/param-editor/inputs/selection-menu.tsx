@@ -63,7 +63,7 @@ const iconComponent = (icon: string) => {
   return component;
 };
 
-const selectionIconComponent = (option: SelectionMenuOption | undefined) =>
+export const selectionIconComponent = (option: SelectionMenuOption | undefined) =>
   option?.icon ? iconComponent(option.icon) : undefined;
 
 export const selectionOptionIcon = (option: SelectionMenuOption | undefined, boxSize: string) => {

@@ -1,6 +1,7 @@
 import type { ExtensionSessionsApi } from "pst-api-contracts/extension-kernel";
 import { readCurrentHarness } from "../harnesses/read-current-harness";
 import type { SessionsRouteDeps } from "./deps";
+import { profilePrompt } from "./profile-prompt";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_TIMEOUT_MS = 300_000;
@@ -19,7 +20,7 @@ export const generateText = async (
     harness.generateText(
       {
         system,
-        prompt,
+        prompt: profilePrompt(prompt, selected.instructions),
         model: selected.model,
         params: selected.params,
         signal: signal ? AbortSignal.any([signal, deadline]) : deadline,

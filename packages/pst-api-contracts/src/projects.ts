@@ -1,6 +1,7 @@
 import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { serializableJsonObjectSchema } from "./extensions/common";
+import { harnessParamsInputSchema } from "./session-request-values";
 
 export const initialWorkspaceSchema = z.object({
   provider_id: z.string().min(1),
@@ -40,6 +41,7 @@ export const updateProjectInputSchema = z
     name: z.string().trim().min(1).optional(),
     default_agent_id: z.string().min(1).nullable().optional(),
     default_agent_model: z.string().min(1).nullable().optional(),
+    default_agent_params: harnessParamsInputSchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",
@@ -80,6 +82,7 @@ export const projectUpdateRequestSchema = z
     name: z.string().trim().min(1).optional(),
     defaultAgentId: z.string().min(1).nullable().optional(),
     defaultAgentModel: z.string().min(1).nullable().optional(),
+    defaultAgentParams: harnessParamsInputSchema.optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: "At least one field must be provided" });

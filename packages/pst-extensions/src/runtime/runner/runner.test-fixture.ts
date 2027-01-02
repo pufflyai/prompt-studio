@@ -78,6 +78,7 @@ export const stubEnvironment = (
       removeQueuedFollowUp: queuedRequestsRequireHost,
       moveQueuedFollowUp: queuedRequestsRequireHost,
       generateText: queuedRequestsRequireHost,
+      checkHarnesses: queuedRequestsRequireHost,
       getDraftHarnessCommands: queuedRequestsRequireHost,
       getHarnessCommands: queuedRequestsRequireHost,
       invokeHarnessOperation: queuedRequestsRequireHost,

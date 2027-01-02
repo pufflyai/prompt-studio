@@ -4,6 +4,8 @@ import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { ListRow } from "../list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "../overlays/searchable-menu";
 import { Tooltip } from "../primitives/tooltip";
+import type { HarnessPresets } from "./harness-presets";
+import { HarnessProfileMenu } from "./harness-profile-menu";
 import { moveSelectedModelFirst } from "./model-option-order";
 
 export interface WorkspacePanelMenuOption {
@@ -28,7 +30,7 @@ interface HarnessModelMenuLabels {
   modelSearchPlaceholder: string;
 }
 
-export interface HarnessModelMenuProps {
+export interface HarnessModelMenuProps extends HarnessPresets {
   agentOptions: AgentMenuOption[];
   selectedAgent: string;
   onSelectAgent: (agent: string) => void;
@@ -131,6 +133,9 @@ const renderMenuTriggerButton = (props: MenuTriggerButtonProps) => {
 };
 
 export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
+  return props.presets?.length ? <HarnessProfileMenu {...props} /> : renderModelMenu(props);
+};
+const renderModelMenu = (props: HarnessModelMenuProps) => {
   const {
     agentOptions,
     selectedAgent,
@@ -196,6 +201,9 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
     if (isAgentSwitchDisabled) return null;
     return (
       <SearchableMenu
+        onOpenChange={({ open }) => {
+          if (open) props.onOpenPresets?.();
+        }}
         fixedHeight
         trigger={
           <Tooltip content={resolvedLabels.agentSelect}>
@@ -227,6 +235,9 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
 
   return (
     <SearchableMenu
+      onOpenChange={({ open }) => {
+        if (open) props.onOpenPresets?.();
+      }}
       fixedHeight
       trigger={
         <Tooltip content={isMenuDisabled ? resolvedLabels.modelNoneAvailable : resolvedLabels.modelSelect}>
