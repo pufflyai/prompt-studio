@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -189,3 +189,59 @@ const observeSessionRun = (isolated: Awaited<ReturnType<typeof createTestApp>>, 
     }
   });
 }
+
+test.each(["complete", "stop"])("an accepted extension start survives caller abort until %s", async (action) => {
+  const controller = new AbortController();
+  const exit = Promise.withResolvers<{ status: "completed" | "cancelled" }>();
+  const prompts: string[] = [];
+  let stops = 0;
+  const record = createTestHarnessRecord("durable", {
+    provider: {
+      cwdRequirement: "optional",
+      start: (_ctx, input) => {
+        prompts.push(input.prompt);
+        return {
+          agentSessionId: "durable-run",
+          done: exit.promise,
+          stop: () => {
+            stops++;
+            exit.resolve({ status: "cancelled" });
+          },
+        };
+      },
+    },
+  });
+  const app = await createTestApp({ harnessRegistry: createTestHarnessRegistry([record]) });
+  const queue = app.deps.sessionQueueEntriesService;
+  const remove = queue.remove;
+  const installed = Promise.withResolvers<void>();
+  const retirement = spyOn(queue, "remove").mockImplementationOnce(async (position) => {
+    const result = await remove(position);
+    installed.resolve();
+    return result;
+  });
+  try {
+    const project = await createProject(app.app, "Extension start");
+    const scope = { projectId: project.id, project: { ...project, name: "Extension start", shorthand: "ES" } };
+    const caller = createSessionsApi(app.deps, { ...scope, signal: controller.signal });
+    const observer = createSessionsApi(app.deps, scope);
+    const { id } = await caller.create({ title: "Work", prompt: "Run once", harness: { harnessId: record.id } });
+    await installed.promise;
+    controller.abort();
+    expect(await observer.get(id)).toMatchObject({ status: "in_progress" });
+    expect(stops).toBe(0);
+    if (action === "stop") {
+      await observer.stop(id);
+      expect(await observer.get(id)).toMatchObject({ status: "cancelled", lastExit: { cause: "user_stop" } });
+      expect(stops).toBe(1);
+    } else {
+      exit.resolve({ status: "completed" });
+      await waitForCompleted(app, id);
+    }
+    expect(prompts).toEqual(["Run once"]);
+  } finally {
+    exit.resolve({ status: "completed" });
+    retirement.mockRestore();
+    await app.close();
+  }
+});

@@ -874,3 +874,32 @@ test("an exact prerelease retry recovers an existing receipt without admitting n
     await f.app.close();
   }
 });
+
+test("a queued extension start dispatches its saved prompt once after caller abort", async () => {
+  const f = await fixture();
+  const controller = new AbortController();
+  const release = Promise.withResolvers<void>();
+  const queue = f.app.deps.sessionQueueEntriesService;
+  const list = queue.listPendingPositions;
+  const gate = spyOn(queue, "listPendingPositions").mockImplementation(async (id) => {
+    await release.promise;
+    return list(id);
+  });
+  try {
+    const caller = createSessionsApi(f.app.deps, { ...f.scope, signal: controller.signal });
+    const { sessionId } = await caller.submissions.submit(f.request);
+    controller.abort();
+    expect(await queue.listPendingBySession(sessionId)).toEqual([
+      expect.objectContaining({ prompt: f.request.prompt, request_kind: "start" }),
+    ]);
+    expect(f.starts()).toBe(0);
+    release.resolve();
+    await settled(f, sessionId);
+    expect(await f.api.submissions.submit(f.request)).toMatchObject({ sessionId, status: "completed" });
+    expect(f.starts()).toBe(1);
+  } finally {
+    release.resolve();
+    gate.mockRestore();
+    await f.app.close();
+  }
+});
