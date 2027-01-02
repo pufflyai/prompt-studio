@@ -176,7 +176,11 @@ describe("createCommandEnvironment sessions attachments", () => {
     const dispatchEntries: unknown[] = [];
     const link = mock(async () => {});
     const createActivity = mock(async () => ({}));
-    const env = createSessionEnvironment({ start }, dispatchEntries, new AbortController().signal, {
+    const controller = new AbortController();
+    const removed = Promise.withResolvers<void>();
+    const stop = mock(() => {});
+    const env = createSessionEnvironment({ start }, dispatchEntries, controller.signal, {
+      removeQueueEntry: async () => removed.resolve(),
       link,
       createActivity,
     });
@@ -193,9 +197,13 @@ describe("createCommandEnvironment sessions attachments", () => {
       expect(link).toHaveBeenCalledTimes(1);
       expect(createActivity).toHaveBeenCalledTimes(1);
     } finally {
-      pending.resolve(startedHarness()({}));
+      controller.abort();
+      pending.resolve({ ...startedHarness()({}), stop });
       await creating;
     }
+    await removed.promise;
+    expect(stop).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledTimes(1);
   });
 
   test("a started session stays running when its saved start request cannot be removed", async () => {

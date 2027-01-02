@@ -139,6 +139,7 @@ export const createSubmittedDispatchEntry = async (
     sender?: SessionMessageSender;
     prompt: string;
     requestKind: "start" | "follow_up";
+    signal?: AbortSignal;
     model?: string;
     questionResponse?: QuestionResponse;
     attachmentRefs?: SessionAttachmentRef[];
@@ -148,16 +149,19 @@ export const createSubmittedDispatchEntry = async (
   // Initial requests must survive a restart while the harness is still starting.
   if (input.requestKind === "follow_up" && !hasAttachmentRefs(input.attachmentRefs) && !input.sender) return undefined;
 
-  const entry = await deps.sessionQueueEntriesService.createDispatchStarted({
-    session_id: input.sessionId,
-    prompt: input.prompt,
-    sender_json: input.sender,
-    request_kind: input.requestKind,
-    model: input.model,
-    question_response_json: input.questionResponse ?? null,
-    attachments_json: input.attachmentRefs,
-    params_json: input.params,
-  });
+  const entry = await deps.sessionQueueEntriesService.createDispatchStarted(
+    {
+      session_id: input.sessionId,
+      prompt: input.prompt,
+      sender_json: input.sender,
+      request_kind: input.requestKind,
+      model: input.model,
+      question_response_json: input.questionResponse ?? null,
+      attachments_json: input.attachmentRefs,
+      params_json: input.params,
+    },
+    input.signal,
+  );
 
   return entry?.queue_position;
 };

@@ -43,6 +43,7 @@ type CreateInput = {
 };
 
 type CreateQueuedInput = Omit<CreateInput, "status"> & {
+  signal?: AbortSignal;
   submission?: SubmissionAdmission;
   submissionWorkspaceId?: string;
   prompt: string;
@@ -229,6 +230,7 @@ export const createSessionsDBService = (db: DbClient) => {
     const timestamp = nowTimestamp();
 
     await beforeInsert?.(record);
+    input.signal?.throwIfAborted();
     const created = await db.transaction(async (tx) => {
       await tx
         .insert(sessions)
@@ -253,6 +255,7 @@ export const createSessionsDBService = (db: DbClient) => {
         .returning();
       await recordQueuedSubmission(tx, input, record.id, entry);
       const [row] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, record.id));
+      input.signal?.throwIfAborted();
       return row!;
     });
 

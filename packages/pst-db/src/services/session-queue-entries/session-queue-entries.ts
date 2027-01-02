@@ -65,9 +65,13 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
       .where(eq(session_queue_entries.queue_position, queuePosition));
     return entry ?? null;
   };
-  const insert = async (input: CreateInput, delivery?: { id: string; runStartedAt: string }) => {
+  const insert = async (
+    input: CreateInput,
+    delivery?: { id: string; runStartedAt: string },
+    writer: Pick<DbClient, "insert"> = db,
+  ) => {
     const timestamp = input.created_at ?? nowTimestamp();
-    const [created] = await db
+    const [created] = await writer
       .insert(session_queue_entries)
       .values({
         session_id: input.session_id,
@@ -94,9 +98,16 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
     delivery: { id: string; runStartedAt: string },
   ) => insert(input, delivery);
 
-  const createDispatchStarted = async (input: Omit<CreateInput, "dispatch_started_at">) => {
+  const createDispatchStarted = async (input: Omit<CreateInput, "dispatch_started_at">, signal?: AbortSignal) => {
     const timestamp = nowTimestamp();
-    return create({ ...input, created_at: input.created_at ?? timestamp, dispatch_started_at: timestamp });
+    const request = { ...input, created_at: input.created_at ?? timestamp, dispatch_started_at: timestamp };
+    if (!signal) return create(request);
+    return db.transaction(async (tx) => {
+      signal.throwIfAborted();
+      const entry = await insert(request, undefined, tx);
+      signal.throwIfAborted();
+      return entry;
+    });
   };
 
   const pending = and(

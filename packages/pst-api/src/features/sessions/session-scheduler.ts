@@ -9,7 +9,6 @@ import { prepareHostQuestionDelivery } from "./session-question-delivery";
 import { reserveQuestionDispatch } from "./session-question-dispatch";
 import { createSessionQueueDrain } from "./session-queue-drain";
 import { prepareQueuedSessionRecovery } from "./session-queue-recovery";
-import { SessionCancellationCleanupError } from "./session-request-cancellation";
 import {
   createSubmittedDispatchEntry,
   type DispatchContext,
@@ -50,19 +49,15 @@ const resolveDispatchContext = (input: StartExistingInput, fresh: ExistingSessio
   return { ...input, session: fresh, agentId, switchingAgent, model, params };
 };
 
-const startScheduledSession = async (
+const startScheduledSession = (
   deps: SessionsRouteDeps,
   input: CreateSessionInput,
   session: ExistingSession,
   submittedQueuePosition?: number,
 ) => {
-  if (input.signal?.aborted) {
-    if (submittedQueuePosition !== undefined) await deps.sessionQueueEntriesService.remove(submittedQueuePosition);
-    await deps.sessionService.cancel(session.id);
-    input.signal.throwIfAborted();
-  }
   if (deps.sessionQueueLifecycle.isClosing()) return;
 
+  // The prompt is durable. Only the host can stop the run from here.
   const spawning = spawnAgentSession(
     {
       sessionId: session.id,
@@ -75,7 +70,6 @@ const startScheduledSession = async (
       params: input.params,
       cwd: input.cwd,
       submittedQueuePosition,
-      signal: input.signal,
     },
     deps,
   );
@@ -93,26 +87,13 @@ const startScheduledSession = async (
       entry: owner,
     });
   };
-  // The session and its initial request are durable. Startup now belongs to the host,
-  // just as it does for REST-created sessions, rather than the command that requested it.
   void deps.sessionQueueLifecycle.run(() =>
     spawning
-      .then(
-        async () => {
-          if (submittedQueuePosition !== undefined && !input.attachmentRefs?.length && !input.sender) {
-            await deps.sessionQueueEntriesService.remove(submittedQueuePosition);
-          }
-        },
-        async (error) => {
-          if (input.signal?.aborted && !(error instanceof SessionCancellationCleanupError)) {
-            if (submittedQueuePosition !== undefined)
-              await deps.sessionQueueEntriesService.remove(submittedQueuePosition);
-            await deps.sessionService.cancel(session.id);
-            return;
-          }
-          await fail(error);
-        },
-      )
+      .then(async () => {
+        if (submittedQueuePosition !== undefined && !input.attachmentRefs?.length && !input.sender) {
+          await deps.sessionQueueEntriesService.remove(submittedQueuePosition);
+        }
+      }, fail)
       // Startup has already succeeded or failed here. A queue bookkeeping error must not change that outcome.
       .catch((err) =>
         sessionLogger.error(
@@ -142,6 +123,7 @@ const queueCreatedSession = async (
   const queued = await deps.sessionService.createQueuedWithEntry(
     {
       submission: input.submission,
+      signal: input.signal,
       submissionWorkspaceId: input.submission ? input.workspaceId : undefined,
       project_id: input.projectId,
       title: input.title,
@@ -159,10 +141,6 @@ const queueCreatedSession = async (
     { emitStartedHook: false },
   );
   await runOnCreated(deps, queued, input.onCreated, cleanup);
-  if (!input.submission && input.signal?.aborted) {
-    await deps.sessionService.cancel(queued.id);
-    input.signal.throwIfAborted();
-  }
 
   return { session: queued, shouldStart: false };
 };
@@ -173,6 +151,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
   const createSession = async (input: CreateSessionInput) => {
     input.signal?.throwIfAborted();
     const cleanup = { drainAfterLock: false };
+    let unadmittedId: string | undefined;
     let scheduled!: { session: ExistingSession; shouldStart: boolean; submittedQueuePosition?: number };
 
     try {
@@ -198,16 +177,15 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
           { emitStartedHook: false },
         );
         await runOnCreated(deps, started, input.onCreated, cleanup);
-        if (input.signal?.aborted) {
-          await deps.sessionService.cancel(started.id);
-          input.signal.throwIfAborted();
-        }
+        unadmittedId = started.id;
+        input.signal?.throwIfAborted();
         if (!hasFirstMessage) return { session: started, shouldStart: false };
         const submittedQueuePosition = await createSubmittedDispatchEntry(deps, {
           sessionId: started.id,
           prompt: input.prompt,
           sender: input.sender,
           requestKind: "start",
+          signal: input.signal,
           model: input.model,
           attachmentRefs: input.attachmentRefs,
           params: input.params,
@@ -216,6 +194,8 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
         return { session: started, shouldStart: true, submittedQueuePosition };
       });
     } catch (error) {
+      if (unadmittedId && input.signal?.aborted && error === input.signal.reason)
+        await deps.sessionService.cancel(unadmittedId);
       if (cleanup.drainAfterLock) {
         await drainQueue();
       }
@@ -228,7 +208,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
       return session;
     }
 
-    await startScheduledSession(deps, input, session, submittedQueuePosition);
+    startScheduledSession(deps, input, session, submittedQueuePosition);
     deps.sessionService.emitStartedHook?.(session);
 
     return session;
