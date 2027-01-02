@@ -128,11 +128,8 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     const frame = viewer.frameLocator('iframe[data-frame-ready="true"]');
     await expect(frame.getByRole("button", { name: "Version 1: Save" })).toBeVisible({ timeout: 30_000 });
 
-    await viewer.getByRole("button", { name: "Join live", exact: true }).press("Enter");
-    await viewer.getByRole("button", { name: "Join live view" }).click();
-    await expect(viewer.getByText(/keep editing/)).toBeVisible();
-    await viewer.getByRole("button", { name: "Leave live view" }).click();
-    await page.keyboard.press("Escape");
+    await expect(viewer.getByRole("button", { name: "Join live", exact: true })).toHaveCount(0);
+    await expect(viewer.getByRole("button", { name: "Live unavailable" })).toHaveCount(0);
 
     // A focused move handle must cancel the preview before pointerup can save it.
     const handle = viewer.getByRole("button", { name: "Move Primary" });

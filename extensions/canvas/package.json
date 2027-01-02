@@ -40,7 +40,11 @@
     "bun.lock",
     "bunfig.toml",
     "tsconfig.json",
-    "README.md"
+    "README.md",
+    "patches"
   ],
-  "icon": "gallery-thumbnails"
+  "icon": "gallery-thumbnails",
+  "patchedDependencies": {
+    "@pstdio/ui@0.54.0-preview.sha-f1a9fc30b0d78d526cf3df0d848bdd4b06c00c2f": "patches/live-board.patch"
+  }
 }

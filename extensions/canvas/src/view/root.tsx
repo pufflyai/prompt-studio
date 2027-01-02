@@ -23,7 +23,9 @@ import { createDeviceView } from "../view-state";
 import { BuildNotice, type BuildStatus } from "./build-notice";
 import { CanvasStage } from "./canvas-stage";
 import { CanvasThemeContext, CanvasThemeProvider, readCanvasTheme } from "./canvas-theme";
+import { ProjectPresence } from "./live-project";
 export interface CanvasProps {
+  projectId?: string;
   themePreference?: string;
   resource?: ResourceRef;
   pageLocation?: PageLocation;
@@ -261,19 +263,21 @@ export const CanvasRoot = (props: RootProps) => {
     visible &&
     location?.page.extensionId === "pstdio.canvas" &&
     ((location.page.id === homePage.id && !id) || (location.page.id === canvasPage.id && location.resource?.id === id));
+  const projectId = retained.current.projectId ?? retained.current.resource?.projectId ?? location?.resource?.projectId;
+  const content = id ? (
+    <RecentCanvases host={host} id={id} selected={active} visible={visible} />
+  ) : (
+    <CanvasPane host={host} visible={visible} selected={active} />
+  );
   return (
     <CanvasThemeContext value={theme}>
       <CanvasThemeProvider>
-        {id ? (
-          <RecentCanvases
-            key={retained.current.resource?.projectId ?? location?.resource?.projectId}
-            host={host}
-            id={id}
-            selected={active}
-            visible={visible}
-          />
+        {projectId && id ? (
+          <ProjectPresence key={projectId} projectId={projectId} host={host}>
+            {content}
+          </ProjectPresence>
         ) : (
-          <CanvasPane host={host} visible={visible} selected={active} />
+          content
         )}
       </CanvasThemeProvider>
     </CanvasThemeContext>

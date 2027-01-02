@@ -73,6 +73,7 @@ export const fakeCopilot = (script: (send: MessageOptions) => SessionEvent[]) =>
     ping: async () => ({}),
     getAuthStatus: async () => ({ isAuthenticated: true }),
     listModels: async () => [],
+    listSessions: async () => [],
     readEvents: async () => [],
     forkSession: async (id, toEventId) => {
       calls.push(`fork:${id}:${toEventId ?? "all"}`);

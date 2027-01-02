@@ -315,10 +315,10 @@ export const createOpencodeHarness = (
         );
       }),
 
+    ...historyListing(services),
     getMessages: (ctx, input) =>
       services.run(ctx, async () => {
-        const opencode = await serviceFor(ctx);
-        const messages = await opencode.getSessionMessages(input.agentSessionId, input.cwd);
+        const messages = await (await serviceFor(ctx)).getSessionMessages(input.agentSessionId, input.cwd);
         return messages.map(normalizeOpencodeMessage);
       }),
     recoverMessages: (_ctx, input) => recoverOpencodeMessages(input),
@@ -329,3 +329,11 @@ import { resolveOpencodeCommand } from "./cli";
 
 const readHarnessRequestId = (input: object) =>
   "harnessRequestId" in input && typeof input.harnessRequestId === "string" ? input.harnessRequestId : undefined;
+
+// The pinned extension SDK predates optional history listing.
+const historyListing = (services: ReturnType<typeof createOpencodeHarnessService>) => ({
+  listSessions: async (ctx: HarnessContext, { cwd, cursor }: { cwd?: string; cursor?: string }) => {
+    if (!cwd) throw new Error("A local project folder is required.");
+    return services.run(ctx, async (signal) => (await services.get(ctx)).listSessions(cwd, cursor, signal));
+  },
+});

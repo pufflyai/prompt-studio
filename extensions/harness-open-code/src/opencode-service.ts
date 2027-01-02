@@ -19,6 +19,7 @@ import { waitForOpencodeIdle } from "./opencode-session-wait";
 import { toSessionSnapshot } from "./opencode-snapshot";
 import { createSteeringApi } from "./opencode-steering";
 import { createRequestEnvironment } from "./request-environment";
+import { sessionListing } from "./session-listing";
 
 type OpencodeServiceDeps = {
   reuseExisting?: boolean;
@@ -305,6 +306,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
     withRequest,
     startSession,
     sendSessionMessage,
+    listSessions: sessionListing(deps.fetcher, withServerUrl),
     getSessionMessages,
     abortSession,
     forkSession,

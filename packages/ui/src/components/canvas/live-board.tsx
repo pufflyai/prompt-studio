@@ -17,6 +17,7 @@ import { ResourceParticipants } from "./resource-participants";
 type Update = ResourceLiveUpdate<BoardState, BoardEvents>;
 
 interface LiveBoardProps {
+  initiallyVisible?: boolean;
   /** Suspend a hidden panel without losing its explicit join choice. */
   active?: boolean;
   viewport: RefObject<HTMLElement | null>;
@@ -101,7 +102,7 @@ const useFollow = (board: LiveBoardAdapter, people: People, viewport: LiveBoardP
 
 export const LiveBoard = (props: LiveBoardProps) => {
   const { board, open, viewport, active = true } = props;
-  const [join, setJoin] = useState(0);
+  const [join, setJoin] = useState(props.initiallyVisible ? 1 : 0);
   const cursor = useRef<CanvasPoint | undefined>(undefined);
   const [available, connected] = useState(false);
   const [people, roster] = useState<People>([]);

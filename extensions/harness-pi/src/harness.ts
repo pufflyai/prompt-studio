@@ -98,6 +98,25 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
         if (typeof state.sessionId !== "string") throw new Error("Pi did not return the forked session.");
         return { agentSessionId: state.sessionId };
       }),
+    // The pinned extension SDK predates optional history listing.
+    ...{
+      listSessions: async (ctx: HarnessContext, { cwd }: { cwd?: string }) => {
+        if (!cwd) throw new Error("A local project folder is required.");
+        return request(ctx, async (signal) => {
+          const { SessionManager } = await import("@earendil-works/pi-coding-agent");
+          const page = await SessionManager.list(cwd, undefined, undefined, signal);
+          return {
+            sessions: page
+              .filter((s) => s.cwd === cwd)
+              .map((s) => ({
+                agentSessionId: s.id,
+                title: s.name || s.firstMessage.slice(0, 160),
+                updatedAt: s.modified.toISOString(),
+              })),
+          };
+        });
+      },
+    },
     getMessages: (ctx, input) =>
       request(ctx, async (signal) => {
         const command = await requirePiCommand(ctx, { ...options, signal, cwd: input.cwd });

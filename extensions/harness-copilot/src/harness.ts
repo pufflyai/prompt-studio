@@ -142,6 +142,21 @@ export const createCopilotHarness = (factory: CopilotClientFactory = createCopil
     },
     start: run,
     resume: run,
+    // The pinned extension SDK predates optional history listing.
+    ...{
+      listSessions: async (ctx: HarnessContext, { cwd }: { cwd?: string }) => {
+        if (!cwd) throw new Error("A local project folder is required.");
+        return short(
+          ctx,
+          async (client) => ({
+            sessions: (await client.listSessions({ workingDirectory: cwd }))
+              .filter((s) => !s.isRemote && s.context?.workingDirectory === cwd)
+              .map((s) => ({ agentSessionId: s.sessionId, title: s.summary, updatedAt: s.modifiedTime.toISOString() })),
+          }),
+          { cwd },
+        );
+      },
+    },
     getMessages: (ctx, input) =>
       short(ctx, async (client) => normalizeCopilotEvents(await client.readEvents(input.agentSessionId)), {
         cwd: input.cwd,

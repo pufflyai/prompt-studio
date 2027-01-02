@@ -88,11 +88,22 @@ export const exerciseBoardPeers = async (page: Page, title: string) => {
     await other.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.addInitScript(peer, "Alex");
     await other.addInitScript(peer, "Sam");
+    if (title === "UI Canvas") {
+      for (const client of [page, other])
+        await client.route(/\/v1\/account\/projects\/[^/]+\/sync(?:\?|$)/, (route) =>
+          route.fulfill({ json: { state: "synced", offlineReady: true } }),
+        );
+    }
     await Promise.all([other.goto(page.url()), page.reload()]);
     const join = async (client: Page) => {
       const frame = client.frameLocator(`iframe[title="${title}"]:visible`);
-      await frame.getByRole("button", { name: "Join live", exact: true }).press("Enter");
-      await frame.getByRole("button", { name: "Join live view" }).click();
+      if (title === "UI Canvas") {
+        await frame.getByRole("button", { name: /2 people here/ }).click();
+        await expect(frame.getByRole("button", { name: "Join live", exact: true })).toHaveCount(0);
+      } else {
+        await frame.getByRole("button", { name: "Join live", exact: true }).press("Enter");
+        await frame.getByRole("button", { name: "Join live view" }).click();
+      }
       await expect(frame.getByRole("button", { name: "Share my view" })).toBeVisible();
       return frame;
     };

@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { workspaceExtensions } from "pst-extensions/distribution";
@@ -11,6 +11,8 @@ export const syncExtensionLockfile = (dir: string, root = ROOT) => {
   const temp = mkdtempSync(path.join(tmpdir(), "pstdio-extension-lockfile-"));
   try {
     copyFileSync(path.join(root, dir, "package.json"), path.join(temp, "package.json"));
+    const patches = path.join(root, dir, "patches");
+    if (existsSync(patches)) cpSync(patches, path.join(temp, "patches"), { recursive: true });
     // Starting from the existing lockfile keeps resolved versions until a dependency range changes.
     if (existsSync(path.join(root, dir, "bun.lock"))) {
       copyFileSync(path.join(root, dir, "bun.lock"), path.join(temp, "bun.lock"));
