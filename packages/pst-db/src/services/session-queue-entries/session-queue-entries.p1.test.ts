@@ -7,6 +7,7 @@ import { createSessionQueueEntriesDBService } from "./session-queue-entries";
 
 let close: () => Promise<void>;
 let db: DbClient;
+let engine: Awaited<ReturnType<typeof createDb>>["pglite"];
 let projectId: string;
 let queueService: ReturnType<typeof createSessionQueueEntriesDBService>;
 let sessionsService: ReturnType<typeof createSessionsDBService>;
@@ -14,6 +15,7 @@ let sessionsService: ReturnType<typeof createSessionsDBService>;
 beforeEach(async () => {
   const conn = await createDb({ path: ":memory:" });
   db = conn.db;
+  engine = conn.pglite;
   close = conn.close;
   const projectsService = createProjectsDBService(db);
   sessionsService = createSessionsDBService(db);
@@ -29,6 +31,7 @@ afterEach(async () => {
     // Hooks recreate these owners; release closed engines between cases and files.
     close = undefined!;
     db = undefined!;
+    engine = undefined!;
     queueService = undefined!;
     sessionsService = undefined!;
   }
@@ -276,4 +279,40 @@ test("queue discovery includes held and pending requests exactly once and exclud
     pending.queue_position,
     held.queue_position,
   ]);
+});
+
+test.each(["direct", "queued"])("caller abort after the %s insert rolls back admission", async (mode) => {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const input = { project_id: projectId, title: "Work", agent: "fake", prompt: "Run once", request_kind: "start" };
+  const submission = {
+    project_id: projectId,
+    owner_id: "local",
+    extension_id: "pstdio.test",
+    device_id: "device",
+    key: "request",
+    fingerprint: "prompt",
+  };
+  // Interrupt a real write after SQL has returned the inserted row, while rollback is still possible.
+  const transaction = engine.transaction.bind(engine);
+  engine.transaction = (run) =>
+    transaction(async (tx) => {
+      const query = tx.query.bind(tx);
+      tx.query = async <T>(...args: Parameters<typeof query>) => {
+        const result = await query<T>(...args);
+        if (/insert into "session_queue_entries"/i.test(args[0])) controller.abort(new Error("Caller ended"));
+        return result;
+      };
+      return run(tx);
+    });
+  const start = async () => {
+    if (mode === "queued") return sessionsService.createQueuedWithEntry({ ...input, signal, submission });
+    const session = await sessionsService.create(input);
+    return queueService.createDispatchStarted({ ...input, session_id: session.id }, signal);
+  };
+  await expect(start()).rejects.toThrow("Caller ended");
+  expect(await queueService.listPending()).toEqual([]);
+  expect(await queueService.listDispatchStarted()).toEqual([]);
+  expect(await queueService.getSubmission(submission)).toBeNull();
+  if (mode === "queued") expect(await sessionsService.list(projectId)).toEqual([]);
 });
