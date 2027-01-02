@@ -123,6 +123,7 @@ const queueCreatedSession = async (
   const queued = await deps.sessionService.createQueuedWithEntry(
     {
       submission: input.submission,
+      signal: input.signal,
       submissionWorkspaceId: input.submission ? input.workspaceId : undefined,
       project_id: input.projectId,
       title: input.title,
@@ -140,10 +141,6 @@ const queueCreatedSession = async (
     { emitStartedHook: false },
   );
   await runOnCreated(deps, queued, input.onCreated, cleanup);
-  if (!input.submission && input.signal?.aborted) {
-    await deps.sessionService.cancel(queued.id);
-    input.signal.throwIfAborted();
-  }
 
   return { session: queued, shouldStart: false };
 };
@@ -154,6 +151,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
   const createSession = async (input: CreateSessionInput) => {
     input.signal?.throwIfAborted();
     const cleanup = { drainAfterLock: false };
+    let unadmittedId: string | undefined;
     let scheduled!: { session: ExistingSession; shouldStart: boolean; submittedQueuePosition?: number };
 
     try {
@@ -179,16 +177,15 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
           { emitStartedHook: false },
         );
         await runOnCreated(deps, started, input.onCreated, cleanup);
-        if (input.signal?.aborted) {
-          await deps.sessionService.cancel(started.id);
-          input.signal.throwIfAborted();
-        }
+        unadmittedId = started.id;
+        input.signal?.throwIfAborted();
         if (!hasFirstMessage) return { session: started, shouldStart: false };
         const submittedQueuePosition = await createSubmittedDispatchEntry(deps, {
           sessionId: started.id,
           prompt: input.prompt,
           sender: input.sender,
           requestKind: "start",
+          signal: input.signal,
           model: input.model,
           attachmentRefs: input.attachmentRefs,
           params: input.params,
@@ -197,6 +194,8 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
         return { session: started, shouldStart: true, submittedQueuePosition };
       });
     } catch (error) {
+      if (unadmittedId && input.signal?.aborted && error === input.signal.reason)
+        await deps.sessionService.cancel(unadmittedId);
       if (cleanup.drainAfterLock) {
         await drainQueue();
       }

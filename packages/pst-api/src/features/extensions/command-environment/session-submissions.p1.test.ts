@@ -29,9 +29,11 @@ const fixture = async (
     reattach?: (input: HarnessReattachInput) => HarnessSession;
   } = {},
 ) => {
+  const prompts: string[] = [];
   let starts = 0;
   const turn = (input: HarnessStartInput | HarnessResumeInput) => {
     starts++;
+    prompts.push(input.prompt);
     const offset = "messageOffset" in input ? (input.messageOffset ?? 0) : 0;
     if (!emptyConversation) {
       input.events.push({
@@ -82,7 +84,7 @@ const fixture = async (
     },
     prompt: "Hello",
   };
-  return { app, project, workspace, scope, api, request, starts: () => starts, registry, options };
+  return { app, project, workspace, scope, api, request, prompts, starts: () => starts, registry, options };
 };
 
 test("concurrent same-key admissions recover the same durable session and correlated result", async () => {
@@ -896,10 +898,67 @@ test("a queued extension start dispatches its saved prompt once after caller abo
     release.resolve();
     await settled(f, sessionId);
     expect(await f.api.submissions.submit(f.request)).toMatchObject({ sessionId, status: "completed" });
-    expect(f.starts()).toBe(1);
+    expect(f.prompts).toEqual([f.request.prompt]);
   } finally {
     release.resolve();
     gate.mockRestore();
+    await f.app.close();
+  }
+});
+
+test.each(["direct", "queued"])("abort before the %s initial prompt write prevents admission", async (mode) => {
+  const f = await fixture();
+  const controller = new AbortController();
+  const { sessionService: sessions, sessionQueueEntriesService: queue } = f.app.deps;
+  const create = queue.createDispatchStarted;
+  const submit = sessions.createQueuedWithEntry;
+  const abort = () => controller.abort(new Error("Command ended before admission"));
+  let directId: string | undefined;
+  const direct = spyOn(queue, "createDispatchStarted").mockImplementationOnce((...args) => {
+    directId = args[0].session_id;
+    abort();
+    return create(...args);
+  });
+  const queued = spyOn(sessions, "createQueuedWithEntry").mockImplementationOnce((...args) => {
+    abort();
+    return submit(...args);
+  });
+  try {
+    const caller = createSessionsApi(f.app.deps, { ...f.scope, signal: controller.signal });
+    const starting =
+      mode === "direct"
+        ? caller.create({ ...f.request.target, prompt: f.request.prompt })
+        : caller.submissions.submit(f.request);
+    await expectRejection(starting).toThrow("Command ended before admission");
+    if (mode === "direct") expect(await sessions.get(directId!)).toMatchObject({ status: "cancelled" });
+    expect(await f.api.submissions.get({ key: f.request.key })).toBeNull();
+    expect(await queue.listPendingPositions()).toEqual([]);
+    expect(await queue.listDispatchStarted()).toEqual([]);
+    expect(f.starts()).toBe(0);
+  } finally {
+    direct.mockRestore();
+    queued.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("abort after the first prompt commits cannot revoke dispatch before create returns", async () => {
+  const f = await fixture();
+  const controller = new AbortController();
+  const queue = f.app.deps.sessionQueueEntriesService;
+  const create = queue.createDispatchStarted;
+  const admission = spyOn(queue, "createDispatchStarted").mockImplementationOnce(async (...args) => {
+    const entry = await create(...args);
+    controller.abort();
+    return entry;
+  });
+  try {
+    const caller = createSessionsApi(f.app.deps, { ...f.scope, signal: controller.signal });
+    const { id } = await caller.create({ ...f.request.target, prompt: f.request.prompt });
+    await settled(f, id);
+    expect(f.prompts).toEqual([f.request.prompt]);
+  } finally {
+    admission.mockRestore();
     await f.app.close();
   }
 });
