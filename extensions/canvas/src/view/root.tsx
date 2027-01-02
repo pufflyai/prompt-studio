@@ -23,7 +23,7 @@ import { createDeviceView } from "../view-state";
 import { BuildNotice, type BuildStatus } from "./build-notice";
 import { CanvasStage } from "./canvas-stage";
 import { CanvasThemeContext, CanvasThemeProvider, readCanvasTheme } from "./canvas-theme";
-import { ProjectPresence } from "./live-project";
+import { DesignPresence, ProjectPresence } from "./live-project";
 export interface CanvasProps {
   projectId?: string;
   themePreference?: string;
@@ -189,6 +189,7 @@ interface CanvasPaneProps {
 }
 
 const CanvasPane = ({ host, id, visible, selected }: CanvasPaneProps) => {
+  const [presence, setPresence] = useState({ visible: true, pointer: true });
   const read = useCanvasBuild(host, id, visible);
   const canvas = read?.canvas;
   const fallback = canvas && canvas.id !== id ? canvas : undefined;
@@ -212,7 +213,11 @@ const CanvasPane = ({ host, id, visible, selected }: CanvasPaneProps) => {
   if (!canvas) return <BuildNotice status="removed" />;
   if (canvas.error) return <BuildNotice status="failed" message={canvas.error} name={canvas.name} />;
   const frames = canvas.items.map((item) => `${item.id}:${item.width}x${item.height}`).join("\n");
-  return <ConnectedCanvas key={frames} canvas={canvas} host={host} visible={visible} />;
+  return (
+    <DesignPresence value={{ initialPresence: presence, onPresenceChange: setPresence }}>
+      <ConnectedCanvas key={frames} canvas={canvas} host={host} visible={visible} />
+    </DesignPresence>
+  );
 };
 
 const RecentCanvases = ({

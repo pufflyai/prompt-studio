@@ -80,7 +80,9 @@ const ProjectHistory = (props: Props) => {
           {workspaces.error.message}
         </Text>
       )}
-      {workspaceIds.length > 0 && <SessionPicker key={projectId} {...props} workspaceIds={workspaceIds} />}
+      {workspaceIds.length > 0 && (
+        <SessionPicker key={JSON.stringify([projectId, workspaceIds])} {...props} workspaceIds={workspaceIds} />
+      )}
     </Stack>
   );
 };
@@ -108,15 +110,17 @@ const SessionPicker = (props: Props & { workspaceIds: string[] }) => {
     gcTime: 0,
   });
   const { fetchNextPage, isFetching, isError } = history;
-  const searching = history.data?.pages.at(-1)?.next.find((source) => !source.cursor);
-  useEffect(() => {
-    if (searching && !isFetching && !isError) void fetchNextPage();
-  }, [searching, isFetching, isError, fetchNextPage]);
   const entries = history.data?.pages.flatMap((page) => page.sessions) ?? [];
   const failures = new Set(history.data?.pages.flatMap((page) => page.failures));
   const byId = new Map<string, (typeof entries)[number]>();
   for (const item of entries) if (!byId.has(item.agentSessionId)) byId.set(item.agentSessionId, item);
   const sessions = [...byId.values()].filter((item) => !imported.includes(item.agentSessionId));
+  // Pasted IDs may belong to a page we have not read yet.
+  const unlisted = selected.some((id) => !byId.has(id));
+  const searching = history.data?.pages.at(-1)?.next.find((source) => unlisted || !source.cursor);
+  useEffect(() => {
+    if (searching && !isFetching && !isError) void fetchNextPage();
+  }, [searching, isFetching, isError, fetchNextPage]);
   const submit = async () => {
     setBusy(true);
     setError("");
@@ -155,7 +159,7 @@ const SessionPicker = (props: Props & { workspaceIds: string[] }) => {
           sessions={sessions}
           selected={selected}
           onChange={setSelected}
-          busy={busy}
+          busy={busy || (unlisted && !!searching && !isError)}
           onSubmit={submit}
         />
       )}

@@ -2,6 +2,14 @@ import { createWebviewClient, type GuestHost } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery } from "@pstdio/sdk/extensions/react";
 import { createContext, type ReactNode, useState } from "react";
 
+interface Presence {
+  visible: boolean;
+  pointer: boolean;
+}
+export const DesignPresence = createContext<
+  { initialPresence: Presence; onPresenceChange: (next: Presence) => void } | undefined
+>(undefined);
+
 export const LiveProject = createContext(false);
 
 export const ProjectPresence = ({

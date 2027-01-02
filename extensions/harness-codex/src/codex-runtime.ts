@@ -127,7 +127,9 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
           },
           undefined,
           signal,
-        )) as { thread: { turns: Turn[] } };
+        )) as { thread: { cwd?: string; turns: Turn[] } };
+        if (input.cwd && result.thread.cwd && result.thread.cwd !== input.cwd)
+          throw new Error("This conversation belongs to a different folder.");
         return nativeThreadMessages(result.thread.turns);
       }),
     fork: (input: ThreadInput) =>

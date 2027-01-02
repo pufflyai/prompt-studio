@@ -454,3 +454,12 @@ test("list saved threads only from the requested folder and preserve the cursor"
     nextCursor: "after",
   });
 });
+
+test("an unlisted ID cannot silently attach a thread to another working folder", async () => {
+  const { runtime, holdNext } = setup();
+  const request = holdNext("thread/read");
+  const pending = runtime.readMessages({ agentSessionId: "id", cwd: "/default" });
+  await request.requested;
+  request.reply({ thread: { cwd: "/branch", turns: [] } });
+  await expect(pending).rejects.toThrow("different folder");
+});

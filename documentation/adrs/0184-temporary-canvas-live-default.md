@@ -12,4 +12,4 @@ The published UI dependency initializes every view as disconnected. Extensions i
 
 ## Removal
 
-Once a published UI package includes initiallyVisible, update Canvas to that version, remove the patch and both manifest entries, regenerate both locks and verify automatic participation and manual exit with the installed extension.
+Once a published UI package includes initialPresence and onPresenceChange, update Canvas to that version, remove the patch and both manifest entries, regenerate both locks and verify automatic participation and manual exit with the installed extension.
