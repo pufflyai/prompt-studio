@@ -1,5 +1,16 @@
 # @pstdio/desktop
 
+## 0.54.0
+
+_2027-01-02_
+
+### Patch Changes
+
+- dcae332: Close project windows independently, show updates in every project window, and preview shortcuts with Command–Option or Control–Alt in tooltips. Keep icons visible, tighten the breadcrumb controls, and align floating panel margins.
+- 7843e90: Load fewer scripts when reopening a project and verify the desktop runtime during Debian installation and updates.
+
+  Keep text typed just before a session closes in the editor's pending changes.
+
 ## 0.53.0
 
 _2026-12-18_
