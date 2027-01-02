@@ -316,12 +316,12 @@ export const ImportSessions = {
   name: "Import sessions",
   render: () => (
     <HarnessImportFields
-      name="Claude Code"
+      name="Codex"
       sessions={[
         { agentSessionId: "local-session", title: "Investigate a failing build", updatedAt: "2026-09-10" },
         { agentSessionId: "second-session", title: "Plan the release", updatedAt: "2026-09-09" },
       ]}
-      selected={["local-session"]}
+      selected={["local-session", "second-session"]}
       onChange={noop}
       busy={false}
       onSubmit={noop}

@@ -1,6 +1,7 @@
 import { Box, Text } from "@chakra-ui/react";
 import { useRef } from "react";
 import { boardState, type LiveBoardAdapter } from "@/components/canvas/board-state";
+import { ResourceParticipants } from "@/components/canvas/resource-participants";
 import { LiveBoard } from "@/components/canvas/live-board";
 import { withGalleryTheme } from "../../gallery-frame";
 
@@ -69,3 +70,12 @@ export const Rejoin = () => {
     </Box>
   );
 };
+
+export const SyncedCanvas = () => (
+  <ResourceParticipants
+    available
+    visible
+    people={[{ personId: "self", displayName: "Alex", self: true }]}
+    onVisibility={() => {}}
+  />
+);
