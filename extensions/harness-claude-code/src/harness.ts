@@ -264,6 +264,25 @@ export const createClaudeCodeHarness = (overrides: Partial<ClaudeCodeDeps> = {})
         signal: input.signal,
       }),
 
+    // The pinned extension SDK predates optional history listing.
+    ...{
+      listSessions: async (_ctx: HarnessContext, { cwd, cursor }: { cwd?: string; cursor?: string }) => {
+        if (!cwd) throw new Error("A local project folder is required.");
+        const { listSessions } = await import("@anthropic-ai/claude-agent-sdk");
+        const offset = Number(cursor ?? 0);
+        const page = await listSessions({ dir: cwd, includeWorktrees: false, offset, limit: 50 });
+        return {
+          sessions: page
+            .filter((s) => !s.archived && (!s.cwd || s.cwd === cwd))
+            .map((s) => ({
+              agentSessionId: s.sessionId,
+              title: s.summary,
+              updatedAt: new Date(s.lastModified).toISOString(),
+            })),
+          nextCursor: page.length === 50 ? String(offset + 50) : undefined,
+        };
+      },
+    },
     getMessages: async (_ctx, input) => {
       const content = await deps.readTranscript(input.agentSessionId, input.cwd);
       return normalizeClaudeCodeMessages(parseTranscript(content));

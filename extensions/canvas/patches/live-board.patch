@@ -1,0 +1,23 @@
+diff --git a/dist/canvas.d.ts b/dist/canvas.d.ts
+--- a/dist/canvas.d.ts
++++ b/dist/canvas.d.ts
+@@ -93,2 +93,4 @@
+ interface LiveBoardProps {
++  initialPresence?: {visible:boolean;pointer:boolean};
++  onPresenceChange?(value:{visible:boolean;pointer:boolean}):void;
+   /** Suspend a hidden panel without losing its explicit join choice. */
+diff --git a/dist/canvas.js b/dist/canvas.js
+--- a/dist/canvas.js
++++ b/dist/canvas.js
+@@ -894 +894 @@
+-	let { board: t, open: i, viewport: a, active: o = !0 } = e, [s, c] = x(0), u = b(void 0), [d, f] = x(!1), [p, m] = x([]), [h, _] = x(), [v, y] = x(!0), [T, E] = x(!0), [D, O] = x(!1), [k, A] = x(0), [j, M] = x(""), N = b(void 0), P = re(p), F = ae(t, P, a);
++	let { board: t, open: i, viewport: a, active: o = !0 } = e, [s, c] = x(e.initialPresence?.visible ? 1 : 0), u = b(void 0), [d, f] = x(!1), [p, m] = x([]), [h, _] = x(), [v, y] = x(!0), [T, E] = x(e.initialPresence?.pointer ?? true), [D, O] = x(!1), [k, A] = x(0), [j, M] = x(""), N = b(void 0), P = re(p), F = ae(t, P, a);
+@@ -981,2 +981,3 @@
+-			onVisibility: (e) => {
+-				e || (u.current = void 0, M("")), c(+!!e);
++			onVisibility: (next) => {
++				e.onPresenceChange?.({visible:next,pointer:T});
++				next || (u.current = void 0, M("")), c(+!!next);
+@@ -1011 +1012 @@
+-					onClick: () => E(!T),
++					onClick: () => { e.onPresenceChange?.({visible:s>0,pointer:!T}); E(!T); },

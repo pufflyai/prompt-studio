@@ -23,7 +23,7 @@ In this reading list, you can check how many articles came from each site while 
 
 Say you started tracking down a failing build in Claude Code. You can bring the conversation into Prompt Studio and ask Claude to try the fix it suggested, without copying over the build log.
 
-Finish the current turn in Claude Code. In **Settings → Extensions**, open **Claude Code → Import sessions**. Choose the original workspace, then select the conversation by title or paste its full session ID.
+Finish the current turn in Claude Code. In **Settings → Extensions**, open **Claude Code → Import sessions**. Select a conversation by title. Prompt Studio finds the original folder automatically.
 
 Click **Import selected**. Importing one conversation opens it immediately. Your next message continues the original conversation, so send replies from one tool at a time.
 

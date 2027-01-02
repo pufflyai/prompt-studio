@@ -19,6 +19,7 @@ export const canvasView = defineView({
     entry: packageAsset("./view/main.tsx", import.meta.url),
     capabilities: [
       "resources.live",
+      "account.read",
       "commands.execute",
       "commands.stream",
       "clipboard.write",

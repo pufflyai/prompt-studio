@@ -157,6 +157,17 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
         questionResponse: input.questionResponse,
       }),
 
+    // The pinned extension SDK predates optional history listing.
+    ...{
+      listSessions: async (ctx: HarnessContext, { cwd, cursor }: { cwd?: string; cursor?: string }) => {
+        if (!cwd) throw new Error("A local project folder is required.");
+        return deps.runtime.listSessions({
+          cwd,
+          cursor,
+          env: ctx.projectId ? { PSTDIO_PROJECT_ID: ctx.projectId } : {},
+        });
+      },
+    },
     getMessages: async (ctx, input) =>
       snapshotCodexMessageImages(
         await deps.runtime.readMessages({ ...input, env: sessionEnv(ctx, { sessionId: input.agentSessionId }) }),

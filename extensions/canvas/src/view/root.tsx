@@ -23,7 +23,9 @@ import { createDeviceView } from "../view-state";
 import { BuildNotice, type BuildStatus } from "./build-notice";
 import { CanvasStage } from "./canvas-stage";
 import { CanvasThemeContext, CanvasThemeProvider, readCanvasTheme } from "./canvas-theme";
+import { DesignPresence, ProjectPresence } from "./live-project";
 export interface CanvasProps {
+  projectId?: string;
   themePreference?: string;
   resource?: ResourceRef;
   pageLocation?: PageLocation;
@@ -187,6 +189,7 @@ interface CanvasPaneProps {
 }
 
 const CanvasPane = ({ host, id, visible, selected }: CanvasPaneProps) => {
+  const [presence, setPresence] = useState({ visible: true, pointer: true });
   const read = useCanvasBuild(host, id, visible);
   const canvas = read?.canvas;
   const fallback = canvas && canvas.id !== id ? canvas : undefined;
@@ -210,7 +213,11 @@ const CanvasPane = ({ host, id, visible, selected }: CanvasPaneProps) => {
   if (!canvas) return <BuildNotice status="removed" />;
   if (canvas.error) return <BuildNotice status="failed" message={canvas.error} name={canvas.name} />;
   const frames = canvas.items.map((item) => `${item.id}:${item.width}x${item.height}`).join("\n");
-  return <ConnectedCanvas key={frames} canvas={canvas} host={host} visible={visible} />;
+  return (
+    <DesignPresence value={{ initialPresence: presence, onPresenceChange: setPresence }}>
+      <ConnectedCanvas key={frames} canvas={canvas} host={host} visible={visible} />
+    </DesignPresence>
+  );
 };
 
 const RecentCanvases = ({
@@ -261,19 +268,21 @@ export const CanvasRoot = (props: RootProps) => {
     visible &&
     location?.page.extensionId === "pstdio.canvas" &&
     ((location.page.id === homePage.id && !id) || (location.page.id === canvasPage.id && location.resource?.id === id));
+  const projectId = retained.current.projectId ?? retained.current.resource?.projectId ?? location?.resource?.projectId;
+  const content = id ? (
+    <RecentCanvases host={host} id={id} selected={active} visible={visible} />
+  ) : (
+    <CanvasPane host={host} visible={visible} selected={active} />
+  );
   return (
     <CanvasThemeContext value={theme}>
       <CanvasThemeProvider>
-        {id ? (
-          <RecentCanvases
-            key={retained.current.resource?.projectId ?? location?.resource?.projectId}
-            host={host}
-            id={id}
-            selected={active}
-            visible={visible}
-          />
+        {projectId && id ? (
+          <ProjectPresence key={projectId} projectId={projectId} host={host}>
+            {content}
+          </ProjectPresence>
         ) : (
-          <CanvasPane host={host} visible={visible} selected={active} />
+          content
         )}
       </CanvasThemeProvider>
     </CanvasThemeContext>

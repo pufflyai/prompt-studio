@@ -36,7 +36,8 @@ export const listNativeHandler =
     const harness = await deps.harnessRegistry.get(agent, { projectId });
     if (!harness?.supportsHistory)
       return c.json({ error: "Choose an enabled harness that supports native history." }, 400);
-    if (!harness.listSessions) return c.json({ sessions: [] }, 200);
+    if (!harness.listSessions)
+      return c.json({ error: "This agent cannot list saved sessions. Paste a session ID to import it." }, 400);
     const result = await harness
       .listSessions(
         { cwd: workspace.root_path, workspace: toHarnessWorkspaceContext(workspace), cursor },
@@ -45,7 +46,7 @@ export const listNativeHandler =
       .catch(() => null);
     const page = nativeSessionPageSchema.safeParse(result);
     if (!page.success)
-      return c.json({ error: "Could not list sessions. Check the agent and workspace, or enter a session ID." }, 400);
+      return c.json({ error: "Could not list sessions. Check the agent and local project folders." }, 400);
     const sessions = page.data.sessions.map((item) => ({
       ...item,
       agentSessionId: canonicalSessionId(item.agentSessionId),

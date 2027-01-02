@@ -1,16 +1,15 @@
 import { Button, Spinner, Stack, Text } from "@chakra-ui/react";
 import { collectPages } from "@pstdio/sdk/client";
-import { SelectionInput } from "@pstdio/ui/param-editor";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-
 import type { AgentInfo } from "pst-api-contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { loadAgents } from "@/shared/agents/load-agents";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
 import { openCreatedSession, refreshSessionTrees } from "../extension-command-handler";
 import { HarnessImportFields } from "./harness-import-fields";
+import { discoverSessions } from "./session-discovery";
 
 interface Props {
   projectId: string;
@@ -40,27 +39,37 @@ export const HarnessSessionImport = ({
   return (
     <Stack gap="md">
       {owned.map((agent) => (
-        <ImportWorkspace key={agent.id} projectId={projectId} agent={agent} workbench={workbench} />
+        <ProjectHistory key={agent.id} projectId={projectId} agent={agent} workbench={workbench} />
       ))}
     </Stack>
   );
 };
 
-const ImportWorkspace = (props: Props) => {
+const ProjectHistory = (props: Props) => {
   const { projectId, agent } = props;
   const { t } = useTranslation("projects");
-  const [busy, setBusy] = useState(false);
-  const [chosen, setChosen] = useState<string>();
+
   const workspaces = useQuery({
     queryKey: ["import-workspaces", projectId],
     queryFn: ({ signal }) =>
       collectPages((page) => getApiClient().workspaces.query(projectId, page, { signal }), signal),
   });
-  const items = (workspaces.data ?? []).filter(
-    (item) => item.execution_kind === "local" && item.root_path && !item.archived && !item.deleted_at,
-  );
-  const workspaceId =
-    items.find((item) => item.id === chosen)?.id ?? items.find((item) => item.is_default)?.id ?? items[0]?.id;
+  const items = (workspaces.data ?? [])
+    .filter(
+      (item) =>
+        item.execution_kind === "local" &&
+        item.root_path &&
+        !item.archived &&
+        !item.deleted_at &&
+        !item.initializing &&
+        !item.setup_error &&
+        !item.provider_operation_kind &&
+        (!item.provider_state || item.provider_state === "ready"),
+    )
+    .sort((a, b) => Number(b.is_default) - Number(a.is_default));
+  const folders = new Map<string, string>();
+  for (const item of items) if (item.root_path && !folders.has(item.root_path)) folders.set(item.root_path, item.id);
+  const workspaceIds = [...folders.values()];
   return (
     <Stack gap="sm">
       <Text textStyle="label/SM">{agent.name}</Text>
@@ -71,58 +80,54 @@ const ImportWorkspace = (props: Props) => {
           {workspaces.error.message}
         </Text>
       )}
-      {items.length > 1 && (
-        <SelectionInput
-          id={`${agent.id}-workspace`}
-          name={t("harnessImport.workspace")}
-          description=""
-          fullWidth
-          searchable
-          disabled={busy}
-          options={items.map((item) => ({ id: item.id, name: item.root_path || item.display_path || item.id }))}
-          defaultValue={workspaceId ?? ""}
-          onChange={(_, value) => setChosen(String(value))}
-        />
-      )}
-      {workspaceId && (
-        <SessionPicker key={workspaceId} {...props} workspaceId={workspaceId} busy={busy} setBusy={setBusy} />
+      {workspaceIds.length > 0 && (
+        <SessionPicker key={JSON.stringify([projectId, workspaceIds])} {...props} workspaceIds={workspaceIds} />
       )}
     </Stack>
   );
 };
 
-interface PickerProps extends Props {
-  workspaceId: string;
-  busy: boolean;
-  setBusy: (value: boolean) => void;
-}
-
-const SessionPicker = (props: PickerProps) => {
-  const { projectId, workspaceId, agent, workbench, busy, setBusy } = props;
+const SessionPicker = (props: Props & { workspaceIds: string[] }) => {
+  const { projectId, workspaceIds, agent, workbench } = props;
+  const [busy, setBusy] = useState(false);
   const { t } = useTranslation("projects");
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [imported, setImported] = useState<string[]>([]);
-  const scope = { projectId, workspaceId, agent: agent.id };
+  const scope = { projectId, agent: agent.id };
   const history = useInfiniteQuery({
-    queryKey: ["session-imports", scope],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => getApiClient().sessions.imports.listNative({ ...scope, cursor: pageParam }),
-    getNextPageParam: (page) => page.nextCursor,
+    queryKey: ["session-imports", scope, workspaceIds],
+    initialPageParam: workspaceIds.map((workspaceId) => ({ workspaceId })),
+    queryFn: ({ pageParam, signal }) =>
+      discoverSessions(
+        pageParam,
+        (source) => getApiClient().sessions.imports.listNative({ ...scope, ...source }),
+        signal,
+      ),
+    getNextPageParam: (page) => (page.next.length ? page.next : undefined),
     retry: false,
     refetchOnWindowFocus: false,
     gcTime: 0,
   });
+  const { fetchNextPage, isFetching, isError } = history;
   const entries = history.data?.pages.flatMap((page) => page.sessions) ?? [];
-  const sessions = [...new Map(entries.map((item) => [item.agentSessionId, item])).values()].filter(
-    (item) => !imported.includes(item.agentSessionId),
-  );
+  const failures = new Set(history.data?.pages.flatMap((page) => page.failures));
+  const byId = new Map<string, (typeof entries)[number]>();
+  for (const item of entries) if (!byId.has(item.agentSessionId)) byId.set(item.agentSessionId, item);
+  const sessions = [...byId.values()].filter((item) => !imported.includes(item.agentSessionId));
+  // Pasted IDs may belong to a page we have not read yet.
+  const unlisted = selected.some((id) => !byId.has(id));
+  const searching = history.data?.pages.at(-1)?.next.find((source) => unlisted || !source.cursor);
+  useEffect(() => {
+    if (searching && !isFetching && !isError) void fetchNextPage();
+  }, [searching, isFetching, isError, fetchNextPage]);
   const submit = async () => {
     setBusy(true);
     setError("");
     try {
       for (const agentSessionId of selected) {
-        const result = await getApiClient().sessions.imports.native({ ...scope, agentSessionId });
+        const workspaceId = byId.get(agentSessionId)?.workspaceId ?? workspaceIds[0];
+        const result = await getApiClient().sessions.imports.native({ ...scope, workspaceId, agentSessionId });
         setImported((previous) => [...previous, agentSessionId]);
         setSelected((previous) => previous.filter((value) => value !== agentSessionId));
         if (selected.length === 1) await openCreatedSession(workbench, projectId, result);
@@ -136,6 +141,11 @@ const SessionPicker = (props: PickerProps) => {
   };
   return (
     <Stack gap="sm">
+      {[...failures].map((message) => (
+        <Text key={message} role="alert" color="fg.error">
+          {message}
+        </Text>
+      ))}
       {history.error && (
         <Text role="alert" color="fg.error">
           {history.error.message}
@@ -149,11 +159,12 @@ const SessionPicker = (props: PickerProps) => {
           sessions={sessions}
           selected={selected}
           onChange={setSelected}
-          busy={busy}
+          busy={busy || (unlisted && !!searching && !isError)}
           onSubmit={submit}
         />
       )}
-      {history.hasNextPage && (
+      {!!searching && !isError && <Spinner size="sm" />}
+      {history.hasNextPage && (!searching || isError) && (
         <Button
           size="sm"
           variant="ghost"

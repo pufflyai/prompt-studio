@@ -68,7 +68,7 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
     if (value.stale && (await value.worker.releaseIdle()) && workers.get(key) === value) workers.delete(key);
   };
   const withReader = async <T>(
-    input: ThreadInput,
+    input: Pick<ThreadInput, "env">,
     read: (transport: ReturnType<typeof createAppServerTransport>, signal: AbortSignal) => Promise<T>,
   ) => {
     const transport = server(input.env);
@@ -115,6 +115,8 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
       return released.every((result) => result.status === "fulfilled" && result.value);
     },
     prepareGoalUpdate: (input: Parameters<typeof keyOf>[0]) => workers.get(keyOf(input))?.worker.prepareGoalUpdate(),
+    listSessions: (input: { cwd: string; cursor?: string; env?: Record<string, string> }) =>
+      withReader(input, (transport, signal) => listThreads(transport, signal, input)),
     readMessages: (input: ThreadInput) =>
       withReader(input, async (transport, signal) => {
         const result = (await transport.request(
@@ -125,7 +127,9 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
           },
           undefined,
           signal,
-        )) as { thread: { turns: Turn[] } };
+        )) as { thread: { cwd?: string; turns: Turn[] } };
+        if (input.cwd && result.thread.cwd && result.thread.cwd !== input.cwd)
+          throw new Error("This conversation belongs to a different folder.");
         return nativeThreadMessages(result.thread.turns);
       }),
     fork: (input: ThreadInput) =>
@@ -214,5 +218,32 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
         }),
       );
     },
+  };
+};
+
+const listThreads = async (
+  transport: ReturnType<typeof createAppServerTransport>,
+  signal: AbortSignal,
+  input: { cwd: string; cursor?: string },
+) => {
+  const { cwd, cursor } = input;
+  const page = (await transport.request(
+    "thread/list",
+    { cwd, cursor, archived: false, limit: 50, sortKey: "updated_at" },
+    undefined,
+    signal,
+  )) as {
+    data: { id: string; cwd: string; name?: string | null; preview: string; updatedAt: number }[];
+    nextCursor?: string | null;
+  };
+  return {
+    sessions: page.data
+      .filter((thread) => thread.cwd === cwd)
+      .map((thread) => ({
+        agentSessionId: thread.id,
+        title: thread.name || thread.preview.slice(0, 160),
+        updatedAt: new Date(thread.updatedAt * 1000).toISOString(),
+      })),
+    nextCursor: page.nextCursor ?? undefined,
   };
 };

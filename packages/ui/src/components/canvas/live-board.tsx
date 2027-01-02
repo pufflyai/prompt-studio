@@ -17,6 +17,8 @@ import { ResourceParticipants } from "./resource-participants";
 type Update = ResourceLiveUpdate<BoardState, BoardEvents>;
 
 interface LiveBoardProps {
+  initialPresence?: { visible: boolean; pointer: boolean };
+  onPresenceChange?(value: { visible: boolean; pointer: boolean }): void;
   /** Suspend a hidden panel without losing its explicit join choice. */
   active?: boolean;
   viewport: RefObject<HTMLElement | null>;
@@ -101,13 +103,13 @@ const useFollow = (board: LiveBoardAdapter, people: People, viewport: LiveBoardP
 
 export const LiveBoard = (props: LiveBoardProps) => {
   const { board, open, viewport, active = true } = props;
-  const [join, setJoin] = useState(0);
+  const [join, setJoin] = useState(props.initialPresence?.visible ? 1 : 0);
   const cursor = useRef<CanvasPoint | undefined>(undefined);
   const [available, connected] = useState(false);
   const [people, roster] = useState<People>([]);
   const [highlight, pulse] = useState<Highlight>();
   const [pointers, display] = useState(true);
-  const [broadcast, broadcastPointer] = useState(true);
+  const [broadcast, broadcastPointer] = useState(props.initialPresence?.pointer ?? true);
   const [sharing, share] = useState(false);
   const [revision, redraw] = useState(0);
   const [notice, announce] = useState("");
@@ -248,6 +250,7 @@ export const LiveBoard = (props: LiveBoardProps) => {
               cursor.current = undefined;
               announce("");
             }
+            props.onPresenceChange?.({ visible: next, pointer: broadcast });
             setJoin(next ? 1 : 0);
           }}
           onRetry={() => setJoin((g) => g + 1)}
@@ -268,7 +271,14 @@ export const LiveBoard = (props: LiveBoardProps) => {
           <Button size="xs" variant="ghost" onClick={() => display(!pointers)}>
             {pointers ? "Hide remote pointers" : "Show remote pointers"}
           </Button>
-          <Button size="xs" variant="ghost" onClick={() => broadcastPointer(!broadcast)}>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => {
+              props.onPresenceChange?.({ visible: join > 0, pointer: !broadcast });
+              broadcastPointer(!broadcast);
+            }}
+          >
             {broadcast ? "Hide my pointer" : "Share my pointer"}
           </Button>
           <Button size="xs" variant="ghost" disabled={!selected} onClick={point}>

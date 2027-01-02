@@ -435,3 +435,31 @@ test("a cancelled first start retries with a new thread when no rollout was save
   expect(p.calls.some((call) => call.method === "thread/resume")).toBe(false);
   await retry.stop();
 });
+
+test("list saved threads only from the requested folder and preserve the cursor", async () => {
+  const { runtime, calls, holdNext } = setup();
+  const request = holdNext("thread/list");
+  const pending = runtime.listSessions({ cwd: "/repo", cursor: "before" });
+  await request.requested;
+  expect(calls.at(-1)?.params).toMatchObject({ cwd: "/repo", cursor: "before" });
+  request.reply({
+    data: [
+      { id: "one", cwd: "/repo", name: "Review", preview: "Hello", updatedAt: 10 },
+      { id: "other", cwd: "/unrelated", updatedAt: 11 },
+    ],
+    nextCursor: "after",
+  });
+  expect(await pending).toEqual({
+    sessions: [{ agentSessionId: "one", title: "Review", updatedAt: "1970-01-01T00:00:10.000Z" }],
+    nextCursor: "after",
+  });
+});
+
+test("an unlisted ID cannot silently attach a thread to another working folder", async () => {
+  const { runtime, holdNext } = setup();
+  const request = holdNext("thread/read");
+  const pending = runtime.readMessages({ agentSessionId: "id", cwd: "/default" });
+  await request.requested;
+  request.reply({ thread: { cwd: "/branch", turns: [] } });
+  await expect(pending).rejects.toThrow("different folder");
+});

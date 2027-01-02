@@ -31,7 +31,7 @@ pst sessions resolve-session-id --agent <agent-id> --agent-session-id <external-
 
 ## Continue a conversation started outside Prompt Studio
 
-Finish the current turn in the original tool. In Settings, choose the enabled harness under Extensions and open **Import sessions**. Choose the original workspace. Select conversations or paste a full session ID and click **Import selected**. A single import opens the conversation. A batch stops on the first error and keeps successful imports.
+Finish the current turn in the original tool. In Settings, choose the enabled harness under Extensions and open **Import sessions**. Prompt Studio looks for unlinked conversations in the project’s active local folders. Select conversations and click **Import selected** to continue each in its original folder. For a conversation in the default folder, you can also paste its full session ID. A single import opens the conversation. A batch stops on the first error and keeps successful imports.
 
 In the CLI, use `--list` to see unlinked sessions. Pass the returned `nextCursor` as `--cursor` to continue. Harnesses without discovery accept full IDs. Run the command in your Prompt Studio project and supply the full session ID from that tool. Use `pst agents list` to find the enabled harness ID.
 
