@@ -1,5 +1,166 @@
 # pstdio
 
+## 0.54.0
+
+_2027-01-02_
+
+### Minor Changes
+
+- 2296497: Show the tickets, sessions and previews linked to an Activity comment with `Activity.Resources`. Long lists collapse behind one button.
+- a0e012a: Show when another participant is typing a new Activity comment or a thread reply.
+- 9c01120: Apps with their own sidebar show "Back to project" above it, and apps without one list it in the page menu. Dragging a section in a sidebar no longer moves the whole sidebar too.
+- f1a22dd: Define an indexed data source once with `defineCollectionSource` and reuse it in commands, boards and tables.
+- 9c01120: Fit more controls in a panel with `density: "compact"`. Text fields take `rows` and `hideLabel`, and one action can be `primary`.
+- 9c01120: Define the layout of all nine native view kinds in extension JSX. Existing declarations retain their default layouts. Use isolated React entries for custom components with hooks and event handlers.
+- 9c01120: Place a collection's saved views and filters in the same row as its actions with `Views`, `Filters` and `Spacer`, and mark the main action with `variant="primary"`. Saved views are now round, so they look different from tabs.
+- da8fdf4: Build an extension view in one of two ways: `kind: "composed"` with Prompt Studio's components, such as `Table`, `Kanban`, `Controls` and `Panel`, or `kind: "webview"` for your own page. Rearrange a component by listing its parts, such as `Kanban.Toolbar` and `Kanban.Content`. Declare what a resource offers with `actions` on its resource kind, and add actions to sessions and workspaces with `extendResourceKind`. A status bar popover shows its view's title and buttons in a header.
+
+  This replaces the built-in view kinds such as `kind: "kanban"`, `toolbarActions`, `rowActions`, `selectionActions`, `viewMenus`, `menus`, `menuSlots` and `defineSlot`. Installed extensions keep working. Change these declarations when you update an extension to this SDK.
+
+- f1f8f6e: Connect extensions to providers that use a browser and a device code for sign-in.
+- 9c01120: Let a mode open its side panel as a floating window with `regionSettings.side.presentation`.
+- 9c01120: Let a composed view float its buttons over the content instead of placing them in the header, with `toggle="floating"` on `Panel` and `placement="floating"` on `Action`. Panels that do not fit beside a narrow view now open over it.
+- 88fa582: Browse and import conversations in harness settings and continue them in their original agents. Add a reusable Agent Client Protocol client for harness extensions.
+- 9c01120: Leave an extension's app mode from anywhere. Clicking the project name returns to the last project page, and browser Back and Forward restore the mode of every entry instead of showing the app's layout without a page. Extensions can add their own back control with `workbenchCommands.leaveMode`.
+- 9c01120: Show list attributes as plain text columns with `display: { kind: "text" }`, and make a row stand out with `emphasized`.
+- 9c01120: Keep a webview and a controls view in step while a value changes. With `client.controls.live(view, onEdits)`, a webview receives each value someone drags or types in the controls view, and shows its own unsaved values there.
+- 0ab09eb: The main area always shows one page. It no longer has tabs or an Add panel button, and saved tabs there are dropped. The parts of a page are sections inside it. Tabs live in the side and bottom panels and stay open while you move between pages. **Move to Main** in the menu of such a tab, or dropping the tab on the main area, opens the page of that item. A terminal stays in its panel. Extensions made for earlier versions keep working: the tabs of their pages appear as sections.
+- 9c01120: An extension view can place `<Include view={…} />` above or below its body, so one panel can show a form and the resource's links together. The menus of a tab and of the current page list the resource's actions and the view's own actions. An empty list says "Nothing here yet".
+- 73ef071: Declare an extension page with its route and one `view`. For sections inside a page, such as files and changes, put `<Tabs>` with a `<Tab>` for each section in that view. The search, filters, `Live` buttons and actions of the open section are in the same row as the tabs. The page's URL keeps the selected section, and a link can open one with `tab: "changes"`.
+
+  This replaces `main` and `slots` in `definePage`, with their `presentation`, `cardinality`, `landing`, `fixedTabs` and `empty` settings. Put side panels in `<Panel side="right">`, or use `definePlacement` for a panel that stays across pages. A page param can no longer be named `tab`. Installed extensions keep working. Change these declarations when you update an extension to this SDK.
+
+- 9c01120: Set the starting width and limits of a composed `Panel` with `size`.
+- 73ef071: A panel that you declare with `definePlacement` now opens each item in its own tab: a preview until a person pins it. The `cardinality` setting of its `binding` is gone. For one panel that follows the selection on a page, put `<Panel>` in the page's view. Installed extensions keep working, and the setting in them no longer has an effect.
+
+  You can drag the tab of an item onto Main when the extension has a page for that kind of item. Extensions no longer need to connect the two with `panelView`.
+
+- 3a7a1ad: Use `pst` in CLI help and examples, accept short runtime settings and extension manifest fields, and open existing `pstdio://` resource links alongside `pst://` links.
+- 9c01120: Show the project and the page as one breadcrumb at the top of the web app.
+- 9c01120: Deprecate navigation trees that a page owns in the `content` slot, which replace the project navigation while that page is open. Own the rows with the mode, or show them inside the page's view. A panel that shows a tree has no button while the tree is empty, unless the panel opens by default. A panel that opens over a narrow view is as tall as its content.
+- ac913bd: Quote part of a conversation in your next message. Select text in a session and choose Quote to add it to the chat input.
+- 9c01120: Compose actions and child panels directly with the view body. Keep extension controls out of tabs, breadcrumbs and header menus. Existing installed packages retain compatibility adapters.
+- f1a9fc3: Show participants, follow a presenter and highlight a selection on a shared board.
+- 7d306dd: Let extensions verify the current participant and check actions on shared team resources.
+- 1ce4a9d: Share opt-in presence, temporary view state and short-lived events on a project resource.
+- 9c01120: Let a mode show one header with `singleHeader`. It names the page, holds the page's buttons and panel switches, and keeps the resource's other actions in the page's menu.
+- 73ef071: Boards, tables and lists use less vertical space. Saved views, search and filters share one row with the buttons of the view, and with the tabs of the page when it has sections. A board or table with only one saved view no longer shows a tab for it.
+- f4e24cc: Let chat views offer a suggested reply that Space fills in, and let extensions ask a model for a short text without creating a session.
+- 2caf21a: Remove machine tokens, the notification inbox and concurrency limits. Migrate clients to paginated queries and extension API 0.7. Existing user extensions targeting 0.6.7 keep their manifests and data. Replace calls to removed APIs. The upgrade exports inbox history beside the database and discards machine credentials.
+- ddd6b60: Remove the deprecated `lastCommand` webview prop in extension API 0.7. Command results stay with the caller. Use `client.events.subscribe` or `refreshOn` to refresh other views.
+- 25533ad: Play, seek and loop supported MP4 recordings directly in Project folder.
+
+### Patch Changes
+
+- 0ebe8cc: Give an extension's `Action` the placement `menu`, which lists it in the menu of its page or tab without a button.
+- 9c01120: Extension views can place `<Activity />` above or below their body, so comments and changes sit under a document. Controls views can use a `tokens` field, which shows each entry, such as an email address, as a bubble. Menus and popovers have rounder corners. A side panel stays docked or floating when you hide and reopen it.
+- be48fa1: Quit and restart for updates sooner while extensions are still loading, instead of waiting for every project's extensions to load first.
+- 4b0917f: Boards, lists, tables and controls open without showing the page loader first. Prompt Studio loads their code shortly after it starts, and a view opened before that shows its own skeleton. `@pstdio/ui/data-table-skeleton` and `@pstdio/ui/kanban-skeleton` provide these skeletons without the full components.
+- c6ba297: Install Slack separately alongside Channels and reconnect the same Slack app to keep saved routes, permissions and thread history. Supervisor can now continue conversations from other channel providers.
+- 240ab0f: The chat input's "to queue" hint shows Enter as a key, and shortcut hints show Enter with a return-key icon.
+- 6822bc5: Keep the chat cursor visible. During a response, Enter steers when available and otherwise queues. Command+Enter on macOS or Ctrl+Enter elsewhere always queues during a response.
+- 8cb820c: Drag a page by its breadcrumb and move Main by its top edge. See where a tab will land, and leave Main blank after its last page moves away. Right-click the project name in the shared desktop header to open another window.
+- 9c01120: Clear a number field or type a number outside its range without saving a wrong value. A rejected change to a control returns to the saved value and shows the reason below that control. Panel buttons sit at the panel's end of the row and are filled only while the panel is open, and a page's Activity button joins that row. Typing over a triple-clicked paragraph no longer merges it with the next block.
+- ec97428: Keep typing smooth while sessions stream: closed workspace and model menus no longer re-render their rows on every update.
+- 60c161f: Keep panel menus closed until you open them and prevent resizing a panel from reopening menus that no longer fit. Files opens with a file list beside the editor and switches between the list and document on narrow screens.
+- 7196854: Enable default tools when you choose a folder while a Cloud project is still downloading.
+- 6ad5580: With the Teams flag on, a team owner can choose **Invite** in the Prompt Studio Cloud item to copy a link for several people. The invitation page opens the shared project in the app, which asks for sign-in and offers the download if needed. `pst teams invite-link --project` names the project that opens.
+- cbb9c01: With the Teams flag on, the Prompt Studio Cloud item in the status bar is where you sign in, choose where a project syncs and create a team. The project picker groups projects by team, and **Create project** asks where the new project belongs.
+- 8f24b10: With the Teams flag on, you can subscribe to Cloud from the Prompt Studio Cloud item, if your Cloud service sells it. You choose how many seats to buy. After the payment, Prompt Studio finishes what you chose: syncing the project or sharing it with a new team. Inviting people needs a free seat, and you can add seats from the invite step. The Cloud settings show what you pay, and let you change the seats or cancel. `pst account billing` and `client.account.billing` do the same.
+- 9c01120: Draw a line between the content of a composed extension view and its header and footer, and put a toolbar's line on the side that faces the content.
+- 9c01120: Keep the valid actions and panels of a composed extension view when one is invalid, and name the invalid one. Ignore spaces and failed conditions between composed elements. Report misspelled view source options, unsupported conditions and unknown action icons.
+- 9c01120: Load every view in a composed extension page, including one view shown in two panels. Resize the panels beside a page with the same divider as the rest of the app, by mouse or keyboard, and keep the chosen width and open panels. Keep the page visible between open panels in a narrow window. Show the page's action menu beside the breadcrumb, stop repeating a resource's actions, and keep composed controls when a refresh fails.
+- 9c01120: Keep a long panel scrolling on its own beside a tabbed extension page, and highlight the rows an extension marks as selected when its rows run a command.
+- 9c01120: Keep boards, tables, transcripts, terminal messages and action labels visible and scrollable inside Row and Column, and keep the default spacing between grouped parts and custom card content.
+- 978b051: Extensions can now join a specific running request with `steerIfRequestId`. Messages queue separately if a different turn is active. Standalone extension validation also supports toolbar commands supplied by another installed extension.
+- 2276c23: Keep sessions started by Planner and other extensions running after the calling Supervisor turn ends.
+- 32a2870: Show all enabled quotas together with striped forecasts and projected overages. Use the graph icon to see balances, projections and limit crossings in one dashboard row per harness.
+- 4f5d606: Expand commands and shortcuts in extension details, copy source information, and manage installation from the header.
+- 7c5dd53: Manage service connections, API tokens and browser sign-ins in each tool’s Settings page. Each service shows its state and one **Connect** button, asks only for what is missing and tests the connection itself.
+- 254aa60: Long extension errors scroll inside their popover, so Copy error and Upgrade stay visible instead of the text spilling over the page.
+- e7c0482: An extension's details page shows when its version was released. Installed extensions show the date of the installed release and available ones the date of the release you would install. Extensions from a folder or GitHub show no date. `api.extensions.release` reads the date of an installed release.
+- 7c5dd53: Open Extensions in a dialog so you can manage tools without leaving your current page. Copy a link that opens one extension directly.
+- 3877f7f: Sign in to a self-hosted Cloud deployment with GitHub from Cloud settings or `pst login --provider github`. Operators can restrict new GitHub sign-ins to active members of a GitHub organization or specific GitHub user IDs.
+- e295583: Open linked pull requests and CI runs on GitHub in projects using the default resource openers.
+- bea2dd5: Allow extension views to request the project's default agent and model without restoring the last selection from a browser.
+- 9c01120: Show a view's actions, and a page's Activity, as icon buttons with a tooltip. The menu of a saved view no longer scrolls when it fits, and its Delete entry looks like the other delete buttons. "Back to project" works when the last project page now belongs to an app.
+- dcae332: Close project windows independently, show updates in every project window, and preview shortcuts with Command–Option or Control–Alt in tooltips. Keep icons visible, tighten the breadcrumb controls, and align floating panel margins.
+- da8fdf4: Load an extension file that uses both JSX and `packageAsset`. It failed with "jsxDEV is not defined".
+- 487095f: Keep a file tree and a ticket's properties in place when another file opens beside them. A linked session that finishes loading no longer replaces a tab you chose in the meantime.
+- 8ecd48f: Keep extension panels and status widgets working when navigation leaves the current page open.
+- 9c01120: Text is one pixel larger at the small and default sizes. View and filter rows are as tall as tab headers. The menus of a tab and of the current page list actions first, then **Panel** with the moves, then **Location** with Copy link. A view beside the page no longer repeats its tab's menu behind a "…" button. The fullscreen button only appears when the mode has another panel to hide.
+- 3f87cb4: Open views refresh while a long-running automation is working. For example, Slack settings show Connected as soon as the gateway connects, without reopening the page.
+- 6b73302: Move dragged items and panels with the pointer and show neighboring items in their new positions before release. Highlight destination groups with the Kanban highlight color. Keep dragged panels above sticky headers and let neighboring panels fill the space during the move.
+- bf42815: Report missing local extension manifests and dependencies in Extensions and in installed CLI checks while keeping the accepted version available.
+- 9c01120: Show a mode's default theme when you enter it, and offer extension color themes and file icon themes in the dashboard again. Leaving the mode restores the project's theme. On desktop, theme choices are again saved with the app's other settings.
+- 8841156: The menu of a tab in Side or Bottom has **Move to Main** again. It opens the item as a page.
+- 73ef071: A panel that opens by default now appears when its extension loads after your project's layout was saved. Before, it stayed closed until you opened it yourself. A panel that you closed stays closed.
+- 9c01120: Every scrollbar has the same size and color, also in extension webviews. Collapsible groups of a properties form use the same heading as the sections of a list.
+- df48c1b: Open linked Cloud previews in the browser in projects using the default resource openers.
+- 9c01120: Panels that open by default now stay closed when they would leave their view too little room.
+- ee48de4: Move panels only by their top, and drop them in a new place after a shorter drag.
+- 1893325: Keep the Planner board’s search count in sync with its cards when reopening a cached search.
+- b4e5fc2: Start sessions in a prepared project folder as soon as its tools are set up, instead of waiting for extension files to be checked after every app start.
+- 50cef81: Project search shows results directly below the search field.
+- 7843e90: Keep visited panels and their editors ready when you switch back. Previously opened notes accept input even while the server is unreachable.
+- 7843e90: Load fewer scripts when reopening a project and verify the desktop runtime during Debian installation and updates.
+
+  Keep text typed just before a session closes in the editor's pending changes.
+
+- 9e156f1: Read less data when reconnecting sessions after a restart and checking which queued messages can run.
+- 7727a90: Keep published starter tools available when their manifest supports both the API they were built with and the new host API.
+- d7d1536: Open pickers and file trees faster when extensions read unchanged files.
+- 072b093: Open the Sessions widget faster by preparing recent and pinned sessions before the first click and loading older pins together.
+- 9c01120: Menus are as wide as their content and keep a small distance from the panel they open from. A side panel that you close stays closed when a slower action finishes afterwards. A document keeps saving when only another field of the same record changed, such as a note's icon, and a slow reload no longer brings older text back while you type. An empty activity list shows a small message without a title.
+- 3f74b1f: Check unchanged prebuilt extensions without reporting missing build dependencies or duplicate themes from multiple installed versions.
+- 305869f: Keep project navigation visible when you select a session in the Sessions widget while UI Canvas is open.
+- 23a2c71: Require API 0.6.8 or later when publishing with only `engines.pst` so Prompt Studio 0.53.0 selects a release it can read.
+- c3288d8: Reconnect open Markdown editors automatically when their text session expires and keep unsaved edits if reconnection is blocked.
+- 6df1854: Keep an accepted extension page available when its local entry or manifest disappears, and preserve build errors for other pages during recovery.
+- cb1272b: Pressing Enter as soon as a `#` suggestion appears picks it instead of sending the message.
+- d7aee2d: The `#` reference menu shows single-line results as each source answers and reuses the last results for the same search.
+- 142149f: Upgrade several extensions together without the project reloading its extensions over and over: changes that arrive together now cause one reload.
+- 31f8602: Keep drafts in open menus when moving a tab between panels.
+- 11e2871: Wait for project folder setup before restoring Supervisor workspaces and keep saved Slack credentials when an upgrade review installs the unchanged published release.
+- d48a804: Resume setup from the command palette, keep each project's last submitted step and explain how to run an agent when no command-line tool is detected.
+- 094d648: Keep unfinished input in an open Main popover when switching projects and returning.
+- 96c5199: Recover pending Markdown edits on a fresh connection when the original text session closes before a save is acknowledged.
+- 351701e: Strike through text from the rich text selection toolbar or with ⌘⇧X (Ctrl+Shift+X on Windows and Linux).
+- 413f9cd: On macOS, Prompt Studio replaces a background server that cannot read your project folders, and one unreadable extension folder no longer stops the other extensions from loading.
+- 9b60131: Preserve workspace creation results and verified Git cleanup during extension reloads, and stop retired storage migrations between pages.
+- ad89538: Keep workbench views and status controls usable when a sandbox blocks browser storage.
+  Continue scrolling the article when a long alert reaches its end.
+- 51ef60a: Load extension views and their relative scripts, fonts and images in private Cloud previews.
+- 6feae8b: The Sessions widget now scrolls through long histories and loads older sessions as you reach them.
+- ba34898: Select several files and folders in the Files tree with Shift-click or Cmd/Ctrl-click, then delete or move them together. Delete commands run from menus and tables now always ask first.
+- b0f0c2a: Keep agent follow-ups, forks and restart recovery in the active workspace and protect shared attachments during overlapping submissions.
+- 99820c3: Show a session's status as a tooltip on its icon in the Sidenav and resource lists, and read the status in plain words. Show navigation tooltips beside the panel to keep its rows visible.
+- 2e9e7ee: Open status-bar popovers from keyboard shortcuts and links, add the Sessions widget flag, and remove the floating Side panel bubble. Status-bar items can show a label, an icon and a new-activity dot, and open a view in their popover. The Side panel shortcut now reopens the Side panel in Main fullscreen. Tree rows that save their own moves, such as pinned sessions, can be dragged out of their group and onto any panel, and those drops show at once. Date labels and empty-state rows are plain text instead of buttons.
+- 0056825: Choose Sessions in the command palette to open the enabled widget, then use Up, Down and Enter to open a conversation in the Side panel.
+- 3f87cb4: Settings support icon buttons beside group headings and compact inline forms that share the page’s save and reset controls.
+- 3fe474c: You can move an existing project to a Cloud team with `pst projects share` or `account.moveProject`, and back to your own devices with `account.moveProject`. It keeps its history, files and agent sessions, and your other devices follow. `pst teams create --open-to-members` creates a team whose members can open all its projects.
+- 4397f38: A tab in the side or bottom panel keeps its open section when you reload the app, move it to another panel, or drag it onto Main.
+- 73ef071: An unpinned tab that you opened in the side or bottom panel now stays when you go to another page. It closes when another preview replaces it or when you close it. Tabs that a page opens by itself, such as a ticket's latest session, still close with that page.
+- 8841156: A sidebar row that opens one section of a page is highlighted only while that section is open.
+- 3cf2be6: The sidenav slides in when you open a section with its own navigation and slides back when you return, unless your system asks for reduced motion.
+- ec97428: Keep the Sidenav quiet while agents work: when one session changes, the session list updates only that row instead of every row.
+- 3e5a294: Sorted Kanban boards and lists no longer make cards look reorderable within a column. Cards still move to another column, group or lane.
+- da8fdf4: Announce a status bar widget by the label it shows. Screen readers announced the title of its popover instead.
+- c00ccd7: Remove the stray scrollbar at the right edge of status bar widgets.
+- 10b7eac: Keep menu drafts when moving tabs between panels and verify the desktop runtime at launch on Windows.
+- f97cf36: Keep drag helper types compatible with strict React 19 projects.
+- 9c01120: A page control that already supplies every input of its command now runs at once instead of opening a form.
+- e2a3968: The Add menu in a tabbed page's Main now offers only that page's own tabs. You can still drag other panels, such as a terminal or notes, into it.
+- 6294ce9: Invite several people to a Cloud team with one link: `pst teams invite-link` or the `inviteLink` operation of `account.writeTeamMembership`. `--reset` stops earlier links.
+- 19235c5: A dragged tree row now shows the provider's updated tree as soon as it refreshes. Before, unpinning the last pinned session left the Pinned group hidden until the list was reopened.
+- 8491ab1: Upgrade extensions while other extension commands are running: commands that outlast the reload are stopped instead of blocking every later upgrade.
+- 16afb85: Use current workspace hooks and harnesses when a long-running Slack worker starts a session. On macOS and Linux, the local CLI can verify an active OpenCode shell without an invocation token in its environment.
+- 16aa987: Wait for the open section of a tabbed view to render before reporting extension test coverage.
+- 7239b01: Report missing extension dependencies on Windows when a watched package folder is removed.
+- 2f9e3df: Keep personal history syncing on Windows when a reader briefly holds the index file open.
+- b305722: Keep completed preview tours closed and failed views recoverable, keep dragged items solid and in line with their list while the others slide aside, and keep fixed tree rows still during drag and drop. Navigation groups, status widgets, project tabs and tools make room without covering each other. Carry a whole panel under the pointer while its neighbors slide aside, and put Navigation, Main and Side in any order from left to right. Edit queued messages directly in the chat input. Project mode now opens former bottom tabs in Side.
+- 374b59e: Speed up file searches in large workspaces and prevent overlapping rows when expanding matching folders.
+
 ## 0.53.0
 
 _2026-12-18_
