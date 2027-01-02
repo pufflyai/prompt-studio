@@ -1,15 +1,15 @@
-// Carbon data visualization palettes, in their prescribed categorical order.
+// Carbon data visualization palettes, with blue first for categorical charts.
 // https://www.carbondesignsystem.com/building-blocks/data-visualization/color-palettes
 export const chartCategorical = {
   light: [
-    "#6929c4",
+    "#002d9c",
     "#1192e8",
     "#005d5d",
     "#9f1853",
     "#fa4d56",
     "#570408",
     "#198038",
-    "#002d9c",
+    "#6929c4",
     "#ee538b",
     "#b28600",
     "#009d9a",
@@ -18,14 +18,14 @@ export const chartCategorical = {
     "#a56eff",
   ],
   dark: [
-    "#8a3ffc",
+    "#4589ff",
     "#33b1ff",
     "#007d79",
     "#ff7eb6",
     "#fa4d56",
     "#fff1f1",
     "#6fdc8c",
-    "#4589ff",
+    "#8a3ffc",
     "#d12771",
     "#d2a106",
     "#08bdba",

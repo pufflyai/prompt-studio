@@ -20,6 +20,7 @@ export const chartForestTheme = {
     ...Object.fromEntries(chartCategorical.dark.map((color, index) => [`colors.vis.categorical.${index + 1}`, color])),
     "colors.vis.categorical.1": "#d4bbff",
     "colors.vis.categorical.3": "#08bdba",
+    "colors.vis.categorical.8": "#4589ff",
     "colors.vis.categorical.11": "#007d79",
     "colors.vis.categorical.14": "#8a3ffc",
     ...Object.fromEntries(
